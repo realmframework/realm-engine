@@ -10,6 +10,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from starlette.datastructures import UploadFile
 
+from core import audit_log
 from core.contracts import WorkspaceConfig
 from core.file_types import EDITABLE_TEXT_EXTENSIONS, is_ignored_relpath
 from core.linked_vaults import cache_study_path
@@ -22,6 +23,7 @@ from features.ui.backup_archive import (
     make_archive,
     read_archive,
 )
+from features.ui.backup_meta import AREA_SIDECAR_NAMES, collect_portable_meta
 from features.ui.backup_state import current_chats
 
 
@@ -53,10 +55,11 @@ def build_router(config: Callable[[], WorkspaceConfig], activate: Callable[[Work
                 scoped_excl = {active.knowledge_dir: list(active.excluded_subfolders[active.knowledge_dir])} if active.knowledge_dir in active.excluded_subfolders else {}
                 portable = active.model_copy(update={"active_dirs": [active.knowledge_dir], "excluded_subfolders": scoped_excl, "searxng_url": "", "enable_local_api": False})
                 entries = {"workspace.json": portable.model_dump_json(indent=2).encode(), "chats.json": json.dumps([_portable_chat_dump(c) for c in current_chats(chat_store.area_chat_path(active.knowledge_dir)) if c.area == active.knowledge_dir and (c.active_dirs or [c.area]) == [active.knowledge_dir]]).encode()}
-                for extra_name in ("work_board.json", "impact_ledger.json", "focus_engine.json", "workflows.json"):
+                for extra_name in AREA_SIDECAR_NAMES:
                     extra_path = cache_study_path(active.knowledge_dir, extra_name, workspace.REPO_ROOT)
                     if extra_path.is_file() and not extra_path.is_symlink():
                         entries[extra_name] = bounded_bytes(extra_path)
+                entries.update(collect_portable_meta(workspace.REPO_ROOT, active.knowledge_dir))
                 total = sum(map(len, entries.values()))
                 for path in target.rglob("*"):
                     rel_obj = path.relative_to(target)
@@ -77,6 +80,7 @@ def build_router(config: Callable[[], WorkspaceConfig], activate: Callable[[Work
             except (ValueError, TypeError, OSError) as exc:
                 raise HTTPException(status_code=400, detail="Backup could not be read safely. Check workspace files and try again.") from exc
             filename = f"{active.knowledge_dir}_backup_{datetime.now(UTC):%Y-%m-%d}.zip"
+            audit_log.record_audit_event(workspace.REPO_ROOT, "backup_export", area=active.knowledge_dir, detail=f"members={len(entries)}")
             return Response(raw, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{filename}"', "Cache-Control": "no-store"})
 
     def restore(raw: bytes, request: Request, area: str) -> dict[str, object]:
@@ -87,7 +91,9 @@ def build_router(config: Callable[[], WorkspaceConfig], activate: Callable[[Work
                 workspace.require_area(request, active)
                 if area != active.knowledge_dir:
                     raise HTTPException(status_code=409, detail="Workspace changed. Select it again before restoring.")
-                return apply_restore(entries, active, activate)
+                res = apply_restore(entries, active, activate)
+                audit_log.record_audit_event(workspace.REPO_ROOT, "backup_restore", area=active.knowledge_dir, detail=f"files={res.get('restored_files', 0)}")
+                return res
         except (ValueError, TypeError, OSError, zipfile.BadZipFile, RuntimeError, NotImplementedError) as exc:
             raise HTTPException(status_code=400, detail="Backup could not be restored safely. Use a valid ZIP with relative paths and UTF-8 Markdown.") from exc
 

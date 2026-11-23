@@ -10,7 +10,7 @@ from pathlib import Path
 import httpx
 
 from core import a2a_peer_contracts as pc
-from core import autonomy_rules
+from core import audit_log, autonomy_rules
 from core import json_store as js
 from core.net_security import resolve_pinned_url, scrub_secrets
 
@@ -121,6 +121,7 @@ def send_peer_task(root: Path, peer_id: str, req: pc.A2APeerSendRequest, *, loca
     try:
         res = _pinned_request("POST", target, auth_env_var=peer.auth_env_var, body=rpc_body, timeout=12.0)
         out = scrub_secrets(json.dumps(res.get("result", res), ensure_ascii=False, indent=2))[:12_000]
+        audit_log.record_audit_event(root, "external_a2a_send", actor=req.from_agent or "a2a", external_egress=True, detail=f"Sent Tier 3 task to {peer.name}")
     except (ValueError, RuntimeError, OSError, httpx.HTTPError) as exc:
         status_val, out = "error", scrub_secrets(str(exc))[:1000]
     rec = pc.A2APeerCallRecord(

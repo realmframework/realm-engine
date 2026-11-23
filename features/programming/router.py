@@ -20,6 +20,8 @@ def build_router(get_root: Callable[[], Path], get_area: Callable[[], str], get_
     def get_autonomy() -> dict[str, object]:
         try:
             return autonomy.get_autonomy_overview(get_root())
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -30,6 +32,8 @@ def build_router(get_root: Callable[[], Path], get_area: Callable[[], str], get_
                 get_root(), scope=payload.scope, new_ceiling=payload.new_ceiling,
                 evidence=payload.evidence, note=payload.note,
             )
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -37,6 +41,8 @@ def build_router(get_root: Callable[[], Path], get_area: Callable[[], str], get_
     def get_programming() -> dict[str, object]:
         try:
             return service.get_overview(get_root(), get_area(), get_cwd())
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -49,6 +55,8 @@ def build_router(get_root: Callable[[], Path], get_area: Callable[[], str], get_
             return res
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -59,6 +67,8 @@ def build_router(get_root: Callable[[], Path], get_area: Callable[[], str], get_
             if res.get("needs_approval"):
                 return JSONResponse(status_code=202, content=res)
             return res
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -68,6 +78,8 @@ def build_router(get_root: Callable[[], Path], get_area: Callable[[], str], get_
             return service.record_decision(get_root(), get_area(), get_cwd(), payload)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -77,6 +89,8 @@ def build_router(get_root: Callable[[], Path], get_area: Callable[[], str], get_
             return service.build_spec_handoff(get_root(), get_area(), req_id)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

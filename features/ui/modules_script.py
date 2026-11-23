@@ -172,16 +172,16 @@ function modAgentOptionsHtml(selectedId, recClass) {
 }
 
 function renderModuleCardHtml(m) {
-  const planned = m.status !== "ready";
-  const on = !planned && isModuleEnabled(m.id);
+  const planned = m.status !== "ready", polLocked = Boolean(m.policy_locked);
+  const on = !planned && !polLocked && isModuleEnabled(m.id);
   const clsBadge = m.recommended_class ? (typeof realmClassBadgeHtml === "function" ? realmClassBadgeHtml(m.recommended_class) : ("<span class='mod-badge mod-badge-cls'>" + escapeHtml(m.recommended_class) + "</span>")) : "";
   const privBadge = m.privacy_default === "local_only" ? "<span class='mod-badge mod-badge-priv'>" + escapeHtml(t("mod_local_only")) + "</span>" : "";
-  const soonBadge = planned ? "<span class='mod-badge mod-badge-soon'>" + escapeHtml(t("mod_coming_soon")) + "</span>" : "";
+  const soonBadge = planned ? "<span class='mod-badge mod-badge-soon'>" + escapeHtml(t("mod_coming_soon")) + "</span>" : (polLocked ? "<span class='mod-badge mod-badge-soon'>" + escapeHtml(t("pol_mod_locked")) + "</span>" : "");
   const caps = (Array.isArray(m.capabilities) ? m.capabilities : []).map(function (c) { return "<span class='mod-cap'>" + escapeHtml(c) + "</span>"; }).join("");
-  const ctrl = planned
+  const ctrl = (planned || polLocked)
     ? "<input type='checkbox' switch role='switch' disabled aria-label='" + escapeHtml(m.name) + "' class='shrink-0'/>"
     : "<input type='checkbox' switch role='switch' data-mod-toggle='" + escapeHtml(m.id) + "'" + (on ? " checked" : "") + " aria-label='" + escapeHtml(m.name) + "' class='shrink-0'/>";
-  const agentRow = planned ? "" : (
+  const agentRow = (planned || polLocked) ? "" : (
     "<div class='mod-agent-row'><label class='mod-agent-lbl' for='mod-ag-" + escapeHtml(m.id) + "'>" + escapeHtml(t("mod_agent_lbl")) + "</label>"
     + "<select id='mod-ag-" + escapeHtml(m.id) + "' data-mod-agent='" + escapeHtml(m.id) + "' class='mod-agent-sel'>" + modAgentOptionsHtml(getModuleBoundAgent(m.id), m.recommended_class) + "</select></div>"
   );

@@ -54,7 +54,19 @@ Enable **Messaging Channels Bridge** (`channels_bridge`) to capture mobile notes
 
 ---
 
-## 3. Local OpenAI-Compatible API (`/v1`)
+## 3. Custom OpenAI-Compatible Gateways & Local `/v1` API
+
+### A. Outbound Custom OpenAI-Compatible Endpoint (`custom` provider)
+
+Connect REALM Engine outward to **LM Studio**, **Jan**, **local vLLM / llama.cpp**, **LiteLLM**, **OpenRouter**, or DPA-covered **Azure OpenAI (EU)** without touching code:
+
+1. Open **Settings → AI & Voice** and choose **Custom / Gateway (OpenAI-Compatible)**.
+2. Enter your **Base URL** (e.g. `http://127.0.0.1:1234/v1` or `https://gateway.company.com/v1`) and **Default Model ID**, then click **Save Endpoint**.
+3. Save an optional API key (stored `0o600` in `secrets.json`, or `REALM_CUSTOM_API_KEY` env var — omitted cleanly for keyless local servers).
+
+- **Local-Only Lock Behavior:** Loopback URLs (`127.0.0.1`, `localhost`, `::1`) work even while Strict Local-Only Lock is ON. Non-loopback remote gateways require disabling Local-Only Lock (or IT setting `"allow_custom_endpoint_under_local_lock": true` in `policy.json`).
+
+### B. Inbound Local OpenAI-Compatible API (`/v1`)
 
 Connect **VS Code**, **Cursor**, **Raycast**, **Apple Shortcuts**, or custom scripts directly to your grounded local vaults:
 

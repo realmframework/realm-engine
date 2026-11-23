@@ -23,3 +23,13 @@ AREA_TEMPLATE_SELECT = """<label for="area-template" data-i18n="area_start_with"
 <select id="area-template" name="template" aria-describedby="area-template-help" class="rounded-lg bg-[#04060F] border border-white/15 px-3 py-2 text-sm">
 <option value="blank" data-i18n="area_tpl_blank">Blank Folder</option><option value="starter" data-i18n="area_tpl_starter">REALM Starter Guide</option><option value="care" data-i18n="area_tpl_care">Care &amp; Medical Docs</option><option value="finance" data-i18n="area_tpl_finance">Personal &amp; Finance</option><option value="study" data-i18n="area_tpl_study">Study &amp; Homework</option></select>
 <p id="area-template-help" data-i18n="area_tpl_help" class="text-xs text-[#738196]">Templates create a few empty folders. Care and Finance also keep AI on this computer for privacy.</p>"""
+
+
+CUSTOM_ENDPOINT_HTML = """<div id="custom-endpoint-box" hidden class="flex-col gap-2 rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] p-3.5">
+  <span data-i18n="ce_head" class="text-xs font-medium text-[#EEF2F8]">Custom OpenAI-Compatible Endpoint (LM Studio / vLLM / LiteLLM / Azure)</span>
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+    <label class="flex flex-col gap-1"><span data-i18n="ce_url_lbl" class="text-xs text-[#A0B0C8]">Base URL</span><input id="custom-base-url" type="url" maxlength="255" placeholder="http://127.0.0.1:1234/v1" data-i18n-placeholder="ce_url_ph" class="bg-[#0B1020] border border-[rgba(238,242,248,0.12)] focus:border-[#4BB8E8] rounded-lg px-2.5 py-1.5 text-xs font-mono text-[#EEF2F8] outline-none"/></label>
+    <label class="flex flex-col gap-1"><span data-i18n="ce_model_lbl" class="text-xs text-[#A0B0C8]">Default Model ID</span><input id="custom-model-name" type="text" maxlength="120" placeholder="e.g. qwen2.5-coder or gpt-4o" data-i18n-placeholder="ce_model_ph" class="bg-[#0B1020] border border-[rgba(238,242,248,0.12)] focus:border-[#4BB8E8] rounded-lg px-2.5 py-1.5 text-xs font-mono text-[#EEF2F8] outline-none"/></label>
+  </div>
+  <div class="flex items-center justify-between gap-2 flex-wrap"><span id="custom-endpoint-status" role="status" data-i18n="ce_hint" class="text-xs text-[#738196] flex-1">Loopback URLs (127.0.0.1 / localhost) work even with Strict Local-Only Lock ON. API key below is optional for local servers.</span><button id="save-custom-endpoint-btn" type="button" data-i18n="ce_save_btn" class="px-3 py-1.5 rounded-lg bg-[#4BB8E8] text-[#04060F] text-xs font-semibold hover:brightness-110 shrink-0 transition">Save Endpoint</button></div>
+</div>"""

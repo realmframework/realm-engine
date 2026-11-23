@@ -5,6 +5,7 @@ from collections.abc import Callable
 from fastapi import HTTPException
 
 from core.contracts import WorkspaceConfig
+from core.custom_endpoint import is_custom_loopback
 from features.ui.privacy import require_local
 
 
@@ -12,7 +13,7 @@ def build_guard(config: Callable[[], WorkspaceConfig], record: Callable[..., str
     def guard(provider: str, text: str, kind: str = "embedding") -> None:
         active = config()
         require_local(active, provider)
-        if provider in {"ollama", "builtin"}:
+        if provider in {"ollama", "builtin"} or (provider == "custom" and is_custom_loopback(active.custom_base_url)):
             return
         tokens, cost = estimate(text, output_tokens=0, kind=provider + "_speech" if kind == "speech" else kind)
         denied = record(provider, tokens, active.daily_cloud_request_limit, active.daily_budget_usd_limit, cost)

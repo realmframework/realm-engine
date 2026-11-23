@@ -20,6 +20,7 @@ ENV_VARS: dict[str, str] = {
     "mistral": "MISTRAL_API_KEY",
     "elevenlabs": "ELEVENLABS_API_KEY",
     "ollama_web": "OLLAMA_API_KEY",
+    "custom": "REALM_CUSTOM_API_KEY",
 }
 
 

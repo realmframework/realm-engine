@@ -19,6 +19,7 @@ function syncProviderPrivacyUI(prov, noticeId, groupId) {
   const notice = document.getElementById(noticeId), group = document.getElementById(groupId); if (!notice || !group) { return; }
   if (prov === "builtin") { group.classList.add("hidden"); group.classList.remove("flex"); notice.textContent = t("lai_exec_notice"); notice.className = "text-xs text-[#38D399]"; return; }
   if (prov === "ollama") { group.classList.add("hidden"); group.classList.remove("flex"); notice.textContent = t("local_exec_notice"); notice.className = "text-xs text-[#738196]"; return; }
+  if (prov === "custom") { group.classList.remove("hidden"); group.classList.add("flex"); notice.textContent = t("ce_hint"); notice.className = "text-xs " + (isLocalProvider("custom") ? "text-[#38D399]" : "text-amber-300"); return; }
   group.classList.remove("hidden"); group.classList.add("flex"); const region = (prov === "kimi" || prov === "deepseek") ? t("region_asia") : (prov === "mistral" ? t("region_eu") : t("region_us"));
   notice.textContent = t("cloud_privacy_notice", { region: region }); notice.className = "text-xs text-amber-300";
 }

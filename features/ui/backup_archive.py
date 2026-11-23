@@ -14,11 +14,26 @@ from core.file_types import EDITABLE_TEXT_EXTENSIONS, is_ignored_relpath
 MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 MAX_FILE_BYTES = 15 * 1024 * 1024
 MAX_MEMBERS = 2048
-BACKUP_STORE_FILES = frozenset({"workspace.json", "chats.json", "work_board.json", "impact_ledger.json", "focus_engine.json", "workflows.json"})
+BACKUP_STORE_FILES = frozenset({
+    "workspace.json", "chats.json", "work_board.json", "impact_ledger.json",
+    "focus_engine.json", "workflows.json", "requirements.json", "seo_studio.json",
+    "programming.json", "browser_pilot.json",
+})
+
+
+def is_backup_meta_member(name: str) -> bool:
+    parts = name.split("/")
+    if len(parts) < 2 or parts[0] != "realm_meta":
+        return False
+    if parts in (["realm_meta", "modules.json"], ["realm_meta", "autonomy.json"]):
+        return True
+    if len(parts) == 3 and parts[1] in {"memory", "agents"} and parts[2].endswith(".md"):
+        return True
+    return len(parts) == 4 and parts[1] == "skills" and parts[3] == "SKILL.md"
 
 
 def is_backup_doc_path(name: str) -> bool:
-    return not name.endswith("/") and name not in BACKUP_STORE_FILES and Path(name).suffix.lower() in EDITABLE_TEXT_EXTENSIONS and not is_ignored_relpath(Path(name))
+    return not name.endswith("/") and name not in BACKUP_STORE_FILES and not name.startswith("realm_meta/") and Path(name).suffix.lower() in EDITABLE_TEXT_EXTENSIONS and not is_ignored_relpath(Path(name))
 
 
 def member_path(name: str) -> PurePosixPath:
@@ -88,7 +103,7 @@ def read_archive(raw: bytes) -> dict[str, bytes]:
             if info.is_dir():
                 entries[str(path) + "/"] = b""
                 continue
-            if str(path) in BACKUP_STORE_FILES or is_backup_doc_path(str(path)):
+            if str(path) in BACKUP_STORE_FILES or is_backup_meta_member(str(path)) or is_backup_doc_path(str(path)):
                 with archive.open(info) as handle:
                     content = handle.read(MAX_FILE_BYTES + 1)
                 if len(content) != info.file_size or len(content) > MAX_FILE_BYTES:

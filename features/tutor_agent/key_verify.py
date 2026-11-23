@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import httpx
 
+from core.custom_endpoint import custom_models_url, resolve_custom_settings
 from core.runtime import is_loopback_url, ollama_base_url
 from core.secrets import ENV_VARS, get_api_key
 from features.tutor_agent.models_discovery import filter_chat_models
@@ -20,6 +21,9 @@ ELEVENLABS_USER_URL = "https://api.elevenlabs.io/v1/user"
 def _probe_url_and_headers(provider: str, key: str) -> tuple[str, dict[str, str]] | None:
     if provider == "ollama":
         return f"{ollama_base_url()}/api/tags", {}
+    if provider == "custom":
+        base, _ = resolve_custom_settings()
+        return (custom_models_url(base), {"Authorization": f"Bearer {key}"} if key else {}) if base else None
     if provider == "elevenlabs":
         return ELEVENLABS_USER_URL, {"xi-api-key": key}
     if provider in PROVIDER_ENDPOINTS:
@@ -51,7 +55,7 @@ def verify_provider_key(provider: str, api_key: str | None = None) -> dict[str, 
     if clean_provider != "ollama" and clean_provider not in ENV_VARS:
         raise ValueError(f"Unsupported provider: {clean_provider}")
     key = "" if clean_provider == "ollama" else (get_api_key(clean_provider, api_key) or "")
-    if clean_provider != "ollama" and not key:
+    if clean_provider not in {"ollama", "custom"} and not key:
         return {"ok": False, "status": "missing", "models_count": 0}
     target = _probe_url_and_headers(clean_provider, key)
     if target is None:

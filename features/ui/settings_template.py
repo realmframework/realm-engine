@@ -2,7 +2,7 @@
 
 from features.ui.appearance_template import APPEARANCE_FIELDS, RESET_ALL_PANEL
 from features.ui.compliance_template import COMPLIANCE_HTML
-from features.ui.experience_template import BACKUP_PANEL
+from features.ui.experience_template import BACKUP_PANEL, CUSTOM_ENDPOINT_HTML
 from features.ui.local_ai_template import BUILTIN_AI_SETTINGS_PANEL
 from features.ui.setup_template import BUDGET_PANEL_HTML
 
@@ -22,14 +22,18 @@ WORKSPACE_FIELDS = r"""    <div class="flex flex-col gap-3 text-sm">
       <div class="flex items-center justify-between gap-3 pt-3 mt-1 border-t border-[rgba(238,242,248,0.08)]"><div><div data-i18n="mod_hub_title" class="text-sm font-medium text-[#EEF2F8]">Modules Hub</div><div id="settings-modules-summary" data-i18n="mod_sum_core" class="text-xs text-[#A0B0C8] mt-0.5">Lean Core active — enable Work OS, Workflows, Terminal, or Study anytime.</div></div><button id="settings-open-modules-btn" type="button" data-i18n="mod_manage_btn" class="shrink-0 px-3 py-1.5 rounded-xl bg-[#04060F] border border-[#4BB8E8]/40 text-xs font-medium text-[#4BB8E8] hover:bg-[#4BB8E8]/10 transition">Manage Modules</button></div>
     </div>"""
 
-AI_VOICE_FIELDS = r"""    <div class="flex flex-col gap-2.5 text-sm">
+AI_VOICE_FIELDS = (
+    r"""    <div class="flex flex-col gap-2.5 text-sm">
+      <div id="policy-ai-banner" hidden role="status" class="rounded-lg bg-[#4BB8E8]/10 border border-[#4BB8E8]/35 px-3 py-2 text-xs text-[#EEF2F8]"></div>
       <div class="flex items-center justify-between gap-2"><span data-i18n="ai_provider_keys" class="text-xs uppercase tracking-wider text-[#738196] font-mono">AI Provider &amp; API Keys</span><button id="toggle-cloud-access-btn" type="button" data-i18n="allow_cloud" class="px-2.5 py-1 rounded-lg bg-[#04060F] border border-[#4BB8E8]/40 text-xs font-medium text-[#4BB8E8] hover:bg-[#4BB8E8]/10 transition">Allow Cloud APIs</button></div>
       <div id="cloud-access-banner" role="status" class="rounded-lg bg-[#04060F] border border-[rgba(238,242,248,0.08)] px-3 py-2 text-xs text-[#A0B0C8]">Local-Only Lock is ON — click <strong class="text-[#EEF2F8]">Allow Cloud APIs</strong> to use paid API keys alongside free local Ollama.</div>
       <div id="saved-keys-bar" role="group" aria-label="AI providers and saved keys" class="flex flex-wrap gap-1.5"></div>
-      <div class="flex items-center gap-2"><select id="provider" aria-label="AI Provider" class="flex-1 bg-[#04060F] border border-[rgba(238,242,248,0.12)] focus:border-[#4BB8E8] px-3 py-1.5 rounded-lg text-sm text-[#EEF2F8] outline-none cursor-pointer"><option value="builtin">Built-in Private AI</option><option value="ollama" selected>Ollama Local</option><option value="kimi">Kimi / Moonshot</option><option value="deepseek">DeepSeek</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option><option value="anthropic">Anthropic</option><option value="xai">xAI</option><option value="mistral">Mistral</option></select><button id="model-refresh" type="button" title="Refresh models" aria-label="Refresh models" data-i18n-title="aria_refresh_models" data-i18n-aria-label="aria_refresh_models" class="bg-[#04060F] border border-[rgba(238,242,248,0.12)] hover:border-[#4BB8E8] px-3 py-1.5 rounded-lg text-sm text-[#A0B0C8] hover:text-[#EEF2F8] transition">↻</button></div>
+      <div class="flex items-center gap-2"><select id="provider" aria-label="AI Provider" class="flex-1 bg-[#04060F] border border-[rgba(238,242,248,0.12)] focus:border-[#4BB8E8] px-3 py-1.5 rounded-lg text-sm text-[#EEF2F8] outline-none cursor-pointer"><option value="builtin">Built-in Private AI</option><option value="ollama" selected>Ollama Local</option><option value="custom">Custom / Gateway (OpenAI-Compatible)</option><option value="kimi">Kimi / Moonshot</option><option value="deepseek">DeepSeek</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option><option value="anthropic">Anthropic</option><option value="xai">xAI</option><option value="mistral">Mistral</option></select><button id="model-refresh" type="button" title="Refresh models" aria-label="Refresh models" data-i18n-title="aria_refresh_models" data-i18n-aria-label="aria_refresh_models" class="bg-[#04060F] border border-[rgba(238,242,248,0.12)] hover:border-[#4BB8E8] px-3 py-1.5 rounded-lg text-sm text-[#A0B0C8] hover:text-[#EEF2F8] transition">↻</button></div>
       <label class="flex flex-col gap-1"><span data-i18n="active_model" class="text-xs text-[#A0B0C8]">Active Model (switch between local &amp; saved cloud models anytime)</span><select id="settings-model" aria-label="Active AI Model" class="bg-[#04060F] border border-[rgba(238,242,248,0.12)] focus:border-[#4BB8E8] px-3 py-1.5 rounded-lg text-sm text-[#EEF2F8] outline-none cursor-pointer"></select></label>
       <button type="button" data-open-settings-tab="privacy" data-i18n="manage_local_policy" class="self-start text-xs text-[#4BB8E8] hover:underline">Manage local-only policy in Privacy &amp; GDPR Audit</button>
-      <div id="settings-privacy-notice" role="status" data-i18n="local_exec_notice" class="text-xs text-[#738196]">Local execution — data stays on this device</div>
+      <div id="settings-privacy-notice" role="status" data-i18n="local_exec_notice" class="text-xs text-[#738196]">Local execution — data stays on this device</div>"""
+    + CUSTOM_ENDPOINT_HTML
+    + r"""
       <div id="settings-api-key-group" class="hidden flex-col gap-2">
         <div class="flex items-center justify-between gap-2"><label for="api-key" id="settings-api-key-label" data-i18n="api_key_lbl" class="text-xs font-medium text-[#A0B0C8]">API Key</label><a id="api-key-get-link" hidden href="#" target="_blank" rel="noopener noreferrer" data-i18n="key_get_link" class="text-xs text-[#4BB8E8] hover:underline">Get key ↗</a></div>
         <div id="api-key-connected-card" hidden class="rounded-xl bg-[#04060F] border border-[#38D399]/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -78,6 +82,7 @@ AI_VOICE_FIELDS = r"""    <div class="flex flex-col gap-2.5 text-sm">
         <span>CLI / MCP: realm-engine ask "…" · realm-engine mcp</span>
       </div>
     </div>"""
+)
 
 RAG_FIELDS = r"""    <div class="flex items-center justify-between gap-2 bg-[#04060F] border border-[rgba(238,242,248,0.08)] rounded-xl px-3.5 py-2.5">
       <span id="rag-engine-status-badge" role="status" class="text-xs font-mono text-[#4BB8E8]">● Fast Keyword Search Mode (No Embedding Model Needed)</span>

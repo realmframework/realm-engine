@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from core import audit_log, policy
 from core import json_store as js
 from core.contracts import StrictModel
 
@@ -108,6 +109,7 @@ def apply_autonomy_patch(root: Path, *, scope: str, new_ceiling: AutonomyCeiling
                 raise ValueError("Agent scope requires an agent id")
             prev = state.agent_ceilings.get(aid, state.workspace_ceiling)
 
+        policy.enforce_autonomy_ceiling(new_ceiling, root)
         if _CEILING_RANK[new_ceiling] > _CEILING_RANK[prev] and len(evidence.strip()) < 8:
             raise ValueError("REALM v2.0 Patch rule: elevating an Autonomy Tier requires documented evidence (min 8 chars).")
 
@@ -122,6 +124,7 @@ def apply_autonomy_patch(root: Path, *, scope: str, new_ceiling: AutonomyCeiling
         state.patches = [patch, *state.patches][:120]
         path.parent.mkdir(parents=True, exist_ok=True)
         js.save_model_json(state, path, AutonomyState)
+        audit_log.record_audit_event(root, "autonomy_patch", actor=clean_scope, detail=f"{prev} -> {new_ceiling}: {note or evidence}")
     return {"patch": patch.model_dump(), "autonomy": get_autonomy_overview(root)}
 
 

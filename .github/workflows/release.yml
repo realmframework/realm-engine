@@ -213,6 +213,21 @@ jobs:
           path: release-assets
           merge-multiple: true
 
+      - name: Checkout repository for SBOM generation
+        uses: actions/checkout@v4
+
+      - name: Install uv for SBOM
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+
+      - name: Generate CycloneDX SBOM
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          uv export --frozen --no-dev --no-hashes -o /tmp/realm-release-reqs.txt
+          uvx cyclonedx-py requirements /tmp/realm-release-reqs.txt --of JSON -o "release-assets/REALM-Engine-${VERSION}-sbom.cdx.json"
+
       - name: Generate SHA256SUMS.txt
         working-directory: release-assets
         run: sha256sum REALM-Engine-* > SHA256SUMS.txt && cat SHA256SUMS.txt

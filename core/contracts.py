@@ -3,7 +3,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-ProviderName = Literal["builtin", "ollama", "openai", "kimi", "deepseek", "gemini", "anthropic", "xai", "mistral"]
+from core.public_contracts import PublicAskRequest, PublicHistoryTurn  # noqa: F401
+
+ProviderName = Literal["builtin", "ollama", "custom", "openai", "kimi", "deepseek", "gemini", "anthropic", "xai", "mistral"]
 RetrievalMode = Literal["hybrid", "lexical", "vector"]
 ReasoningEffort = Literal["low", "medium", "high", "max"]
 class StrictModel(BaseModel):
@@ -43,6 +45,7 @@ class TutorConfig(BudgetLimits):
     provider: ProviderName = "ollama"
     model: str = ""
     api_key: str | None = None
+    base_url: str = ""
     temperature: float = Field(default=0.2, ge=0.0, le=1.0)
     reasoning_effort: ReasoningEffort | None = None
     response_language: Literal["en", "de", "es"] = "en"
@@ -66,6 +69,8 @@ class AppearanceUpdate(StrictModel):
     reduce_motion: bool = False
     eco_mode: bool = False
     enable_local_api: bool = False
+    custom_base_url: str = Field(default="", max_length=255)
+    custom_model: str = Field(default="", max_length=120)
 class WorkspaceConfig(BudgetLimits, AppearanceUpdate):
     app_title: str = "My Knowledge Base"
     hero_greeting: str = "Where should we start?"
@@ -136,15 +141,3 @@ class KnowledgeArea(StrictModel):
     linked: bool = False
     linked_path: str = ""
     display_name: str = ""
-class PublicHistoryTurn(StrictModel):
-    query: str = Field(..., min_length=1, max_length=500)
-    answer: str = Field(default="", max_length=1500)
-class PublicAskRequest(StrictModel):
-    query: str = Field(..., min_length=1, max_length=500)
-    area: str | None = None
-    areas: list[str] | None = None
-    tag: str | None = None
-    doc_id: str | None = None
-    subfolder: str | None = None
-    top_k: int = Field(default=5, ge=1, le=8)
-    history: list[PublicHistoryTurn] = Field(default_factory=list, max_length=3)

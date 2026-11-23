@@ -75,13 +75,13 @@ def test_internal_dirs_and_studio_json_never_leak_into_areas_or_backup(tmp_path:
     assert "knowledge_base" in area_names
     assert area_names.isdisjoint({"memory", "skills", "modules", "ai_forge", "logs"})
 
-    # Backup ZIP must never leak secrets, health store, or internal studio JSON files
+    # Backup ZIP must never leak secrets, channel tokens, policy files, or private health records
     exp = client.get("/api/backup/export", headers={"X-Knowledge-Area": "knowledge_base"})
     assert exp.status_code == 200
     with zipfile.ZipFile(io.BytesIO(exp.content)) as zf:
         names = set(zf.namelist())
     assert "welcome.md" in names
-    assert names.isdisjoint({"requirements.json", "seo_studio.json", "programming.json", "browser_pilot.json", "secrets.json", ".channels_secrets.json", "health.json"})
+    assert names.isdisjoint({"secrets.json", ".channels_secrets.json", "health.json", "policy.json", "realm_meta/health.json"})
 
 
 def test_public_mode_unmounts_all_local_studio_surfaces(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

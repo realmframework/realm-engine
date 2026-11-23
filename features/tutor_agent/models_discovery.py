@@ -47,3 +47,37 @@ def discover_models(model_names: list[str]) -> dict[str, list[str]]:
 def filter_chat_models(model_names: list[str]) -> list[str]:
     """Return only valid chat LLMs in the live order returned by the provider."""
     return discover_models(model_names)["chat_models"]
+
+
+def extract_openai_chat_models(raw: object) -> list[str]:
+    """Extract and filter chat model IDs from an OpenAI-compatible /models response."""
+    data_list = raw.get("data") if isinstance(raw, dict) else None
+    return filter_chat_models([str(m.get("id", "")).removeprefix("models/") for m in (data_list or []) if isinstance(m, dict)])
+
+
+def discover_custom_models(
+    base_url: str, fallback_model: str, api_key: str | None, fetch_json: object
+) -> list[str]:
+    """Discover chat models from a Custom OpenAI-compatible /models endpoint with fallback."""
+    fb = [fallback_model] if fallback_model else []
+    if not base_url or not callable(fetch_json):
+        return fb
+    try:
+        raw = fetch_json(base_url, api_key)
+        return extract_openai_chat_models(raw) or fb
+    except Exception:
+        return fb
+
+
+def extract_anthropic_text(payload: object) -> str:
+    """Extract the first text block from an Anthropic Messages API response payload."""
+    blocks = payload.get("content") if isinstance(payload, dict) else None
+    if not isinstance(blocks, list) or not blocks:
+        raise ValueError("Empty Anthropic response")
+    for block in blocks:
+        if isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str):
+            return block["text"]
+    for block in blocks:
+        if isinstance(block, dict) and isinstance(block.get("text"), str):
+            return block["text"]
+    raise ValueError("No text block in Anthropic response")

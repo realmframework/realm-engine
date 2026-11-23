@@ -3,6 +3,7 @@
 from core.version import APP_VERSION
 
 COMPLIANCE_HTML = f"""<div class="flex flex-col gap-5">
+<div id="policy-privacy-banner" hidden role="status" class="rounded-lg bg-[#4BB8E8]/10 border border-[#4BB8E8]/35 px-3 py-2 text-xs text-[#EEF2F8]"></div>
 <p class="text-xs text-[#A0B0C8]"><span data-i18n="priv_active_ws">Active workspace:</span> <span id="compliance-area" class="font-mono"></span> · <span data-i18n="priv_local_ev">local technical evidence</span></p>
 <section class="rounded-xl border border-white/10 p-4" aria-labelledby="vault-heading">
 <h3 id="vault-heading" data-i18n="priv_vault_title" class="text-sm font-medium">Data Sovereignty &amp; GDPR Workspace Status</h3>
@@ -21,7 +22,9 @@ COMPLIANCE_HTML = f"""<div class="flex flex-col gap-5">
 <section class="rounded-xl border border-white/10 p-4" aria-labelledby="audit-heading">
 <h3 id="audit-heading" data-i18n="priv_actions_title" class="text-sm font-medium">Audit actions</h3>
 <div class="flex flex-wrap gap-3 my-4"><button id="run-audit-btn" type="button" data-i18n="priv_run_btn" class="rounded-lg bg-[#4BB8E8] px-4 py-2 text-sm text-[#04060F]">↻ Run Live Audit</button>
-<button id="export-compliance-btn" disabled type="button" data-i18n="priv_export_btn" class="rounded-lg border border-white/15 px-4 py-2 text-sm disabled:opacity-50">↓ Export GDPR &amp; EU AI Act Report (.md)</button></div>
+<button id="export-compliance-btn" disabled type="button" data-i18n="priv_export_btn" class="rounded-lg border border-white/15 px-4 py-2 text-sm disabled:opacity-50">↓ Export GDPR &amp; EU AI Act Report (.md)</button>
+<button id="export-audit-jsonl-btn" type="button" data-i18n="aud_export_jsonl" class="rounded-lg border border-white/15 px-3.5 py-2 text-xs text-[#A0B0C8] hover:text-[#EEF2F8] hover:border-[#4BB8E8] transition">↓ Activity Log (.jsonl)</button>
+<button id="export-audit-csv-btn" type="button" data-i18n="aud_export_csv" class="rounded-lg border border-white/15 px-3.5 py-2 text-xs text-[#A0B0C8] hover:text-[#EEF2F8] hover:border-[#4BB8E8] transition">↓ Activity Log (.csv)</button></div>
 <p id="compliance-status" role="status" aria-live="polite" class="text-sm text-[#A0B0C8]"></p>
 <p data-i18n="priv_disclaimer" class="text-xs text-[#738196] leading-relaxed mt-4">These diagnostics support engineering and data protection review. They do not certify legal compliance, clinical safety or complete anonymization. The lock blocks app cloud routes; it is not a device-wide network firewall.</p>
 </section>

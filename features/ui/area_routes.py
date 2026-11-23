@@ -6,6 +6,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 
+from core import policy
 from core.contracts import KnowledgeChunk, WorkspaceConfig
 from core.linked_vaults import is_linked_vault, link_folder, pick_native_folder
 from features.ui import areas, workflow_routes, workspace
@@ -21,8 +22,6 @@ async def _json_dict(request: Request, *, required: bool = True) -> dict[str, ob
     if not isinstance(body, dict):
         raise HTTPException(status_code=400, detail="Provide a JSON object")
     return body
-
-
 def build_router(config: Callable[[], WorkspaceConfig], activate: Callable[[WorkspaceConfig], dict[str, object]], chunks: Callable[[], list[KnowledgeChunk]], ingest: Callable[[Path], list[KnowledgeChunk]]) -> APIRouter:
     router = APIRouter()
 
@@ -36,7 +35,11 @@ def build_router(config: Callable[[], WorkspaceConfig], activate: Callable[[Work
     def update_workspace(payload: WorkspaceConfig, request: Request) -> dict[str, object]:
         with workspace.STATE_LOCK:
             workspace.require_area(request, config())
-            return activate(payload)
+            try:
+                safe_payload = policy.enforce_workspace_update(payload, workspace.REPO_ROOT)
+            except PermissionError as exc:
+                raise HTTPException(status_code=403, detail=str(exc)) from exc
+            return activate(safe_payload)
 
     @router.get("/api/guides")
     def api_guides(request: Request, tag: str | None = None) -> list[dict[str, object]]:

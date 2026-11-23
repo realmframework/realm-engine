@@ -44,7 +44,9 @@ function renderProviderPills() {
     const bar = document.getElementById(barId); if (!bar) { continue; }
     bar.innerHTML = PROVIDER_ORDER.map(function (prov) {
       const builtinReady = prov === "builtin" && typeof isBuiltinInstalled === "function" && isBuiltinInstalled();
-      const saved = prov === "ollama" || builtinReady || hasSavedKey(prov), isAct = prov === active, disabled = locked && !isLocalProvider(prov);
+      const customReady = prov === "custom" && Boolean(workspaceConfig && workspaceConfig.custom_base_url);
+      const saved = prov === "ollama" || builtinReady || customReady || hasSavedKey(prov), isAct = prov === active;
+      const disabled = typeof canPickProvider === "function" ? !canPickProvider(prov) : (locked && !isLocalProvider(prov));
       const vSt = keyVerifyState[prov], isBad = Boolean(vSt && vSt.status === "invalid");
       const cls = isAct ? "border-[#4BB8E8] bg-[#4BB8E8]/15 text-[#EEF2F8] font-medium" : (saved ? (isBad ? "border-[#EF4444]/40 bg-[#04060F] text-[#EEF2F8]" : "border-[#38D399]/40 bg-[#04060F] text-[#EEF2F8]") : "border-[rgba(238,242,248,0.12)] bg-[#04060F] text-[#A0B0C8]");
       const dotCls = isBad ? "bg-[#EF4444]" : "bg-[#38D399]";
@@ -53,12 +55,14 @@ function renderProviderPills() {
     }).join("");
     bar.querySelectorAll("[data-pick-provider]").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        const picked = btn.getAttribute("data-pick-provider"); if (!picked || (localOnly() && !isLocalProvider(picked))) { return; }
+        const picked = btn.getAttribute("data-pick-provider");
+        if (!picked || (typeof canPickProvider === "function" ? !canPickProvider(picked) : (localOnly() && !isLocalProvider(picked)))) { return; }
         providerEl.value = picked; document.getElementById("onboarding-provider").value = picked;
         keyReplaceMode = false; onboardingReplaceMode = false;
         apiKeyEl.value = ""; setSecretVisibility("api-key", "toggle-api-key-visibility", false);
         syncProviderPrivacyUI(picked, "settings-privacy-notice", "settings-api-key-group");
         syncProviderPrivacyUI(picked, "onboarding-privacy-notice", "onboarding-api-key-group");
+        if (typeof syncCustomEndpointBox === "function") { syncCustomEndpointBox(); }
         syncKeyStatusUI(); loadModels();
       });
     });
@@ -152,7 +156,7 @@ function syncKeyStatusUI() {
   const badge = document.getElementById("api-key-connected-badge"), mask = document.getElementById("api-key-mask"), src = document.getElementById("api-key-source-note");
   const testBtn = document.getElementById("test-api-key-btn");
   const provName = PROVIDER_LABELS[prov] || prov;
-  if (lbl) { lbl.textContent = isLocalProvider(prov) ? t("api_key_lbl") : (provName + " " + t("api_key_lbl")); }
+  if (lbl) { lbl.textContent = (prov === "builtin" || prov === "ollama") ? t("api_key_lbl") : (provName + " " + t("api_key_lbl")); }
   if (getLink) {
     const url = PROVIDER_KEY_URLS[prov] || "";
     getLink.hidden = !url;
@@ -187,7 +191,7 @@ async function loadKeyStatus() {
 }
 
 async function verifyAppApiKey(provider) {
-  if (!provider || isLocalProvider(provider) || localOnly()) { return null; }
+  if (!provider || provider === "builtin" || provider === "ollama" || (localOnly() && !isLocalProvider(provider))) { return null; }
   keyVerifyBusy[provider] = true; syncKeyStatusUI();
   try {
     const res = await areaFetch("/api/keys/verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider: provider }) });
@@ -205,7 +209,7 @@ async function verifyAppApiKey(provider) {
 
 async function saveAppApiKey(provider, rawKey, inputEl) {
   const key = String(rawKey || "").trim();
-  if (!provider || isLocalProvider(provider) || !key) { return false; }
+  if (!provider || provider === "builtin" || provider === "ollama" || !key) { return false; }
   const res = await areaFetch("/api/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider: provider, api_key: key }) });
   if (!res.ok) { return false; }
   const data = await safeJson(res); appKeyStatus = data.keys || {};
@@ -216,12 +220,12 @@ async function saveAppApiKey(provider, rawKey, inputEl) {
   setSecretVisibility("onboarding-api-key", "toggle-onboarding-key-visibility", false);
   setSecretVisibility("tts-api-key", "toggle-tts-key-visibility", false);
   syncKeyStatusUI();
-  if (!localOnly() && PROVIDER_ORDER.includes(provider)) { verifyAppApiKey(provider); }
+  if ((!localOnly() || isLocalProvider(provider)) && PROVIDER_ORDER.includes(provider)) { verifyAppApiKey(provider); }
   return true;
 }
 
 async function removeAppApiKey(provider) {
-  if (!provider || isLocalProvider(provider)) { return false; }
+  if (!provider || provider === "builtin" || provider === "ollama") { return false; }
   const res = await areaFetch("/api/keys?provider=" + encodeURIComponent(provider), { method: "DELETE" });
   if (!res.ok) { return false; }
   const data = await safeJson(res); appKeyStatus = data.keys || {};

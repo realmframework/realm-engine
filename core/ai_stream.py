@@ -10,6 +10,8 @@ from collections.abc import AsyncIterator, Callable
 from fastapi import HTTPException
 
 from core.contracts import ProviderName, TutorConfig, WorkspaceConfig
+from core.custom_endpoint import is_custom_loopback, resolve_custom_settings
+from core.policy import is_provider_allowed, load_admin_policy
 from core.runtime import is_loopback_url, ollama_base_url
 
 StreamMessagesFn = Callable[..., AsyncIterator[dict[str, object]]]
@@ -22,12 +24,17 @@ def is_local_policy_satisfied(
     provider: str | None,
     model: str | None = None,
 ) -> bool:
-    """Return True when the provider/model/local host satisfies workspace strict_local_only."""
+    """Return True when the provider/model/local host satisfies workspace strict_local_only & policy."""
+    eff = (provider or "ollama").strip().lower()
+    if not is_provider_allowed(eff):
+        return False
     if not config.strict_local_only:
         return True
-    eff = (provider or "ollama").strip().lower()
     if eff == "builtin":
         return True
+    if eff == "custom":
+        pol = load_admin_policy()
+        return is_custom_loopback(config.custom_base_url) or bool(pol.active and pol.allow_custom_endpoint_under_local_lock)
     if eff != "ollama" or "cloud" in (model or "").lower():
         return False
     return is_loopback_url(ollama_base_url()) or os.environ.get("REALM_ALLOW_REMOTE_OLLAMA", "").strip() == "1"
@@ -38,12 +45,22 @@ def require_local_policy(
     provider: str | None,
     model: str | None = None,
 ) -> None:
-    """Enforce workspace strict_local_only privacy lock, raising HTTP 403 on violation."""
+    """Enforce workspace strict_local_only privacy lock & organization policy, raising HTTP 403 on violation."""
+    eff = (provider or "ollama").strip().lower()
+    if not is_provider_allowed(eff):
+        raise HTTPException(status_code=403, detail=f"Provider '{eff}' is not permitted by your organization policy.")
     if not config.strict_local_only:
         return
-    eff = (provider or "ollama").strip().lower()
     if eff == "builtin":
         return
+    if eff == "custom":
+        pol = load_admin_policy()
+        if is_custom_loopback(config.custom_base_url) or (pol.active and pol.allow_custom_endpoint_under_local_lock):
+            return
+        raise HTTPException(
+            status_code=403,
+            detail="Strict Local-Only Lock allows loopback Custom Endpoints (e.g. LM Studio on 127.0.0.1), or disable the lock in Settings for remote gateways.",
+        )
     if eff != "ollama" or "cloud" in (model or "").lower():
         raise HTTPException(
             status_code=403,
@@ -64,11 +81,16 @@ def build_workspace_tutor_config(
     *,
     temperature: float = 0.2,
 ) -> TutorConfig:
-    """Build a TutorConfig that inherits workspace cloud budget caps and privacy limits."""
+    """Build a TutorConfig that inherits workspace cloud budget caps, custom endpoint & privacy limits."""
+    base_url = ""
+    if provider == "custom":
+        base_url, fallback_model = resolve_custom_settings(cfg.custom_base_url, cfg.custom_model)
+        model = model.strip() or fallback_model
     return TutorConfig(
         provider=provider,
         model=model,
         api_key=(api_key or "").strip() or None,
+        base_url=base_url,
         temperature=temperature,
         daily_cloud_request_limit=cfg.daily_cloud_request_limit,
         daily_budget_usd_limit=cfg.daily_budget_usd_limit,

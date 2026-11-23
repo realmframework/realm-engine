@@ -8,8 +8,11 @@ function applyLocalPolicy() {
   document.getElementById("governance-local-only").checked = locked;
   for (const id of ["provider", "onboarding-provider"]) {
     const select = document.getElementById(id);
-    for (const option of select.options) { option.disabled = locked && !isLocalProvider(option.value); }
-    if (locked && !isLocalProvider(select.value)) { select.value = (typeof isBuiltinInstalled === "function" && isBuiltinInstalled()) ? "builtin" : "ollama"; }
+    for (const option of select.options) {
+      option.disabled = typeof canPickProvider === "function" ? !canPickProvider(option.value) : (locked && !isLocalProvider(option.value));
+    }
+    const selAllowed = typeof canPickProvider === "function" ? canPickProvider(select.value) : (!locked || isLocalProvider(select.value));
+    if (!selAllowed) { select.value = (typeof isBuiltinInstalled === "function" && isBuiltinInstalled()) ? "builtin" : "ollama"; }
   }
   const speech = document.getElementById("tts-model");
   for (const option of speech.options) { option.disabled = locked && cloudSpeech(option.value); }
@@ -24,6 +27,7 @@ function applyLocalPolicy() {
   if (typeof syncWebSearchUI === "function") { syncWebSearchUI(workspaceConfig); }
   syncProviderPrivacyUI(providerEl.value, "settings-privacy-notice", "settings-api-key-group");
   syncProviderPrivacyUI(document.getElementById("onboarding-provider").value, "onboarding-privacy-notice", "onboarding-api-key-group");
+  if (typeof syncTrustPackUI === "function") { syncTrustPackUI(); }
 }
 async function setCloudAccess(allowCloud) {
   const version = areaVersion;

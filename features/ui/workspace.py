@@ -8,7 +8,7 @@ from threading import RLock
 import httpx
 from fastapi import HTTPException, Request
 
-from core import contracts
+from core import contracts, policy
 from core.db import atomic_write_text, backup_corrupt_file
 from core.file_types import SUPPORTED_EXTENSIONS
 from core.runtime import data_root, is_loopback_url, ollama_base_url
@@ -26,15 +26,15 @@ _ORIG_HTTPX_GET = httpx.get
 
 
 def load_workspace_config(path: Path | None = None) -> contracts.WorkspaceConfig:
-    target = path or WORKSPACE_FILE
+    target, cfg = path or WORKSPACE_FILE, contracts.WorkspaceConfig()
     if target.is_file() and not target.is_symlink():
         try:
-            return contracts.WorkspaceConfig.model_validate_json(target.read_text(encoding="utf-8"))
+            cfg = contracts.WorkspaceConfig.model_validate_json(target.read_text(encoding="utf-8"))
         except ValueError:
             backup_corrupt_file(target)
         except OSError:
-            return contracts.WorkspaceConfig()
-    return contracts.WorkspaceConfig()
+            pass
+    return policy.apply_policy_to_workspace(cfg, target.parent if path else REPO_ROOT)
 def save_workspace_config(config: contracts.WorkspaceConfig, path: Path | None = None) -> None:
     atomic_write_text(path or WORKSPACE_FILE, config.model_dump_json(indent=2))
 def build_tutor_config(provider: str | None, model: str | None, api_key: str | None, temperature: float = 0.2) -> contracts.TutorConfig:
@@ -136,7 +136,7 @@ def build_workspace_payload(config: contracts.WorkspaceConfig, chunks: list[cont
         subs = [] if not config.active_dirs else (selection.subfolders(config, REPO_ROOT) if len(config.active_dirs) > 1 else selection.filter_subfolders(list_subfolders(resolve_safe_knowledge_dir(config.knowledge_dir)), config.knowledge_dir, config))
     except (HTTPException, ValueError):
         subs = []
-    return {"config": config.model_dump(), "areas": areas, "subfolders": subs, "unloaded_subfolders": selection.unloaded_subfolders(config), "available_dirs": avail, "tags": sorted_tags, "starter_prompts": prompts, "doc_count": len(guides), "embeddings_active": any(bool(c.embedding) for c in chunks)}
+    return {"config": config.model_dump(), "policy": policy.public_policy_summary(REPO_ROOT), "areas": areas, "subfolders": subs, "unloaded_subfolders": selection.unloaded_subfolders(config), "available_dirs": avail, "tags": sorted_tags, "starter_prompts": prompts, "doc_count": len(guides), "embeddings_active": any(bool(c.embedding) for c in chunks)}
 
 
 def require_area(request: Request, config: contracts.WorkspaceConfig) -> None:

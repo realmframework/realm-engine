@@ -6,6 +6,7 @@ import re
 import threading
 from pathlib import Path
 
+from core import policy
 from core.json_store import load_model_json, save_model_json
 from core.module_contracts import ModulePreference, ModulesState
 from core.module_registry import (
@@ -65,10 +66,11 @@ def build_modules_payload(root: Path, state: ModulesState | None = None) -> dict
     entries, enabled_ids = [], []
     for manifest in MODULE_CATALOG:
         pref = current.modules.get(manifest.id, ModulePreference())
-        is_on = manifest.status == "ready" and pref.enabled
+        locked_off = policy.is_module_policy_disabled(manifest.id, root)
+        is_on = manifest.status == "ready" and pref.enabled and not locked_off
         if is_on:
             enabled_ids.append(manifest.id)
-        entries.append({**manifest.model_dump(), "enabled": is_on, "bound_agent_id": pref.bound_agent_id})
+        entries.append({**manifest.model_dump(), "enabled": is_on, "policy_locked": locked_off, "bound_agent_id": pref.bound_agent_id})
     return {
         "core": [c.model_dump() for c in CORE_CAPABILITIES],
         "modules": entries,
@@ -86,6 +88,8 @@ def update_module(root: Path, module_id: str, *, enabled: bool | None = None, bo
         raise KeyError(f"Unknown module: {module_id}")
     if enabled is True and manifest.status != "ready":
         raise ValueError(f"Module '{manifest.name}' is planned for a future phase and cannot be enabled yet")
+    if enabled is True and policy.is_module_policy_disabled(module_id, root):
+        raise PermissionError(f"Module '{manifest.name}' is disabled by your organization policy.")
     with _LOCK:
         state = load_modules_state(root)
         cur = state.modules.get(module_id, ModulePreference())
@@ -109,13 +113,14 @@ def apply_modules_preset(root: Path, enabled_ids: list[str]) -> dict[str, object
         state = load_modules_state(root)
         for manifest in MODULE_CATALOG:
             cur = state.modules.get(manifest.id, ModulePreference())
-            state.modules[manifest.id] = ModulePreference(enabled=(manifest.id in wanted), bound_agent_id=cur.bound_agent_id)
+            allow_on = manifest.id in wanted and not policy.is_module_policy_disabled(manifest.id, root)
+            state.modules[manifest.id] = ModulePreference(enabled=allow_on, bound_agent_id=cur.bound_agent_id)
         return build_modules_payload(root, _save_state(root, state))
 
 
 def is_module_enabled(root: Path, module_id: str) -> bool:
     """Check whether a ready module is currently enabled."""
     manifest = MODULE_MAP.get(module_id)
-    if manifest is None or manifest.status != "ready":
+    if manifest is None or manifest.status != "ready" or policy.is_module_policy_disabled(module_id, root):
         return False
     return bool(load_modules_state(root).modules.get(module_id, ModulePreference()).enabled)

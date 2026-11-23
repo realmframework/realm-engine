@@ -8,7 +8,9 @@ from typing import Annotated
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
+from core import policy
 from core.contracts import AppearanceUpdate, WorkspaceConfig
+from core.custom_endpoint import normalize_custom_base
 from core.db import atomic_write_bytes
 from core.runtime import bundle_root
 from features.ui import agent_routes, workspace
@@ -55,11 +57,17 @@ def build_router(
 
     @router.post("/api/workspace/appearance")
     def save_appearance(update: AppearanceUpdate) -> dict[str, object]:
+        patch = update.model_dump(exclude_unset=True)
+        if "custom_base_url" in patch:
+            try:
+                patch["custom_base_url"] = normalize_custom_base(str(patch["custom_base_url"] or ""))
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
         with workspace.STATE_LOCK:
-            updated = get_config().model_copy(update=update.model_dump(exclude_unset=True))
+            updated = policy.apply_policy_to_workspace(get_config().model_copy(update=patch), workspace.REPO_ROOT)
             workspace.save_workspace_config(updated)
             set_config(updated)
-        return {"config": updated.model_dump()}
+        return {"config": updated.model_dump(), "policy": policy.public_policy_summary(workspace.REPO_ROOT)}
 
     @router.post("/api/workspace/reset-defaults")
     def reset_all_defaults() -> dict[str, object]:
@@ -67,9 +75,9 @@ def build_router(
         with workspace.STATE_LOCK:
             current = get_config()
             _clear_custom_logos(workspace.REPO_ROOT)
-            restored = WorkspaceConfig(
-                knowledge_dir=current.knowledge_dir,
-                active_dirs=list(current.active_dirs),
+            restored = policy.apply_policy_to_workspace(
+                WorkspaceConfig(knowledge_dir=current.knowledge_dir, active_dirs=list(current.active_dirs)),
+                workspace.REPO_ROOT,
             )
             workspace.save_workspace_config(restored)
             set_config(restored)

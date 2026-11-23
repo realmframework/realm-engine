@@ -48,7 +48,7 @@ function syncFolderHelper(dirVal, helperId) {
 function applyWorkspacePayload(ws) {
   if (!ws) { return; }
   if (activeKnowledgeArea && ws.config && ws.config.knowledge_dir !== activeKnowledgeArea) { return; }
-  adoptWorkspace(ws); applySubfolders(ws); applyLocalPolicy(); applyScopeWorkspace(); syncRunMode(); syncThemeFromWorkspace(ws.config || {}); if (typeof applyReadingComfort === "function") { applyReadingComfort(ws.config || {}, true); } if (typeof syncEcoModeUI === "function") { syncEcoModeUI(ws.config || {}); } if (typeof syncLocalApiUI === "function") { syncLocalApiUI(ws.config || {}); }
+  adoptWorkspace(ws); applySubfolders(ws); if (typeof syncTrustPackUI === "function") { syncTrustPackUI(ws); } applyLocalPolicy(); applyScopeWorkspace(); syncRunMode(); syncThemeFromWorkspace(ws.config || {}); if (typeof applyReadingComfort === "function") { applyReadingComfort(ws.config || {}, true); } if (typeof syncEcoModeUI === "function") { syncEcoModeUI(ws.config || {}); } if (typeof syncLocalApiUI === "function") { syncLocalApiUI(ws.config || {}); }
   document.getElementById("daily-cloud-request-limit").value = String(workspaceConfig.daily_cloud_request_limit ?? 50);
   document.getElementById("daily-budget-usd-limit").value = String(workspaceConfig.daily_budget_usd_limit ?? 1);
   const cfg = ws.config || {}, kDir = cfg.knowledge_dir || "", dirs = Array.isArray(ws.available_dirs) ? ws.available_dirs : [];

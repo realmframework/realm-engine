@@ -6,6 +6,7 @@ from contextlib import nullcontext
 
 import httpx
 
+from core import custom_endpoint as ce
 from core.cancellation import post_cancellable
 from core.contracts import ProviderName, TutorConfig, TutorResponse
 from core.local_ai_paths import list_installed_builtin_models
@@ -13,11 +14,19 @@ from core.local_ai_sidecar import ensure_sidecar_running
 from core.model_routing import ollama_slot
 from core.runtime import is_loopback_url, ollama_base_url
 from core.secrets import get_api_key
-from features.tutor_agent.models_discovery import filter_chat_models
+from features.tutor_agent.models_discovery import (
+    discover_custom_models,
+    extract_openai_chat_models,
+    filter_chat_models,
+)
+from features.tutor_agent.models_discovery import (
+    extract_anthropic_text as _extract_anthropic_text,
+)
 
 PROVIDER_ENDPOINTS: dict[ProviderName, tuple[str, str]] = {
     "builtin": ("http://127.0.0.1/v1/chat/completions", ""),
     "ollama": (f"{ollama_base_url()}/api/chat", ""),
+    "custom": ("", "REALM_CUSTOM_API_KEY"),
     "openai": ("https://api.openai.com/v1/chat/completions", "OPENAI_API_KEY"),
     "kimi": ("https://api.moonshot.ai/v1/chat/completions", "MOONSHOT_API_KEY"),
     "deepseek": ("https://api.deepseek.com/chat/completions", "DEEPSEEK_API_KEY"),
@@ -50,6 +59,11 @@ def resolve_endpoint(config: TutorConfig) -> tuple[str, str, str | None]:
     if config.provider == BUILTIN_PROVIDER:
         url, token, resolved_id = ensure_sidecar_running(config.model)
         return url, resolved_id, token
+    if config.provider == "custom":
+        base, fallback_m = ce.resolve_custom_settings(config.base_url, config.model)
+        if not (model := config.model.strip() or fallback_m):
+            raise ValueError("Set a Default Model ID for your Custom Endpoint in Settings → AI & Voice.")
+        return ce.custom_chat_url(base), model, get_api_key("custom", config.api_key)
     endpoint_url, _ = PROVIDER_ENDPOINTS[config.provider]
     if config.provider == OLLAMA_PROVIDER:
         endpoint_url = f"{ollama_base_url()}/api/chat"
@@ -63,17 +77,6 @@ def _check_status(response: object) -> None:
         if callable(checker := getattr(response, "raise_for_status", None)):
             checker()
         raise httpx.HTTPError(f"Provider returned HTTP {status}")
-def _extract_anthropic_text(payload: object) -> str:
-    blocks = payload.get("content") if isinstance(payload, dict) else None
-    if not isinstance(blocks, list) or not blocks:
-        raise ValueError("Empty Anthropic response")
-    for block in blocks:
-        if isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str):
-            return block["text"]
-    for block in blocks:
-        if isinstance(block, dict) and isinstance(block.get("text"), str):
-            return block["text"]
-    raise ValueError("No text block in Anthropic response")
 def _safe_get(url: str, timeout: float, headers: dict[str, str] | None = None) -> httpx.Response:
     if httpx.get is not _ORIG_GET:
         return httpx.get(url, headers=headers, timeout=timeout) if headers else httpx.get(url, timeout=timeout)
@@ -104,13 +107,19 @@ def call_provider(messages: list[dict[str, str]], config: TutorConfig, temperatu
             body["reasoning_effort"] = config.reasoning_effort or "low"
         elif config.reasoning_effort and supports_reasoning_effort(config.provider, model):
             body["reasoning_effort"] = config.reasoning_effort
-        response = post_cancellable(endpoint_url, body, headers={"Authorization": f"Bearer {api_key or ''}"}, timeout=OLLAMA_TIMEOUT_SECONDS if config.provider == BUILTIN_PROVIDER else REQUEST_TIMEOUT_SECONDS)
+        hdrs = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+        response = post_cancellable(endpoint_url, body, headers=hdrs, timeout=OLLAMA_TIMEOUT_SECONDS if config.provider == BUILTIN_PROVIDER else REQUEST_TIMEOUT_SECONDS)
         _check_status(response)
         data = response.json()
         choices = data.get("choices") if isinstance(data, dict) else None
         if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
             raise ValueError("Empty provider choices")
         return str(choices[0]["message"]["content"])
+
+def _fetch_json(url: str, timeout: float, headers: dict[str, str] | None = None) -> object:
+    response = _safe_get(url, timeout, headers=headers)
+    _check_status(response)
+    return response.json()
 
 def list_provider_models(provider: ProviderName, api_key: str | None = None) -> list[str]:
     """List only genuinely discovered chat models from installed local files or live provider APIs."""
@@ -119,23 +128,20 @@ def list_provider_models(provider: ProviderName, api_key: str | None = None) -> 
     if provider == OLLAMA_PROVIDER:
         try:
             url = OLLAMA_TAGS_URL if httpx.get is not _ORIG_GET else f"{ollama_base_url()}/api/tags"
-            response = _safe_get(url, LIST_TIMEOUT_SECONDS)
-            _check_status(response)
-            raw = response.json()
+            raw = _fetch_json(url, LIST_TIMEOUT_SECONDS)
             models_list = raw.get("models") if isinstance(raw, dict) else None
             return filter_chat_models([str(m.get("name", "")) for m in (models_list or []) if isinstance(m, dict)])
         except (httpx.HTTPError, ValueError, TypeError):
             return []
+    if provider == "custom":
+        base, fb = ce.resolve_custom_settings()
+        return discover_custom_models(base, fb, get_api_key("custom", api_key), lambda b, k: _fetch_json(ce.custom_models_url(b), MODELS_TIMEOUT_SECONDS, {"Authorization": f"Bearer {k}"} if k else None))
     base_url, _ = PROVIDER_ENDPOINTS[provider]
     if not (key := get_api_key(provider, api_key)):
         return []
     models_url = base_url.replace("/chat/completions", "/models").replace("/messages", "/models")
     headers = {"x-api-key": key, "anthropic-version": ANTHROPIC_VERSION} if provider == ANTHROPIC_PROVIDER else {"Authorization": f"Bearer {key}"}
     try:
-        response = _safe_get(models_url, MODELS_TIMEOUT_SECONDS, headers=headers)
-        _check_status(response)
-        raw = response.json()
-        data_list = raw.get("data") if isinstance(raw, dict) else None
-        return filter_chat_models([str(m.get("id", "")).removeprefix("models/") for m in (data_list or []) if isinstance(m, dict)])
+        return extract_openai_chat_models(_fetch_json(models_url, MODELS_TIMEOUT_SECONDS, headers))
     except (httpx.HTTPError, ValueError, TypeError):
         return []

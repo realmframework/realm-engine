@@ -32,9 +32,9 @@ const resultsEl = document.getElementById("results"), tutorEl = document.getElem
 let selectedTag = null, isActiveView = false, activeController = null, activeRequestId = null, chunksCollapsed = true, chunkCount = 0, activeRecognition = null;
 const NON_CHAT_RE = /^(nomic-embed|mxbai-embed|bge-|all-minilm|text-embedding|mistral-embed|whisper|phonon|kokoro|piper|tts-)|embed/i;
 const SPARKLE_SVG = "<svg aria-hidden='true' class='w-4 h-4 shrink-0' viewBox='0 0 24 24' fill='currentColor'><path d='M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4L12 2Z'/></svg>";
-const PROVIDER_LABELS = { builtin: "Built-in Private AI", ollama: "Ollama (Local)", openai: "OpenAI", gemini: "Gemini", anthropic: "Anthropic", kimi: "Kimi", deepseek: "DeepSeek", xai: "xAI", mistral: "Mistral" };
-const PROVIDER_ORDER = ["builtin", "ollama", "openai", "gemini", "anthropic", "kimi", "deepseek", "xai", "mistral"];
-function isLocalProvider(p) { return p === "builtin" || p === "ollama"; }
+const PROVIDER_LABELS = { builtin: "Built-in Private AI", ollama: "Ollama (Local)", custom: "Custom / Gateway", openai: "OpenAI", gemini: "Gemini", anthropic: "Anthropic", kimi: "Kimi", deepseek: "DeepSeek", xai: "xAI", mistral: "Mistral" };
+const PROVIDER_ORDER = ["builtin", "ollama", "custom", "openai", "gemini", "anthropic", "kimi", "deepseek", "xai", "mistral"];
+function isLocalProvider(p) { return p === "builtin" || p === "ollama" || (p === "custom" && typeof isCustomLocalEndpoint === "function" && isCustomLocalEndpoint()); }
 let appKeyStatus = {}, loadModelsOp = 0;
 async function safeJson(res) { try { return await res.json(); } catch (_e) { return {}; } }
 function safeStorageGet(k, fb) { try { const v = localStorage.getItem(k); return v !== null ? v : (fb === undefined ? null : fb); } catch (_e) { return fb === undefined ? null : fb; } }
@@ -156,7 +156,7 @@ async function fetchProviderChatModels(provider) {
 }
 async function loadModels() {
   const op = ++loadModelsOp, version = areaVersion, activeProv = providerEl.value, prevModel = modelEl.value;
-  const providers = localOnly() ? ["builtin", "ollama"] : PROVIDER_ORDER.filter(function (p) { return isLocalProvider(p) || p === activeProv || hasSavedKey(p); });
+  const providers = localOnly() ? (isLocalProvider("custom") ? ["builtin", "ollama", "custom"] : ["builtin", "ollama"]) : PROVIDER_ORDER.filter(function (p) { return isLocalProvider(p) || p === activeProv || hasSavedKey(p); });
   const lists = await Promise.all(providers.map(function (p) { return fetchProviderChatModels(p).catch(function () { return []; }); }));
   if (op !== loadModelsOp || version !== areaVersion) { return; }
   modelEl.replaceChildren();

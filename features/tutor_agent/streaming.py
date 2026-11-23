@@ -9,11 +9,12 @@ from typing import Any
 import httpx
 from fastapi import HTTPException
 
+from core.audit_log import record_audit_event
 from core.cancellation import attach_current_task, check_cancelled
 from core.contracts import SearchResult, TutorConfig
 from core.logging_config import get_logger
 from core.model_routing import async_ollama_slot
-from core.runtime import is_loopback_url
+from core.runtime import data_root, is_loopback_url
 from features.tutor_agent import budget as _budget
 from features.tutor_agent import prompt_builder as _pb
 from features.tutor_agent import providers as _prov
@@ -44,7 +45,7 @@ def _build_stream_request(messages: list[dict[str, str]], config: TutorConfig, t
         body["reasoning_effort"] = config.reasoning_effort or "low"
     elif config.reasoning_effort and _prov.supports_reasoning_effort(config.provider, model):
         body["reasoning_effort"] = config.reasoning_effort
-    return url, body, {"Authorization": f"Bearer {api_key or ''}"}, (_prov.OLLAMA_TIMEOUT_SECONDS if config.provider == _prov.BUILTIN_PROVIDER else _prov.REQUEST_TIMEOUT_SECONDS), model
+    return url, body, ({"Authorization": f"Bearer {api_key}"} if api_key else {}), (_prov.OLLAMA_TIMEOUT_SECONDS if config.provider == _prov.BUILTIN_PROVIDER else _prov.REQUEST_TIMEOUT_SECONDS), model
 
 async def stream_messages_events(messages: list[dict[str, str]], config: TutorConfig, temperature: float | None = None, request_id: str | None = None, fallback_text: str = "", max_tokens: int = 2048) -> AsyncIterator[dict[str, object]]:
     """Yield live {type: 'thinking'|'token'|'meta'|'error'} dicts from the configured LLM provider."""
@@ -56,7 +57,7 @@ async def stream_messages_events(messages: list[dict[str, str]], config: TutorCo
         yield {"type": "error", "code": 429, "detail": denied}
         return
     detach = attach_current_task(request_id)
-    started, emitted_chars, think_chars, real_usage, failed, used_fallback, resolved_model = time.perf_counter(), 0, 0, {}, False, False, config.model
+    started, emitted_chars, think_chars, real_usage, failed, used_fallback, resolved_model, url = time.perf_counter(), 0, 0, {}, False, False, config.model, ""
     try:
         async with async_ollama_slot(config.provider, config.model):
             url, body, headers, timeout, resolved_model = await asyncio.to_thread(_build_stream_request, messages, config, active_temp, max_tokens) if config.provider == _prov.BUILTIN_PROVIDER else _build_stream_request(messages, config, active_temp, max_tokens=max_tokens)
@@ -133,8 +134,8 @@ async def stream_messages_events(messages: list[dict[str, str]], config: TutorCo
             _budget.reconcile_budget(config.provider, est_tokens, cost, rec_in + rec_out, _budget.estimate_tokens_cost(rec_in, rec_out, config.provider))
     if failed:
         return
-    elapsed_ms = max(1, int((time.perf_counter() - started) * 1000))
-    out_tokens, in_tokens = int(real_usage.get("completion_tokens") or max(1, (emitted_chars + 3) // 4)), int(real_usage.get("prompt_tokens") or est_in)
+    elapsed_ms, out_tokens, in_tokens = max(1, int((time.perf_counter() - started) * 1000)), int(real_usage.get("completion_tokens") or max(1, (emitted_chars + 3) // 4)), int(real_usage.get("prompt_tokens") or est_in)
+    record_audit_event(data_root(), "ai_query", provider=config.provider, model=resolved_model, external_egress=config.provider not in {_prov.BUILTIN_PROVIDER, _prov.OLLAMA_PROVIDER} and not is_loopback_url(url), detail=f"in={in_tokens}, out={out_tokens}, ms={elapsed_ms}")
     yield {"type": "meta", "provider": config.provider, "model": resolved_model, "prompt_tokens": in_tokens, "completion_tokens": out_tokens, "thinking_tokens": max(0, (think_chars + 3) // 4), "duration_ms": elapsed_ms, "tokens_per_sec": round(out_tokens / max(0.05, elapsed_ms / 1000.0), 1)}
 
 async def stream_tutor_events(question: str, results: list[SearchResult], config: TutorConfig | None = None, history: list[tuple[str, str]] | None = None, temperature: float | None = None, request_id: str | None = None, compacted_summary: str = "", attached_notes: list[dict[str, str]] | None = None, format_instruction: str = "", free_chat: bool = False, persona_instruction: str = "", web_search_requested: bool = False) -> AsyncIterator[dict[str, object]]:
@@ -143,7 +144,6 @@ async def stream_tutor_events(question: str, results: list[SearchResult], config
     fallback = "" if free_chat else fallback_tutor_response(question, results).answer
     async for ev in stream_messages_events(messages, tutor_config, temperature=temperature, request_id=request_id, fallback_text=fallback):
         yield ev
-
 async def stream_tutor_tokens(question: str, results: list[SearchResult], config: TutorConfig | None = None, history: list[tuple[str, str]] | None = None, temperature: float | None = None, request_id: str | None = None) -> AsyncIterator[str]:
     async for ev in stream_tutor_events(question, results, config=config, history=history, temperature=temperature, request_id=request_id):
         if ev.get("type") == "token" and ev.get("delta"):

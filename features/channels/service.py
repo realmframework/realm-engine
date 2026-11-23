@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import autonomy_rules
+from core import audit_log, autonomy_rules
 from core import channel_contracts as cc
 from core import json_store as js
 from features.channels import applier, parser, telegram
@@ -132,4 +132,5 @@ def reply_telegram(root: Path, req: cc.TelegramReplyRequest, *, local_only: bool
     if gate.get("needs_approval"):
         return {"needs_approval": True, "gate": gate, "chat_id": req.chat_id, "text": req.text}
     res = telegram.send_telegram_reply(root, req.chat_id, req.text, allowed_chat_ids=st.config.telegram_allowed_chat_ids, local_only=local_only)
+    audit_log.record_audit_event(root, "telegram_reply", actor="channels_bridge", external_egress=True, detail=f"Sent Tier 3 reply to chat {req.chat_id}")
     return {"needs_approval": False, **res}
