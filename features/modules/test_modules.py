@@ -34,6 +34,7 @@ def test_fresh_workspace_defaults_to_lean_core(tmp_path: Path) -> None:
     assert by_id["seo_aeo_geo"]["status"] == "ready"
     assert by_id["programming"]["status"] == "ready"
     assert by_id["browser_pilot"]["status"] == "ready"
+    assert by_id["channels_bridge"]["status"] == "ready"
     assert not (tmp_path / "modules.json").exists()
 
 

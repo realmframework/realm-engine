@@ -1,6 +1,7 @@
 """Client-side multi-language dictionary and live UI translator (English, Deutsch, Español)."""
 
 from features.ui.i18n_browser_script import I18N_BROWSER_SCRIPT
+from features.ui.i18n_channels_script import I18N_CHANNELS_SCRIPT
 from features.ui.i18n_extra_script import I18N_EXTRA_SCRIPT
 from features.ui.i18n_feedback_script import I18N_FEEDBACK_SCRIPT
 from features.ui.i18n_forge_script import I18N_FORGE_SCRIPT
@@ -156,6 +157,7 @@ const I18N = {
     + I18N_SEO_SCRIPT
     + I18N_PROG_SCRIPT
     + I18N_BROWSER_SCRIPT
+    + I18N_CHANNELS_SCRIPT
     + r"""
 
 const STARTER_TERMS = {
@@ -283,6 +285,7 @@ function applyLanguage(lang, persistLocal) {
   if (typeof renderSeoHub === "function" && typeof seoOverview !== "undefined" && seoOverview) { renderSeoHub(seoOverview); }
   if (typeof renderProgrammingHub === "function" && typeof progOverview !== "undefined" && progOverview) { renderProgrammingHub(progOverview); }
   if (typeof renderBrowserHub === "function" && typeof browserOverview !== "undefined" && browserOverview) { renderBrowserHub(browserOverview); }
+  if (typeof renderChannelsHub === "function" && typeof channelsOverview !== "undefined" && channelsOverview) { renderChannelsHub(channelsOverview); }
   if (typeof broadcastToEmbedFrames === "function") { broadcastToEmbedFrames({ type: "realm:sync-theme", lang: safe }); }
   if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); }
   if (typeof renderWorkspaceFilesTree === "function") { renderWorkspaceFilesTree(); }

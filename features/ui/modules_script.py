@@ -214,6 +214,7 @@ function renderModulesHub() {
   if (planEl) {
     const planned = modulesCatalog.filter(function (m) { return m.status !== "ready"; });
     planEl.innerHTML = planned.map(renderModuleCardHtml).join("");
+    const pSec = document.getElementById("mod-planned-sec"); if (pSec) { pSec.hidden = planned.length === 0; }
   }
 }
 

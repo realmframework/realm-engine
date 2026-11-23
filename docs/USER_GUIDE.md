@@ -1,6 +1,6 @@
 # REALM Engine — User Guide
 
-This guide walks through day-to-day workflows in **REALM Knowledge Engine**: managing Knowledge Areas, enabling opt-in Modules in the Modules Hub, using Living Memory and Heartbeat, working across the 10 Company-of-One studios, editing files with Copilot and the Integrated Terminal, inspecting retrieval scores, and customizing accessibility and backups.
+This guide walks through day-to-day workflows in **REALM Knowledge Engine**: managing Knowledge Areas, enabling opt-in Modules in the Modules Hub, using Living Memory and Heartbeat, working across the 11 Company-of-One studios, editing files with Copilot and the Integrated Terminal, inspecting retrieval scores, and customizing accessibility and backups.
 
 ---
 
@@ -16,7 +16,7 @@ Click the active workspace name at the top-left of the sidebar to:
 
 ---
 
-## 2. Lean Core & Modules Hub (10 Opt-In Modules)
+## 2. Lean Core & Modules Hub (11 Opt-In Modules)
 
 Fresh workspaces start on the **Lean Core** (Chat & Specialist Agents, Files & Code Editor, Knowledge Library & Graph, Right Sidebar Copilot, Living Memory, Local AI & Privacy Shield). Open **Modules** in the left rail (or via `⌘K`) to turn on only the studios you want:
 
@@ -32,6 +32,7 @@ Fresh workspaces start on the **Lean Core** (Chat & Specialist Agents, Files & C
 | **SEO, AEO & GEO Studio** (`seo_aeo_geo`) | Bard + Hunter | Offline & live URL Search/Answer/Generative AI scoring, Schema JSON-LD builder, `llms.txt` & `robots.txt`, Content Briefs, and Browser SPA handoff. |
 | **Programming Studio** (`programming`) | Warrior + Mage | Git status/diff + Tier 3 local commit, auto-detected test/lint presets, append-only `DECISIONS/` (ADRs), Spec-to-Code handoff, and REALM Autonomy Tiers. |
 | **Built-In Browser & Web Pilot** (`browser_pilot`) | Hunter | Isolated local Chrome/Brave/Edge CDP browser pane, Tier 3 Player approval for external interactions, Clip to Codex, and 1-click SEO SPA audit. |
+| **Messaging Channels Bridge** (`channels_bridge`) | Cleric | Opt-in mobile capture via authenticated Apple Shortcuts/Webhook and allowlisted Telegram Bot; offline parser routes into Health, Work OS Tasks, or Codex Inbox. |
 
 - **Non-Destructive Toggling:** Disabling a module hides its left-rail icon, bottom-panel tab, and command-palette entries **without deleting any saved data** on disk. Re-enabling restores everything immediately.
 - **Starter Presets & Agent Binding:** Apply one-click presets inside Modules Hub and bind a preferred REALM specialist agent to any module. Upgrades from older workspaces automatically preserve previously used Work OS, Workflows, or Study modules.
@@ -99,6 +100,11 @@ Open **Memory** in the left rail (or `⌘K`) to inspect and curate persistent fi
 - **Isolated Local Engine:** Drives your existing Chrome, Brave, Edge, or Chromium inside `<data_dir>/.browser_profile` (zero personal cookies or logins, zero app bloat).
 - **Guarded Interaction:** Scrolling runs at **Tier 1**; clicking, typing, or sending keys on external sites triggers a **REALM Tier 3 Player Approval** banner (*Approve Once as Player*).
 - **Bookmarks, Clip & SEO Audit:** Save per-area bookmarks, click **Clip to Codex** to archive rendered pages as Markdown (`<area>/clips/`), or click **Audit in SEO Studio** for instant live-DOM scoring.
+
+### Messaging Channels Bridge (`Cleric`)
+- **Inbox & Offline Capture Parser:** Test or review mobile messages parsed 100% offline into **Health & Vitality** metrics (e.g., `78.2kg, 500ml water, 6k run 35min`, `symptom: ...`), **Work OS Tasks** (`task: ... due YYYY-MM-DD #high`), or **Codex Inbox notes** (`<area>/inbox/mobile-inbox.md`). Click **Approve & Apply** per item, or toggle **Auto-apply Tier 1 captures** (automatically respects REALM Autonomy ceilings).
+- **Apple Shortcuts / Local Webhook:** Rotate and copy your owner-only (`0o600`) Bearer token and ready-to-paste `curl` / Shortcuts JSON payload pointing to `POST /api/channels/webhook`. Works even while Local-Only Lock is ON.
+- **Opt-In Telegram Bot:** Save your `@BotFather` token (`0o600`), add at least one personal numeric **Allowed Chat ID** (fail-closed — unknown chats are silently ignored), click **Poll Telegram Now**, and send optional outbound replies behind **REALM Tier 3 Player Approval** (blocked with `403` while Local-Only Lock is ON).
 
 ---
 

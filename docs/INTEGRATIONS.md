@@ -32,7 +32,9 @@ Connect REALM agents and workflows outward to external **Model Context Protocol 
 
 ---
 
-## 2. Isolated Built-In Browser (Local Chrome/Edge/Brave CDP)
+## 2. Isolated Built-In Browser & Messaging Channels Bridge
+
+### A. Isolated Built-In Browser (Local Chrome/Edge/Brave CDP)
 
 Enable **Built-In Browser & Web Pilot** (`browser_pilot`) to drive an already-installed **Google Chrome**, **Brave**, **Microsoft Edge**, or **Chromium** binary over a zero-dependency pure-stdlib RFC 6455 loopback WebSocket (`ws://127.0.0.1:<port>/...`) — adding **0 MB** to the desktop app:
 
@@ -40,6 +42,15 @@ Enable **Built-In Browser & Web Pilot** (`browser_pilot`) to drive an already-in
 - **SEO SPA DOM Handoff:** Extracts live JavaScript-rendered DOM (`GET /api/browser/dom`) and hands it directly into **SEO, AEO & GEO Studio** (`Audit in SEO Studio`) for accurate scoring of Next.js, React, and SPA pages.
 - **Clip to Codex:** Archives cleaned Markdown directly into `<area>/clips/<slug>.md` via `POST /api/browser/clip`.
 - **Clean Shutdown:** Automatically terminates the isolated browser process on Stop (`POST /api/browser/close`) or app shutdown.
+
+### B. Messaging Channels Bridge (`/api/channels`, Partner: Cleric)
+
+Enable **Messaging Channels Bridge** (`channels_bridge`) to capture mobile notes, Health signals, and Work OS tasks without exposing public webhooks or risking prompt injection:
+
+- **Authenticated Local Webhook (`POST /api/channels/webhook`):** Connect **Apple Shortcuts**, local scripts, or self-hosted Signal bridges over loopback/LAN using `Authorization: Bearer <token>` (generated and stored owner-only `0o600` in `<data_dir>/.channels_secrets.json`, or overridden via `REALM_CHANNELS_WEBHOOK_TOKEN`; verified in constant time via `hmac.compare_digest`).
+- **100% Offline Parser & Review Queue:** Routes natural-language messages into `health_vitality.json` (weight, water, sleep, posture, steps, workouts, symptoms), `work_board.json` (`task:`/`todo:`/`aufgabe:`/`tarea:` with optional `due YYYY-MM-DD` and `#priority`), or `<area>/<subfolder>/mobile-inbox.md`. Queues captures as `pending` by default (or auto-applies Tier 1 captures when enabled and permitted by REALM Autonomy).
+- **Opt-In Telegram Bot Connector (`POST /api/channels/telegram/poll`, `POST /api/channels/telegram/reply`):** Uses SSRF-pinned HTTPS to `https://api.telegram.org` (never listens publicly). Blocked (`403`) whenever **Local-Only Lock** is ON, refuses to poll until at least one numeric **Allowed Chat ID** is configured, silently drops unknown chats, and gates outbound replies behind **REALM Tier 3 Player Approval** (`202 Accepted`).
+- **Public Mode Isolation:** Completely unmounted (`404`) under `REALM_MODE=public`.
 
 ---
 
@@ -137,6 +148,6 @@ uv run python main.py --public --host 0.0.0.0 --port 8000
 
 ### Public Mode Hardening
 - **Fail-Closed Area Selection:** Refuses to expose vaults if `REALM_PUBLIC_AREAS` is unset or empty, and filters out `excluded_subfolders` configured in `workspace.json`.
-- **Unmounted Local Surface:** Every local write, upload, settings, secret, backup, GDPR scrub, Terminal, Modules, Living Memory, Skills, MCP Hub, A2A, Blueprint Packs, Health, Requirements, SEO, Programming, Autonomy, and Built-In Browser route is completely unmounted (`404`).
+- **Unmounted Local Surface:** Every local write, upload, settings, secret, backup, GDPR scrub, Terminal, Modules, Living Memory, Skills, MCP Hub, A2A, Blueprint Packs, Health, Requirements, SEO, Programming, Autonomy, Built-In Browser, and Messaging Channels Bridge route is completely unmounted (`404`).
 - **Complete Quota Accounting & Graceful Degradation:** Tracks combined embedding + LLM + conversation history cost per IP (`REALM_PUBLIC_IP_RPM`, `REALM_PUBLIC_IP_DAILY`) and globally (`REALM_PUBLIC_DAILY_LIMIT`, `REALM_PUBLIC_DAILY_USD`) with a per-process random IP salt, never touches local `budget_state.json` (safe on read-only containers), and falls back cleanly to `$0` search results (`fallback_mode: "search_only"`, header `X-Realm-Fallback: quota_limit`).
 - **Trusted Proxy Verification:** Only honors `X-Forwarded-For` from loopback or IPs explicitly listed in `REALM_PUBLIC_TRUSTED_PROXIES`.

@@ -28,4 +28,12 @@ MEMORY_STYLES_CSS: str = r"""<style id="realm-memory-styles">
 .mem-ta:focus { border-color: var(--accent); }
 .mem-daily-pre { margin: 0; padding: 0.85rem 1rem; border-radius: 0.78rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 86%, transparent); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: calc(0.8rem * var(--ui-scale, 1)); line-height: 1.58; color: var(--text); white-space: pre-wrap; max-height: 20rem; overflow-y: auto; }
 .mem-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.78rem 1.35rem; border-top: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--surface-raised) 92%, transparent); flex-wrap: wrap; }
+#channels-modal[open] { display: flex; flex-direction: column; width: min(56rem, calc(100vw - 2rem)); max-height: min(49rem, 88dvh); padding: 0; overflow: hidden; }
+#channels-modal .mem-tab { position: relative; }
+#channels-modal .mem-tab[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0.55rem 0; border-block-end: 2px solid currentColor; }
+#ch-tg-lock[hidden], #ch-tg-approval[hidden], #ch-wh-new-tok[hidden], #ch-pend-pill[hidden] { display: none !important; }
+#ch-tg-poll-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.ch-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.12rem 0.5rem; border-radius: 999px; font-size: calc(0.71rem * var(--ui-scale, 1)); font-weight: 600; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--surface-raised) 85%, transparent); color: var(--text-muted); }
+.ch-badge-ok { border-color: color-mix(in oklab, #38D399 45%, transparent); color: light-dark(#047857, #38D399); background: color-mix(in oklab, #38D399 12%, transparent); }
+.ch-badge-pend { border-color: color-mix(in oklab, #F59E0B 48%, transparent); color: light-dark(#B45309, #FBBF24); background: color-mix(in oklab, #F59E0B 12%, transparent); }
 </style>"""

@@ -101,6 +101,13 @@ MODULE_CATALOG: tuple[ModuleManifest, ...] = (
         status="ready", recommended_class="hunter", rail_sections=["browser"],
         capabilities=["Isolated Browser Profile", "Live Viewport Pane", "1-Click Clip to Codex", "SPA Audit to SEO Studio"],
     ),
+    ModuleManifest(
+        id="channels_bridge", name="Messaging Channels Bridge", category="automation",
+        tagline="Opt-in mobile capture via Apple Shortcuts/Webhook & allowlisted Telegram Bot.",
+        description="Text Health logs, Work OS tasks, or Codex inbox notes from your phone — parsed 100% offline with Tier 3 reply guards.",
+        status="ready", recommended_class="cleric", rail_sections=["channels"],
+        capabilities=["Apple Shortcuts / Webhook", "Allowlisted Telegram Poll", "Offline Health/Task Parser", "Inbox Review Queue"],
+    ),
 )
 
 MODULE_MAP: dict[str, ModuleManifest] = {m.id: m for m in MODULE_CATALOG}

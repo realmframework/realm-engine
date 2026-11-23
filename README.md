@@ -2,7 +2,7 @@
 
 A local-first, privacy-hardened **Company-of-One Operating System, AI Knowledge Workbench, Hybrid RAG Engine & Modular Studio Suite** built on the [REALM Framework v2.0](https://realmframework.org/) with FastAPI, strict Pydantic v2 contracts, and a Gemini-Stitch luminous glass desktop & web interface (Dark & Light WCAG 2.1 AA themes, English / Deutsch / Español).
 
-Start with a **Lean Core** — grounded multi-turn AI chat, **Code & Markdown IDE tabs** (45+ document, spreadsheet, presentation, and source-code formats + in-place Linked Folders), **Right Sidebar Context-Aware Copilot (`⌘J`)**, **Built-in Private AI** (zero external Ollama setup required), **REALM v2.0 5-Class Specialist Agents**, **Living Memory (`USER.md` / `MEMORY.md`) & Heartbeat**, **2D Knowledge Graph**, and **GDPR/DSGVO PII redaction** — and switch on any of **10 self-contained opt-in modules** inside the **Modules Hub** without bloating your workspace or deleting data when toggled off.
+Start with a **Lean Core** — grounded multi-turn AI chat, **Code & Markdown IDE tabs** (45+ document, spreadsheet, presentation, and source-code formats + in-place Linked Folders), **Right Sidebar Context-Aware Copilot (`⌘J`)**, **Built-in Private AI** (zero external Ollama setup required), **REALM v2.0 5-Class Specialist Agents**, **Living Memory (`USER.md` / `MEMORY.md`) & Heartbeat**, **2D Knowledge Graph**, and **GDPR/DSGVO PII redaction** — and switch on any of **11 self-contained opt-in modules** inside the **Modules Hub** without bloating your workspace or deleting data when toggled off.
 
 ![REALM Engine — Dark IDE Workbench with Code Editor, Files Explorer & Copilot](docs/assets/realm-workspace-dark.png)
 
@@ -18,9 +18,9 @@ Start with a **Lean Core** — grounded multi-turn AI chat, **Code & Markdown ID
 ## Highlights
 
 - **100% Local-First & Private by Default:** Starts with **Strict Local-Only Lock** enabled, zero external CDN or telemetry requests, loopback-only binding, strict Host/Origin/CSRF/CSP middleware, `0o600` owner-only local secret storage, and automatic skipping of `.env*`, credentials, lockfiles, and build folders (`node_modules/`, `dist/`, `.venv/`, `__pycache__/`).
-- **Lean Core + 10 Self-Contained Opt-In Modules (`Modules Hub`):**
+- **Lean Core + 11 Self-Contained Opt-In Modules (`Modules Hub`):**
   - Fresh workspaces start lean and calm; enable only the studios you need (or apply starter presets) and bind a preferred REALM agent to each module. Disabling a module cleanly hides its rail icons, bottom-panel tabs, and command-palette actions while keeping your files intact on disk.
-  - **All 10 Ready Modules:**
+  - **All 11 Ready Modules:**
     1. **Work OS & Project Management** *(Mage)* — Kanban Board, Local Calendar (`.ics`), Focus Seasons & Goals, Time & Impact ROI Ledger.
     2. **Workflows & Automation** *(Warrior)* — Visual node-graph multi-agent pipelines with scheduled runs.
     3. **Developer & Integrated Terminal** *(Warrior)* — Built-in PTY/ANSI shell (`` Ctrl+` ``) with Theme-Synced / Classic Neutral toggle & `Send to Copilot`.
@@ -31,6 +31,7 @@ Start with a **Lean Core** — grounded multi-turn AI chat, **Code & Markdown ID
     8. **SEO, AEO & GEO Growth Studio** *(Bard + Hunter)* — Offline Markdown/HTML and SSRF-guarded live URL scoring across Search (SEO), Answer Engines (AEO), and Generative AI (GEO), Schema.org JSON-LD builder, `llms.txt` & `robots.txt` generators, Content Briefs + Work Board push, and live SPA DOM handoff from Built-In Browser.
     9. **Programming Studio** *(Warrior + Mage)* — Git status/diff viewer + Tier 3 local commit, auto-detected `shell=False` test/lint presets, append-only official REALM v2.0 `DECISIONS/` (ADR) ledger with Supersede linking, and Spec-to-Code handoff from Requirements Studio.
     10. **Built-In Browser & Web Pilot** *(Hunter)* — Zero-bloat isolated Chrome/Brave/Edge CDP browser pane (`<data_dir>/.browser_profile`, zero personal cookies), SSRF & Local-Only Lock guards, REALM Tier 3 Player Approval for external clicks/typing, 1-click **Clip to Codex**, and 1-click **Audit in SEO Studio** on live JS-rendered DOMs.
+    11. **Messaging Channels Bridge** *(Cleric)* — Opt-in mobile capture via authenticated local **Apple Shortcuts / Signal-Bridge Webhook** (`0o600` Bearer token) and fail-closed allowlisted **Telegram Bot** long-poll; 100% offline parser routes incoming texts into **Health & Vitality**, **Work OS Tasks**, or **Codex Inbox (`mobile-inbox.md`)** with review queue and REALM Tier 3 outbound reply approval.
 - **Authentic REALM Framework v2.0 — 5 Operating Classes & Platform Autonomy Tiers:**
   - **5 Optional Operating Classes + Classless Mode:** **Warrior**, **Mage**, **Hunter**, **Cleric**, and **Bard** (or **Custom / Classless**) — recognized at a glance via bespoke color-coded 1.65px geometric SVG icons across Chat headers, `@mention` search (supports `@cleric`, `@warrior`, etc.), Sidebar, and Copilot; plus 1-click **Duplicate / Clone-as-Class**, safe in-place reclassification, guided `mode` / `reach` / `owes_back` fields, 8 built-in specialist personas, and 13 structured Answer Formats.
   - **App-Wide Platform Autonomy Tiers & Evidence-Backed Patches (`autonomy.json`):** Enforces REALM v2.0's reversibility-cut **Tier 1 / Tier 2 / Tier 3** boundaries across **Programming Studio**, **Built-In Browser**, **Workflows** (read nodes never gated; Tier 2 pipelines pause with inline *Approve & Run Once*), **MCP Client Hub** (local reads vs. remote/mutating Tier 3 calls), **Copilot** (Tier 1/2 action badges), and **Agents Roster & Editor** (per-agent override pills & 1-click patching) — with an immutable Patch Ledger where raising any ceiling requires documented reliability evidence.
@@ -104,9 +105,9 @@ Open `http://127.0.0.1:8000` (override host port with `REALM_PORT`). Runs as an 
 
 | Guide | What It Covers |
 |---|---|
-| [User Guide](docs/USER_GUIDE.md) | Workspaces, 45+ doc/code formats, Linked Folders, Modules Hub & all 10 opt-in studios (Work OS, Workflows, Terminal, Study, AI Forge, Health & Vitality, Requirements, SEO/AEO/GEO, Programming, Built-In Browser), Living Memory & Heartbeat, Copilot (`⌘J` / `#file`), `⌘P` Quick Open, `⌘K` Command Palette, Inspector (`⌘I`), and Backups. |
+| [User Guide](docs/USER_GUIDE.md) | Workspaces, 45+ doc/code formats, Linked Folders, Modules Hub & all 11 opt-in studios (Work OS, Workflows, Terminal, Study, AI Forge, Health & Vitality, Requirements, SEO/AEO/GEO, Programming, Built-In Browser, Messaging Channels Bridge), Living Memory & Heartbeat, Copilot (`⌘J` / `#file`), `⌘P` Quick Open, `⌘K` Command Palette, Inspector (`⌘I`), and Backups. |
 | [Agents, REALM Classes & Answer Formats](docs/AGENTS_AND_FORMATS.md) | Authentic REALM Framework v2.0 5 Classes (Warrior, Mage, Hunter, Cleric, Bard), Character Files (`secondary_classes`, `mode`, `reach`, `owes_back`), Platform Autonomy Tiers 1–3 & Patches, `@mention` summons, per-agent model pinning & RAM safety, Second Opinion, and 13 structured Answer Formats. |
-| [Integrations, Protocols & Public API](docs/INTEGRATIONS.md) | `SKILL.md` Skills, outbound MCP Client Hub, A2A Agent Cards (`/.well-known/agent.json`) & party delegation, `.realm-pack.zip` Blueprint Packs, isolated CDP Built-In Browser, local OpenAI-compatible `/v1` API, `realm-engine ask` CLI, `realm-engine mcp` server, and Headless Read-Only Public API (`REALM_MODE=public`). |
+| [Integrations, Protocols & Public API](docs/INTEGRATIONS.md) | `SKILL.md` Skills, outbound MCP Client Hub, A2A Agent Cards (`/.well-known/agent.json`) & party delegation, `.realm-pack.zip` Blueprint Packs, isolated CDP Built-In Browser, Messaging Channels Bridge (Apple Shortcuts/Webhook & Telegram), local OpenAI-compatible `/v1` API, `realm-engine ask` CLI, `realm-engine mcp` server, and Headless Read-Only Public API (`REALM_MODE=public`). |
 | [Privacy, Security & Compliance](docs/PRIVACY_AND_COMPLIANCE.md) | Threat model, Strict Local-Only Lock, localhost CSRF/SSRF/CSP perimeter, REALM Autonomy Tiers & Reach boundaries, isolated browser profile & CDP security, local-only Health guarantee, MCP/Pack safety, Copilot prompt-injection defense, secret-file ignores, GDPR/DSGVO redaction, and EU AI Act audit reports. |
 | [Packaging & Releasing](packaging/RELEASING.md) | Building macOS `.dmg` (signed & notarized), Windows `.exe`/`.zip`, Linux launchers, Python wheels, and Docker images. |
 | [Security Policy](SECURITY.md) | Responsible vulnerability disclosure and supported versions. |
@@ -119,7 +120,7 @@ Open `http://127.0.0.1:8000` (override host port with `REALM_PORT`). Runs as an 
 
 Every run enforces strict architectural boundaries in [core/test_architecture.py](core/test_architecture.py):
 
-- **Strict Vertical Slices:** Feature slices live under `features/` (`a2a`, `browser_pilot`, `copilot`, `creator_packs`, `focus`, `health`, `impact_ledger`, `ingestion`, `local_ai`, `mcp_hub`, `memory`, `modules`, `programming`, `requirements`, `search`, `seo`, `skills`, `slides`, `terminal`, `tutor_agent`, `ui`, `work_board`, `workflows`) with zero cross-slice imports (`features/ui/app.py` is the composition root).
+- **Strict Vertical Slices:** Feature slices live under `features/` (`a2a`, `browser_pilot`, `channels`, `copilot`, `creator_packs`, `focus`, `health`, `impact_ledger`, `ingestion`, `local_ai`, `mcp_hub`, `memory`, `modules`, `programming`, `requirements`, `search`, `seo`, `skills`, `slides`, `terminal`, `tutor_agent`, `ui`, `work_board`, `workflows`) with zero cross-slice imports (`features/ui/app.py` is the composition root).
 - **Contract-First:** Shared Pydantic v2 models live in `core/` with `ConfigDict(strict=True)`.
 - **Line Ceilings:** Backend Python files stay `<= 150` lines; frontend template/script modules in `features/ui/` and static `.js`/`.css` assets stay `<= 350` lines.
 

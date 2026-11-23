@@ -17,7 +17,7 @@ uv run python main.py
 
 All rules below are checked on every commit by [core/test_architecture.py](core/test_architecture.py):
 
-1. **Strict Vertical Slices:** Feature logic belongs in `features/<slice_name>/` (`a2a`, `browser_pilot`, `copilot`, `creator_packs`, `focus`, `health`, `impact_ledger`, `ingestion`, `local_ai`, `mcp_hub`, `memory`, `modules`, `programming`, `requirements`, `search`, `seo`, `skills`, `slides`, `terminal`, `tutor_agent`, `ui`, `work_board`, `workflows`). Slices may only import from `core/` — never from sibling slices (`features/ui/app.py` is the composition root).
+1. **Strict Vertical Slices:** Feature logic belongs in `features/<slice_name>/` (`a2a`, `browser_pilot`, `channels`, `copilot`, `creator_packs`, `focus`, `health`, `impact_ledger`, `ingestion`, `local_ai`, `mcp_hub`, `memory`, `modules`, `programming`, `requirements`, `search`, `seo`, `skills`, `slides`, `terminal`, `tutor_agent`, `ui`, `work_board`, `workflows`). Slices may only import from `core/` — never from sibling slices (`features/ui/app.py` is the composition root).
 2. **Contract-First Schemas:** Shared Pydantic v2 models live in `core/` (`core/contracts.py` and domain `core/*_contracts.py` modules) with `model_config = ConfigDict(strict=True)`.
 3. **Pure Functions:** Prefer stateless functions over classes (use classes only for Pydantic schemas or thin runtime helpers).
 4. **Line Ceilings:**

@@ -29,7 +29,7 @@ MODULES_MODAL_HTML: str = (
     "</div>"
     '<div id="mod-ready-grid" class="mod-grid"></div>'
     "</section>"
-    '<section aria-labelledby="mod-planned-heading">'
+    '<section id="mod-planned-sec" hidden aria-labelledby="mod-planned-heading">'
     '<div class="mod-sec-head">'
     '<h3 id="mod-planned-heading" data-i18n="mod_planned_head" class="mod-sec-title">Upcoming Company-of-One Modules</h3>'
     '<span data-i18n="mod_planned_sub" class="mod-sec-sub">Next domain modules on the roadmap — each self-contained and opt-in.</span>'

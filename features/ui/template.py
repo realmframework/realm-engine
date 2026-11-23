@@ -2,6 +2,7 @@
 
 from features.ui.browser_styles import BROWSER_STYLES_CSS
 from features.ui.browser_template import BROWSER_MODAL_HTML
+from features.ui.channels_template import CHANNELS_MODAL_HTML
 from features.ui.command_template import (
     COMMAND_PALETTE_HTML,
     COMMAND_STYLES_CSS,
@@ -335,6 +336,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + SEO_MODAL_HTML
     + PROG_MODAL_HTML
     + BROWSER_MODAL_HTML
+    + CHANNELS_MODAL_HTML
     + IDE_MENUS_HTML
     + "\n"
     + CLIENT_SCRIPT

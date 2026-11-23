@@ -2,6 +2,7 @@
 
 from features.ui.agent_builder_script import AGENT_BUILDER_SCRIPT
 from features.ui.browser_script import BROWSER_SCRIPT
+from features.ui.channels_script import CHANNELS_SCRIPT
 from features.ui.comfort_script import COMFORT_SCRIPT
 from features.ui.command_script import COMMAND_SCRIPT
 from features.ui.copilot_controls_script import COPILOT_CONTROLS_SCRIPT
@@ -77,6 +78,7 @@ UX_BUNDLE_SCRIPT: str = (
     + SEO_SCRIPT
     + PROG_SCRIPT
     + BROWSER_SCRIPT
+    + CHANNELS_SCRIPT
     + REALM_CLASSES_SCRIPT
     + r"""
 function bindAllUXBundles() {
@@ -117,6 +119,7 @@ function bindAllUXBundles() {
     typeof bindSeoUX === "function" && bindSeoUX,
     typeof bindProgUX === "function" && bindProgUX,
     typeof bindBrowserUX === "function" && bindBrowserUX,
+    typeof bindChannelsUX === "function" && bindChannelsUX,
     typeof bindRealmClassesUX === "function" && bindRealmClassesUX,
   ]) {
     if (fn) { try { fn(); } catch (err) { console.error("UX bundle init failed:", err); } }
