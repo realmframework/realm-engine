@@ -31,7 +31,8 @@ def test_fresh_workspace_defaults_to_lean_core(tmp_path: Path) -> None:
     assert by_id["work_os"]["status"] == "ready" and by_id["work_os"]["enabled"] is False
     assert by_id["health_vitality"]["status"] == "ready" and by_id["health_vitality"]["privacy_default"] == "local_only"
     assert by_id["requirements_eng"]["status"] == "ready"
-    assert by_id["seo_aeo_geo"]["status"] == "coming_soon"
+    assert by_id["seo_aeo_geo"]["status"] == "ready"
+    assert by_id["programming"]["status"] == "coming_soon"
     assert not (tmp_path / "modules.json").exists()
 
 
@@ -75,10 +76,10 @@ def test_toggle_and_agent_binding_persists_without_deleting_user_data(tmp_path: 
 def test_validation_blocks_unknown_coming_soon_and_invalid_agent_ids(tmp_path: Path) -> None:
     client = _client(tmp_path)
     assert client.patch("/api/modules/nonexistent", json={"enabled": True}).status_code == 404
-    assert client.patch("/api/modules/seo_aeo_geo", json={"enabled": True}).status_code == 400
+    assert client.patch("/api/modules/programming", json={"enabled": True}).status_code == 400
     assert client.patch("/api/modules/work_os", json={"bound_agent_id": "../evil"}).status_code == 400
     assert client.post("/api/modules/preset", json={"enabled_ids": ["nonexistent"]}).status_code == 404
-    assert client.post("/api/modules/preset", json={"enabled_ids": ["seo_aeo_geo"]}).status_code == 400
+    assert client.post("/api/modules/preset", json={"enabled_ids": ["programming"]}).status_code == 400
 
 
 def test_preset_bulk_apply_preserves_bindings_and_recovers_corrupt_json(tmp_path: Path) -> None:

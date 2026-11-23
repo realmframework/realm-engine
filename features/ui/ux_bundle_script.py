@@ -25,6 +25,7 @@ from features.ui.modules_script import MODULES_SCRIPT
 from features.ui.power_script import POWER_SCRIPT
 from features.ui.realm_classes_script import REALM_CLASSES_SCRIPT
 from features.ui.req_script import REQ_SCRIPT
+from features.ui.seo_script import SEO_SCRIPT
 from features.ui.shell_script import SHELL_SCRIPT
 from features.ui.split_script import SPLIT_SCRIPT
 from features.ui.study_script import STUDY_SCRIPT
@@ -71,6 +72,7 @@ UX_BUNDLE_SCRIPT: str = (
     + HEALTH_CALENDAR_SCRIPT
     + HEALTH_SCRIPT
     + REQ_SCRIPT
+    + SEO_SCRIPT
     + REALM_CLASSES_SCRIPT
     + r"""
 function bindAllUXBundles() {
@@ -108,6 +110,7 @@ function bindAllUXBundles() {
     typeof bindHealthCalendarUX === "function" && bindHealthCalendarUX,
     typeof bindHealthUX === "function" && bindHealthUX,
     typeof bindReqUX === "function" && bindReqUX,
+    typeof bindSeoUX === "function" && bindSeoUX,
     typeof bindRealmClassesUX === "function" && bindRealmClassesUX,
   ]) {
     if (fn) { try { fn(); } catch (err) { console.error("UX bundle init failed:", err); } }

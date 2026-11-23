@@ -29,6 +29,8 @@ from features.ui.realm_classes_styles import REALM_CLASSES_STYLES_CSS
 from features.ui.req_styles import REQ_STYLES_CSS
 from features.ui.req_template import REQ_MODAL_HTML
 from features.ui.script import CLIENT_SCRIPT
+from features.ui.seo_styles import SEO_STYLES_CSS
+from features.ui.seo_template import SEO_MODAL_HTML
 from features.ui.shell_styles import SHELL_STYLES_CSS
 from features.ui.sidebar_template import (
     ACTIVITY_RAIL_HTML,
@@ -201,6 +203,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + FORGE_STYLES_CSS
     + HEALTH_STYLES_CSS
     + REQ_STYLES_CSS
+    + SEO_STYLES_CSS
     + REALM_CLASSES_STYLES_CSS
     + IMPACT_FOCUS_STYLES_CSS
     + WORKFLOW_STUDIO_STYLES_CSS
@@ -323,6 +326,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + FORGE_MODAL_HTML
     + HEALTH_MODAL_HTML
     + REQ_MODAL_HTML
+    + SEO_MODAL_HTML
     + IDE_MENUS_HTML
     + "\n"
     + CLIENT_SCRIPT

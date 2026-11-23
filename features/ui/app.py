@@ -29,6 +29,7 @@ from features.modules import service as modules_service
 from features.requirements import router as requirements_router
 from features.search.router import route_query_intent
 from features.search.service import hybrid_search
+from features.seo import router as seo_router
 from features.skills import router as skills_router
 from features.slides import router as slides_router
 from features.slides import service as slides_service
@@ -136,6 +137,7 @@ def _build_local_app() -> FastAPI:
         creator_packs_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
         health_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
         requirements_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
+        seo_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.strict_local_only),
         terminal_router.build_router(lambda: route_helpers.safe_terminal_cwd(WORKSPACE_CONFIG, workspace.resolve_safe_knowledge_dir, workspace.REPO_ROOT)),
     )
     for router in routers:
