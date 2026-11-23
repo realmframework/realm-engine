@@ -129,3 +129,11 @@ Every run enforces strict architectural boundaries in [core/test_architecture.py
 ```bash
 uv run ruff check . && uv run pyright && uv run pyright --pythonplatform Windows && uv run pytest
 ```
+
+---
+
+## License, Attribution & Disclaimers
+
+- **Code License:** [MIT License](LICENSE).
+- **Framework Attribution:** Workflow concepts, operating class roles, Autonomy Tiers, and `DECISIONS/` conventions are inspired by [REALM Framework v2.0](https://realmframework.org/) (**CC BY-SA 4.0**). See [NOTICE](NOTICE) for full attribution details.
+- **Disclaimers:** Health & Vitality is a local personal wellness log only (not medical advice or a regulated medical device). Privacy & GDPR/EU AI Act audit exports are technical engineering aids, not formal legal certification.

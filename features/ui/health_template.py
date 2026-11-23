@@ -92,7 +92,7 @@ HEALTH_MODAL_HTML: str = (
     + HEALTH_CALENDAR_PANEL_HTML
     + HEALTH_SETTINGS_PANEL_HTML
     + '</div><footer class="mem-foot">'
-    '<span id="hl-status" role="status" aria-live="polite" data-i18n="hl_foot_note" class="mod-foot-note">100% local private health store — never synced to cloud, never exported in Blueprint Packs.</span>'
+    '<span id="hl-status" role="status" aria-live="polite" data-i18n="hl_foot_note" class="mod-foot-note">Personal wellness log only (not medical advice) · 100% local private store, never synced or exported in packs.</span>'
     '<button id="hl-done-btn" type="button" data-i18n="mod_done" class="px-4 py-1.5 rounded-xl bg-[#4BB8E8] text-[#04060F] font-semibold text-xs hover:brightness-110 transition">Done</button>'
     "</footer></dialog>"
 )

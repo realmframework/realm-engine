@@ -6,8 +6,8 @@ import json
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
+from core import json_store as js
 from core import living_memory as lm
-from core.json_store import area_store_path, new_id, store_lock, today_iso, utc_now
 from core.memory_contracts import BriefingItem
 from features.memory import service
 
@@ -27,7 +27,7 @@ def _add_briefing_once(briefings: list[BriefingItem], item: BriefingItem) -> boo
     return True
 def _check_work_deadlines(root: Path, area: str, today: str) -> BriefingItem | None:
     try:
-        board_path = area_store_path(area, "work_board.json", root)
+        board_path = js.area_store_path(area, "work_board.json", root)
         raw = json.loads(board_path.read_text(encoding="utf-8")) if board_path.is_file() and not board_path.is_symlink() else None
     except (OSError, ValueError):
         return None
@@ -43,16 +43,19 @@ def _check_work_deadlines(root: Path, area: str, today: str) -> BriefingItem | N
         return None
     parts = [p for p in (f"{overdue} overdue" if overdue else "", f"{due_today} due today" if due_today else "") if p]
     return BriefingItem(
-        id=new_id("brf"), dedupe_key=f"work_deadlines:{area}:{today}:{overdue}:{due_today}",
+        id=js.new_id("brf"), dedupe_key=f"work_deadlines:{area}:{today}:{overdue}:{due_today}",
         realm_class="mage", severity="urgent" if overdue else "attention", title="Work Board deadlines need attention",
         summary=f"Your active workspace has {', '.join(parts)} on the Board. Review priorities or reschedule blocked items.",
-        action_kind="open_work", action_label="Open Work Board", created_at=utc_now(),
+        action_kind="open_work", action_label="Open Work Board", created_at=js.utc_now(),
     )
 
 
 def _check_health_appointments(root: Path, today: str) -> BriefingItem | None:
-    hp = root / "modules" / "health_vitality" / "health.json"
-    if not hp.is_file() or hp.is_symlink():
+    try:
+        hp = js.health_store_path(root)
+    except ValueError:
+        return None
+    if not hp.is_file():
         return None
     try:
         raw = json.loads(hp.read_text(encoding="utf-8"))
@@ -65,21 +68,21 @@ def _check_health_appointments(root: Path, today: str) -> BriefingItem | None:
         return None
     first = soon[0]
     return BriefingItem(
-        id=new_id("brf"), dedupe_key=f"health_appt:{today}:{len(soon)}:{first.get('id', '')}",
+        id=js.new_id("brf"), dedupe_key=f"health_appt:{today}:{len(soon)}:{first.get('id', '')}",
         realm_class="cleric", severity="attention", title=f"{len(soon)} upcoming health appointment{'s' if len(soon) != 1 else ''} soon",
         summary=f"Next: {first.get('title', 'Appointment')} on {first.get('date', today)} {first.get('start_time', '')}. Review prep questions in Health & Vitality.",
-        action_kind="open_health", action_label="Open Health Hub", created_at=utc_now(),
+        action_kind="open_health", action_label="Open Health Hub", created_at=js.utc_now(),
     )
 
 
 def run_heartbeat(root: Path, area: str = "", *, force: bool = False, work_enabled: bool = False, health_enabled: bool = False) -> dict[str, object]:
     """Run quiet deterministic local Heartbeat checks; stay silent unless something matters."""
-    with store_lock(lm.state_path(root)):
+    with js.store_lock(lm.state_path(root)):
         state = lm.load_memory_state(root)
         hb = state.heartbeat
         if not force and (not hb.enabled or not _interval_elapsed(hb.last_tick_at, hb.interval_minutes)):
             return {"ran": False, "new_briefings": 0, "new_proposals": 0, "overview": service.get_memory_overview(root, area)}
-        today, new_props, added = today_iso(), 0, 0
+        today, new_props, added = js.today_iso(), 0, 0
 
         if hb.check_memory_curation:
             new_props, _ = service.curate_from_daily_logs(root, area)
@@ -87,11 +90,11 @@ def run_heartbeat(root: Path, area: str = "", *, force: bool = False, work_enabl
             if new_props > 0 and _add_briefing_once(
                 state.briefings,
                 BriefingItem(
-                    id=new_id("brf"), dedupe_key=f"curation:{area}:{today}:{new_props}",
+                    id=js.new_id("brf"), dedupe_key=f"curation:{area}:{today}:{new_props}",
                     realm_class="hunter", severity="info",
                     title=f"{new_props} new memory insight{'s' if new_props != 1 else ''} ready for review",
                     summary="Background curation spotted promotable facts or decisions in daily notes. Review them in Curation Queue.",
-                    action_kind="open_proposals", action_label="Review Proposals", created_at=utc_now(),
+                    action_kind="open_proposals", action_label="Review Proposals", created_at=js.utc_now(),
                 ),
             ):
                 added += 1
@@ -112,22 +115,22 @@ def run_heartbeat(root: Path, area: str = "", *, force: bool = False, work_enabl
             if (has_profile or force) and not has_today and _add_briefing_once(
                 state.briefings,
                 BriefingItem(
-                    id=new_id("brf"), dedupe_key=f"daily_reflection:{today}",
+                    id=js.new_id("brf"), dedupe_key=f"daily_reflection:{today}",
                     realm_class="cleric", severity="info", title="Quiet daily check-in",
                     summary="No daily note logged yet for today. Prefix notes with Remember: or Decision: to auto-propose long-term memory.",
-                    action_kind="open_daily", action_label="Open Daily Log", created_at=utc_now(),
+                    action_kind="open_daily", action_label="Open Daily Log", created_at=js.utc_now(),
                 ),
             ):
                 added += 1
 
         state.briefings = state.briefings[:80]
-        state.heartbeat = state.heartbeat.model_copy(update={"last_tick_at": utc_now()})
+        state.heartbeat = state.heartbeat.model_copy(update={"last_tick_at": js.utc_now()})
         lm.save_memory_state(root, state)
         return {"ran": True, "new_briefings": added, "new_proposals": new_props, "overview": service.get_memory_overview(root, area)}
 
 
 def mark_all_briefings_read(root: Path, area: str = "") -> dict[str, object]:
-    with store_lock(lm.state_path(root)):
+    with js.store_lock(lm.state_path(root)):
         state = lm.load_memory_state(root)
         for item in state.briefings:
             item.read = True
@@ -136,7 +139,7 @@ def mark_all_briefings_read(root: Path, area: str = "") -> dict[str, object]:
 
 
 def dismiss_briefing(root: Path, briefing_id: str, area: str = "") -> dict[str, object]:
-    with store_lock(lm.state_path(root)):
+    with js.store_lock(lm.state_path(root)):
         state = lm.load_memory_state(root)
         target = next((b for b in state.briefings if b.id == briefing_id), None)
         if target is None:

@@ -7,6 +7,7 @@ from pathlib import Path
 from core import health_contracts as hc
 from core.json_store import (
     area_store_path,
+    health_store_path,
     load_model_json,
     save_model_json,
     store_lock,
@@ -14,14 +15,6 @@ from core.json_store import (
 from core.work_contracts import CalendarEvent, WorkBoardState
 
 HEALTH_APPT_UID_PREFIX = "health-appt-"
-
-
-def health_store_path(root: Path) -> Path:
-    mod_dir = root / "modules" / "health_vitality"
-    path = mod_dir / "health.json"
-    if (root / "modules").is_symlink() or mod_dir.is_symlink() or path.is_symlink():
-        raise ValueError("Health storage path cannot be a symbolic link")
-    return path
 
 
 def load_health_state(root: Path) -> hc.HealthState:

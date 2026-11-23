@@ -9,10 +9,11 @@ from pathlib import Path
 from core import linked_vaults
 from core.contracts import KnowledgeArea, KnowledgeChunk
 from core.db import load_chunks
+from core.file_types import REALM_RESERVED_ROOT_DIRS
 from features.ui.graph_data import area_graph
 
 AREA_COLORS = ("#4BB8E8", "#38D399", "#F59E0B", "#A855F7", "#EC4899", "#3B82F6")
-RESERVED_DIRS = {"agents", "core", "features", "src", "docs", "tests", "node_modules", "__pycache__", "build", "dist", "wheels"}
+RESERVED_DIRS = REALM_RESERVED_ROOT_DIRS
 AREA_MARKER = ".knowledge-area.json"
 DOCUMENT_EXTENSIONS = {".md", ".txt", ".html", ".pdf", ".docx", ".csv", ".tsv", ".xlsx", ".pptx"}
 

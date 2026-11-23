@@ -57,6 +57,16 @@ def store_lock(path: Path) -> RLock:
         return lock
 
 
+def health_store_path(root: Path) -> Path:
+    """Canonical symlink-safe storage path for local-only Health & Vitality data."""
+    mod_root = root / "modules"
+    mod_dir = mod_root / "health_vitality"
+    path = mod_dir / "health.json"
+    if root.is_symlink() or mod_root.is_symlink() or mod_dir.is_symlink() or path.is_symlink():
+        raise ValueError("Health storage path cannot be a symbolic link")
+    return path
+
+
 def area_store_path(area: str, filename: str, root: Path | None = None) -> Path:
     """Resolve and symlink-check a workspace-scoped JSON sidecar storage path."""
     resolved_root = (root or data_root()).resolve()

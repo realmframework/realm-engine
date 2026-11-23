@@ -28,6 +28,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Hardened Messaging Channels Bridge with owner-only `0o600` `.channels_secrets.json`, constant-time `hmac.compare_digest` Bearer validation, fail-closed Telegram Allowed Chat ID filtering, REALM Tier 3 outbound reply gating, symlink/path-containment checks, and Reach untrusted-material boundaries for mobile captures.
 - Hardened Built-In Browser with a dedicated isolated profile (`<data_dir>/.browser_profile`), loopback-only CDP WebSocket enforcement (`127.0.0.1`), symlink rejection on `browser_pilot.json` and `autonomy.json`, and Reach untrusted-material treatment for clipped web content.
 - Hardened Programming Studio command runner with fixed `shell=False` auto-detected presets, `O_NOFOLLOW` / canonical path checks on `DECISIONS/`, and Blueprint Pack (`.realm-pack.zip`) declarative-only extraction with zip-bomb and path-traversal guards.
+- Added [NOTICE](NOTICE) documenting MIT software licensing, REALM Framework v2.0 (CC BY-SA 4.0) attribution, Health & Vitality non-medical personal-wellness disclaimer (localized EN/DE/ES), and updated GDPR/EU AI Act audit scope text.
+
+### Fixed
+- Unified Health & Vitality persistence via `core.json_store.health_store_path()` so approved Messaging Channels health captures write directly into `<data_dir>/modules/health_vitality/health.json` and appear immediately in Health & Vitality Studio and Cleric Heartbeat.
+- Unified `REALM_RESERVED_ROOT_DIRS` and expanded `REALM_INTERNAL_ROOT_FILES` in `core/file_types.py` (reused across `areas.py`, `linked_vaults.py`, and `mcp_bridge.py`) so internal folders (`memory/`, `skills/`, `modules/`, `ai_forge/`, `logs/`) and new studio JSON stores (`requirements.json`, `seo_studio.json`, `programming.json`, `browser_pilot.json`, `autonomy.json`, `modules.json`, `channels_bridge.json`, `health.json`) never leak into Workspace lists, RAG indexing, 2D Graph, MCP, or linked-folder residue.
+- Fixed Activity Rail & mobile drawer scrolling when all 11 opt-in modules are enabled simultaneously on compact laptop (`768px`) and mobile (`390px`) screens by splitting the rail into a scrollable `.rail-main` (with CSS scroll-state affordance hints) and a pinned `.rail-foot` utility footer.
 
 ## [0.10.0] - 2026-11-23
 

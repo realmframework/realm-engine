@@ -83,22 +83,19 @@ IGNORED_FILENAMES: frozenset[str] = frozenset(
 )
 _SECRET_TOKENS: tuple[str, ...] = ("id_rsa", "id_ed25519", "id_ecdsa", ".pem", ".key", ".p12", ".pfx", ".secret", ".sqlite", ".db", "credentials.")
 _SECRET_FILENAMES: frozenset[str] = frozenset({"credentials.json", "service-account.json", "client_secret.json"})
+REALM_RESERVED_ROOT_DIRS: frozenset[str] = frozenset(
+    {
+        "agents", "ai_forge", "build", "core", "dist", "docs", "features", "logs",
+        "memory", "modules", "node_modules", "skills", "src", "tests", "wheels", "__pycache__",
+    }
+)
 REALM_INTERNAL_ROOT_FILES: frozenset[str] = frozenset(
     {
-        "index.json",
-        "chats.json",
-        "workspace.json",
-        "study_deck.json",
-        "study_progress.json",
-        "work_board.json",
-        "impact_ledger.json",
-        "focus_engine.json",
-        "workflows.json",
-        "linked_vaults.json",
-        "output_formats.json",
-        "secrets.json",
-        "budget_state.json",
-        "local_ai_state.json",
+        "index.json", "chats.json", "workspace.json", "study_deck.json", "study_progress.json",
+        "work_board.json", "impact_ledger.json", "focus_engine.json", "workflows.json",
+        "linked_vaults.json", "output_formats.json", "secrets.json", "budget_state.json",
+        "local_ai_state.json", "requirements.json", "seo_studio.json", "programming.json",
+        "browser_pilot.json", "autonomy.json", "modules.json", "channels_bridge.json", "health.json",
     }
 )
 

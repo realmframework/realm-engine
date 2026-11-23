@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from core.db import atomic_write_text, backup_corrupt_file
+from core.file_types import REALM_RESERVED_ROOT_DIRS
 from core.native_picker import pick_native_folder
 from core.runtime import data_root
 
@@ -16,7 +17,7 @@ __all__ = [
 ]
 
 LINKED_FILE, CACHE_DIR = "linked_vaults.json", ".vault_cache"
-_RESERVED = {"agents", "core", "features", "src", "docs", "tests", "node_modules", "__pycache__", "build", "dist", "wheels"}
+_RESERVED = REALM_RESERVED_ROOT_DIRS
 _MAC_OS_ALIASES = frozenset({"/var", "/tmp", "/etc"})
 _SYSTEM_ROOTS = frozenset({"/etc", "/private/etc", "/system", "/usr", "/bin", "/sbin", "/proc", "/sys", "/dev", "c:/windows", "c:/program files", "c:/program files (x86)", "c:/programdata"})
 def _registry_path(root: Path) -> Path:
@@ -91,7 +92,7 @@ def validate_external_folder(folder: Path, root: Path, *, action: str = "link", 
     resolved, root_res = target.resolve(), root.resolve()
     if resolved == resolved.parent or root_res.is_relative_to(resolved) or (not allow_under_root and resolved.is_relative_to(root_res)):
         raise ValueError(f"Cannot {action} the filesystem root or REALM internal storage directory")
-    if allow_under_root and resolved.is_relative_to(root_res) and resolved.relative_to(root_res).parts[:1] in {("agents",), (CACHE_DIR,)}:
+    if allow_under_root and resolved.is_relative_to(root_res) and resolved.relative_to(root_res).parts[:1] in {("agents",), (CACHE_DIR,), ("modules",), ("memory",), ("skills",), ("ai_forge",), ("logs",)}:
         raise ValueError(f"Cannot {action} REALM internal storage directories")
     low = resolved.as_posix().lower()
     if low in _SYSTEM_ROOTS or any(low.startswith(r + "/") for r in _SYSTEM_ROOTS) or any(p.startswith(".") for p in resolved.parts if p not in {".", ".."}):
@@ -120,7 +121,7 @@ def unlink_folder(name: str, root: Path) -> bool:
     data.pop(name, None)
     _save_linked_vaults(root, data)
     cache_root = root.resolve() / CACHE_DIR
-    for suffix in (".index.json", ".chats.json", ".study_deck.json", ".study_progress.json", ".work_board.json", ".impact_ledger.json", ".focus_engine.json", ".workflows.json"):
+    for suffix in (".index.json", ".chats.json", ".study_deck.json", ".study_progress.json", ".work_board.json", ".impact_ledger.json", ".focus_engine.json", ".workflows.json", ".requirements.json", ".seo_studio.json", ".programming.json", ".browser_pilot.json"):
         item = cache_root / f"{name}{suffix}"
         if item.is_file() and not item.is_symlink():
             item.unlink(missing_ok=True)

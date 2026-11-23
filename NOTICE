@@ -1,0 +1,37 @@
+REALM Knowledge Engine (realm-engine)
+Copyright (c) 2026 Luis Godoy Alvarez
+
+Software License
+----------------
+The source code of realm-engine is licensed under the MIT License.
+See the LICENSE file in the repository root for full terms.
+
+Framework Attribution
+---------------------
+REALM Engine implements workflow concepts, operating class roles (Warrior,
+Mage, Hunter, Cleric, Bard), Autonomy Tiers, Codex/Reach boundaries, and
+append-only DECISIONS/ conventions inspired by the REALM Framework v2.0:
+
+  REALM Framework v2.0 — https://realmframework.org/
+  Licensed under Creative Commons Attribution-ShareAlike 4.0 International
+  (CC BY-SA 4.0): https://creativecommons.org/licenses/by-sa/4.0/
+
+Any documentation passages or taxonomy summaries adapted from REALM Framework
+v2.0 remain attributed under CC BY-SA 4.0. The realm-engine software codebase
+itself is an original implementation licensed under MIT.
+
+Important Non-Medical & Non-Legal Disclaimers
+---------------------------------------------
+1. Health & Vitality Module (Not a Medical Device):
+   The optional Health & Vitality module is a local personal wellness and
+   habit-logging tool only. It does not provide medical advice, diagnosis,
+   treatment, or clinical decision support, and is not a regulated medical
+   device under EU MDR (Regulation (EU) 2017/745), US FDA, or equivalent
+   regulations. Always consult a qualified healthcare professional for medical
+   concerns.
+
+2. Privacy, GDPR / DSGVO & EU AI Act Tooling (Not Legal Certification):
+   PII redaction previews, vault scans, Strict Local-Only Lock, and exported
+   audit reports are technical engineering safeguards provided to assist
+   internal review. They do not constitute legal advice or formal regulatory
+   certification.

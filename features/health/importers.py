@@ -112,7 +112,7 @@ def _parse_csv(raw: bytes) -> dict[str, dict[str, object]]:
 
 
 def import_health_bytes(root: Path, filename: str, raw: bytes) -> dict[str, object]:
-    """Parse local Apple Health XML/ZIP or CSV and non-destructively merge into health_vitality.json."""
+    """Parse local Apple Health XML/ZIP or CSV and non-destructively merge into modules/health_vitality/health.json."""
     if not raw or len(raw) > MAX_IMPORT_BYTES:
         raise ValueError("Provide a non-empty CSV, XML, or Apple Health ZIP file (max 50 MiB).")
     state = store.load_health_state(root)

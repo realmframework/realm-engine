@@ -11,10 +11,10 @@ from core import linked_vaults
 from core.agent_personas import list_agents
 from core.contracts import KnowledgeChunk, SearchQuery, WorkspaceConfig
 from core.db import load_chunks
+from core.file_types import REALM_RESERVED_ROOT_DIRS as _RESERVED
 from core.retrieval_xray import build_retrieval_xray
 from core.version import APP_VERSION
 
-_RESERVED = {"agents", "core", "features", "src", "docs", "tests", "node_modules", "__pycache__", "build", "dist", "wheels"}
 
 def load_cfg(root: Path) -> WorkspaceConfig:
     path = root / "workspace.json"

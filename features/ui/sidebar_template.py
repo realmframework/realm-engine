@@ -6,6 +6,7 @@ ACTIVITY_RAIL_HTML: str = (
     '<nav aria-label="Primary" id="activity-rail">'
     f'<button id="rail-drawer-toggle" type="button" aria-expanded="true" aria-controls="sidebar" class="rail-btn" aria-label="Toggle left sidebar" title="Toggle left sidebar" data-i18n-aria-label="sh_toggle_drawer" data-i18n-title="sh_toggle_drawer">{ic.ICON_SIDEBAR_LEFT}</button>'
     '<span class="rail-divider" aria-hidden="true"></span>'
+    '<div class="rail-main">'
     f'<button id="rail-home-btn" type="button" data-rail-section="chat" aria-current="page" class="rail-btn" aria-label="Chat &amp; Home" title="Chat &amp; Home" data-i18n-aria-label="sh_rail_chat" data-i18n-title="sh_rail_chat">{ic.ICON_HOME}</button>'
     f'<button id="rail-files-btn" type="button" data-rail-section="files" class="rail-btn" aria-label="Files" title="Files" data-i18n-aria-label="sh_rail_files" data-i18n-title="sh_rail_files">{ic.ICON_FOLDER_TREE}</button>'
     f'<button id="rail-library-btn" type="button" data-rail-section="library" class="rail-btn" aria-label="Library" title="Library" data-i18n-aria-label="sh_rail_library" data-i18n-title="sh_rail_library">{ic.ICON_LIBRARY}</button>'
@@ -20,7 +21,7 @@ ACTIVITY_RAIL_HTML: str = (
     f'<button id="rail-browser-btn" type="button" data-mod-gate="browser_pilot" class="rail-btn" aria-label="Built-In Browser" title="Built-In Browser" data-i18n-aria-label="bp_title" data-i18n-title="bp_title">{ic.ICON_BROWSER}</button>'
     f'<button id="rail-channels-btn" type="button" data-mod-gate="channels_bridge" class="rail-btn" aria-label="Messaging Channels Bridge" title="Messaging Channels Bridge" data-i18n-aria-label="ch_title" data-i18n-title="ch_title">{ic.ICON_CHANNELS}</button>'
     f'<button id="rail-studio-btn" type="button" data-rail-section="studio" class="rail-btn" aria-label="Agents &amp; Answer Formats" title="Agents &amp; Answer Formats" data-i18n-aria-label="sh_rail_studio" data-i18n-title="sh_rail_studio">{ic.ICON_AGENTS}</button>'
-    '<span class="rail-spacer" aria-hidden="true"></span>'
+    '</div><div class="rail-foot">'
     f'<button id="rail-memory-btn" type="button" class="rail-btn" aria-label="Living Memory &amp; Briefings" title="Living Memory &amp; Briefings" data-i18n-aria-label="mem_title" data-i18n-title="mem_title">{ic.ICON_MEMORY}<span id="rail-briefing-count" hidden class="rail-mod-count" aria-hidden="true">0</span></button>'
     f'<button id="rail-modules-btn" type="button" class="rail-btn" aria-label="Modules Hub" title="Modules Hub" data-i18n-aria-label="mod_hub_title" data-i18n-title="mod_hub_title">{ic.ICON_MODULES}<span id="rail-modules-count" hidden class="rail-mod-count" aria-hidden="true">0</span></button>'
     '<button id="rail-status-btn" type="button" popovertarget="rail-status-popover" aria-expanded="false" class="rail-btn" aria-label="Engine &amp; Privacy status" title="Engine &amp; Privacy status" data-i18n-aria-label="sh_status_aria" data-i18n-title="sh_status_aria"><span id="system-status-pill" role="status" aria-label="Engine ready" title="Engine ready" class="text-xs font-mono text-[#38D399]">●</span></button>'
@@ -33,7 +34,7 @@ ACTIVITY_RAIL_HTML: str = (
     "</div>"
     f'<button id="open-guide-btn" type="button" class="rail-btn" title="Quick Guide" aria-label="Quick Guide" data-i18n-title="aria_quick_guide" data-i18n-aria-label="aria_quick_guide">{ic.ICON_HELP}</button>'
     f'<button id="open-settings-btn" type="button" class="rail-btn" title="Settings" aria-label="Settings" data-i18n-title="settings" data-i18n-aria-label="settings">{ic.ICON_SETTINGS}</button>'
-    "</nav>"
+    "</div></nav>"
 )
 
 SIDEBAR_HTML: str = (

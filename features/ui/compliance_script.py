@@ -65,8 +65,8 @@ function exportComplianceReport() {
     "OOD no-source guard: " + (benchmark.hallucination_refusal_gate ? "PASS" : "WARN"), "OOD query: " + benchmark.out_of_domain_query,
     "OOD mode: " + benchmark.ood_mode, "Active retrieval tier: " + benchmark.active_retrieval_tier,
     "", "## Scope and limitations", report.limitations,
-    "The lock blocks this application's cloud provider, embedding and speech routes. UI assets are self-hosted. It is not an OS firewall and does not verify downstream Ollama service behavior. Provision models locally before offline use. Already-started requests cannot be recalled.",
-    "The scan covers active-area Markdown only, including nested folders. Original binaries and saved chats are outside its scope. Filename-hint name detection, broad date patterns and regex addresses need human review. A clean scan is not proof of anonymization. Retrieval self-checks are not a labeled recall benchmark or a generative hallucination evaluation.",
+    "The lock blocks this application's cloud LLM, embedding, speech, web search/clipper, SEO live fetch, Built-In Browser, External A2A peer, remote HTTP MCP, and Telegram Channel routes. UI assets are self-hosted. It is not an OS firewall and does not verify downstream Ollama service behavior. Provision models locally before offline use. Already-started requests cannot be recalled.",
+    "The scan covers active-area Markdown only, including nested folders. Original binaries, saved chats, and the local-only Health & Vitality personal wellness log (not medical advice or a medical device) are outside its scope. Filename-hint name detection, broad date patterns and regex addresses need human review. A clean scan is not proof of anonymization. Retrieval self-checks are not a labeled recall benchmark or a generative hallucination evaluation.",
     "", "## Governance references for reviewer assessment",
     "[GDPR / DSGVO, Articles 25 and 32](https://eur-lex.europa.eu/eli/reg/2016/679)",
     "[EU AI Act, Articles 10, 13 and 15](https://eur-lex.europa.eu/eli/reg/2024/1689)", ""];

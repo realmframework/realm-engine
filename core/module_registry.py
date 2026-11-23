@@ -114,9 +114,9 @@ MODULE_MAP: dict[str, ModuleManifest] = {m.id: m for m in MODULE_CATALOG}
 READY_MODULE_IDS: tuple[str, ...] = tuple(m.id for m in MODULE_CATALOG if m.status == "ready")
 
 _LEGACY_MARKERS: dict[str, tuple[str, ...]] = {
-    "work_os": ("work_board.json", "focus.json", "impact_ledger.json"),
+    "work_os": ("work_board.json", "focus_engine.json", "impact_ledger.json"),
     "workflows": ("workflows.json",),
-    "learning_craft": ("study_cards.json",),
+    "learning_craft": ("study_deck.json", "study_progress.json"),
 }
 
 

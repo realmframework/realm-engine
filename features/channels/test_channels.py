@@ -49,7 +49,7 @@ def test_queue_approve_and_applier_writes_health_work_and_codex(tmp_path: Path) 
     item1 = r1.json()["item"]["id"]
     ap1 = client.post(f"/api/channels/items/{item1}/approve")
     assert ap1.status_code == 200 and ap1.json()["item"]["status"] == "applied"
-    health = json.loads((tmp_path / "health_vitality.json").read_text(encoding="utf-8"))
+    health = json.loads((tmp_path / "modules" / "health_vitality" / "health.json").read_text(encoding="utf-8"))
     assert health["daily_logs"][0]["weight"] == 77.5 and health["daily_logs"][0]["water_ml"] == 500
     assert health["workouts"][0]["duration_min"] == 30
 

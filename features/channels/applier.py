@@ -29,9 +29,7 @@ def _float_val(raw: object) -> float | None:
 
 
 def _apply_health(root: Path, data: dict[str, object]) -> str:
-    path = root / "health_vitality.json"
-    if root.is_symlink() or path.is_symlink():
-        raise ValueError("Health storage cannot be a symbolic link.")
+    path = js.health_store_path(root)
     day = str(data.get("date") or js.today_iso())
     with js.store_lock(path):
         st = js.load_model_json(path, hc.HealthState, hc.HealthState)
