@@ -5,7 +5,7 @@ let memoryOverview = null;
 let memoryActiveTab = "briefings";
 
 function setMemoryTab(tab) {
-  const safe = ["briefings", "proposals", "docs", "daily"].includes(tab) ? tab : "briefings";
+  const safe = ["briefings", "routines", "person", "proposals", "docs", "daily"].includes(tab) ? tab : "briefings";
   memoryActiveTab = safe;
   document.querySelectorAll("#memory-tablist [role='tab']").forEach(function (btn) {
     const on = btn.getAttribute("data-mem-tab") === safe;
@@ -14,6 +14,8 @@ function setMemoryTab(tab) {
     const panel = document.getElementById("mem-panel-" + (btn.getAttribute("data-mem-tab") || ""));
     if (panel) { panel.hidden = !on; }
   });
+  if (safe === "routines" && typeof loadRoutinesOverview === "function") { loadRoutinesOverview(); }
+  if (safe === "person" && typeof loadPersonCard === "function") { loadPersonCard(); }
 }
 
 function syncMemoryBadges(ov) {
@@ -28,10 +30,44 @@ function syncMemoryBadges(ov) {
   if (pCnt) { pCnt.textContent = String(props); pCnt.hidden = props === 0; }
 }
 
-function handleBriefingAction(kind) {
+async function handleBriefingAction(kind, payload, brfId) {
   const modal = document.getElementById("memory-modal");
   if (kind === "open_proposals") { setMemoryTab("proposals"); return; }
   if (kind === "open_daily") { setMemoryTab("daily"); return; }
+  if (kind === "open_routines") { setMemoryTab("routines"); return; }
+  if (kind === "approve_routine" && payload && typeof runRoutineNow === "function") {
+    await runRoutineNow(payload, true);
+    if (brfId) { await dismissMemoryBriefing(brfId); }
+    return;
+  }
+  if (kind === "approve_workflow" && payload) {
+    if (modal && modal.open) { modal.close(); }
+    if (typeof openWorkflowsView === "function") {
+      await openWorkflowsView();
+      if (typeof wfActiveId !== "undefined") { wfActiveId = payload; }
+      if (typeof renderWorkflowsView === "function") { renderWorkflowsView(); }
+      if (typeof runActiveWorkflowStream === "function") { runActiveWorkflowStream("", true); }
+    }
+    if (brfId) { dismissMemoryBriefing(brfId); }
+    return;
+  }
+  if (kind === "open_workflows") {
+    if (modal && modal.open) { modal.close(); }
+    if (typeof openWorkflowsView === "function") { openWorkflowsView(); }
+    return;
+  }
+  if (kind === "open_note" && payload) {
+    if (modal && modal.open) { modal.close(); }
+    if (typeof openFileInCenter === "function") { openFileInCenter(payload); }
+    else if (typeof openLibraryCatalog === "function") { openLibraryCatalog(null); }
+    return;
+  }
+  if (kind === "chat_agent" && payload) {
+    if (modal && modal.open) { modal.close(); }
+    if (typeof selectActiveAgent === "function") { selectActiveAgent(payload); }
+    if (typeof queryEl !== "undefined" && queryEl) { queryEl.focus(); }
+    return;
+  }
   if (kind === "open_health") {
     if (modal && modal.open) { modal.close(); }
     if (typeof openHealthHub === "function") { openHealthHub("medical"); }
@@ -57,7 +93,9 @@ function renderMemoryBriefings(ov) {
   }
   list.innerHTML = items.map(function (b) {
     const cls = typeof realmClassBadgeHtml === "function" ? realmClassBadgeHtml(b.realm_class) : "";
-    const actBtn = b.action_kind ? ("<button type='button' data-brf-act='" + escapeHtml(b.action_kind) + "' class='wb-btn wb-btn-sm'>" + escapeHtml(b.action_label || t("mem_open")) + "</button>") : "";
+    const isAppr = b.action_kind === "approve_routine" || b.action_kind === "approve_workflow";
+    const actCls = isAppr ? "px-3 py-1 rounded-lg bg-[#4BB8E8] text-[#04060F] font-semibold text-xs hover:brightness-110 transition" : "wb-btn wb-btn-sm";
+    const actBtn = b.action_kind ? ("<button type='button' data-brf-act='" + escapeHtml(b.action_kind) + "' data-brf-pay='" + escapeHtml(b.action_payload || "") + "' data-brf-id='" + escapeHtml(b.id) + "' class='" + actCls + "'>" + escapeHtml(b.action_label || t("mem_open")) + "</button>") : "";
     return "<article class='mem-card" + (!b.read ? " is-unread" : "") + (b.severity === "urgent" ? " is-urgent" : "") + "'>"
       + "<div class='mem-card-top'><div class='flex items-center gap-2 flex-wrap'>" + cls + "<span class='mem-card-title'>" + escapeHtml(b.title) + "</span></div>"
       + "<button type='button' data-brf-dismiss='" + escapeHtml(b.id) + "' aria-label='" + escapeHtml(t("mem_dismiss")) + "' class='text-xs text-[#738196] hover:text-[#EEF2F8] px-1.5 py-0.5'>✕</button></div>"
@@ -65,7 +103,7 @@ function renderMemoryBriefings(ov) {
       + "<div class='mem-card-foot'><span class='text-2xs font-mono text-[#738196]'>" + escapeHtml(String(b.created_at || "").slice(0, 16).replace("T", " ")) + "</span>" + actBtn + "</div></article>";
   }).join("");
   list.querySelectorAll("[data-brf-act]").forEach(function (btn) {
-    btn.addEventListener("click", function () { handleBriefingAction(btn.getAttribute("data-brf-act") || ""); });
+    btn.addEventListener("click", function () { handleBriefingAction(btn.getAttribute("data-brf-act") || "", btn.getAttribute("data-brf-pay") || "", btn.getAttribute("data-brf-id") || ""); });
   });
   list.querySelectorAll("[data-brf-dismiss]").forEach(function (btn) {
     btn.addEventListener("click", function () { dismissMemoryBriefing(btn.getAttribute("data-brf-dismiss") || ""); });

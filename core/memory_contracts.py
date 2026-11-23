@@ -33,6 +33,9 @@ class BriefingItem(StrictModel):
     summary: str = Field(..., min_length=1, max_length=500)
     action_kind: str = Field(default="", max_length=40)
     action_label: str = Field(default="", max_length=60)
+    action_payload: str = Field(default="", max_length=160)
+    secondary_action_kind: str = Field(default="", max_length=40)
+    secondary_action_label: str = Field(default="", max_length=60)
     created_at: str = Field(..., min_length=1, max_length=64)
     read: bool = False
     dismissed: bool = False

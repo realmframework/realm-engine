@@ -143,6 +143,6 @@ def restore_default_team(root: Path) -> list[AgentPersona]:
     return list_agents(root)
 
 
-def active_persona_prompt(root: Path, agent_id: str | None, saga_name_override: str = "", *, area: str = "", query: str = "") -> tuple[AgentPersona, str]:
+def active_persona_prompt(root: Path, agent_id: str | None, saga_name_override: str = "", *, area: str = "", query: str = "", is_local_model: bool = True) -> tuple[AgentPersona, str]:
     agent = get_agent(root, agent_id, saga_name_override=saga_name_override)
-    return agent, "\n\n".join(p for p in (persona_codec.build_persona_prompt(agent), living_memory.build_memory_prompt_block(root, area), skills_store.build_skills_prompt_block(root, query=query, realm_class=agent.realm_class)) if p)
+    return agent, "\n\n".join(p for p in (persona_codec.build_persona_prompt(agent), living_memory.build_memory_prompt_block(root, area, agent_id=agent.id, realm_class=agent.realm_class, is_local_model=is_local_model), skills_store.build_skills_prompt_block(root, query=query, realm_class=agent.realm_class)) if p)

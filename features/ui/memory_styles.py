@@ -36,4 +36,16 @@ MEMORY_STYLES_CSS: str = r"""<style id="realm-memory-styles">
 .ch-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.12rem 0.5rem; border-radius: 999px; font-size: calc(0.71rem * var(--ui-scale, 1)); font-weight: 600; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--surface-raised) 85%, transparent); color: var(--text-muted); }
 .ch-badge-ok { border-color: color-mix(in oklab, #38D399 45%, transparent); color: light-dark(#047857, #38D399); background: color-mix(in oklab, #38D399 12%, transparent); }
 .ch-badge-pend { border-color: color-mix(in oklab, #F59E0B 48%, transparent); color: light-dark(#B45309, #FBBF24); background: color-mix(in oklab, #F59E0B 12%, transparent); }
+.pc-chip-row { display: flex; flex-wrap: wrap; gap: 0.32rem; padding-top: 0.2rem; }
+.pc-chip { display: inline-flex; align-items: center; padding: 0.18rem 0.56rem; border-radius: 999px; border: 1px solid var(--border-subtle); background: transparent; color: var(--text-muted); font-size: calc(0.72rem * var(--ui-scale, 1)); font-weight: 500; cursor: pointer; transition: all 0.12s ease; }
+.pc-chip:hover { border-color: var(--accent); color: var(--text); }
+.pc-chip.is-on { border-color: color-mix(in oklab, var(--accent) 55%, transparent); background: color-mix(in oklab, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; }
+.pc-ta { min-height: 4.5rem !important; font-family: inherit !important; }
+.pc-prev-pre { max-height: 11rem !important; font-size: calc(0.75rem * var(--ui-scale, 1)) !important; }
+.pc-withheld { color: light-dark(#B45309, #FBBF24); font-size: calc(0.73rem * var(--ui-scale, 1)); font-weight: 500; margin-top: 0.35rem; }
+.rt-tpl-pill { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.34rem 0.72rem; border-radius: 999px; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 85%, transparent); color: var(--text); font-size: calc(0.76rem * var(--ui-scale, 1)); cursor: pointer; transition: border-color 0.12s ease; }
+.rt-tpl-pill:hover { border-color: var(--accent); }
+.rt-tpl-pill:disabled { opacity: 0.45; cursor: not-allowed; }
+.rt-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.65rem; }
+#rt-form-box[hidden], #rt-plan-box[hidden], #rt-policy-banner[hidden] { display: none !important; }
 </style>"""

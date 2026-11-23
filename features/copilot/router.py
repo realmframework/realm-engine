@@ -12,10 +12,11 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from core import autonomy, autonomy_rules, model_routing
-from core.agent_personas import active_persona_prompt
+from core.agent_personas import active_persona_prompt, get_agent
 from core.ai_stream import (
     StreamMessagesFn,
     build_workspace_tutor_config,
+    is_local_model_call,
     require_local_policy,
 )
 from core.contracts import ProviderName, WorkspaceConfig
@@ -59,13 +60,14 @@ def build_router(
         _assert_copilot_scope(cfg, request, body)
         root = get_data_root() if get_data_root is not None else Path.cwd()
         api_key = x_api_key or body.api_key
-        agent, persona_instr = await asyncio.to_thread(
-            active_persona_prompt, root, body.agent_id or cfg.active_agent, cfg.agent_name, area=cfg.knowledge_dir, query=body.messages[-1].content
-        )
+        base_ag = await asyncio.to_thread(get_agent, root, body.agent_id or cfg.active_agent, saga_name_override=cfg.agent_name)
         eff_prov, eff_model, eff_key, is_pinned, _notice = await asyncio.to_thread(
-            model_routing.resolve_agent_model, agent, cfg, body.provider, body.model, api_key
+            model_routing.resolve_agent_model, base_ag, cfg, body.provider, body.model, api_key
         )
         require_local_policy(cfg, eff_prov, eff_model)
+        agent, persona_instr = await asyncio.to_thread(
+            active_persona_prompt, root, base_ag.id, cfg.agent_name, area=cfg.knowledge_dir, query=body.messages[-1].content, is_local_model=is_local_model_call(cfg, eff_prov, eff_model)
+        )
         fmt = await asyncio.to_thread(get_format, root, body.format_id or "") if body.format_id else None
         fmt_instr = build_format_instruction(fmt) if fmt else ""
         eff_temp = max(0.0, min(1.0, float(agent.temperature)))

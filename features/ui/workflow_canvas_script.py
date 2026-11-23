@@ -310,6 +310,7 @@ function renderWorkflowsView() {
   if (nameIn && !nameIn.matches(":focus")) { nameIn.value = wf.name || ""; }
   if (trigSel) { trigSel.value = wf.trigger_kind || "manual"; }
   if (schWrap) { schWrap.hidden = wf.trigger_kind !== "schedule"; }
+  if (typeof syncWorkflowCalendarUI === "function") { syncWorkflowCalendarUI(wf); }
   if (schIn && !schIn.matches(":focus")) { schIn.value = String(wf.schedule_minutes || 60); }
   renderWorkflowCanvas(wf);
   if (typeof renderWorkflowInspector === "function") { renderWorkflowInspector(wf); }

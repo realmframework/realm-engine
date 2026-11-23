@@ -95,7 +95,8 @@ IT administrators can deploy a read-only `policy.json` in `<data_dir>/policy.jso
   "allowed_providers": ["builtin", "ollama", "custom"],
   "allow_custom_endpoint_under_local_lock": true,
   "custom_base_url": "https://llm.acme.internal/v1",
-  "custom_model": "qwen2.5-coder-32b"
+  "custom_model": "qwen2.5-coder-32b",
+  "disable_scheduled_routines": false
 }
 ```
 

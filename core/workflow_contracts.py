@@ -5,6 +5,9 @@ from typing import Literal
 from pydantic import Field
 
 from core.contracts import ProviderName, StrictModel
+from core.routine_contracts import ScheduleKind
+
+_TIME_RE = r"^(?:[01]\d|2[0-3]):[0-5]\d$"
 
 TriggerKind = Literal["manual", "schedule", "file_imported", "task_done"]
 NodeKind = Literal[
@@ -47,6 +50,11 @@ class WorkflowDefinition(StrictModel):
     enabled: bool = True
     trigger_kind: TriggerKind = "manual"
     schedule_minutes: int = Field(default=0, ge=0, le=10080)
+    schedule_kind: ScheduleKind = "interval"
+    schedule_time: str = Field(default="07:00", pattern=_TIME_RE)
+    schedule_days: list[int] = Field(default_factory=lambda: [1], max_length=31)
+    catch_up_missed: bool = True
+    last_slot_key: str = Field(default="", max_length=32)
     nodes: list[WorkflowNode] = Field(default_factory=list, max_length=40)
     edges: list[WorkflowEdge] = Field(default_factory=list, max_length=80)
     created_at: str = Field(..., min_length=1, max_length=64)
@@ -86,6 +94,10 @@ class WorkflowCreateBody(StrictModel):
     enabled: bool = True
     trigger_kind: TriggerKind = "manual"
     schedule_minutes: int = Field(default=0, ge=0, le=10080)
+    schedule_kind: ScheduleKind = "interval"
+    schedule_time: str = Field(default="07:00", pattern=_TIME_RE)
+    schedule_days: list[int] = Field(default_factory=lambda: [1], max_length=31)
+    catch_up_missed: bool = True
     nodes: list[WorkflowNode] = Field(default_factory=list, max_length=40)
     edges: list[WorkflowEdge] = Field(default_factory=list, max_length=80)
 
@@ -96,6 +108,10 @@ class WorkflowPatchBody(StrictModel):
     enabled: bool | None = None
     trigger_kind: TriggerKind | None = None
     schedule_minutes: int | None = Field(default=None, ge=0, le=10080)
+    schedule_kind: ScheduleKind | None = None
+    schedule_time: str | None = Field(default=None, pattern=_TIME_RE)
+    schedule_days: list[int] | None = Field(default=None, max_length=31)
+    catch_up_missed: bool | None = None
     nodes: list[WorkflowNode] | None = Field(default=None, max_length=40)
     edges: list[WorkflowEdge] | None = Field(default=None, max_length=80)
 

@@ -111,6 +111,7 @@ function fillAgentV2Fields(agent) {
   if (rEl) { rEl.checked = Boolean(agent && agent.reach); }
   if (oEl) { oEl.value = (agent && agent.owes_back) || ""; }
   syncAgentEditorAutonomyRow(agent);
+  if (typeof syncAgentEditorPersonRow === "function") { syncAgentEditorPersonRow(agent && agent.id); }
 }
 
 function readAgentV2Fields() {

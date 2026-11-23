@@ -83,6 +83,7 @@ AGENT_MODAL_HTML: str = r"""<dialog id="agent-studio-modal" closedby="any" aria-
       </div>
       <label class="flex flex-col gap-1"><span data-i18n="agents_ed_body" class="text-xs text-[#A0B0C8]">Analytical Lens, Signature Moves, Style &amp; Boundaries</span><textarea id="agent-ed-instructions" rows="7" maxlength="3000" placeholder="## Analytical Lens&#10;What this agent checks, questions, and prioritizes.&#10;&#10;## Signature Moves&#10;- Specific habits (e.g., flag contradictions, end with 2 sharp questions).&#10;&#10;## Communication Style&#10;Tone, cadence, and structure.&#10;&#10;## Boundaries&#10;What this agent never does." class="w-full rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-sm font-mono text-[#EEF2F8] outline-none focus:border-[#4BB8E8]"></textarea></label>
       <div id="agent-ed-autonomy-row" class="flex items-center justify-between gap-2 flex-wrap rounded-xl bg-[#04060F] border border-white/10 px-3 py-2"></div>
+      <div id="agent-ed-person-row" class="flex items-center justify-between gap-2 flex-wrap rounded-xl bg-[#04060F] border border-white/10 px-3 py-2"></div>
     </div>
     <div id="agent-raw-pane" hidden class="flex flex-col gap-1.5">
       <label for="agent-ed-raw" data-i18n="agents_ed_raw_lbl" class="text-xs text-[#A0B0C8]">Direct persona.md source (YAML frontmatter + Markdown)</label>

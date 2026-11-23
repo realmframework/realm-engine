@@ -58,7 +58,7 @@ def build_router(
         cfg, path = _area_path(request)
         with store_lock(path):
             try:
-                nxt, item = store.add_workflow(store.load_workflows(path), body.name, body.description, body.trigger_kind, body.schedule_minutes, body.nodes, body.edges, body.enabled)
+                nxt, item = store.add_workflow(store.load_workflows(path), body.name, body.description, body.trigger_kind, body.schedule_minutes, body.nodes, body.edges, body.enabled, schedule_kind=body.schedule_kind, schedule_time=body.schedule_time, schedule_days=body.schedule_days, catch_up_missed=body.catch_up_missed)
                 saved = store.save_workflows(nxt, path)
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc

@@ -6,10 +6,11 @@ from collections.abc import Callable
 from pathlib import Path
 
 from core import autonomy_rules
-from core.agent_personas import list_agents
+from core.agent_personas import active_persona_prompt
 from core.ai_stream import (
     StreamMessagesFn,
     collect_stream_text,
+    is_local_model_call,
     is_local_policy_satisfied,
 )
 from core.contracts import TutorConfig, WorkspaceConfig
@@ -23,12 +24,9 @@ def render_template(raw: str, user_input: str, prev_output: str) -> str:
     return raw.replace("{{input}}", user_input).replace("{{prev}}", prev_output)
 
 
-def _agent_system_prompt(agent_id: str, root: Path | None) -> tuple[str, str]:
-    agents = list_agents(root or data_root())
-    found = next((a for a in agents if a.id == agent_id), None) or (agents[0] if agents else None)
-    if found is None:
-        return "Saga", "You are Saga, a precise local knowledge assistant."
-    return found.name, f"You are {found.name} ({found.role}). {found.instructions}"
+def _agent_system_prompt(agent_id: str, cfg: WorkspaceConfig, query: str, is_local: bool, root: Path | None) -> tuple[str, str]:
+    agent, prompt = active_persona_prompt(root or data_root(), agent_id, cfg.agent_name, area=cfg.knowledge_dir, query=query, is_local_model=is_local)
+    return agent.name, prompt
 
 
 def _fallback_agent_text(agent_name: str, prompt: str, prev_output: str) -> str:
@@ -53,9 +51,9 @@ async def _run_agent_node(
     if not is_local_policy_satisfied(cfg, tutor_cfg.provider, tutor_cfg.model):
         raise ValueError(f"Local-Only Privacy Lock blocks '{tutor_cfg.provider}/{tutor_cfg.model}'.")
     agent_id = str(node.config.get("agent_id") or "saga")
-    agent_name, sys_prompt = _agent_system_prompt(agent_id, root)
     tmpl = str(node.config.get("prompt") or "Summarize and highlight key next steps:\n\n{{prev}}")
     user_msg = render_template(tmpl, user_input, prev_output or user_input).strip()
+    agent_name, sys_prompt = _agent_system_prompt(agent_id, cfg, user_msg, is_local_model_call(cfg, tutor_cfg.provider, tutor_cfg.model), root)
     if cloud_guard is not None:
         cloud_guard(tutor_cfg.provider, tutor_cfg.model, sys_prompt + "\n" + user_msg)
     if stream_messages is None:

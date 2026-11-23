@@ -1,4 +1,9 @@
-"""Native <dialog> markup for Living Memory (USER.md / MEMORY.md), Curation Queue & Heartbeat."""
+"""Native <dialog> markup for Living Memory (USER.md / MEMORY.md), Person Card, Routines & Briefings."""
+
+from features.ui.autonomy_pack_template import (
+    PERSON_CARD_PANEL_HTML,
+    ROUTINES_PANEL_HTML,
+)
 
 MEMORY_MODAL_HTML: str = (
     '<dialog id="memory-modal" closedby="any" aria-labelledby="memory-modal-title" '
@@ -15,6 +20,8 @@ MEMORY_MODAL_HTML: str = (
     "</div></header>"
     '<div id="memory-tablist" role="tablist" aria-label="Memory sections" class="mem-tabs">'
     '<button id="mem-tab-briefings" type="button" role="tab" data-mem-tab="briefings" aria-selected="true" tabindex="0" class="mem-tab"><span data-i18n="mem_t_briefings">Briefings</span><span id="mem-briefings-cnt" hidden class="mem-tab-cnt">0</span></button>'
+    '<button id="mem-tab-routines" type="button" role="tab" data-mem-tab="routines" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="mem_t_routines">Routines</span></button>'
+    '<button id="mem-tab-person" type="button" role="tab" data-mem-tab="person" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="mem_t_person">Person Card</span></button>'
     '<button id="mem-tab-proposals" type="button" role="tab" data-mem-tab="proposals" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="mem_t_proposals">Curation Queue</span><span id="mem-proposals-cnt" hidden class="mem-tab-cnt">0</span></button>'
     '<button id="mem-tab-docs" type="button" role="tab" data-mem-tab="docs" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="mem_t_docs">USER.md &amp; MEMORY.md</span></button>'
     '<button id="mem-tab-daily" type="button" role="tab" data-mem-tab="daily" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="mem_t_daily">Daily Log</span></button>'
@@ -39,7 +46,9 @@ MEMORY_MODAL_HTML: str = (
     '<label class="mem-switch-row"><span data-i18n="mem_hb_int">Check interval</span>'
     '<select id="mem-hb-interval" class="mod-agent-sel"><option value="15">15 min</option><option value="30">30 min</option><option value="60" selected>60 min</option><option value="180">3 hours</option></select></label>'
     "</div></div></section>"
-    '<section id="mem-panel-proposals" role="tabpanel" aria-labelledby="mem-tab-proposals" hidden class="mem-panel">'
+    + ROUTINES_PANEL_HTML
+    + PERSON_CARD_PANEL_HTML
+    + '<section id="mem-panel-proposals" role="tabpanel" aria-labelledby="mem-tab-proposals" hidden class="mem-panel">'
     '<div class="flex items-center justify-between gap-2 flex-wrap">'
     '<span data-i18n="mem_prop_sub" class="text-xs text-[#A0B0C8]">Approve insights to append cleanly to USER.md or MEMORY.md — zero silent mutations.</span>'
     '<button id="mem-curate-btn" type="button" data-i18n="mem_curate_now" class="wb-btn wb-btn-sm">✦ Scan Daily Notes</button>'

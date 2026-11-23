@@ -1,5 +1,6 @@
 """Client-side multi-language dictionary and live UI translator (English, Deutsch, Español)."""
 
+from features.ui.i18n_autonomy_pack_script import I18N_AUTONOMY_PACK_SCRIPT
 from features.ui.i18n_browser_script import I18N_BROWSER_SCRIPT
 from features.ui.i18n_channels_script import I18N_CHANNELS_SCRIPT
 from features.ui.i18n_extra_script import I18N_EXTRA_SCRIPT
@@ -160,6 +161,7 @@ const I18N = {
     + I18N_BROWSER_SCRIPT
     + I18N_CHANNELS_SCRIPT
     + I18N_TRUST_SCRIPT
+    + I18N_AUTONOMY_PACK_SCRIPT
     + r"""
 
 const STARTER_TERMS = {
@@ -281,6 +283,8 @@ function applyLanguage(lang, persistLocal) {
   if (typeof renderSplitChatTabs === "function") { renderSplitChatTabs(); }
   if (typeof renderLocalAiPanels === "function") { renderLocalAiPanels(); }
   if (typeof renderMemoryHub === "function" && typeof memoryOverview !== "undefined" && memoryOverview) { renderMemoryHub(memoryOverview); }
+  if (typeof renderPersonCardUI === "function" && typeof personCardState !== "undefined" && personCardState) { renderPersonCardUI(); syncAgentEditorPersonRow(); }
+  if (typeof renderRoutinesUI === "function" && typeof routinesState !== "undefined") { renderRoutinesUI(); }
   if (typeof renderForgeSkills === "function" && typeof forgeSkillsData !== "undefined" && forgeSkillsData) { renderForgeSkills(forgeSkillsData); renderForgeMcp(forgeMcpData); renderForgeA2A(forgeA2AData); }
   if (typeof renderHealthHub === "function" && typeof healthOverview !== "undefined" && healthOverview) { renderHealthHub(healthOverview); }
   if (typeof renderReqHub === "function" && typeof reqOverview !== "undefined" && reqOverview) { renderReqHub(reqOverview); }

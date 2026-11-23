@@ -27,6 +27,8 @@ from features.modules import router as modules_router
 from features.modules import service as modules_service
 from features.programming import router as programming_router
 from features.requirements import router as requirements_router
+from features.routines import router as routines_router
+from features.routines import service as routines_service
 from features.search.router import route_query_intent
 from features.search.service import hybrid_search
 from features.seo import router as seo_router
@@ -98,7 +100,9 @@ def _build_local_app() -> FastAPI:
     cloud_guard = ui_deps.cloud_access.build_guard(lambda: WORKSPACE_CONFIG, budget.check_and_record_budget, budget.estimate_usage)
     wf_cbs = lambda cfg: ui_deps.workflow_bridge.build_workflow_callbacks(cfg, get_index, _reindex, hybrid_search, stream_messages_events, cloud_guard, slides_service.export_deck_bytes, work_board_service.add_tasks_from_text, impact_router.log_workflow_impact)  # noqa: E731
     async def _bg_tick() -> None:
-        await workflow_engine.tick_scheduled_workflows(WORKSPACE_CONFIG, wf_cbs(WORKSPACE_CONFIG), workspace.REPO_ROOT)
+        cbs = wf_cbs(WORKSPACE_CONFIG)
+        await workflow_engine.tick_scheduled_workflows(WORKSPACE_CONFIG, cbs, workspace.REPO_ROOT)
+        await routines_service.tick_scheduled_routines(WORKSPACE_CONFIG, stream_messages_events, search_fn=lambda q: str(cbs["vault_search"](q, 5)), save_note_fn=lambda title, md: str(cbs["save_guide"](title, md, "routines")), root=workspace.REPO_ROOT)  # type: ignore[operator]
         memory_heartbeat.run_heartbeat(workspace.REPO_ROOT, WORKSPACE_CONFIG.knowledge_dir, work_enabled=modules_service.is_module_enabled(workspace.REPO_ROOT, "work_os"), health_enabled=modules_service.is_module_enabled(workspace.REPO_ROOT, "health_vitality"))
     def _on_shutdown() -> None:
         terminal_service.close_all_sessions()
@@ -122,6 +126,7 @@ def _build_local_app() -> FastAPI:
         local_ai_router.build_router(lambda: workspace.REPO_ROOT),
         modules_router.build_router(lambda: workspace.REPO_ROOT),
         memory_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: modules_service.is_module_enabled(workspace.REPO_ROOT, "work_os"), lambda: modules_service.is_module_enabled(workspace.REPO_ROOT, "health_vitality")),
+        routines_router.build_router(lambda: WORKSPACE_CONFIG, stream_messages_events, lambda: workspace.REPO_ROOT, lambda cfg: (lambda q: str(wf_cbs(cfg)["vault_search"](q, 5))), lambda cfg: (lambda t, md: str(wf_cbs(cfg)["save_guide"](t, md, "routines")))),  # type: ignore[operator]
         skills_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
         mcp_hub_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.strict_local_only),
         a2a_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.active_agent, ui_deps.workflow_bridge.build_a2a_llm_runner(lambda: WORKSPACE_CONFIG, stream_messages_events, cloud_guard), lambda: WORKSPACE_CONFIG.strict_local_only),

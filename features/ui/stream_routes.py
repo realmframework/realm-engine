@@ -10,8 +10,7 @@ from pathlib import Path
 from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
-from core import context_meter, contracts, model_routing
-from core.agent_personas import active_persona_prompt
+from core import agent_personas, ai_stream, context_meter, contracts, model_routing
 from core.agent_presets import AgentPersona
 from core.cancellation import begin_request, check_cancelled, end_request
 from core.format_presets import OutputFormat
@@ -23,11 +22,8 @@ from features.ui.privacy import require_local
 
 StreamTutorFn = Callable[..., AsyncIterator[object]]
 _THINK_RE = re.compile(r"<think>([\s\S]*?)</think>", re.IGNORECASE)
-
-
 def _sse(event: str, data: dict[str, object]) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
-
 def _cited(results: list[contracts.SearchResult]) -> list[str]:
     web = [r.chunk.title for r in results if (r.chunk.url or "web" in r.chunk.tags) and r.chunk.title]
     return list(dict.fromkeys([*web, *(r.chunk.title for r in results if r.chunk.title and r.chunk.title not in web)][:8]))
@@ -61,9 +57,10 @@ def build_router(config: Callable[[], contracts.WorkspaceConfig], index: Callabl
                     eff = eff.model_copy(update={"subfolder": existing.subfolder, "doc_id": existing.doc_id})
                 eff = eff.model_copy(update={"api_key": x_api_key or eff.api_key})
                 fmt = get_format(workspace.REPO_ROOT, eff.format_id)
-                agent, persona_instr = active_persona_prompt(workspace.REPO_ROOT, eff.agent_id or active.active_agent, active.agent_name, area="" if is_free else area, query=eff.query)
-                eff_prov, eff_model, eff_key, is_pinned, model_notice = model_routing.resolve_agent_model(agent, active, eff.provider, eff.model, eff.api_key)
+                base_ag = agent_personas.get_agent(workspace.REPO_ROOT, eff.agent_id or active.active_agent, saga_name_override=active.agent_name)
+                eff_prov, eff_model, eff_key, is_pinned, model_notice = model_routing.resolve_agent_model(base_ag, active, eff.provider, eff.model, eff.api_key)
                 require_local(active, eff_prov, eff_model)
+                agent, persona_instr = agent_personas.active_persona_prompt(workspace.REPO_ROOT, base_ag.id, active.agent_name, area="" if is_free else area, query=eff.query, is_local_model=ai_stream.is_local_model_call(active, eff_prov, eff_model))
                 return active, is_free, area, dirs, chunks, path, identities, existing, eff, fmt, agent, persona_instr, eff_prov, eff_model, eff_key, is_pinned, model_notice
 
         active, is_free, area, dirs, chunks, path, identities, existing, payload, fmt, agent, persona_instr, eff_prov, eff_model, eff_key, is_pinned, model_notice = await asyncio.to_thread(_prepare)

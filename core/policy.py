@@ -27,6 +27,7 @@ class AdminPolicy(StrictModel):
     allow_custom_endpoint_under_local_lock: bool = False
     custom_base_url: str = Field(default="", max_length=255)
     custom_model: str = Field(default="", max_length=120)
+    disable_scheduled_routines: bool = False
 
 
 def _policy_path(root: Path) -> Path | None:
@@ -122,4 +123,5 @@ def public_policy_summary(root: Path | None = None) -> dict[str, object]:
         "allowed_providers": list(pol.allowed_providers),
         "custom_endpoint_locked": bool(pol.active and pol.custom_base_url),
         "allow_custom_endpoint_under_local_lock": bool(pol.active and pol.allow_custom_endpoint_under_local_lock),
+        "disable_scheduled_routines": bool(pol.active and pol.disable_scheduled_routines),
     }

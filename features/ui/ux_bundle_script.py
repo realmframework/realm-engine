@@ -24,10 +24,12 @@ from features.ui.local_ai_script import LOCAL_AI_SCRIPT
 from features.ui.memory_script import MEMORY_SCRIPT
 from features.ui.mention_script import MENTION_SCRIPT
 from features.ui.modules_script import MODULES_SCRIPT
+from features.ui.person_card_script import PERSON_CARD_SCRIPT
 from features.ui.power_script import POWER_SCRIPT
 from features.ui.prog_script import PROG_SCRIPT
 from features.ui.realm_classes_script import REALM_CLASSES_SCRIPT
 from features.ui.req_script import REQ_SCRIPT
+from features.ui.routines_script import ROUTINES_SCRIPT
 from features.ui.seo_script import SEO_SCRIPT
 from features.ui.shell_script import SHELL_SCRIPT
 from features.ui.split_script import SPLIT_SCRIPT
@@ -81,6 +83,8 @@ UX_BUNDLE_SCRIPT: str = (
     + BROWSER_SCRIPT
     + CHANNELS_SCRIPT
     + TRUST_PACK_SCRIPT
+    + PERSON_CARD_SCRIPT
+    + ROUTINES_SCRIPT
     + REALM_CLASSES_SCRIPT
     + r"""
 function bindAllUXBundles() {
@@ -123,6 +127,8 @@ function bindAllUXBundles() {
     typeof bindBrowserUX === "function" && bindBrowserUX,
     typeof bindChannelsUX === "function" && bindChannelsUX,
     typeof bindTrustPackUX === "function" && bindTrustPackUX,
+    typeof bindPersonCardUX === "function" && bindPersonCardUX,
+    typeof bindRoutinesUX === "function" && bindRoutinesUX,
     typeof bindRealmClassesUX === "function" && bindRealmClassesUX,
   ]) {
     if (fn) { try { fn(); } catch (err) { console.error("UX bundle init failed:", err); } }

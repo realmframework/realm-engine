@@ -43,7 +43,12 @@ WORKFLOWS_VIEW_HTML: str = r"""<section id="workflows-view" class="wb-view hidde
   <div id="wf-meta-bar" hidden class="wf-meta-bar">
     <div class="wb-field"><label for="wf-name-in" data-i18n="wf_name_lbl">Workflow Name</label><input id="wf-name-in" type="text" maxlength="140" class="wb-input" /></div>
     <div class="wb-field"><label for="wf-trig-sel" data-i18n="wf_trigger_lbl">Trigger</label><select id="wf-trig-sel" class="wb-select"><option value="manual" data-i18n="wf_trig_manual">Manual Run</option><option value="schedule" data-i18n="wf_trig_schedule">Local Schedule</option><option value="file_imported" data-i18n="wf_trig_file">On File Added</option><option value="task_done" data-i18n="wf_trig_task">On Task Done</option></select></div>
-    <div id="wf-sched-wrap" hidden class="wb-field"><label for="wf-sched-mins" data-i18n="wf_sched_lbl">Interval (min)</label><input id="wf-sched-mins" type="number" min="5" max="10080" step="5" value="60" class="wb-input" style="width:7.5rem" /></div>
+    <div id="wf-sched-wrap" hidden class="flex items-end gap-2 flex-wrap">
+      <div class="wb-field"><label for="wf-sched-kind" data-i18n="rt_sched_lbl">Calendar Schedule</label><select id="wf-sched-kind" class="wb-select"><option value="interval" data-i18n="rt_sk_interval">Every N Minutes</option><option value="daily" data-i18n="rt_sk_daily">Daily</option><option value="weekdays" data-i18n="rt_sk_weekdays">Weekdays (Mon–Fri)</option><option value="weekly" data-i18n="rt_sk_weekly">Weekly (Pick Days)</option><option value="monthly" data-i18n="rt_sk_monthly">Monthly (Day of Month)</option></select></div>
+      <div id="wf-sched-mins-box" class="wb-field"><label for="wf-sched-mins" data-i18n="wf_sched_lbl">Interval (min)</label><input id="wf-sched-mins" type="number" min="5" max="10080" step="5" value="60" class="wb-input" style="width:6.8rem" /></div>
+      <div id="wf-sched-time-box" hidden class="wb-field"><label for="wf-sched-time" data-i18n="rt_time_lbl">Time (24h)</label><input id="wf-sched-time" type="time" value="07:00" class="wb-input" style="width:7.2rem" /></div>
+      <div id="wf-sched-day-box" hidden class="wb-field"><label for="wf-sched-day" data-i18n="rt_days_lbl">Days</label><select id="wf-sched-day" class="wb-select"><option value="1" data-i18n="rt_day_1">Mon</option><option value="2" data-i18n="rt_day_2">Tue</option><option value="3" data-i18n="rt_day_3">Wed</option><option value="4" data-i18n="rt_day_4">Thu</option><option value="5" data-i18n="rt_day_5">Fri</option><option value="6" data-i18n="rt_day_6">Sat</option><option value="7" data-i18n="rt_day_7">Sun</option></select></div>
+    </div>
   </div>
   <p id="wf-live-status" role="status" aria-live="polite" class="visually-hidden"></p>
 

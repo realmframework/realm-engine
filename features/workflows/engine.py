@@ -4,15 +4,15 @@ import asyncio
 import threading
 import time
 from collections.abc import AsyncIterator, Callable
-from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from core import workflow_contracts as wc
-from core.ai_stream import build_workspace_tutor_config
 from core.contracts import TutorConfig, WorkspaceConfig
-from core.json_store import store_lock
 from core.net_security import scrub_secrets
-from features.workflows import nodes, store
+from features.workflows import nodes, scheduler, store
+from features.workflows.scheduler import (
+    due_scheduled_workflows as due_scheduled_workflows,
+)
 
 ACTIVE_RUNS: dict[str, threading.Event] = {}
 
@@ -100,22 +100,6 @@ async def run_workflow_stream(
     yield {"event": "run_done", "run": run.model_dump()}
 
 
-def due_scheduled_workflows(workflows: list[wc.WorkflowDefinition], runs: list[wc.WorkflowRun], now: datetime | None = None) -> list[wc.WorkflowDefinition]:
-    """Return enabled scheduled workflows whose interval has elapsed since last run."""
-    ref, last_by_wf = now or datetime.now(UTC), {}
-    for run in runs:
-        if run.workflow_id not in last_by_wf:
-            try:
-                last_by_wf[run.workflow_id] = datetime.fromisoformat(run.started_at)
-            except ValueError:
-                continue
-    return [
-        wf for wf in workflows
-        if wf.enabled and wf.trigger_kind == "schedule" and wf.schedule_minutes >= 5
-        and (wf.id not in last_by_wf or (ref - last_by_wf[wf.id]) >= timedelta(minutes=wf.schedule_minutes))
-    ]
-
-
 async def run_workflow_silent(
     wf: wc.WorkflowDefinition, user_input: str, trigger_source: str, cfg: WorkspaceConfig,
     tutor_cfg: TutorConfig, callbacks: dict[str, object], save_run: Callable[[wc.WorkflowRun], None], root: Path | None = None,
@@ -131,16 +115,4 @@ async def run_workflow_silent(
 
 async def tick_scheduled_workflows(cfg: WorkspaceConfig, callbacks: dict[str, object], root: Path | None = None) -> int:
     """Run any locally scheduled workflows that are due for the active workspace."""
-    path = store.workflows_path(cfg.knowledge_dir, root)
-    with store_lock(path):
-        st = store.load_workflows(path)
-        due = due_scheduled_workflows(st.workflows, st.runs)
-    tcfg = build_workspace_tutor_config(cfg, "ollama", "", temperature=0.2)
-    for wf in due:
-        await run_workflow_silent(wf, wf.name, "schedule", cfg, tcfg, callbacks, lambda run: _save_locked(path, run), root)
-    return len(due)
-
-
-def _save_locked(path: Path, run: wc.WorkflowRun) -> None:
-    with store_lock(path):
-        store.save_workflows(store.record_run(store.load_workflows(path), run), path)
+    return await scheduler.tick_scheduled_workflows(cfg, callbacks, run_workflow_silent, root)

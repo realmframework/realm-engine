@@ -14,12 +14,16 @@ function setWorkflowSideTab(tab) {
 async function persistActiveWorkflow(showMsg) {
   const wf = activeWorkflow(); if (!wf) { return null; }
   const nameIn = document.getElementById("wf-name-in"), trigSel = document.getElementById("wf-trig-sel"), schIn = document.getElementById("wf-sched-mins");
+  const skSel = document.getElementById("wf-sched-kind"), stIn = document.getElementById("wf-sched-time"), sdSel = document.getElementById("wf-sched-day");
   if (nameIn && nameIn.value.trim()) { wf.name = nameIn.value.trim(); }
   if (trigSel) { wf.trigger_kind = trigSel.value; }
+  wf.schedule_kind = wf.trigger_kind === "schedule" && skSel ? skSel.value : "interval";
+  wf.schedule_time = stIn && stIn.value ? stIn.value : "07:00";
+  wf.schedule_days = sdSel ? [Number(sdSel.value || 1)] : [1];
   wf.schedule_minutes = wf.trigger_kind === "schedule" && schIn ? Math.max(5, Number(schIn.value || 60)) : 0;
   const res = await wfApi("/api/workflows/" + encodeURIComponent(wf.id), {
     method: "PATCH",
-    body: JSON.stringify({ name: wf.name, description: wf.description, enabled: wf.enabled, trigger_kind: wf.trigger_kind, schedule_minutes: wf.schedule_minutes, nodes: wf.nodes, edges: wf.edges })
+    body: JSON.stringify({ name: wf.name, description: wf.description, enabled: wf.enabled, trigger_kind: wf.trigger_kind, schedule_minutes: wf.schedule_minutes, schedule_kind: wf.schedule_kind, schedule_time: wf.schedule_time, schedule_days: wf.schedule_days, nodes: wf.nodes, edges: wf.edges })
   }, wf.id);
   if (res && showMsg) { showToast(t("wf_saved_toast")); }
   return res;
@@ -276,6 +280,10 @@ function bindWorkflowStudioUX() {
     });
   }
   if (schIn) { schIn.addEventListener("change", function () { const wf = activeWorkflow(); if (wf) { wf.schedule_minutes = Math.max(5, Number(schIn.value || 60)); renderWorkflowsView(); } }); }
+  const skSel = document.getElementById("wf-sched-kind"), stIn = document.getElementById("wf-sched-time"), sdSel = document.getElementById("wf-sched-day");
+  if (skSel) { skSel.addEventListener("change", function () { const wf = activeWorkflow(); if (wf) { wf.schedule_kind = skSel.value; renderWorkflowsView(); } }); }
+  if (stIn) { stIn.addEventListener("change", function () { const wf = activeWorkflow(); if (wf) { wf.schedule_time = stIn.value || "07:00"; renderWorkflowsView(); } }); }
+  if (sdSel) { sdSel.addEventListener("change", function () { const wf = activeWorkflow(); if (wf) { wf.schedule_days = [Number(sdSel.value || 1)]; renderWorkflowsView(); } }); }
   const addNodeBtn = document.getElementById("wf-add-node-btn"), addGwBtn = document.getElementById("wf-add-gateway-btn");
   if (addNodeBtn) { addNodeBtn.addEventListener("click", function () { wfAddStepNode(document.getElementById("wf-add-kind").value || "run_agent"); }); }
   if (addGwBtn) { addGwBtn.addEventListener("click", function () { wfAddStepNode("condition"); const c = document.getElementById("wfi-contains"); if (c) { c.focus(); } }); }

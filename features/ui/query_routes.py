@@ -5,7 +5,8 @@ from collections.abc import Callable
 from fastapi import APIRouter, Header, HTTPException, Request
 
 from core import cancellation, context_meter, contracts, model_routing
-from core.agent_personas import active_persona_prompt
+from core.agent_personas import active_persona_prompt, get_agent
+from core.ai_stream import is_local_model_call
 from features.ui import chat_store, query_engine, selection, stream_routes, workspace
 from features.ui.areas import area_identity
 from features.ui.privacy import require_local
@@ -70,9 +71,10 @@ def build_router(
                         raise HTTPException(status_code=409, detail="Conversation scope is locked. Start a new chat to change it.")
                     payload = payload.model_copy(update={"subfolder": existing.subfolder, "doc_id": existing.doc_id})
                 payload = payload.model_copy(update={"api_key": x_api_key or payload.api_key})
-                agent, persona_instr = active_persona_prompt(workspace.REPO_ROOT, payload.agent_id or active.active_agent, active.agent_name)
-                eff_prov, eff_model, eff_key, is_pinned, model_notice = model_routing.resolve_agent_model(agent, active, payload.provider, payload.model, payload.api_key)
+                base_ag = get_agent(workspace.REPO_ROOT, payload.agent_id or active.active_agent, saga_name_override=active.agent_name)
+                eff_prov, eff_model, eff_key, is_pinned, model_notice = model_routing.resolve_agent_model(base_ag, active, payload.provider, payload.model, payload.api_key)
                 require_local(active, eff_prov, eff_model)
+                agent, persona_instr = active_persona_prompt(workspace.REPO_ROOT, base_ag.id, active.agent_name, area=area, query=payload.query, is_local_model=is_local_model_call(active, eff_prov, eff_model))
             _, full_history, _ = context_meter.active_history_for_session(existing)
             history = full_history[-2:]
             query, results, routed = query_engine.retrieve(payload, chunks, history, route, search, embed, active)
