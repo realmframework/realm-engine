@@ -54,9 +54,9 @@ AGENT_MODAL_HTML: str = r"""<dialog id="agent-studio-modal" closedby="any" aria-
     </div>
     <div id="agent-guided-pane" class="flex flex-col gap-3">
       <div class="rc-picker-wrap">
-        <div class="flex items-center justify-between gap-2"><span data-i18n="rc_pick_lbl" class="text-xs text-[#A0B0C8]">REALM Class (Optional Archetype)</span><span data-i18n="rc_pick_hint" class="text-2xs text-[#738196]">Pick a class to see what it does, why to use it &amp; auto-fill defaults</span></div>
+        <div class="flex items-center justify-between gap-2"><span data-i18n="rc_pick_lbl" class="text-xs text-[#A0B0C8]">Operating Class (Optional)</span><span data-i18n="rc_pick_hint" class="text-2xs text-[#738196]">Pick a class to set its operating contract — or leave Custom / Classless</span></div>
         <input id="agent-ed-class" type="hidden" value="" />
-        <div id="agent-class-picker" role="group" aria-label="Choose REALM Class" class="rc-picker-grid"></div>
+        <div id="agent-class-picker" role="group" aria-label="Choose Operating Class" class="rc-picker-grid"></div>
         <div id="agent-class-detail" hidden class="rc-detail-card"></div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -68,6 +68,11 @@ AGENT_MODAL_HTML: str = r"""<dialog id="agent-studio-modal" closedby="any" aria-
         <label class="flex flex-col gap-1"><span data-i18n="agents_ed_palette" class="text-xs text-[#A0B0C8]">Palette</span><select id="agent-ed-palette" class="w-full rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-sm"></select></label>
         <label class="flex flex-col gap-1"><span data-i18n="agents_ed_format" class="text-xs text-[#A0B0C8]">Default Format (Optional)</span><select id="agent-ed-format" class="w-full rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-sm"></select></label>
         <label class="flex flex-col gap-1"><span data-i18n="agents_ed_temp" class="text-xs text-[#A0B0C8]">Temperature (0.0 – 1.0)</span><input id="agent-ed-temp" type="number" min="0" max="1" step="0.05" value="0.2" class="w-full rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-sm font-mono" /></label>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+        <label class="flex flex-col gap-1"><span data-i18n="agents_ed_mode" class="text-xs text-[#A0B0C8]">Presence Mode</span><select id="agent-ed-mode" class="w-full rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-sm"><option value="permanent" data-i18n="agents_mode_perm">Permanent (Standing)</option><option value="summoned" data-i18n="agents_mode_summ">Summoned (On Demand)</option></select></label>
+        <label class="flex flex-col gap-1"><span data-i18n="agents_ed_owes" class="text-xs text-[#A0B0C8]">Owes Back (Optional)</span><input id="agent-ed-owes" type="text" maxlength="240" placeholder="Deliverable returned to you" class="w-full rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-sm" /></label>
+        <label class="flex items-center gap-2 rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-xs text-[#A0B0C8] cursor-pointer"><input id="agent-ed-reach" type="checkbox" class="accent-[#4BB8E8]" /><span data-i18n="agents_ed_reach">External Reach</span></label>
       </div>
       <div class="flex flex-col gap-1.5 rounded-xl bg-[#04060F] border border-white/10 p-3">
         <div class="comfort-two-col">

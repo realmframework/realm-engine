@@ -48,8 +48,8 @@ function renderDrawerDynamicLists() {
     agList.innerHTML = agentTeam.map(function (ag) {
       const act = typeof activeAgentId !== "undefined" && activeAgentId === ag.id;
       const col = typeof paletteColorsFor === "function" ? paletteColorsFor(ag.palette).accent : "#4BB8E8";
-      const clsTxt = ag.realm_class && typeof realmClassLabel === "function" ? realmClassLabel(ag.realm_class) : ((ag.role || "").split(" ")[0]);
-      return "<button type='button' data-drawer-agent='" + escapeHtml(ag.id) + "' class='drawer-item" + (act ? " is-active" : "") + "'><span class='drawer-item-lead'><span class='w-2 h-2 rounded-full shrink-0' style='background:" + escapeHtml(col) + "'></span><span>" + escapeHtml(ag.name) + "</span></span><span class='drawer-badge'>" + escapeHtml(clsTxt) + "</span></button>";
+      const clsBadge = ag.realm_class && typeof realmClassBadgeHtml === "function" ? realmClassBadgeHtml(ag.realm_class, true) : ("<span class='drawer-badge'>" + escapeHtml((ag.role || "").split(" ")[0]) + "</span>");
+      return "<button type='button' data-drawer-agent='" + escapeHtml(ag.id) + "' class='drawer-item" + (act ? " is-active" : "") + "'><span class='drawer-item-lead'><span class='w-2 h-2 rounded-full shrink-0' style='background:" + escapeHtml(col) + "'></span><span>" + escapeHtml(ag.name) + "</span></span>" + clsBadge + "</button>";
     }).join("");
     agList.querySelectorAll("[data-drawer-agent]").forEach(function (btn) {
       btn.addEventListener("click", function () {

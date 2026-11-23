@@ -268,7 +268,7 @@ function bindProgUX() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
   loadAutonomyState();
   window.REALM_MODULE_COMMANDS = window.REALM_MODULE_COMMANDS || [];
-  window.REALM_MODULE_COMMANDS.push(function () { return { group: "cmd_grp_actions", id: "act-programming", mod: "programming", label: t("pr_title"), sub: "Warrior ⚔ + Mage ✦ · Git, Tests & DECISIONS/", kbd: "", run: function () { openProgrammingHub("git"); } }; });
+  window.REALM_MODULE_COMMANDS.push(function () { return { group: "cmd_grp_actions", id: "act-programming", mod: "programming", label: t("pr_title"), sub: "Warrior + Mage · Git, Tests & DECISIONS/", kbd: "", run: function () { openProgrammingHub("git"); } }; });
   window.REALM_MODULE_COMMANDS.push(function () { return { group: "cmd_grp_actions", id: "act-autonomy", label: t("pr_t_aut"), sub: "REALM v2.0 Tier 1–3 Boundaries & Patches", kbd: "", run: function () { openProgrammingHub("autonomy"); } }; });
   const modal = document.getElementById("prog-modal");
   const railBtn = document.getElementById("rail-prog-btn"); if (railBtn) { railBtn.addEventListener("click", function () { openProgrammingHub("git"); }); }

@@ -4,7 +4,7 @@ I18N_PROG_SCRIPT: str = r"""
 const I18N_PROG = {
   en: {
     pr_title: "Programming Studio",
-    pr_role_pill: "Warrior ⚔ + Mage ✦ · REALM v2.0",
+    pr_role_pill: "Warrior + Mage · REALM v2.0",
     pr_close_aria: "Close Programming Studio",
     pr_t_git: "Git & Diff",
     pr_t_runner: "Test & Lint Runner",
@@ -42,7 +42,7 @@ const I18N_PROG = {
     pr_dec_empty: "No decisions recorded in DECISIONS/ yet — capture your first call on the right.",
     pr_btn_sup: "Supersede",
     pr_dec_saved: "Decision recorded in DECISIONS/.",
-    pr_sp_brief: "Warrior ⚔ Execution Checklist",
+    pr_sp_brief: "Warrior Execution Checklist",
     pr_sp_stub: "Verification Test Skeleton",
     pr_gen_brief: "Warrior Brief",
     pr_specs_empty: "No active REQ-* specs yet — author requirements in Requirements Studio to generate Warrior briefs.",
@@ -66,7 +66,7 @@ const I18N_PROG = {
   },
   de: {
     pr_title: "Programmier-Studio",
-    pr_role_pill: "Warrior ⚔ + Mage ✦ · REALM v2.0",
+    pr_role_pill: "Warrior + Mage · REALM v2.0",
     pr_close_aria: "Programmier-Studio schließen",
     pr_t_git: "Git & Diff",
     pr_t_runner: "Test- & Lint-Runner",
@@ -104,7 +104,7 @@ const I18N_PROG = {
     pr_dec_empty: "Noch keine Einträge in DECISIONS/ — halte rechts deine erste Entscheidung fest.",
     pr_btn_sup: "Ersetzen",
     pr_dec_saved: "Entscheidung in DECISIONS/ gespeichert.",
-    pr_sp_brief: "Warrior ⚔ Umsetzungs-Checkliste",
+    pr_sp_brief: "Warrior Umsetzungs-Checkliste",
     pr_sp_stub: "Verifikations-Testgerüst",
     pr_gen_brief: "Warrior-Brief",
     pr_specs_empty: "Noch keine aktiven REQ-*-Specs — erstelle Anforderungen im Anforderungs-Studio.",
@@ -128,7 +128,7 @@ const I18N_PROG = {
   },
   es: {
     pr_title: "Estudio de Programación",
-    pr_role_pill: "Warrior ⚔ + Mage ✦ · REALM v2.0",
+    pr_role_pill: "Warrior + Mage · REALM v2.0",
     pr_close_aria: "Cerrar Estudio de Programación",
     pr_t_git: "Git y Diff",
     pr_t_runner: "Tests y Linters",
@@ -166,7 +166,7 @@ const I18N_PROG = {
     pr_dec_empty: "Aún no hay decisiones en DECISIONS/ — registra la primera a la derecha.",
     pr_btn_sup: "Reemplazar",
     pr_dec_saved: "Decisión guardada en DECISIONS/.",
-    pr_sp_brief: "Checklist de Ejecución Warrior ⚔",
+    pr_sp_brief: "Checklist de Ejecución Warrior",
     pr_sp_stub: "Esqueleto de Prueba de Verificación",
     pr_gen_brief: "Brief Warrior",
     pr_specs_empty: "Sin requisitos REQ-* activos — crea requisitos en el Estudio de Requisitos.",

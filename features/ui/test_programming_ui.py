@@ -47,7 +47,7 @@ def test_local_ui_renders_programming_studio_autonomy_and_v2_classes(tmp_path: P
     classes = {c["id"]: c for c in client.get("/api/agents").json()["realm_classes"]}
     assert "disagreement" in classes["mage"]["why"].lower()
     assert "stale" in classes["cleric"]["why"].lower()
-    assert classes["warrior"]["owes_back"] and classes["hunter"]["symbol"] == "◎"
+    assert classes["warrior"]["owes_back"] and classes["hunter"]["symbol"] == "crosshair"
 
     # Toggle programming module ON and verify /api/autonomy + /api/programming round-trip
     tog = client.patch("/api/modules/programming", json={"enabled": True})

@@ -45,7 +45,8 @@ function populateAgentSelect(sel, selectedId) {
     : [{ id: "saga", name: "Saga" }, { id: "lisbeth", name: "Lisbeth" }, { id: "plague", name: "Plague" }];
   const chosen = list.some(function (a) { return a.id === selectedId; }) ? selectedId : list[0].id;
   sel.innerHTML = list.map(function (a) {
-    return "<option value='" + escapeHtml(a.id) + "'" + (a.id === chosen ? " selected" : "") + ">" + escapeHtml(a.name) + "</option>";
+    const cls = a.realm_class && typeof realmClassLabel === "function" ? (" · " + realmClassLabel(a.realm_class)) : "";
+    return "<option value='" + escapeHtml(a.id) + "'" + (a.id === chosen ? " selected" : "") + ">" + escapeHtml(a.name + cls) + "</option>";
   }).join("");
   sel.value = chosen;
   return chosen;

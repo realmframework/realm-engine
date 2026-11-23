@@ -6,7 +6,7 @@ BROWSER_MODAL_HTML: str = (
     '<header class="mem-head">'
     '<div class="flex items-center gap-2.5 min-w-0 flex-wrap">'
     '<h2 id="browser-modal-title" data-i18n="bp_title" class="text-lg font-semibold text-[#EEF2F8]">Built-In Browser</h2>'
-    '<span class="mod-pill" data-i18n="bp_role_pill">Hunter ◎ · Isolated Profile · Reach</span>'
+    '<span class="mod-pill" data-i18n="bp_role_pill">Hunter · Isolated Profile · Reach</span>'
     '<span id="bp-engine-pill" class="mod-badge mod-badge-cls">Chrome CDP</span>'
     "</div>"
     '<button id="close-browser-modal" type="button" autofocus aria-label="Close Built-In Browser" data-i18n-aria-label="bp_close_aria" '

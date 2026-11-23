@@ -122,7 +122,7 @@ async function openBrowserHub(initialUrl) {
 function bindBrowserUX() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
   window.REALM_MODULE_COMMANDS = window.REALM_MODULE_COMMANDS || [];
-  window.REALM_MODULE_COMMANDS.push(function () { return { group: "cmd_grp_actions", id: "act-browser", mod: "browser_pilot", label: t("bp_title"), sub: "Hunter ◎ · Isolated CDP Viewport", kbd: "", run: function () { openBrowserHub(""); } }; });
+  window.REALM_MODULE_COMMANDS.push(function () { return { group: "cmd_grp_actions", id: "act-browser", mod: "browser_pilot", label: t("bp_title"), sub: "Hunter · Isolated CDP Viewport", kbd: "", run: function () { openBrowserHub(""); } }; });
   const modal = document.getElementById("browser-modal");
   const railBtn = document.getElementById("rail-browser-btn"); if (railBtn) { railBtn.addEventListener("click", function () { openBrowserHub(""); }); }
   ["close-browser-modal", "bp-done-btn"].forEach(function (id) { const b = document.getElementById(id); if (b && modal) { b.addEventListener("click", function () { modal.close(); }); } });

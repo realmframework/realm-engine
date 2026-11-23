@@ -62,8 +62,9 @@ function updateMentionMenu() {
   for (const ag of team) {
     const idScore = typeof cmdScore === "function" ? cmdScore(needle, ag.id) : 1;
     const nameScore = typeof cmdScore === "function" ? cmdScore(needle, ag.name) : 1;
+    const clsScore = typeof cmdScore === "function" && ag.realm_class ? Math.floor(cmdScore(needle, ag.realm_class) * 0.85) : 0;
     const roleScore = typeof cmdScore === "function" ? Math.floor(cmdScore(needle, ag.role || "") * 0.6) : 0;
-    const s = Math.max(idScore, nameScore, roleScore);
+    const s = Math.max(idScore, nameScore, clsScore, roleScore);
     if (!needle || s > 0) { scored.push({ ag, s }); }
   }
   if (needle) { scored.sort((a, b) => b.s - a.s); }
@@ -74,10 +75,12 @@ function updateMentionMenu() {
   let html = "<div role='presentation' class='px-2.5 pt-2 pb-1 text-2xs font-mono uppercase tracking-wider text-[#738196]'>" + escapeHtml(t("mention_grp_agents")) + "</div>";
   mentionFiltered.forEach(function (ag, idx) {
     const col = typeof paletteColorsFor === "function" ? paletteColorsFor(ag.palette).accent : "#4BB8E8";
+    const clsPill = ag.realm_class && typeof realmClassBadgeHtml === "function" ? realmClassBadgeHtml(ag.realm_class, true) : "";
     const modelTag = ag.model_name ? "<span class='ml-auto text-xs font-mono text-[#738196] truncate' style='max-width:9rem'>" + escapeHtml(ag.model_name) + "</span>" : "";
     html += "<button type='button' id='mention-opt-" + idx + "' role='option' aria-selected='" + (idx === mentionActiveIdx ? "true" : "false") + "' data-mention-idx='" + idx + "' class='slash-item'>"
       + "<span aria-hidden='true' class='w-2 h-2 rounded-full shrink-0' style='background:" + col + "'></span>"
       + "<span class='font-mono text-xs text-[#4BB8E8] shrink-0'>@" + escapeHtml(ag.id) + "</span>"
+      + clsPill
       + "<span class='text-xs text-[#A0B0C8] truncate'>" + escapeHtml(ag.name + (ag.role ? " — " + ag.role : "")) + "</span>"
       + modelTag + "</button>";
   });

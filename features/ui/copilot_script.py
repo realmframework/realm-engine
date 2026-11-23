@@ -278,8 +278,8 @@ async function cpSendPrompt(rawText) {
   if (typeof cpCloseFileMenu === "function") { cpCloseFileMenu(); }
   const thread = cpGetThread();
   thread.push({ role: "user", content: text });
-  const cfg = typeof cpResolveRequestConfig === "function" ? cpResolveRequestConfig() : { agentId: "saga", agentName: "Saga", provider: "ollama", model: null, formatId: null, formatName: "" };
-  const aiMsg = { role: "assistant", content: "", streaming: true, actions: [], error: "", meta: { agent_name: cfg.agentName, model: cfg.model || "", format_name: cfg.formatName || "" } };
+  const cfg = typeof cpResolveRequestConfig === "function" ? cpResolveRequestConfig() : { agentId: "saga", agentName: "Saga", agentClass: "", provider: "ollama", model: null, formatId: null, formatName: "" };
+  const aiMsg = { role: "assistant", content: "", streaming: true, actions: [], error: "", meta: { agent_name: cfg.agentName, agent_class: cfg.agentClass || "", model: cfg.model || "", format_name: cfg.formatName || "" } };
   thread.push(aiMsg);
   renderCopilotThread(); cpSetBusy(true);
   const ctrl = new AbortController(); cpController = ctrl;

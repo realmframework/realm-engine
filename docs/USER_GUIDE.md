@@ -20,18 +20,18 @@ Click the active workspace name at the top-left of the sidebar to:
 
 Fresh workspaces start on the **Lean Core** (Chat & Specialist Agents, Files & Code Editor, Knowledge Library & Graph, Right Sidebar Copilot, Living Memory, Local AI & Privacy Shield). Open **Modules** in the left rail (or via `⌘K`) to turn on only the studios you want:
 
-| Module | Recommended REALM Class | What It Unlocks |
+| Module | Recommended Operating Class | What It Unlocks |
 |---|---|---|
-| **Work OS & Project Management** (`work_os`) | Mage ✦ | Kanban Board, Local Calendar (`.ics`), Focus Seasons & Goals, Time & Impact ROI Ledger, task extraction from notes. |
-| **Workflows & Automation** (`workflows`) | Warrior ⚔ | Visual node-graph multi-agent pipelines with scheduled ticks. |
-| **Developer & Integrated Terminal** (`developer`) | Warrior ⚔ | Built-in PTY/ANSI shell (`` Ctrl+` ``) with Theme-Synced / Classic Neutral toggle & `✦ Send to Copilot`. |
-| **Study & Presentations** (`learning_craft`) | Bard ♪ | Active Recall Study Cards, Socratic Quiz, Anki `.tsv`, Slide Decks (`.pptx`/`.pdf`), and offline Solo/Duo Audio Briefings. |
-| **AI Engineering & Forge** (`ai_engineering`) | Mage ✦ / Hunter ◎ | `SKILL.md` Skills & Wizard/Converter, guarded MCP Client Hub, A2A Agent Cards & party map, and `.realm-pack.zip` Blueprint Packs. |
-| **Health & Vitality** (`health_vitality`) | Cleric ✧ *(Local-Only)* | Daily weight, water, sitting/standing posture, sleep, workouts, symptoms, doctor appointments, opt-in cycle log, and private/shared Calendar. |
-| **Requirements Engineering** (`requirements_eng`) | Mage ✦ + Hunter ◎ | `REQ-*` specs, MoSCoW, Gherkin acceptance criteria, Hunter IEEE 29148 ambiguity linter, Traceability Matrix, frozen baselines, and Work Board push. |
-| **SEO, AEO & GEO Studio** (`seo_aeo_geo`) | Bard ♪ + Hunter ◎ | Offline & live URL Search/Answer/Generative AI scoring, Schema JSON-LD builder, `llms.txt` & `robots.txt`, Content Briefs, and Browser SPA handoff. |
-| **Programming Studio** (`programming`) | Warrior ⚔ + Mage ✦ | Git status/diff + Tier 3 local commit, auto-detected test/lint presets, append-only `DECISIONS/` (ADRs), Spec-to-Code handoff, and REALM Autonomy Tiers. |
-| **Built-In Browser & Web Pilot** (`browser_pilot`) | Hunter ◎ | Isolated local Chrome/Brave/Edge CDP browser pane, Tier 3 Player approval for external interactions, Clip to Codex, and 1-click SEO SPA audit. |
+| **Work OS & Project Management** (`work_os`) | Mage | Kanban Board, Local Calendar (`.ics`), Focus Seasons & Goals, Time & Impact ROI Ledger, task extraction from notes. |
+| **Workflows & Automation** (`workflows`) | Warrior | Visual node-graph multi-agent pipelines with scheduled ticks. |
+| **Developer & Integrated Terminal** (`developer`) | Warrior | Built-in PTY/ANSI shell (`` Ctrl+` ``) with Theme-Synced / Classic Neutral toggle & `Send to Copilot`. |
+| **Study & Presentations** (`learning_craft`) | Bard | Active Recall Study Cards, Socratic Quiz, Anki `.tsv`, Slide Decks (`.pptx`/`.pdf`), and offline Solo/Duo Audio Briefings. |
+| **AI Engineering & Forge** (`ai_engineering`) | Mage / Hunter | `SKILL.md` Skills & Wizard/Converter, guarded MCP Client Hub, A2A Agent Cards & party map, and `.realm-pack.zip` Blueprint Packs. |
+| **Health & Vitality** (`health_vitality`) | Cleric *(Local-Only)* | Daily weight, water, sitting/standing posture, sleep, workouts, symptoms, doctor appointments, opt-in cycle log, and private/shared Calendar. |
+| **Requirements Engineering** (`requirements_eng`) | Mage + Hunter | `REQ-*` specs, MoSCoW, Gherkin acceptance criteria, Hunter IEEE 29148 ambiguity linter, Traceability Matrix, frozen baselines, and Work Board push. |
+| **SEO, AEO & GEO Studio** (`seo_aeo_geo`) | Bard + Hunter | Offline & live URL Search/Answer/Generative AI scoring, Schema JSON-LD builder, `llms.txt` & `robots.txt`, Content Briefs, and Browser SPA handoff. |
+| **Programming Studio** (`programming`) | Warrior + Mage | Git status/diff + Tier 3 local commit, auto-detected test/lint presets, append-only `DECISIONS/` (ADRs), Spec-to-Code handoff, and REALM Autonomy Tiers. |
+| **Built-In Browser & Web Pilot** (`browser_pilot`) | Hunter | Isolated local Chrome/Brave/Edge CDP browser pane, Tier 3 Player approval for external interactions, Clip to Codex, and 1-click SEO SPA audit. |
 
 - **Non-Destructive Toggling:** Disabling a module hides its left-rail icon, bottom-panel tab, and command-palette entries **without deleting any saved data** on disk. Re-enabling restores everything immediately.
 - **Starter Presets & Agent Binding:** Apply one-click presets inside Modules Hub and bind a preferred REALM specialist agent to any module. Upgrades from older workspaces automatically preserve previously used Work OS, Workflows, or Study modules.
@@ -72,30 +72,30 @@ Open **Memory** in the left rail (or `⌘K`) to inspect and curate persistent fi
 
 ## 5. Domain Studios Walkthrough
 
-### Health & Vitality (`Cleric ✧` · Strict Local-Only)
+### Health & Vitality (`Cleric` · Strict Local-Only)
 - **Daily Check-In:** Log weight (with 7-day rolling average), water intake (quick-add buttons), sitting vs. standing posture hours, sleep duration & quality, mood/energy, and daily reflection notes.
 - **Workouts, Symptoms & Doctor Visits:** Track exercise streaks, structured symptom logs (body area, intensity, possible triggers, context for your doctor), and upcoming/past medical appointments.
 - **Opt-In Cycle Log:** Completely hidden by default; enable in Health Settings to track cycle days, flow, and notes (excluded from CSV exports unless enabled).
 - **Private & Shared Calendar:** Browse daily markers and appointments in a dedicated Health Calendar, optionally sync **masked** availability blocks (`Health Appointment`) to your Work OS Calendar, and export weekly Markdown summaries, RFC 5545 `.ics` calendars, or CSV tables.
 
-### Requirements Engineering Studio (`Mage ✦ + Hunter ◎`)
+### Requirements Engineering Studio (`Mage + Hunter`)
 - **REQ Catalog & MoSCoW:** Author structured `REQ-001` items with type (Functional / Non-Functional / Constraint), MoSCoW priority, status, rationale, and **Gherkin `Given / When / Then`** acceptance criteria.
 - **Hunter Ambiguity Linter:** Deterministically flags vague IEEE 29148 language (*"fast"*, *"user-friendly"*, *"etc."*, *"as needed"*, *"should"*) and suggests verifiable replacements.
 - **Traceability Matrix & Baselines:** Track links across requirements, specs, Work OS tasks, and tests; freeze named **Baselines** (e.g., `v1.0-MVP`) to inspect scope drift; push any requirement straight to Work OS Board; or export **SRS Markdown**, **`.feature` Gherkin**, and **Traceability CSV**.
 
-### SEO, AEO & GEO Growth Studio (`Bard ♪ + Hunter ◎`)
+### SEO, AEO & GEO Growth Studio (`Bard + Hunter`)
 - **Unified Audit Scorer:** Score pasted Markdown/HTML **100% offline** — or toggle **Fetch Live URL** (when Local-Only Lock is off) to audit live pages and AI crawler access (`GPTBot`, `ClaudeBot`, `PerplexityBot`, `Google-Extended`, etc.) across **SEO** (Search), **AEO** (Answer Engines), and **GEO** (Generative AI citation clarity).
 - **Schema JSON-LD, `llms.txt` & `robots.txt`:** Generate valid Schema.org JSON-LD blocks, clean `llms.txt` site summaries, and AI crawler `robots.txt` snippets.
 - **Content Briefs & Browser SPA Handoff:** Manage SEO briefs with 1-click **Push to Work Board**, or click **Audit in SEO Studio** inside **Built-In Browser** to score a live JS-rendered Next.js/React page directly.
 
-### Programming Studio & REALM Autonomy Tiers (`Warrior ⚔ + Mage ✦`)
+### Programming Studio & REALM Autonomy Tiers (`Warrior + Mage`)
 - **Git Status & Diff:** Inspect active branch, staged/unstaged changes, and unified diffs; create local commits behind **REALM Tier 3 Player Approval**.
 - **Auto-Detected Test & Lint Runner:** Detects project toolchains (`pytest`, `ruff`, `pyright`, `npm test`, `cargo test`, `go test`, etc.) and runs safe `shell=False` presets under REALM Autonomy Tiers.
 - **Official REALM v2.0 `DECISIONS/` Ledger:** Records immutable, append-only Architecture Decision Records in `<area>/DECISIONS/` with **Supersede** links to replace outdated calls cleanly without rewriting history.
 - **Spec-to-Code Handoff:** Pull any `REQ-*` from Requirements Studio into a structured Warrior implementation brief and starter test stub.
 - **Autonomy Tiers Tab:** Inspect or patch Workspace and per-Character Autonomy Ceilings (`autonomy.json`) — see [Agents, REALM Classes & Answer Formats](AGENTS_AND_FORMATS.md).
 
-### Built-In Browser & Web Pilot (`Hunter ◎`)
+### Built-In Browser & Web Pilot (`Hunter`)
 - **Isolated Local Engine:** Drives your existing Chrome, Brave, Edge, or Chromium inside `<data_dir>/.browser_profile` (zero personal cookies or logins, zero app bloat).
 - **Guarded Interaction:** Scrolling runs at **Tier 1**; clicking, typing, or sending keys on external sites triggers a **REALM Tier 3 Player Approval** banner (*Approve Once as Player*).
 - **Bookmarks, Clip & SEO Audit:** Save per-area bookmarks, click **Clip to Codex** to archive rendered pages as Markdown (`<area>/clips/`), or click **Audit in SEO Studio** for instant live-DOM scoring.

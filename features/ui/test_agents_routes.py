@@ -113,6 +113,17 @@ def test_realm_classes_api_payload_crud_and_ui_markup(area_client: TestClient) -
     # Invalid class normalizes safely to empty string
     bad = area_client.post("/api/agents", json={"name": "Neutral Bot", "role": "Helper", "realm_class": "paladin", "instructions": "Help cleanly."})
     assert bad.status_code == 200 and bad.json()["agent"]["realm_class"] == ""
+    # Reclassifying an existing agent keeps her custom instructions intact, and cloning creates a distinct agent
+    reclass = area_client.post("/api/agents", json={"id": ag["id"], "name": ag["name"], "role": ag["role"], "realm_class": "cleric", "mode": "summoned", "reach": True, "owes_back": "Daily Scroll", "instructions": ag["instructions"]})
+    assert reclass.status_code == 200
+    re_ag = reclass.json()["agent"]
+    assert re_ag["id"] == ag["id"] and re_ag["realm_class"] == "cleric" and re_ag["mode"] == "summoned" and re_ag["reach"] is True and re_ag["owes_back"] == "Daily Scroll" and "Write clear GEO copy." in re_ag["instructions"]
+    cloned = area_client.post("/api/agents", json={"name": "Growth Bard (Warrior)", "role": ag["role"], "realm_class": "warrior", "instructions": ag["instructions"]})
+    assert cloned.status_code == 200 and cloned.json()["agent"]["id"] != ag["id"] and cloned.json()["agent"]["realm_class"] == "warrior"
+    # Bespoke SVG icon identifiers only — zero Unicode dingbats in class metadata or UI chrome
+    assert all(c["symbol"] not in {"⚔", "✦", "◎", "✧", "♪"} for c in body["realm_classes"])
     html = area_client.get("/").text
-    for marker in ('id="agent-class-filter-bar"', 'id="agent-realm-guide"', 'id="agent-class-picker"', 'id="agent-class-detail"', "renderRealmClassPicker", "applyRealmClassDefaultsToEditor"):
+    for marker in ('id="agent-class-filter-bar"', 'id="agent-realm-guide"', 'id="agent-class-picker"', 'id="agent-class-detail"', 'id="agent-ed-mode"', 'id="agent-ed-reach"', 'id="agent-ed-owes"', "renderRealmClassPicker", "applyRealmClassDefaultsToEditor", "duplicateAgentToEditor", "turnAuthorClassBadgeHtml", "data-dup-agent"):
         assert marker in html
+    for dingbat in ("⚔", "◎", "✧", "♪"):
+        assert dingbat not in html

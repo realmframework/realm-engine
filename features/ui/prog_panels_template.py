@@ -25,7 +25,7 @@ PROG_SPECS_PANEL_HTML: str = (
     '<div id="pr-specs-list" class="flex flex-col gap-2"></div>'
     '<div class="flex flex-col gap-2.5">'
     '<div class="mem-card">'
-    '<div class="mem-card-top"><span class="mem-card-title" data-i18n="pr_sp_brief">Warrior ⚔ Execution Checklist</span>'
+    '<div class="mem-card-top"><span class="mem-card-title" data-i18n="pr_sp_brief">Warrior Execution Checklist</span>'
     '<button id="pr-copy-brief" type="button" data-i18n="copy_btn" class="wb-btn wb-btn-sm">Copy</button></div>'
     '<pre id="pr-sp-checklist" class="pr-diff-pre" style="max-height:13rem"></pre>'
     "</div>"

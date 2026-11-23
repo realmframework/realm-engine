@@ -80,9 +80,11 @@ function cpResolveRequestConfig() {
   const formatId = (fmtSel && fmtSel.value) || cpFormatId || "";
   const fmtObj = formatId && typeof availableFormats !== "undefined" && Array.isArray(availableFormats)
     ? availableFormats.find(function (f) { return f.id === formatId; }) : null;
+  const agCls = ag && ag.realm_class && typeof realmClassLabel === "function" ? realmClassLabel(ag.realm_class) : "";
   return {
     agentId: agentId,
     agentName: (ag && ag.name) || agentId,
+    agentClass: agCls,
     provider: prov,
     model: model || null,
     formatId: formatId || null,
@@ -91,7 +93,7 @@ function cpResolveRequestConfig() {
 }
 
 function cpMsgMetaHtml(meta) {
-  const parts = meta ? [meta.agent_name, meta.model, meta.format_name].filter(Boolean) : [];
+  const parts = meta ? [meta.agent_name, meta.agent_class, meta.model, meta.format_name].filter(Boolean) : [];
   return parts.length ? ("<div class='cp-msg-meta'>" + escapeHtml(parts.join(" · ")) + "</div>") : "";
 }
 

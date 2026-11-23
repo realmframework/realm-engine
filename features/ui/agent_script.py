@@ -42,7 +42,7 @@ function applyPaletteForAgent(agent, persist) {
 function syncActiveAgentBadge() {
   const ag = activeAgentObj(), name = (ag && ag.name) || (typeof activeAgentLabel !== "undefined" && activeAgentLabel) || "Saga";
   const badge = document.getElementById("sidebar-agent-badge");
-  if (badge) { badge.textContent = name; }
+  if (typeof renderSidebarAgentBadge === "function") { renderSidebarAgentBadge(badge, ag, name); } else if (badge) { badge.textContent = name; }
   if (typeof syncFixedThemeControlsUI === "function") { syncFixedThemeControlsUI(); }
   if (typeof renderDrawerDynamicLists === "function") { renderDrawerDynamicLists(); }
   if (typeof syncSplitSelectors === "function") { syncSplitSelectors(); }
@@ -126,7 +126,8 @@ function buildRawMarkdownFromGuided() {
   const mdl = prov && document.getElementById("agent-ed-model") ? (document.getElementById("agent-ed-model").value || "") : "";
   const temp = document.getElementById("agent-ed-temp").value || "0.2";
   const body = document.getElementById("agent-ed-instructions").value.trim();
-  return "---\nid: " + id + "\nname: " + name + "\nrole: " + role + "\nrealm_class: " + rClass + "\ntagline: " + tagline + "\npalette: " + palette + "\ndefault_format: " + fmt + "\nmodel_provider: " + prov + "\nmodel_name: " + mdl + "\ntemperature: " + temp + "\n---\n\n" + body + "\n";
+  const v2 = typeof readAgentV2Fields === "function" ? readAgentV2Fields() : { mode: "permanent", reach: false, owes_back: "" };
+  return "---\nid: " + id + "\nname: " + name + "\nrole: " + role + "\nrealm_class: " + rClass + "\nmode: " + v2.mode + "\nreach: " + (v2.reach ? "true" : "false") + (v2.owes_back ? ("\nowes_back: " + v2.owes_back) : "") + "\ntagline: " + tagline + "\npalette: " + palette + "\ndefault_format: " + fmt + "\nmodel_provider: " + prov + "\nmodel_name: " + mdl + "\ntemperature: " + temp + "\n---\n\n" + body + "\n";
 }
 function setAgentEditorMode(raw) {
   agentEditorRawMode = Boolean(raw);
@@ -199,6 +200,8 @@ function openAgentEditor(agent) {
   syncAgentModelChoices(pinProv, pinMdl);
   document.getElementById("agent-ed-temp").value = isNew ? "0.2" : String(agent.temperature ?? 0.2);
   document.getElementById("agent-ed-instructions").value = isNew ? "## Analytical Lens\n\n\n## Signature Moves\n- \n\n## Communication Style\n\n\n## Boundaries\nNever " : (agent.instructions || "");
+  if (typeof agentEditorCloning !== "undefined") { agentEditorCloning = false; agentCloneBaseName = ""; }
+  if (typeof fillAgentV2Fields === "function") { fillAgentV2Fields(isNew ? null : agent); }
   if (typeof renderRealmClassPicker === "function") { renderRealmClassPicker(isNew ? "" : (agent.realm_class || "")); }
   const rawEl = document.getElementById("agent-ed-raw");
   if (rawEl) { rawEl.value = isNew ? "" : (agent.raw_markdown || ""); rawEl.dataset.synced = isNew ? "0" : "1"; }
@@ -211,7 +214,7 @@ function renderAgentRoster() {
   const fmts = typeof availableFormats !== "undefined" ? availableFormats : [];
   const inChat = isInsideChat();
   const filt = typeof agentRosterClassFilter !== "undefined" ? agentRosterClassFilter : "";
-  const list = filt ? agentTeam.filter(function (a) { return String(a.realm_class || "") === filt; }) : agentTeam;
+  const list = filt === "__none__" ? agentTeam.filter(function (a) { return !String(a.realm_class || "").trim(); }) : (filt ? agentTeam.filter(function (a) { return String(a.realm_class || "") === filt; }) : agentTeam);
   if (!list.length && filt) {
     grid.innerHTML = "<div class='sm:col-span-2 rounded-xl bg-[#04060F] border border-white/10 p-5 text-center text-xs text-[#A0B0C8] flex flex-col items-center gap-2'><span>" + escapeHtml(t("rc_empty_class")) + "</span><button id='rc-create-filtered-btn' type='button' class='px-3 py-1.5 rounded-lg bg-[#4BB8E8] text-[#04060F] font-semibold'>" + escapeHtml(t("agents_tab_create")) + "</button></div>";
     const cBtn = document.getElementById("rc-create-filtered-btn");
@@ -232,10 +235,12 @@ function renderAgentRoster() {
       + "<div class='flex items-center gap-1.5 mt-auto pt-2 border-t border-white/[0.06]'>"
       + "<button type='button' data-select-agent='" + escapeHtml(a.id) + "' class='flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition " + (isAct ? "bg-[#4BB8E8]/15 border border-[#4BB8E8]/40 text-[#4BB8E8]" : "bg-[#4BB8E8] text-[#04060F] hover:brightness-110") + "'>" + escapeHtml(isAct ? t("agents_btn_active") : (inChat ? t("agents_btn_switch") : t("agents_btn_use"))) + "</button>"
       + "<button type='button' data-edit-agent='" + escapeHtml(a.id) + "' class='px-2.5 py-1.5 rounded-lg border border-white/15 text-xs text-[#A0B0C8] hover:text-[#EEF2F8] transition'>" + escapeHtml(t("agents_btn_edit")) + "</button>"
+      + "<button type='button' data-dup-agent='" + escapeHtml(a.id) + "' title='" + escapeHtml(t("agents_btn_dup_tip")) + "' class='px-2.5 py-1.5 rounded-lg border border-white/15 text-xs text-[#A0B0C8] hover:text-[#EEF2F8] transition'>" + escapeHtml(t("agents_btn_dup")) + "</button>"
       + resetBtn + "</div></article>";
   }).join("");
   grid.querySelectorAll("[data-select-agent]").forEach(b => b.addEventListener("click", () => selectAgentUI(b.dataset.selectAgent)));
   grid.querySelectorAll("[data-edit-agent]").forEach(b => b.addEventListener("click", () => { const a = agentTeam.find(x => x.id === b.dataset.editAgent); if (a) { openAgentEditor(a); } }));
+  grid.querySelectorAll("[data-dup-agent]").forEach(b => b.addEventListener("click", () => { const a = agentTeam.find(x => x.id === b.dataset.dupAgent); if (a && typeof duplicateAgentToEditor === "function") { duplicateAgentToEditor(a); } }));
   grid.querySelectorAll("[data-reset-agent]").forEach(b => b.addEventListener("click", () => resetAgentUI(b.dataset.resetAgent)));
   grid.querySelectorAll("[data-del-agent]").forEach(b => b.addEventListener("click", () => deleteAgentUI(b.dataset.delAgent)));
 }
@@ -274,9 +279,10 @@ async function saveAgentUI(event) {
   event.preventDefault();
   const status = document.getElementById("agent-ed-status");
   const edProv = document.getElementById("agent-ed-provider"), edMdl = document.getElementById("agent-ed-model");
+  const v2 = typeof readAgentV2Fields === "function" ? readAgentV2Fields() : {};
   const payload = agentEditorRawMode
     ? { id: document.getElementById("agent-edit-id").value.trim(), name: document.getElementById("agent-ed-name").value.trim(), raw_markdown: document.getElementById("agent-ed-raw").value }
-    : { id: document.getElementById("agent-edit-id").value.trim(), name: document.getElementById("agent-ed-name").value.trim(), role: document.getElementById("agent-ed-role").value.trim(), realm_class: (document.getElementById("agent-ed-class") && document.getElementById("agent-ed-class").value) || "", tagline: document.getElementById("agent-ed-tagline").value.trim(), palette: document.getElementById("agent-ed-palette").value, default_format: document.getElementById("agent-ed-format").value, model_provider: edProv ? edProv.value : "", model_name: edProv && edProv.value && edMdl ? edMdl.value : "", temperature: Number(document.getElementById("agent-ed-temp").value || 0.2), instructions: document.getElementById("agent-ed-instructions").value };
+    : Object.assign({ id: document.getElementById("agent-edit-id").value.trim(), name: document.getElementById("agent-ed-name").value.trim(), role: document.getElementById("agent-ed-role").value.trim(), realm_class: (document.getElementById("agent-ed-class") && document.getElementById("agent-ed-class").value) || "", tagline: document.getElementById("agent-ed-tagline").value.trim(), palette: document.getElementById("agent-ed-palette").value, default_format: document.getElementById("agent-ed-format").value, model_provider: edProv ? edProv.value : "", model_name: edProv && edProv.value && edMdl ? edMdl.value : "", temperature: Number(document.getElementById("agent-ed-temp").value || 0.2), instructions: document.getElementById("agent-ed-instructions").value }, v2);
   try {
     const res = await fetch("/api/agents", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const d = await safeJson(res);
