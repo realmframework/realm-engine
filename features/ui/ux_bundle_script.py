@@ -32,6 +32,7 @@ from features.ui.req_script import REQ_SCRIPT
 from features.ui.routines_script import ROUTINES_SCRIPT
 from features.ui.seo_script import SEO_SCRIPT
 from features.ui.shell_script import SHELL_SCRIPT
+from features.ui.social_script import SOCIAL_SCRIPT
 from features.ui.split_script import SPLIT_SCRIPT
 from features.ui.study_script import STUDY_SCRIPT
 from features.ui.terminal_script import TERMINAL_SCRIPT
@@ -82,6 +83,7 @@ UX_BUNDLE_SCRIPT: str = (
     + PROG_SCRIPT
     + BROWSER_SCRIPT
     + CHANNELS_SCRIPT
+    + SOCIAL_SCRIPT
     + TRUST_PACK_SCRIPT
     + PERSON_CARD_SCRIPT
     + ROUTINES_SCRIPT
@@ -126,6 +128,7 @@ function bindAllUXBundles() {
     typeof bindProgUX === "function" && bindProgUX,
     typeof bindBrowserUX === "function" && bindBrowserUX,
     typeof bindChannelsUX === "function" && bindChannelsUX,
+    typeof bindSocialStudioUX === "function" && bindSocialStudioUX,
     typeof bindTrustPackUX === "function" && bindTrustPackUX,
     typeof bindPersonCardUX === "function" && bindPersonCardUX,
     typeof bindRoutinesUX === "function" && bindRoutinesUX,

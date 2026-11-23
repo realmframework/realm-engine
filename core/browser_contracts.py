@@ -10,6 +10,8 @@ from core.contracts import StrictModel
 
 BrowserInteractKind = Literal["click", "type", "key", "scroll"]
 BrowserNavAction = Literal["back", "forward", "reload"]
+BrowserPilotActionKind = Literal["navigate", "scroll", "click", "type", "key", "clip", "done"]
+BrowserPilotStepStatus = Literal["completed", "needs_approval", "skipped", "failed"]
 
 
 class BrowserBookmark(StrictModel):
@@ -53,3 +55,36 @@ class BrowserClipRequest(StrictModel):
 class BookmarkCreateRequest(StrictModel):
     title: str = Field(..., min_length=1, max_length=160)
     url: str = Field(..., min_length=4, max_length=500)
+
+
+class BrowserDomTarget(StrictModel):
+    index: int = Field(..., ge=1, le=60)
+    tag: str = Field(..., min_length=1, max_length=24)
+    label: str = Field(default="", max_length=140)
+    href: str = Field(default="", max_length=300)
+    x: int = Field(default=0, ge=0, le=4000)
+    y: int = Field(default=0, ge=0, le=4000)
+
+
+class BrowserPilotStep(StrictModel):
+    step_index: int = Field(default=1, ge=1, le=20)
+    action: BrowserPilotActionKind
+    target_label: str = Field(default="", max_length=160)
+    detail: str = Field(default="", max_length=400)
+    tier: Literal["tier_1", "tier_2", "tier_3"] = "tier_1"
+    status: BrowserPilotStepStatus = "completed"
+    x: int = Field(default=0, ge=0, le=4000)
+    y: int = Field(default=0, ge=0, le=4000)
+    text: str = Field(default="", max_length=500)
+    url: str = Field(default="", max_length=500)
+    duration_ms: int = Field(default=0, ge=0)
+
+
+class BrowserPilotStepRequest(StrictModel):
+    goal: str = Field(..., min_length=1, max_length=1000)
+    start_url: str = Field(default="", max_length=500)
+    step_index: int = Field(default=1, ge=1, le=8)
+    max_steps: int = Field(default=5, ge=1, le=8)
+    agent_id: str = Field(default="lisbeth", max_length=64)
+    history: list[str] = Field(default_factory=list, max_length=12)
+    approved_step: BrowserPilotStep | None = None

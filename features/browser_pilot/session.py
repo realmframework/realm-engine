@@ -119,3 +119,32 @@ def extract_rendered_dom() -> dict[str, str]:
         inner = res.get("result")
         raw_html = str(inner.get("value") or "") if isinstance(inner, dict) else ""
         return {"url": str(_SESSION["url"]), "title": str(_SESSION["title"]), "raw_html": raw_html[:350_000]}
+
+
+_A11Y_JS = (
+    "JSON.stringify({url:location.href,title:document.title,"
+    "text:(document.body&&document.body.innerText||'').replace(/\\s+/g,' ').trim().slice(0,3500),"
+    "targets:Array.from(document.querySelectorAll('a,button,input,textarea,select,[role=button]'))"
+    ".map(el=>{const r=el.getBoundingClientRect();return{el,r};})"
+    ".filter(o=>o.r.width>4&&o.r.height>4&&o.r.top>=0&&o.r.top<1200)"
+    ".slice(0,40).map((o,i)=>({index:i+1,tag:o.el.tagName.toLowerCase(),"
+    "label:((o.el.innerText||o.el.getAttribute('aria-label')||o.el.getAttribute('placeholder')||o.el.getAttribute('name')||'')+'').replace(/\\s+/g,' ').trim().slice(0,120),"
+    "href:(o.el.getAttribute('href')||'').slice(0,280),"
+    "x:Math.round(o.r.left+o.r.width/2),y:Math.round(o.r.top+o.r.height/2)}))})"
+)
+
+
+def extract_interactive_elements() -> dict[str, object]:
+    """Return bounded visible interactive targets & readable text for Autonomous Web Pilot."""
+    with _LOCK:
+        if not is_alive():
+            return {"url": "", "title": "", "text": "", "targets": []}
+        res = cdp_ws.cdp_send_batch(str(_SESSION["ws_url"]), [("Runtime.evaluate", {"expression": _A11Y_JS, "returnByValue": True})])[0]
+        inner = res.get("result")
+        val = str(inner.get("value") or "") if isinstance(inner, dict) else ""
+        try:
+            if val.startswith("{") and isinstance((parsed := json.loads(val)), dict):
+                return parsed
+        except ValueError:
+            pass
+        return {"url": str(_SESSION["url"]), "title": str(_SESSION["title"]), "text": "", "targets": []}

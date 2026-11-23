@@ -17,7 +17,7 @@ Enable **AI Engineering & Forge** in **Modules Hub** to unlock REALM's interoper
 ### B. Outbound MCP Client Hub (`/api/mcp-hub`)
 Connect REALM agents and workflows outward to external **Model Context Protocol (MCP)** tool servers:
 - **Transports:** Local `stdio` subprocess servers and Streamable HTTP JSON-RPC 2.0 endpoints.
-- **Import & Schema Inspector:** Paste standard `mcpServers` JSON (`POST /api/mcp-hub/import-json`), run **Test Connection** (`POST /api/mcp-hub/servers/{id}/test`), and inspect every tool's input JSON schema visually.
+- **Import, Creator Presets & Schema Inspector:** Paste standard `mcpServers` JSON (`POST /api/mcp-hub/import-json`), add 1-click **Creator & Local App MCP Presets** (`GET /api/mcp-hub/presets`, `POST /api/mcp-hub/presets/{id}`) for **OpenCut**, **Concat**, **Remotion**, **ComfyUI Local**, and **Local OS Notes** (all pre-configured fail-closed with `ask` / Tier 3 policy), run **Test Connection** (`POST /api/mcp-hub/servers/{id}/test`), and inspect every tool's input JSON schema visually.
 - **Per-Tool Permission Matrix & REALM Autonomy Tiers:** Assign `allow`, `ask`, or `block` per tool (`PATCH /api/mcp-hub/servers/{id}/policy`). Explicit `block` always denies (`403`); local `stdio` read-only `allow` calls run at **Tier 1** (pausing under `review_all`), while remote HTTP calls, `ask` tools, and mutating/exec tool names (`write`, `delete`, `exec`, `create`, `push`, etc.) enforce **Tier 3 Player Approval**.
 - **Local-Only Respect:** Remote HTTP MCP servers are blocked whenever **Strict Local-Only Lock** is enabled; secrets stay in `core/secrets.py`, never in Markdown.
 
@@ -38,7 +38,7 @@ Connect REALM agents and workflows outward to external **Model Context Protocol 
 
 Enable **Built-In Browser & Web Pilot** (`browser_pilot`) to drive an already-installed **Google Chrome**, **Brave**, **Microsoft Edge**, or **Chromium** binary over a zero-dependency pure-stdlib RFC 6455 loopback WebSocket (`ws://127.0.0.1:<port>/...`) — adding **0 MB** to the desktop app:
 
-- **Isolated Profile:** Launches with `--headless=new --user-data-dir=<data_dir>/.browser_profile --remote-debugging-address=127.0.0.1`, completely separated from your personal browser cookies, extensions, and logins.
+- **Isolated Profile & Autonomous Web Pilot:** Launches with `--headless=new --user-data-dir=<data_dir>/.browser_profile --remote-debugging-address=127.0.0.1`, completely separated from your personal browser cookies, extensions, and logins. The goal-driven **Autonomous Web Pilot** (`POST /api/browser/pilot/plan`, `POST /api/browser/pilot/step`) inspects a compact interactive DOM map wrapped in `<untrusted_reach_webpage>`, runs bounded Tier 1 navigation/scrolling (`max_steps <= 8`), and pauses with `202 Accepted` for Tier 3 Step-In approval before any click, typing, or keypress.
 - **SEO SPA DOM Handoff:** Extracts live JavaScript-rendered DOM (`GET /api/browser/dom`) and hands it directly into **SEO, AEO & GEO Studio** (`Audit in SEO Studio`) for accurate scoring of Next.js, React, and SPA pages.
 - **Clip to Codex:** Archives cleaned Markdown directly into `<area>/clips/<slug>.md` via `POST /api/browser/clip`.
 - **Clean Shutdown:** Automatically terminates the isolated browser process on Stop (`POST /api/browser/close`) or app shutdown.

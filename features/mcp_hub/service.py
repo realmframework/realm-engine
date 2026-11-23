@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from core import agentic_contracts as ac
-from core import autonomy_rules
+from core import autonomy_rules, mcp_presets
 from core.json_store import load_model_json, save_model_json, store_lock, utc_now
 from core.net_security import scrub_secrets
 from core.runtime import is_frozen
@@ -36,7 +36,7 @@ def get_hub_overview(root: Path, *, local_only: bool = False) -> dict[str, objec
     state = load_state(root)
     self_args = ["mcp", "--data-dir", str(root)] if is_frozen() else ["-m", "core.cli_commands", "mcp", "--data-dir", str(root)]
     preset = {"id": "realm-local-mcp", "name": "REALM Vault MCP (Built-In)", "transport": "stdio", "command": sys.executable, "args": self_args, "default_policy": "allow"}
-    return {"servers": [s.model_dump() for s in state.servers], "local_only": local_only, "self_preset": preset}
+    return {"servers": [s.model_dump() for s in state.servers], "local_only": local_only, "self_preset": preset, "creator_presets": mcp_presets.list_creator_presets()}
 
 
 def upsert_server(root: Path, payload: ac.McpServerUpsertRequest, *, local_only: bool = False) -> dict[str, object]:

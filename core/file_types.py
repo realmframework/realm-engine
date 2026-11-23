@@ -92,7 +92,7 @@ REALM_RESERVED_ROOT_DIRS: frozenset[str] = frozenset(
 REALM_INTERNAL_ROOT_FILES: frozenset[str] = frozenset(
     {
         "index.json", "chats.json", "workspace.json", "study_deck.json", "study_progress.json",
-        "work_board.json", "impact_ledger.json", "focus_engine.json", "workflows.json",
+        "work_board.json", "impact_ledger.json", "focus_engine.json", "workflows.json", "routines.json", "social_studio.json",
         "linked_vaults.json", "output_formats.json", "secrets.json", "budget_state.json",
         "local_ai_state.json", "requirements.json", "seo_studio.json", "programming.json",
         "browser_pilot.json", "autonomy.json", "modules.json", "channels_bridge.json", "health.json", "policy.json",

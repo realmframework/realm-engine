@@ -18,6 +18,7 @@ from features.ui.i18n_req_script import I18N_REQ_SCRIPT
 from features.ui.i18n_seo_script import I18N_SEO_SCRIPT
 from features.ui.i18n_settings_script import I18N_SETTINGS_SCRIPT
 from features.ui.i18n_shell_script import I18N_SHELL_SCRIPT
+from features.ui.i18n_social_pilot_script import I18N_SOCIAL_PILOT_SCRIPT
 from features.ui.i18n_split_script import I18N_SPLIT_SCRIPT
 from features.ui.i18n_trust_script import I18N_TRUST_SCRIPT
 from features.ui.i18n_views_script import I18N_VIEWS_SCRIPT
@@ -162,6 +163,7 @@ const I18N = {
     + I18N_CHANNELS_SCRIPT
     + I18N_TRUST_SCRIPT
     + I18N_AUTONOMY_PACK_SCRIPT
+    + I18N_SOCIAL_PILOT_SCRIPT
     + r"""
 
 const STARTER_TERMS = {
@@ -292,6 +294,7 @@ function applyLanguage(lang, persistLocal) {
   if (typeof renderProgrammingHub === "function" && typeof progOverview !== "undefined" && progOverview) { renderProgrammingHub(progOverview); }
   if (typeof renderBrowserHub === "function" && typeof browserOverview !== "undefined" && browserOverview) { renderBrowserHub(browserOverview); }
   if (typeof renderChannelsHub === "function" && typeof channelsOverview !== "undefined" && channelsOverview) { renderChannelsHub(channelsOverview); }
+  if (typeof renderSocialStudio === "function" && typeof socialOverview !== "undefined" && socialOverview) { renderSocialStudio(socialOverview); }
   if (typeof syncTrustPackUI === "function") { syncTrustPackUI(); }
   if (typeof broadcastToEmbedFrames === "function") { broadcastToEmbedFrames({ type: "realm:sync-theme", lang: safe }); }
   if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); }

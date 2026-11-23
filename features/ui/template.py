@@ -43,6 +43,7 @@ from features.ui.sidebar_template import (
     RIGHT_LAYOUT_TOGGLE_HTML,
     SIDEBAR_HTML,
 )
+from features.ui.social_template import SOCIAL_MODAL_HTML
 from features.ui.split_styles import SPLIT_STYLES_CSS
 from features.ui.split_template import (
     BOTTOM_PANEL_HTML,
@@ -337,6 +338,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + PROG_MODAL_HTML
     + BROWSER_MODAL_HTML
     + CHANNELS_MODAL_HTML
+    + SOCIAL_MODAL_HTML
     + IDE_MENUS_HTML
     + "\n"
     + CLIENT_SCRIPT

@@ -16,6 +16,7 @@ from core.programming_contracts import ProgrammingState
 from core.req_contracts import RequirementsState
 from core.routine_contracts import RoutinesState
 from core.seo_contracts import SeoStudioState
+from core.social_contracts import SocialStudioState
 from core.work_contracts import WorkBoardState
 from core.workflow_contracts import WorkflowState
 from features.ui.backup_archive import bounded_bytes
@@ -30,6 +31,7 @@ AREA_SIDECAR_MODELS = (
     ("seo_studio.json", SeoStudioState),
     ("programming.json", ProgrammingState),
     ("browser_pilot.json", BrowserPilotState),
+    ("social_studio.json", SocialStudioState),
 )
 AREA_SIDECAR_NAMES = tuple(name for name, _ in AREA_SIDECAR_MODELS)
 _SAFE_SEG_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$")

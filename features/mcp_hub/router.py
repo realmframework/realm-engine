@@ -7,6 +7,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 
+from core import mcp_presets
 from core.agentic_contracts import (
     McpImportJsonRequest,
     McpServerUpsertRequest,
@@ -23,6 +24,20 @@ def build_router(get_root: Callable[[], Path], is_local_only: Callable[[], bool]
     def get_hub() -> dict[str, object]:
         try:
             return service.get_hub_overview(get_root(), local_only=is_local_only())
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.get("/presets")
+    def get_presets() -> dict[str, object]:
+        return {"presets": mcp_presets.list_creator_presets()}
+
+    @router.post("/presets/{preset_id}")
+    def post_preset(preset_id: str) -> dict[str, object]:
+        req = mcp_presets.build_preset_request(preset_id)
+        if req is None:
+            raise HTTPException(status_code=404, detail="Creator MCP preset not found")
+        try:
+            return service.upsert_server(get_root(), req, local_only=is_local_only())
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

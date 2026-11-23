@@ -96,15 +96,20 @@ Open **Memory** in the left rail (or `⌘K`) to inspect and curate persistent fi
 - **Spec-to-Code Handoff:** Pull any `REQ-*` from Requirements Studio into a structured Warrior implementation brief and starter test stub.
 - **Autonomy Tiers Tab:** Inspect or patch Workspace and per-Character Autonomy Ceilings (`autonomy.json`) — see [Agents, REALM Classes & Answer Formats](AGENTS_AND_FORMATS.md).
 
-### Built-In Browser & Web Pilot (`Hunter`)
+### Built-In Browser & Autonomous Web Pilot (`Hunter`)
 - **Isolated Local Engine:** Drives your existing Chrome, Brave, Edge, or Chromium inside `<data_dir>/.browser_profile` (zero personal cookies or logins, zero app bloat).
-- **Guarded Interaction:** Scrolling runs at **Tier 1**; clicking, typing, or sending keys on external sites triggers a **REALM Tier 3 Player Approval** banner (*Approve Once as Player*).
+- **Autonomous Web Pilot Goal Bar:** Enter a natural-language goal (e.g., *"Inspect pricing page and summarize the 3 tiers"*). Hunter extracts a compact interactive DOM Accessibility map wrapped in `<untrusted_reach_webpage>`, runs **Tier 1** navigation and scrolling automatically, and **pauses for your explicit Tier 3 Step-In Approval** (*Approve Once as Player*) before clicking, typing, or submitting anything.
 - **Bookmarks, Clip & SEO Audit:** Save per-area bookmarks, click **Clip to Codex** to archive rendered pages as Markdown (`<area>/clips/`), or click **Audit in SEO Studio** for instant live-DOM scoring.
 
 ### Messaging Channels Bridge (`Cleric`)
 - **Inbox & Offline Capture Parser:** Test or review mobile messages parsed 100% offline into **Health & Vitality** metrics (e.g., `78.2kg, 500ml water, 6k run 35min`, `symptom: ...`), **Work OS Tasks** (`task: ... due YYYY-MM-DD #high`), or **Codex Inbox notes** (`<area>/inbox/mobile-inbox.md`). Click **Approve & Apply** per item, or toggle **Auto-apply Tier 1 captures** (automatically respects REALM Autonomy ceilings).
 - **Apple Shortcuts / Local Webhook:** Rotate and copy your owner-only (`0o600`) Bearer token and ready-to-paste `curl` / Shortcuts JSON payload pointing to `POST /api/channels/webhook`. Works even while Local-Only Lock is ON.
 - **Opt-In Telegram Bot:** Save your `@BotFather` token (`0o600`), add at least one personal numeric **Allowed Chat ID** (fail-closed — unknown chats are silently ignored), click **Poll Telegram Now**, and send optional outbound replies behind **REALM Tier 3 Player Approval** (blocked with `403` while Local-Only Lock is ON).
+
+### Social, Media & Reels Studio (`Bard + Hunter`)
+- **Atomize & Hunter Hook Linter:** Turn a rough idea or any Codex document into platform-native drafts (LinkedIn + Carousel outline, X/Threads, IG Reels / YT Shorts beat sheets, Newsletter) paired with your **Brand Voice** and permitted Person Card *Work* facet, automatically scored (`0–100`) offline by Hunter for opening hook clarity, length bounds, and zero AI clichés.
+- **Content Calendar:** Filter drafts by status (`Idea`, `Draft`, `Scheduled`, `Posted`), assign publish dates, and push publishing tasks straight to **Work OS Board**.
+- **Carousels, Graphics & Local Quick Reels:** Export **4:5 PDF Carousels**, **PNG Quote / Square 1:1 / 16:9 Thumbnail Graphics**, **`.srt` Captions**, and ready-to-post **Asset Packs (`.zip`)** 100% locally with zero extra installs. If local `ffmpeg` is installed, render **9:16 Quick Reels (`.mp4`)** under REALM Tier 2 controls — or click **Open Creator MCP Presets** to connect **OpenCut**, **Concat**, **Remotion**, or **ComfyUI** inside AI Forge.
 
 ---
 

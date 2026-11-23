@@ -43,7 +43,12 @@ BROWSER_MODAL_HTML: str = (
     '<div class="flex items-center gap-1.5 flex-wrap">'
     '<button id="bp-clip-btn" type="button" data-i18n="bp_clip" class="wb-btn wb-btn-sm">Clip to Codex</button>'
     '<button id="bp-seo-btn" type="button" data-i18n="bp_seo" class="wb-btn wb-btn-sm">Audit in SEO Studio</button>'
-    "</div></div></div>"
+    "</div></div>"
+    '<form id="bp-pilot-form" class="bp-bar pt-1 border-t border-white/10">'
+    '<input id="bp-goal-inp" type="text" maxlength="1000" aria-label="Autonomous Web Pilot goal" data-i18n-placeholder="bp_goal_ph" placeholder="Agent goal (e.g. Inspect pricing page & summarize 3 tiers — Tier 3 pauses before clicks)…" class="fg-inp flex-1"/>'
+    '<button id="bp-pilot-run-btn" type="submit" data-i18n="bp_pilot_run" class="px-3 py-1.5 rounded-lg bg-[#4BB8E8] text-[#04060F] font-semibold text-xs hover:brightness-110 transition">Run Pilot</button>'
+    '<button id="bp-pilot-stop-btn" type="button" hidden data-i18n="bp_pilot_stop" class="wb-btn wb-btn-sm">Stop Pilot</button>'
+    "</form></div>"
     '<div class="bp-workspace">'
     '<div class="bp-stage">'
     '<div id="bp-empty-state" class="bp-empty">'
@@ -57,6 +62,7 @@ BROWSER_MODAL_HTML: str = (
     '<img id="bp-viewport-img" hidden alt="Isolated built-in browser live viewport"/>'
     "</div>"
     '<div class="flex flex-col gap-2.5">'
+    '<div id="bp-pilot-card" hidden class="mem-card is-unread"><div class="mem-card-top"><span class="mem-card-title" data-i18n="bp_pilot_trace">Web Pilot Trace</span><span id="bp-pilot-state" class="ch-badge"></span></div><div id="bp-pilot-steps" class="flex flex-col gap-1"></div><p id="bp-pilot-summary" hidden class="mem-card-copy text-[#EEF2F8] pt-1 border-t border-white/10"></p></div>'
     '<div class="mem-card"><div class="mem-card-top"><span class="mem-card-title" data-i18n="bp_bms_head">Bookmarks</span></div><div id="bp-bm-list" class="flex flex-col gap-1"></div></div>'
     '<div class="mem-card"><div class="mem-card-top"><span class="mem-card-title" data-i18n="bp_hist_head">Recent Visits</span></div><div id="bp-hist-list" class="flex flex-col gap-1"></div></div>'
     "</div></div></div>"

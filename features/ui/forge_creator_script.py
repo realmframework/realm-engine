@@ -5,6 +5,21 @@ let forgeMcpSchemaCtx = null;
 let forgeMapPickFrom = true;
 let forgePackFileRef = null;
 
+function renderForgeCreatorMcpPresets(ov) {
+  const box = document.getElementById("fg-mcp-creator-presets");
+  if (!box) { return; }
+  const presets = (ov && Array.isArray(ov.creator_presets)) ? ov.creator_presets : [];
+  box.innerHTML = presets.map(function (p) {
+    return "<button type='button' data-mcp-cp='" + escapeHtml(p.id) + "' title='" + escapeHtml(p.install_hint || p.tagline || "") + "' class='rt-tpl-pill'><span>+ " + escapeHtml(p.name) + "</span><span class='text-2xs text-[#738196]'>" + escapeHtml(p.category || "") + "</span></button>";
+  }).join("");
+  box.querySelectorAll("[data-mcp-cp]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      const pid = btn.getAttribute("data-mcp-cp") || "";
+      if (typeof forgeMutate === "function") { forgeMutate("/api/mcp-hub/presets/" + encodeURIComponent(pid), "POST", null, renderForgeMcp, t("fg_mcp_preset_ok")); }
+    });
+  });
+}
+
 function renderForgeA2AMap(ov) {
   const svg = document.getElementById("fg-a2a-map");
   if (!svg || !ov || !Array.isArray(ov.cards) || !ov.cards.length) { return; }

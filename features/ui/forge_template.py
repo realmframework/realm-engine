@@ -69,6 +69,8 @@ FORGE_MODAL_HTML: str = (
     '<button id="fg-mcp-preset-btn" type="button" data-i18n="fg_mcp_preset" class="wb-btn wb-btn-sm">+ Add REALM Vault MCP</button>'
     '<button id="fg-mcp-json-toggle" type="button" data-i18n="fg_mcp_import_btn" class="wb-btn wb-btn-sm">Import mcpServers JSON</button>'
     "</div></div>"
+    '<div class="flex flex-col gap-1.5"><span data-i18n="fg_mcp_creator_head" class="mod-sec-title">Creator &amp; Local App MCP Presets (OpenCut · Concat · Remotion · ComfyUI)</span>'
+    '<div id="fg-mcp-creator-presets" class="flex flex-wrap gap-2"></div></div>'
     '<form id="fg-mcp-import-form" hidden class="mem-card">'
     '<div class="mem-card-top"><span class="mem-card-title" data-i18n="fg_mcp_import_btn">Import mcpServers JSON</span>'
     '<button type="submit" data-i18n="fg_mcp_import_go" class="px-3 py-1 rounded-lg bg-[#4BB8E8] text-[#04060F] font-semibold text-xs">Import</button></div>'

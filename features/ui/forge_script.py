@@ -83,6 +83,7 @@ function renderForgeMcp(ov) {
   const servers = Array.isArray(ov.servers) ? ov.servers : [];
   const cnt = document.getElementById("fg-mcp-cnt");
   if (cnt) { cnt.textContent = String(servers.length); cnt.hidden = !servers.length; }
+  if (typeof renderForgeCreatorMcpPresets === "function") { renderForgeCreatorMcpPresets(ov); }
   const list = document.getElementById("fg-mcp-list");
   if (!list) { return; }
   if (!servers.length) {

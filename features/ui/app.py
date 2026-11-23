@@ -35,6 +35,7 @@ from features.seo import router as seo_router
 from features.skills import router as skills_router
 from features.slides import router as slides_router
 from features.slides import service as slides_service
+from features.social import router as social_router
 from features.terminal import router as terminal_router
 from features.terminal import service as terminal_service
 from features.tutor_agent import budget, key_verify
@@ -135,8 +136,9 @@ def _build_local_app() -> FastAPI:
         requirements_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
         seo_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.strict_local_only),
         programming_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: ui_deps.route_helpers.safe_terminal_cwd(WORKSPACE_CONFIG, workspace.resolve_safe_knowledge_dir, workspace.REPO_ROOT)),
-        browser_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.strict_local_only),
+        browser_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.strict_local_only, lambda: WORKSPACE_CONFIG, stream_messages_events),
         channels_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.strict_local_only),
+        social_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG, stream_messages_events, lambda d: "\n\n".join(c.content for c in get_index() if c.doc_id == d or c.title == d)[:8000], work_board_service.add_tasks_from_text),
         terminal_router.build_router(lambda: ui_deps.route_helpers.safe_terminal_cwd(WORKSPACE_CONFIG, workspace.resolve_safe_knowledge_dir, workspace.REPO_ROOT)),
     )
     for router in routers:

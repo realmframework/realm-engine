@@ -12,5 +12,5 @@ BROWSER_STYLES_CSS: str = r"""<style id="realm-browser-styles">
 .bp-side-item { display: flex; align-items: center; justify-content: space-between; gap: 0.35rem; font-size: calc(0.76rem * var(--ui-scale, 1)); }
 .bp-side-link { flex: 1; min-width: 0; text-align: left; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; background: transparent; border: 0; padding: 0.2rem 0.3rem; border-radius: 0.4rem; }
 .bp-side-link:hover { color: var(--accent); background: color-mix(in oklab, var(--accent) 10%, transparent); }
-#bp-lock-banner[hidden], #bp-approval-box[hidden], #bp-empty-state[hidden], #bp-viewport-img[hidden] { display: none !important; }
+#bp-lock-banner[hidden], #bp-approval-box[hidden], #bp-empty-state[hidden], #bp-viewport-img[hidden], #bp-pilot-stop-btn[hidden], #bp-pilot-card[hidden], #bp-pilot-summary[hidden] { display: none !important; }
 </style>"""

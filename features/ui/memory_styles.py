@@ -48,4 +48,13 @@ MEMORY_STYLES_CSS: str = r"""<style id="realm-memory-styles">
 .rt-tpl-pill:disabled { opacity: 0.45; cursor: not-allowed; }
 .rt-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 0.65rem; }
 #rt-form-box[hidden], #rt-plan-box[hidden], #rt-policy-banner[hidden] { display: none !important; }
+#social-modal[open] { display: flex; flex-direction: column; width: min(58rem, calc(100vw - 2rem)); max-height: min(50rem, 88dvh); padding: 0; overflow: hidden; }
+#social-modal .mem-tab { position: relative; }
+#social-modal .mem-tab[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0.55rem 0; border-block-end: 2px solid currentColor; }
+#soc-reel-approval[hidden], #soc-drafts-cnt[hidden] { display: none !important; }
+.soc-score-hi { border-color: color-mix(in oklab, #38D399 45%, transparent); color: light-dark(#047857, #38D399); background: color-mix(in oklab, #38D399 12%, transparent); }
+.soc-score-mid { border-color: color-mix(in oklab, #F59E0B 48%, transparent); color: light-dark(#B45309, #FBBF24); background: color-mix(in oklab, #F59E0B 12%, transparent); }
+.soc-score-lo { border-color: color-mix(in oklab, #EF4444 48%, transparent); color: light-dark(#B91C1C, #FCA5A5); background: color-mix(in oklab, #EF4444 12%, transparent); }
+.soc-slide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.6rem; }
+.soc-slide-card { padding: 0.65rem 0.78rem; border-radius: 0.75rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--surface-raised) 86%, transparent); display: flex; flex-direction: column; gap: 0.25rem; }
 </style>"""

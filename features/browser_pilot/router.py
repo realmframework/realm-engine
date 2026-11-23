@@ -8,11 +8,19 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 
+from core import ai_stream
 from core import browser_contracts as bc
-from features.browser_pilot import service
+from core.contracts import WorkspaceConfig
+from features.browser_pilot import pilot, service
 
 
-def build_router(get_root: Callable[[], Path], get_area: Callable[[], str], is_local_only: Callable[[], bool]) -> APIRouter:
+def build_router(
+    get_root: Callable[[], Path],
+    get_area: Callable[[], str],
+    is_local_only: Callable[[], bool],
+    get_config: Callable[[], WorkspaceConfig] | None = None,
+    stream_messages: ai_stream.StreamMessagesFn | None = None,
+) -> APIRouter:
     router = APIRouter(prefix="/api/browser", tags=["browser"])
 
     @router.get("")
@@ -84,5 +92,23 @@ def build_router(get_root: Callable[[], Path], get_area: Callable[[], str], is_l
             return service.delete_bookmark(get_root(), get_area(), bm_id, strict_local_only=is_local_only())
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @router.post("/pilot/plan")
+    def post_pilot_plan(payload: bc.BrowserPilotStepRequest) -> dict[str, object]:
+        return {"plan": pilot.build_pilot_plan(payload.goal, payload.start_url, payload.agent_id, get_root())}
+
+    @router.post("/pilot/step")
+    async def post_pilot_step(payload: bc.BrowserPilotStepRequest) -> object:
+        cfg = get_config() if get_config is not None else WorkspaceConfig(knowledge_dir=get_area(), strict_local_only=is_local_only())
+        try:
+            res = await pilot.execute_pilot_step(
+                get_root(), get_area(), cfg, payload,
+                stream_messages=stream_messages, strict_local_only=is_local_only(),
+            )
+            return JSONResponse(status_code=202, content=res) if res.get("needs_approval") else res
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return router
