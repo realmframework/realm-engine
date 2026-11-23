@@ -98,7 +98,7 @@ MODULE_CATALOG: tuple[ModuleManifest, ...] = (
         id="browser_pilot", name="Built-In Browser & Web Pilot", category="automation",
         tagline="Isolated CDP browser pane with live viewport, DOM clipping & SEO/AEO/GEO handoff.",
         description="Zero-bloat interactive browser driving local Chrome/Edge in an isolated profile with REALM Autonomy Tiers & Reach safety.",
-        status="coming_soon", recommended_class="hunter",
+        status="ready", recommended_class="hunter", rail_sections=["browser"],
         capabilities=["Isolated Browser Profile", "Live Viewport Pane", "1-Click Clip to Codex", "SPA Audit to SEO Studio"],
     ),
 )

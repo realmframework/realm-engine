@@ -34,6 +34,7 @@ ICON_HEALTH: str = _svg(17, '<path d="M19.5 12.5 12 20l-7.5-7.5a4.8 4.8 0 0 1 6.
 ICON_REQ: str = _svg(17, '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10l1.5 1.5L13 9m-4 6 1.5 1.5L13 14m2-4h2m-2 5h2"/>', "1.5")
 ICON_SEO: str = _svg(17, '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M7.5 13l2.2-2.2 1.8 1.5L14.5 9M12.5 9h2v2"/>', "1.5")
 ICON_PROG: str = _svg(17, '<path d="m8 8-4 4 4 4m8-8 4 4-4 4m-2.5-10-3 12"/>', "1.5")
+ICON_BROWSER: str = _svg(17, '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/>', "1.5")
 ICON_MORE: str = (
     '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor">'
     '<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/></svg>'

@@ -1,0 +1,131 @@
+"""Built-In Browser service: SSRF & Local-Only Lock guards, REALM Tier 3 gates, Clip & Bookmarks."""
+
+from __future__ import annotations
+
+import re
+import socket
+from collections.abc import Callable
+from pathlib import Path
+
+from core import autonomy, web_clipper
+from core import browser_contracts as bc
+from core import json_store as js
+from core.db import atomic_write_text
+from core.net_security import resolve_pinned_url
+from features.browser_pilot import launcher, session
+
+_PORTS = frozenset({80, 443, 8080, 8443})
+_SLUG_RE = re.compile(r"[^a-z0-9]+")
+
+
+def store_path(root: Path, area: str) -> Path:
+    return js.area_store_path(area or "knowledge_base", "browser_pilot.json", root)
+
+
+def load_state(root: Path, area: str) -> bc.BrowserPilotState:
+    path = store_path(root, area)
+    with js.store_lock(path):
+        return js.load_model_json(path, bc.BrowserPilotState, bc.BrowserPilotState)
+
+
+def _mutate_state(root: Path, area: str, fn: Callable[[bc.BrowserPilotState], None]) -> bc.BrowserPilotState:
+    path = store_path(root, area)
+    with js.store_lock(path):
+        st = js.load_model_json(path, bc.BrowserPilotState, bc.BrowserPilotState)
+        fn(st)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        return js.save_model_json(st, path, bc.BrowserPilotState)
+
+
+def validate_browser_url(raw_url: str, *, resolve_dns: bool = True) -> str:
+    """Allow only public http(s) URLs; block file://, chrome://, localhost & private networks."""
+    clean = raw_url.strip()
+    if clean and "://" not in clean:
+        clean = "https://" + clean
+    return resolve_pinned_url(clean, allow_private=False, allowed_ports=_PORTS, resolve_dns=resolve_dns, resolver=socket.getaddrinfo)[0]
+
+
+def close_session() -> None:
+    session.close_session()
+
+
+def extract_rendered_dom() -> dict[str, str]:
+    return session.extract_rendered_dom()
+
+
+def get_overview(root: Path, area: str, *, strict_local_only: bool = False) -> dict[str, object]:
+    safe_area = area or "knowledge_base"
+    st = load_state(root, safe_area)
+    det = launcher.detect_browser_binary()
+    snap = session.snapshot()
+    return {
+        "area": safe_area, "strict_local_only": strict_local_only,
+        "available_browser": str(snap["browser_name"]) or (det[0] if det else ""),
+        "running": bool(snap["running"]), "viewport_w": launcher.VIEWPORT_W, "viewport_h": launcher.VIEWPORT_H,
+        "url": snap["url"], "title": snap["title"], "screenshot_b64": snap["screenshot_b64"],
+        "bookmarks": [b.model_dump() for b in st.bookmarks],
+        "history": [h.model_dump() for h in st.history],
+        "autonomy": autonomy.get_autonomy_overview(root),
+    }
+
+
+def navigate(root: Path, area: str, raw_url: str, *, strict_local_only: bool = False) -> dict[str, object]:
+    if strict_local_only:
+        raise PermissionError("Built-In Browser is blocked while Local-Only Lock is ON. Turn off Local-Only Lock in Settings to browse live pages.")
+    safe_url = validate_browser_url(raw_url)
+    final_url, title = session.run_navigate(root, safe_url)
+    _mutate_state(root, area, lambda st: setattr(st, "history", [bc.BrowserHistoryItem(url=final_url[:500], title=title[:200], visited_at=js.utc_now()), *[h for h in st.history if h.url != final_url]][:60]))
+    return get_overview(root, area, strict_local_only=strict_local_only)
+
+
+def interact(root: Path, area: str, req: bc.BrowserInteractRequest, *, strict_local_only: bool = False) -> dict[str, object]:
+    if strict_local_only:
+        raise PermissionError("Built-In Browser is blocked while Local-Only Lock is ON.")
+    tier = "tier_1" if req.kind == "scroll" else "tier_3"
+    gate = autonomy.evaluate_action(autonomy.load_autonomy_state(root), tier, agent_id=req.agent_id, explicit_approval=req.approved)
+    if gate["needs_approval"]:
+        return {"needs_approval": True, "gate": gate, "kind": req.kind}
+    session.run_interact(req)
+    return {"needs_approval": False, "overview": get_overview(root, area, strict_local_only=strict_local_only)}
+
+
+def nav_step(root: Path, area: str, action: bc.BrowserNavAction, *, strict_local_only: bool = False) -> dict[str, object]:
+    if strict_local_only:
+        raise PermissionError("Built-In Browser is blocked while Local-Only Lock is ON.")
+    session.run_nav_step(action)
+    return get_overview(root, area, strict_local_only=strict_local_only)
+
+
+def clip_current_page(root: Path, area: str, filename: str = "") -> dict[str, object]:
+    dom = session.extract_rendered_dom()
+    title, md = web_clipper.html_to_clean_markdown(dom["raw_html"], dom["url"] or "https://example.com")
+    safe_area = (area or "knowledge_base").strip()
+    area_dir = root / safe_area
+    if area_dir.is_symlink():
+        raise ValueError("Workspace folder cannot be a symbolic link.")
+    clips_dir = area_dir / "clips"
+    if clips_dir.is_symlink():
+        raise ValueError("Clips folder cannot be a symbolic link.")
+    clips_dir.mkdir(parents=True, exist_ok=True)
+    slug = _SLUG_RE.sub("-", (filename or title).strip().lower()).strip("-")[:64] or "web-clip"
+    target = clips_dir / f"{slug}.md"
+    if target.is_symlink():
+        raise ValueError("Clip target cannot be a symbolic link.")
+    atomic_write_text(target, md)
+    return {"title": title, "path": f"clips/{slug}.md", "bytes": len(md.encode("utf-8"))}
+
+
+def add_bookmark(root: Path, area: str, req: bc.BookmarkCreateRequest, *, strict_local_only: bool = False) -> dict[str, object]:
+    url = validate_browser_url(req.url, resolve_dns=False)
+    bm = bc.BrowserBookmark(id=js.new_id("bm"), title=req.title.strip(), url=url[:500], created_at=js.utc_now())
+    _mutate_state(root, area, lambda st: setattr(st, "bookmarks", [bm, *[b for b in st.bookmarks if b.url != url]][:60]))
+    return get_overview(root, area, strict_local_only=strict_local_only)
+
+
+def delete_bookmark(root: Path, area: str, bm_id: str, *, strict_local_only: bool = False) -> dict[str, object]:
+    def _rm(st: bc.BrowserPilotState) -> None:
+        if not any(b.id == bm_id for b in st.bookmarks):
+            raise KeyError(f"Bookmark not found: {bm_id}")
+        st.bookmarks = [b for b in st.bookmarks if b.id != bm_id]
+    _mutate_state(root, area, _rm)
+    return get_overview(root, area, strict_local_only=strict_local_only)

@@ -33,7 +33,7 @@ def test_fresh_workspace_defaults_to_lean_core(tmp_path: Path) -> None:
     assert by_id["requirements_eng"]["status"] == "ready"
     assert by_id["seo_aeo_geo"]["status"] == "ready"
     assert by_id["programming"]["status"] == "ready"
-    assert by_id["browser_pilot"]["status"] == "coming_soon"
+    assert by_id["browser_pilot"]["status"] == "ready"
     assert not (tmp_path / "modules.json").exists()
 
 
@@ -74,13 +74,16 @@ def test_toggle_and_agent_binding_persists_without_deleting_user_data(tmp_path: 
     assert {m["id"]: m for m in r3.json()["modules"]}["work_os"]["bound_agent_id"] == ""
 
 
-def test_validation_blocks_unknown_coming_soon_and_invalid_agent_ids(tmp_path: Path) -> None:
+def test_validation_blocks_unknown_coming_soon_and_invalid_agent_ids(tmp_path: Path, monkeypatch) -> None:
+    from core.module_contracts import ModuleManifest
+    from core.module_registry import MODULE_MAP
+    monkeypatch.setitem(MODULE_MAP, "future_demo", ModuleManifest(id="future_demo", name="Future", category="growth", tagline="Soon", description="Future demo module", status="coming_soon"))
     client = _client(tmp_path)
     assert client.patch("/api/modules/nonexistent", json={"enabled": True}).status_code == 404
-    assert client.patch("/api/modules/browser_pilot", json={"enabled": True}).status_code == 400
+    assert client.patch("/api/modules/future_demo", json={"enabled": True}).status_code == 400
     assert client.patch("/api/modules/work_os", json={"bound_agent_id": "../evil"}).status_code == 400
     assert client.post("/api/modules/preset", json={"enabled_ids": ["nonexistent"]}).status_code == 404
-    assert client.post("/api/modules/preset", json={"enabled_ids": ["browser_pilot"]}).status_code == 400
+    assert client.post("/api/modules/preset", json={"enabled_ids": ["future_demo"]}).status_code == 400
 
 
 def test_preset_bulk_apply_preserves_bindings_and_recovers_corrupt_json(tmp_path: Path) -> None:

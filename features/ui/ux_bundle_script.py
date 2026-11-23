@@ -1,6 +1,7 @@
 """Aggregator bundling modular UX scripts so script.py stays well below its line ceiling."""
 
 from features.ui.agent_builder_script import AGENT_BUILDER_SCRIPT
+from features.ui.browser_script import BROWSER_SCRIPT
 from features.ui.comfort_script import COMFORT_SCRIPT
 from features.ui.command_script import COMMAND_SCRIPT
 from features.ui.copilot_controls_script import COPILOT_CONTROLS_SCRIPT
@@ -75,6 +76,7 @@ UX_BUNDLE_SCRIPT: str = (
     + REQ_SCRIPT
     + SEO_SCRIPT
     + PROG_SCRIPT
+    + BROWSER_SCRIPT
     + REALM_CLASSES_SCRIPT
     + r"""
 function bindAllUXBundles() {
@@ -114,6 +116,7 @@ function bindAllUXBundles() {
     typeof bindReqUX === "function" && bindReqUX,
     typeof bindSeoUX === "function" && bindSeoUX,
     typeof bindProgUX === "function" && bindProgUX,
+    typeof bindBrowserUX === "function" && bindBrowserUX,
     typeof bindRealmClassesUX === "function" && bindRealmClassesUX,
   ]) {
     if (fn) { try { fn(); } catch (err) { console.error("UX bundle init failed:", err); } }
