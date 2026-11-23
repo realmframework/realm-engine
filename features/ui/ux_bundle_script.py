@@ -16,6 +16,7 @@ from features.ui.ide_actions_script import IDE_ACTIONS_SCRIPT
 from features.ui.impact_script import IMPACT_SCRIPT
 from features.ui.local_ai_script import LOCAL_AI_SCRIPT
 from features.ui.mention_script import MENTION_SCRIPT
+from features.ui.modules_script import MODULES_SCRIPT
 from features.ui.power_script import POWER_SCRIPT
 from features.ui.shell_script import SHELL_SCRIPT
 from features.ui.split_script import SPLIT_SCRIPT
@@ -56,6 +57,7 @@ UX_BUNDLE_SCRIPT: str = (
     + COPILOT_EXTRAS_SCRIPT
     + COPILOT_SCRIPT
     + LOCAL_AI_SCRIPT
+    + MODULES_SCRIPT
     + r"""
 function bindAllUXBundles() {
   for (const fn of [
@@ -85,6 +87,7 @@ function bindAllUXBundles() {
     typeof bindCopilotExtrasUX === "function" && bindCopilotExtrasUX,
     typeof bindCopilotUX === "function" && bindCopilotUX,
     typeof bindLocalAiUX === "function" && bindLocalAiUX,
+    typeof bindModulesUX === "function" && bindModulesUX,
   ]) {
     if (fn) { try { fn(); } catch (err) { console.error("UX bundle init failed:", err); } }
   }

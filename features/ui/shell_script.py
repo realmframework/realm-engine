@@ -17,8 +17,9 @@ function updateTopbarContext() {
   if (agEl) { agEl.textContent = typeof activeAgentName === "function" ? activeAgentName() : "Saga"; }
   const activeTimer = typeof impState !== "undefined" && impState && impState.active_timer;
   const hms = typeof fmtHMS === "function" && typeof impTimerClientSecs !== "undefined" ? fmtHMS(impTimerClientSecs) : "00:00:00";
+  const workOn = typeof isModuleEnabled !== "function" || isModuleEnabled("work_os");
   if (tmEl) { tmEl.textContent = activeTimer ? hms : "00:00"; }
-  if (topTm) { topTm.hidden = !activeTimer; topTm.textContent = hms; }
+  if (topTm) { topTm.hidden = !(activeTimer && workOn); topTm.textContent = hms; }
   if (typeof syncGlobalControlsWidth === "function") { syncGlobalControlsWidth(); }
   const dot = document.getElementById("rail-work-dot");
   if (dot) {
@@ -59,7 +60,8 @@ function renderDrawerDynamicLists() {
 }
 
 function setActiveRailSection(section, navigate) {
-  const safe = ["chat", "files", "library", "graph", "work", "workflows", "studio"].includes(section) ? section : "chat";
+  let safe = ["chat", "files", "library", "graph", "work", "workflows", "studio"].includes(section) ? section : "chat";
+  if (typeof isModuleEnabled === "function" && ((safe === "work" && !isModuleEnabled("work_os")) || (safe === "workflows" && !isModuleEnabled("workflows")))) { safe = "chat"; }
   const isDirect = safe === "library" || safe === "graph";
   activeRailSection = safe;
   document.querySelectorAll("[data-rail-section]").forEach(function (btn) {
@@ -122,6 +124,7 @@ function handleShellAction(act) {
   else if (act === "briefing" && typeof openBriefingModal === "function") { openBriefingModal({}); }
   else if (act === "link-folder" && typeof linkExistingFolder === "function") { linkExistingFolder(); }
   else if (act === "settings" && typeof openSettings === "function") { openSettings("workspace"); }
+  else if (act === "modules" && typeof openModulesHub === "function") { openModulesHub(); }
   else if (act === "guide" && typeof openGuideModal === "function") { openGuideModal(); }
   else if (act === "new-note" && typeof openNewNoteModal === "function") { openNewNoteModal(); }
   else if (act === "upload" && typeof openUploadDialog === "function") { openUploadDialog(); }

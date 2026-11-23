@@ -40,7 +40,7 @@ function showOnboardingStep(step) {
   if (backBtn) { backBtn.hidden = onboardingStep === 1; }
   if (nextBtn) { nextBtn.hidden = onboardingStep === ONBOARDING_TOTAL; }
   if (finalActions) { finalActions.hidden = onboardingStep !== ONBOARDING_TOTAL; }
-  if (onboardingStep === ONBOARDING_TOTAL) { renderOnboardingSummary(); }
+  if (onboardingStep === ONBOARDING_TOTAL) { renderOnboardingSummary(); if (typeof renderOnboardingModules === "function") { renderOnboardingModules(); } }
 }
 function openOnboardingWizard(step) {
   showOnboardingStep(step || 1);

@@ -21,6 +21,7 @@ from features.ingestion.anonymizer import anonymize_slug, inspect_anonymization
 from features.ingestion.embedder import embed_text
 from features.ingestion.service import ingest_directory
 from features.local_ai import router as local_ai_router
+from features.modules import router as modules_router
 from features.search.router import route_query_intent
 from features.search.service import hybrid_search
 from features.slides import router as slides_router
@@ -126,6 +127,7 @@ def _build_local_app() -> FastAPI:
         workflow_router.build_router(lambda: WORKSPACE_CONFIG, wf_cbs, lambda: workspace.REPO_ROOT),
         copilot_router.build_router(lambda: WORKSPACE_CONFIG, stream_messages_events, lambda: workspace.REPO_ROOT),
         local_ai_router.build_router(lambda: workspace.REPO_ROOT),
+        modules_router.build_router(lambda: workspace.REPO_ROOT),
         terminal_router.build_router(lambda: route_helpers.safe_terminal_cwd(WORKSPACE_CONFIG, workspace.resolve_safe_knowledge_dir, workspace.REPO_ROOT)),
     )
     for router in routers:

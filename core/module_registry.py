@@ -1,0 +1,147 @@
+"""Declarative REALM Engine Module Catalog and safe legacy-workspace detection."""
+
+from pathlib import Path
+
+from core.module_contracts import CoreCapability, ModuleManifest
+
+CORE_CAPABILITIES: tuple[CoreCapability, ...] = (
+    CoreCapability(id="chat", name="Chat & Specialist Agents", summary="Multi-turn grounded chat, @mentions, and custom personas."),
+    CoreCapability(id="files", name="Files & Code Editor", summary="Workspace file explorer, Markdown & code editing, and ⌘P Quick Open."),
+    CoreCapability(id="library", name="Knowledge Library & Graph", summary="Local Hybrid RAG search, linked folders, and 2D Knowledge Graph."),
+    CoreCapability(id="copilot", name="Right Sidebar Copilot", summary="Context-aware assistant beside open files with diffs and 1-click Undo."),
+    CoreCapability(id="privacy", name="Local AI & Privacy Shield", summary="Built-in local models, strict local-only lock, GDPR audit, and ZIP backups."),
+)
+
+MODULE_CATALOG: tuple[ModuleManifest, ...] = (
+    ModuleManifest(
+        id="work_os",
+        name="Project Management & Work OS",
+        category="productivity",
+        tagline="Kanban Board, Local Calendar (.ics), Focus Seasons & Time/Impact ROI.",
+        description="Turn notes and chats into projects, tasks, calendar deadlines, focus blocks, and measurable impact reports.",
+        status="ready",
+        recommended_class="mage",
+        rail_sections=["work"],
+        bottom_tools=["work", "focus", "impact"],
+        capabilities=["Kanban Board & Calendar", "Focus & Goals", "Time & Impact Ledger", "Extract Tasks from Docs"],
+    ),
+    ModuleManifest(
+        id="workflows",
+        name="Workflows & Automation",
+        category="automation",
+        tagline="Visual node-graph multi-agent pipelines with scheduled runs.",
+        description="Chain RAG retrieval, specialist agents, document saves, and actions into repeatable local pipelines.",
+        status="ready",
+        recommended_class="warrior",
+        rail_sections=["workflows"],
+        bottom_tools=["workflows"],
+        capabilities=["Visual Node Studio", "Multi-Agent Pipelines", "Scheduled Ticks"],
+    ),
+    ModuleManifest(
+        id="developer",
+        name="Developer & Integrated Terminal",
+        category="engineering",
+        tagline="Built-in interactive shell (Ctrl+`), ANSI colors & Send-to-Copilot.",
+        description="Run local commands, scripts, and tests in your active workspace and send output straight to Copilot.",
+        status="ready",
+        recommended_class="warrior",
+        bottom_tools=["terminal"],
+        capabilities=["Interactive PTY Shell", "Multi-Session Tabs", "Theme Sync & Neutral Mode", "Send Output to Copilot"],
+    ),
+    ModuleManifest(
+        id="learning_craft",
+        name="Study & Presentations",
+        category="learning",
+        tagline="Active Recall Study Cards, Socratic Quiz, Slide Decks & Audio Briefings.",
+        description="Generate flashcards, Anki exports, PowerPoint/PDF slide decks, and offline audio briefings from your Library.",
+        status="ready",
+        recommended_class="bard",
+        capabilities=["Study Cards & Socratic Quiz", "Slide Deck Export (.pptx/.pdf)", "Offline Audio Briefings"],
+    ),
+    ModuleManifest(
+        id="ai_engineering",
+        name="AI Engineering & Forge",
+        category="engineering",
+        tagline="Skills (SKILL.md), MCP Client Hub, A2A Delegation & Creator Studio.",
+        description="Build reusable skills, connect guarded MCP tool servers, and wire multi-agent A2A handoffs visually.",
+        status="coming_soon",
+        recommended_class="mage",
+        capabilities=["SKILL.md Engine", "MCP Client Hub", "A2A Agent Cards", "Visual Creator Forge"],
+    ),
+    ModuleManifest(
+        id="health_vitality",
+        name="Health & Vitality",
+        category="life",
+        tagline="Private weight trends, sport/workouts, sleep logs & recovery habits.",
+        description="Track daily health signals locally with a dedicated Cleric partner — strict local-only privacy by default.",
+        status="coming_soon",
+        recommended_class="cleric",
+        privacy_default="local_only",
+        capabilities=["Weight Moving Averages", "Sport & Workout Logs", "Sleep Consistency", "Cleric Weekly Review"],
+    ),
+    ModuleManifest(
+        id="requirements_eng",
+        name="Requirements Engineering",
+        category="productivity",
+        tagline="Structured REQ-* specs, Gherkin acceptance criteria & traceability.",
+        description="Author clear functional/non-functional specs, catch ambiguities automatically, and link requirements to tasks.",
+        status="coming_soon",
+        recommended_class="mage",
+        capabilities=["REQ-ID Catalog", "Gherkin Given/When/Then", "Ambiguity Linter", "Traceability Matrix"],
+    ),
+    ModuleManifest(
+        id="seo_aeo_geo",
+        name="SEO, AEO & GEO Studio",
+        category="growth",
+        tagline="Optimize drafts for Search, Answer Engines & Generative AI Engines.",
+        description="Audit entity clarity, direct-answer blocks, Schema.org JSON-LD, and citation readiness with Bard & Hunter.",
+        status="coming_soon",
+        recommended_class="bard",
+        capabilities=["SEO Structure Audit", "AEO Direct-Answer Blocks", "GEO Citation Readiness", "Schema JSON-LD"],
+    ),
+    ModuleManifest(
+        id="programming",
+        name="Programming Studio",
+        category="engineering",
+        tagline="Git diff/status panel, test-runner presets, ADRs & Spec-to-Code.",
+        description="Deep coding workspace pairing Warrior execution with Mage architecture specs and automated verification.",
+        status="coming_soon",
+        recommended_class="warrior",
+        capabilities=["Git Status & Diff", "Test Runner Presets", "Architecture Decision Records", "Spec-to-Code Handoff"],
+    ),
+)
+
+MODULE_MAP: dict[str, ModuleManifest] = {m.id: m for m in MODULE_CATALOG}
+READY_MODULE_IDS: tuple[str, ...] = tuple(m.id for m in MODULE_CATALOG if m.status == "ready")
+
+_LEGACY_MARKERS: dict[str, tuple[str, ...]] = {
+    "work_os": ("work_board.json", "focus.json", "impact_ledger.json"),
+    "workflows": ("workflows.json",),
+    "learning_craft": ("study_cards.json",),
+}
+
+
+def detect_legacy_enabled_modules(root: Path) -> set[str]:
+    """Auto-enable modules that already have saved user data when upgrading without modules.json."""
+    if not root.is_dir():
+        return set()
+    candidates = [root]
+    cache_dir = root / ".realm_cache"
+    if cache_dir.is_dir() and not cache_dir.is_symlink():
+        candidates.append(cache_dir)
+    try:
+        for child in root.iterdir():
+            if child.is_dir() and not child.is_symlink() and not child.name.startswith("."):
+                candidates.append(child)
+    except OSError:
+        pass
+    found: set[str] = set()
+    for folder in candidates:
+        try:
+            names = [p.name for p in folder.iterdir() if p.is_file() and not p.is_symlink()]
+        except OSError:
+            continue
+        for mod_id, filenames in _LEGACY_MARKERS.items():
+            if any(n == fn or n.endswith("." + fn) for n in names for fn in filenames):
+                found.add(mod_id)
+    return found

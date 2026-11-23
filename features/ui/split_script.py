@@ -194,53 +194,58 @@ function sendTaskToSplitChat(task) {
   openSplitChat({ draft: ctx });
 }
 
+function bpToolAllowed(tool) { return typeof isBottomToolEnabled !== "function" || isBottomToolEnabled(tool); }
+function bpFirstAllowedTool() {
+  return BP_TOOLS.find(function (k) { return bpToolAllowed(k) && wbLayout.bottomVisible[k] !== false; })
+    || BP_TOOLS.find(bpToolAllowed) || "library";
+}
 function renderBottomPanelTabs() {
+  if (!bpToolAllowed(wbLayout.bottomTool)) { wbLayout.bottomTool = bpFirstAllowedTool(); }
   BP_TOOLS.forEach(function (tool) {
     const tab = document.querySelector("[data-bp-tool='" + tool + "']");
     const chk = document.querySelector("[data-bp-vis='" + tool + "']");
-    const vis = wbLayout.bottomVisible[tool] !== false;
+    const allowed = bpToolAllowed(tool), vis = allowed && wbLayout.bottomVisible[tool] !== false;
     if (tab) {
       tab.hidden = !vis;
       const sel = tool === wbLayout.bottomTool;
-      tab.setAttribute("aria-selected", String(sel));
-      tab.tabIndex = sel ? 0 : -1;
+      tab.setAttribute("aria-selected", String(sel)); tab.tabIndex = sel ? 0 : -1;
     }
-    if (chk) { chk.setAttribute("aria-checked", String(vis)); }
+    if (chk) { chk.hidden = !allowed; chk.setAttribute("aria-checked", String(vis)); }
   });
 }
-
+function syncBottomPanelModules() {
+  const prev = wbLayout.bottomTool;
+  renderBottomPanelTabs();
+  if (wbLayout.bottomOpen && prev !== wbLayout.bottomTool) { syncBottomPanelContent(); }
+  if (!bpToolAllowed("terminal") && typeof stopTerminalStream === "function") { stopTerminalStream(); }
+}
 function syncBottomPanelContent() {
-  const tp = document.getElementById("bottom-terminal-pane"), fr = document.getElementById("bottom-panel-frame"), isTerm = wbLayout.bottomTool === "terminal";
+  const tp = document.getElementById("bottom-terminal-pane"), fr = document.getElementById("bottom-panel-frame"), isTerm = wbLayout.bottomTool === "terminal" && bpToolAllowed("terminal");
   if (tp) { tp.hidden = !isTerm; }
   if (fr) { fr.hidden = isTerm; }
   if (isTerm) { if (typeof ensureTerminalReady === "function") { ensureTerminalReady(); } }
   else { ensureEmbedFrame("bottom-panel-frame", "/?embed=1&role=bottom-panel&view=" + encodeURIComponent(wbLayout.bottomTool), { type: "realm:open-view", view: wbLayout.bottomTool }); }
 }
 function setBottomTool(tool) {
-  if (!BP_TOOLS.includes(tool)) { return; }
+  if (!BP_TOOLS.includes(tool) || !bpToolAllowed(tool)) { return; }
   wbLayout.bottomVisible[tool] = true; wbLayout.bottomTool = tool; saveBottomToolPrefs(); renderBottomPanelTabs();
   if (wbLayout.bottomOpen) { syncBottomPanelContent(); }
   const activeTab = document.querySelector("[data-bp-tool='" + tool + "']");
   if (activeTab && activeTab.scrollIntoView) { activeTab.scrollIntoView({ block: "nearest", inline: "nearest" }); }
 }
 function openBottomPanel(tool) {
-  if (tool && BP_TOOLS.includes(tool)) { wbLayout.bottomTool = tool; wbLayout.bottomVisible[tool] = true; saveBottomToolPrefs(); }
-  if (!wbLayout.bottomVisible[wbLayout.bottomTool]) { wbLayout.bottomTool = BP_TOOLS.find(function (k) { return wbLayout.bottomVisible[k]; }) || "terminal"; }
+  if (tool && BP_TOOLS.includes(tool) && bpToolAllowed(tool)) { wbLayout.bottomTool = tool; wbLayout.bottomVisible[tool] = true; saveBottomToolPrefs(); }
+  if (!bpToolAllowed(wbLayout.bottomTool) || !wbLayout.bottomVisible[wbLayout.bottomTool]) { wbLayout.bottomTool = bpFirstAllowedTool(); }
   wbLayout.bottomOpen = true; renderBottomPanelTabs(); applyWorkbenchGrid(); syncBottomPanelContent();
 }
-
 function closeBottomPanel() { wbLayout.bottomOpen = false; wbLayout.bottomMax = false; applyWorkbenchGrid(); }
 function toggleBottomPanel(tool) { if (wbLayout.bottomOpen && (!tool || tool === wbLayout.bottomTool)) { closeBottomPanel(); } else { openBottomPanel(tool); } }
-
 function toggleBottomToolVisibility(tool) {
-  const enabledCount = BP_TOOLS.filter(function (k) { return wbLayout.bottomVisible[k]; }).length;
+  if (!bpToolAllowed(tool)) { return; }
+  const enabledCount = BP_TOOLS.filter(function (k) { return bpToolAllowed(k) && wbLayout.bottomVisible[k] !== false; }).length;
   if (wbLayout.bottomVisible[tool] && enabledCount <= 1) { return; }
-  wbLayout.bottomVisible[tool] = !wbLayout.bottomVisible[tool];
-  saveBottomToolPrefs();
-  if (!wbLayout.bottomVisible[wbLayout.bottomTool]) {
-    const fallback = BP_TOOLS.find(function (k) { return wbLayout.bottomVisible[k]; }) || "work";
-    setBottomTool(fallback);
-  } else { renderBottomPanelTabs(); }
+  wbLayout.bottomVisible[tool] = !wbLayout.bottomVisible[tool]; saveBottomToolPrefs();
+  if (!wbLayout.bottomVisible[wbLayout.bottomTool]) { setBottomTool(bpFirstAllowedTool()); } else { renderBottomPanelTabs(); }
 }
 
 function resetSplitOnAreaChange() {

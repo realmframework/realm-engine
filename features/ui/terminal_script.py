@@ -310,6 +310,10 @@ function bindTerminalUX() {
   document.addEventListener("keydown", function (e) {
     if (e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "`" || e.code === "Backquote") && !document.querySelector("dialog[open]")) {
       e.preventDefault();
+      if (typeof isModuleEnabled === "function" && !isModuleEnabled("developer")) {
+        if (typeof showToast === "function") { showToast(t("mod_need_developer"), 3200); }
+        return;
+      }
       if (typeof toggleBottomPanel === "function") { toggleBottomPanel("terminal"); }
     }
   });

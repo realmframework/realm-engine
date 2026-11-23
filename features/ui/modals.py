@@ -159,6 +159,10 @@ MODALS_HTML: str = f"""<dialog id="upload-modal" closedby="any" aria-labelledby=
     <section id="onboarding-step-4" hidden class="flex flex-col gap-4">
       <div><h3 data-i18n="ob_s4_head" class="text-lg font-medium text-[#EEF2F8]">You're All Set!</h3><p data-i18n="ob_s4_sub" class="text-xs text-[#A0B0C8] mt-1">You can customize anything anytime in Settings. Ready to explore your workspace?</p></div>
       <div id="onboarding-summary" class="rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] px-4 py-2"></div>
+      <div id="onboarding-modules-box" class="flex flex-col gap-2 rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] p-3.5">
+        <div><div data-i18n="ob_mod_head" class="text-xs uppercase tracking-wider text-[#738196] font-mono">Optional Modules (Enable Anytime)</div><p data-i18n="ob_mod_sub" class="text-xs text-[#A0B0C8] mt-0.5">REALM starts lean with Chat, Files, Library, Graph &amp; Copilot. Toggle any extra module on here or later from Modules Hub.</p></div>
+        <div id="onboarding-modules-list" class="ob-mod-list"></div>
+      </div>
     </section>
 
     <div class="flex items-center justify-between gap-3 pt-3 border-t border-[rgba(238,242,248,0.08)]">

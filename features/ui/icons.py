@@ -27,6 +27,7 @@ ICON_WORKFLOWS: str = _svg(16, '<rect x="3" y="4" width="6" height="5" rx="1.2"/
 ICON_AGENTS: str = _svg(16, '<path d="M16 11a4 4 0 1 0-8 0 4 4 0 0 0 8 0Zm-11 9a7 7 0 0 1 14 0"/>', "1.5")
 ICON_FORMATS: str = _svg(15, '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2M9 5h6M9 12h6m-6 4h4"/>', "1.5")
 ICON_GRAPH: str = _svg(15, '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.2 7.2 10.8 16m5-8.8L13.2 16M8.5 6h7"/>', "1.5")
+ICON_MODULES: str = _svg(17, '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/>', "1.5")
 ICON_MORE: str = (
     '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor">'
     '<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/></svg>'

@@ -13,6 +13,7 @@ from features.ui.icons import (
     ICON_HOME,
     ICON_IMPACT,
     ICON_LIBRARY,
+    ICON_MODULES,
     ICON_MORE,
     ICON_PLUS,
     ICON_RIGHT_SIDEBAR,
@@ -31,10 +32,11 @@ ACTIVITY_RAIL_HTML: str = (
     f'<button id="rail-files-btn" type="button" data-rail-section="files" class="rail-btn" aria-label="Files" title="Files" data-i18n-aria-label="sh_rail_files" data-i18n-title="sh_rail_files">{ICON_FOLDER_TREE}</button>'
     f'<button id="rail-library-btn" type="button" data-rail-section="library" class="rail-btn" aria-label="Library" title="Library" data-i18n-aria-label="sh_rail_library" data-i18n-title="sh_rail_library">{ICON_LIBRARY}</button>'
     f'<button id="rail-graph-btn" type="button" data-rail-section="graph" class="rail-btn" aria-label="Graph View" title="Graph View" data-i18n-aria-label="sh_rail_graph" data-i18n-title="sh_rail_graph">{ICON_GRAPH}</button>'
-    f'<button id="rail-work-btn" type="button" data-rail-section="work" class="rail-btn" aria-label="Work OS: Board, Focus &amp; Impact" title="Work OS: Board, Focus &amp; Impact" data-i18n-aria-label="sh_rail_work" data-i18n-title="sh_rail_work">{ICON_WORK}<span id="rail-work-dot" hidden class="rail-badge-dot" aria-hidden="true"></span></button>'
-    f'<button id="rail-workflows-btn" type="button" data-rail-section="workflows" class="rail-btn" aria-label="Workflows &amp; Schedules" title="Workflows &amp; Schedules" data-i18n-aria-label="sh_rail_workflows" data-i18n-title="sh_rail_workflows">{ICON_WORKFLOWS}</button>'
+    f'<button id="rail-work-btn" type="button" data-rail-section="work" data-mod-gate="work_os" class="rail-btn" aria-label="Work OS: Board, Focus &amp; Impact" title="Work OS: Board, Focus &amp; Impact" data-i18n-aria-label="sh_rail_work" data-i18n-title="sh_rail_work">{ICON_WORK}<span id="rail-work-dot" hidden class="rail-badge-dot" aria-hidden="true"></span></button>'
+    f'<button id="rail-workflows-btn" type="button" data-rail-section="workflows" data-mod-gate="workflows" class="rail-btn" aria-label="Workflows &amp; Schedules" title="Workflows &amp; Schedules" data-i18n-aria-label="sh_rail_workflows" data-i18n-title="sh_rail_workflows">{ICON_WORKFLOWS}</button>'
     f'<button id="rail-studio-btn" type="button" data-rail-section="studio" class="rail-btn" aria-label="Agents &amp; Answer Formats" title="Agents &amp; Answer Formats" data-i18n-aria-label="sh_rail_studio" data-i18n-title="sh_rail_studio">{ICON_AGENTS}</button>'
     '<span class="rail-spacer" aria-hidden="true"></span>'
+    f'<button id="rail-modules-btn" type="button" class="rail-btn" aria-label="Modules Hub" title="Modules Hub" data-i18n-aria-label="mod_hub_title" data-i18n-title="mod_hub_title">{ICON_MODULES}<span id="rail-modules-count" hidden class="rail-mod-count" aria-hidden="true">0</span></button>'
     '<button id="rail-status-btn" type="button" popovertarget="rail-status-popover" aria-expanded="false" class="rail-btn" aria-label="Engine &amp; Privacy status" title="Engine &amp; Privacy status" data-i18n-aria-label="sh_status_aria" data-i18n-title="sh_status_aria"><span id="system-status-pill" role="status" aria-label="Engine ready" title="Engine ready" class="text-xs font-mono text-[#38D399]">●</span></button>'
     '<div id="rail-status-popover" popover="auto" class="rail-popover" aria-label="Workspace status">'
     '<div class="drawer-heading" style="padding:0 0 0.45rem" data-i18n="sh_status_head">LOCAL WORKSPACE STATUS</div>'
@@ -77,8 +79,8 @@ SIDEBAR_HTML: str = (
     f'<button type="button" data-rail-section="files" class="rail-btn" aria-label="Files" data-i18n-aria-label="sh_rail_files">{ICON_FOLDER_TREE}</button>'
     f'<button type="button" data-rail-section="library" class="rail-btn" aria-label="Library" data-i18n-aria-label="sh_rail_library">{ICON_LIBRARY}</button>'
     f'<button type="button" data-rail-section="graph" class="rail-btn" aria-label="Graph View" data-i18n-aria-label="sh_rail_graph">{ICON_GRAPH}</button>'
-    f'<button type="button" data-rail-section="work" class="rail-btn" aria-label="Work OS" data-i18n-aria-label="sh_rail_work">{ICON_WORK}</button>'
-    f'<button type="button" data-rail-section="workflows" class="rail-btn" aria-label="Workflows" data-i18n-aria-label="sh_rail_workflows">{ICON_WORKFLOWS}</button>'
+    f'<button type="button" data-rail-section="work" data-mod-gate="work_os" class="rail-btn" aria-label="Work OS" data-i18n-aria-label="sh_rail_work">{ICON_WORK}</button>'
+    f'<button type="button" data-rail-section="workflows" data-mod-gate="workflows" class="rail-btn" aria-label="Workflows" data-i18n-aria-label="sh_rail_workflows">{ICON_WORKFLOWS}</button>'
     f'<button type="button" data-rail-section="studio" class="rail-btn" aria-label="Agents &amp; Formats" data-i18n-aria-label="sh_rail_studio">{ICON_AGENTS}</button>'
     "</div>"
     '<div id="drawer-panel-chat" class="drawer-panel">'
@@ -125,6 +127,7 @@ SIDEBAR_HTML: str = (
     '<div id="drawer-agents-list" class="flex flex-col gap-0.5 flex-1 min-h-0 overflow-y-auto"></div>'
     "</div>"
     '<div class="mobile-drawer-footer">'
+    f'<button type="button" data-shell-act="modules" class="drawer-item"><span data-i18n-span="mod_hub_title" class="drawer-item-lead">{ICON_MODULES}<span>Modules Hub</span></span></button>'
     f'<button type="button" data-shell-act="guide" class="drawer-item"><span data-i18n-span="aria_quick_guide" class="drawer-item-lead">{ICON_HELP}<span>Quick Guide</span></span></button>'
     f'<button type="button" data-shell-act="settings" class="drawer-item"><span data-i18n-span="settings" class="drawer-item-lead">{ICON_SETTINGS}<span>Settings</span></span></button>'
     "</div>"

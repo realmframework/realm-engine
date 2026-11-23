@@ -73,13 +73,13 @@ function cpCollectContext() {
     }
   }
   let workSummary = "";
-  if (typeof wbState !== "undefined" && wbState) {
+  if ((typeof isModuleEnabled !== "function" || isModuleEnabled("work_os")) && typeof wbState !== "undefined" && wbState) {
     const cols = (wbState.columns || []).map(function (c) { return c.id + ":" + c.title; }).join(", ");
     const projs = (wbState.projects || []).slice(0, 12).map(function (p) { return p.id + ":" + p.title; }).join(", ");
     const tasks = (wbState.tasks || []).slice(0, 25).map(function (tk) { return "- [" + tk.id + "] " + tk.title + " (col=" + tk.column_id + ", prio=" + tk.priority + (tk.due_date ? ", due=" + tk.due_date : "") + ")"; }).join("\n");
     if (cols || tasks) { workSummary = "Columns: " + cols + (projs ? "\nProjects: " + projs : "") + (tasks ? "\nTasks:\n" + tasks : ""); }
   }
-  const activeWf = cpActiveWf();
+  const activeWf = (typeof isModuleEnabled !== "function" || isModuleEnabled("workflows")) ? cpActiveWf() : null;
   const workflowSummary = activeWf ? JSON.stringify({ id: activeWf.id, name: activeWf.name, trigger_kind: activeWf.trigger_kind, nodes: activeWf.nodes, edges: activeWf.edges }).slice(0, 4400) : "";
   const agentsSummary = typeof agentTeam !== "undefined" && Array.isArray(agentTeam) && agentTeam.length ? agentTeam.map(function (a) { return a.id + " (" + a.name + " · " + a.role + " · palette=" + a.palette + ")"; }).join("\n").slice(0, 3800) : "";
   return { view: view, doc_id: ft ? String(ft.docId || "") : "", filename: ft ? String(ft.filename || "") : "", doc_content: String(docContent || "").slice(0, 23000), doc_readonly: ft ? Boolean(ft.readOnly) : false, work_summary: workSummary.slice(0, 5800), workflow_summary: workflowSummary, agents_summary: agentsSummary };

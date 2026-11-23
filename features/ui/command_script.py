@@ -20,17 +20,19 @@ function buildCommandPaletteItems() {
   if (cmdPaletteMode === "files" && typeof buildQuickFileItems === "function") { return buildQuickFileItems(); }
   const items = [];
   const inChat = Boolean(typeof currentChatId !== "undefined" && currentChatId && Array.isArray(currentTurns) && currentTurns.length);
+  const modOn = function (m) { return typeof isModuleEnabled !== "function" || isModuleEnabled(m); };
   items.push(
     { group: "cmd_grp_actions", id: "act-new-chat", label: t("new_chat"), sub: "", kbd: "", run: () => resetHome() },
     { group: "cmd_grp_actions", id: "act-free-chat", label: t("free_chat"), sub: (typeof freeChatMode !== "undefined" && freeChatMode) ? "ON" : "OFF", kbd: "", run: () => { if (typeof setFreeChatMode === "function") { setFreeChatMode(!freeChatMode); } } },
+    { group: "cmd_grp_actions", id: "act-modules", label: t("mod_hub_title"), sub: t("mod_cmd_sub"), kbd: "", run: () => { if (typeof openModulesHub === "function") { openModulesHub(); } } },
     { group: "cmd_grp_actions", id: "act-library", label: t("library"), sub: String(workspaceDocCount || 0), kbd: "", run: () => { setActiveTag(null); openLibraryCatalog(null); } },
-    { group: "cmd_grp_actions", id: "act-work-board", label: t("work_board_nav"), sub: "Work OS", kbd: "", run: () => { if (typeof openWorkBoardView === "function") { openWorkBoardView("kanban"); } } },
-    { group: "cmd_grp_actions", id: "act-focus", label: t("focus_nav"), sub: "Work OS", kbd: "", run: () => { if (typeof openFocusView === "function") { openFocusView(); } } },
-    { group: "cmd_grp_actions", id: "act-impact", label: t("impact_nav"), sub: "Work OS", kbd: "", run: () => { if (typeof openImpactView === "function") { openImpactView("roi"); } } },
-    { group: "cmd_grp_actions", id: "act-workflows", label: t("workflows_nav"), sub: "", kbd: "", run: () => { if (typeof openWorkflowsView === "function") { openWorkflowsView(); } } },
+    { group: "cmd_grp_actions", id: "act-work-board", mod: "work_os", label: t("work_board_nav"), sub: "Work OS", kbd: "", run: () => { if (typeof openWorkBoardView === "function") { openWorkBoardView("kanban"); } } },
+    { group: "cmd_grp_actions", id: "act-focus", mod: "work_os", label: t("focus_nav"), sub: "Work OS", kbd: "", run: () => { if (typeof openFocusView === "function") { openFocusView(); } } },
+    { group: "cmd_grp_actions", id: "act-impact", mod: "work_os", label: t("impact_nav"), sub: "Work OS", kbd: "", run: () => { if (typeof openImpactView === "function") { openImpactView("roi"); } } },
+    { group: "cmd_grp_actions", id: "act-workflows", mod: "workflows", label: t("workflows_nav"), sub: "", kbd: "", run: () => { if (typeof openWorkflowsView === "function") { openWorkflowsView(); } } },
     { group: "cmd_grp_actions", id: "act-split-chat", label: t("sh_toggle_right"), sub: "", kbd: "", run: () => { if (typeof openSplitChat === "function") { if (typeof wbLayout !== "undefined" && wbLayout.splitOpen) { closeSplitChat(); } else { openSplitChat({}); } } } },
     { group: "cmd_grp_actions", id: "act-bottom-panel", label: t("sh_toggle_bottom"), sub: "", kbd: "", run: () => { if (typeof toggleBottomPanel === "function") { toggleBottomPanel(); } } },
-    { group: "cmd_grp_actions", id: "act-terminal", label: t("term_tab"), sub: "Ctrl+`", kbd: "", run: () => { if (typeof toggleBottomPanel === "function") { toggleBottomPanel("terminal"); } } },
+    { group: "cmd_grp_actions", id: "act-terminal", mod: "developer", label: t("term_tab"), sub: "Ctrl+`", kbd: "", run: () => { if (typeof toggleBottomPanel === "function") { toggleBottomPanel("terminal"); } } },
     { group: "cmd_grp_actions", id: "act-right-sidebar", label: t("sh_toggle_right_sb"), sub: "", kbd: "", run: () => { if (typeof setRightSidebarOpen === "function" && typeof wbLayout !== "undefined") { setRightSidebarOpen(!wbLayout.rightOpen); } } },
     { group: "cmd_grp_actions", id: "act-graph", label: t("graph_view"), sub: "2D", kbd: "", run: () => { setActiveTag(null); openGraphView(); } },
     { group: "cmd_grp_actions", id: "act-agents", label: t("agents_nav"), sub: typeof activeAgentName === "function" ? activeAgentName() : "", kbd: "", run: () => { if (typeof openAgentStudio === "function") { openAgentStudio("roster"); } } },
@@ -38,8 +40,8 @@ function buildCommandPaletteItems() {
     { group: "cmd_grp_actions", id: "act-upload", label: t("up_title"), sub: "", kbd: "", run: () => openUploadDialog() },
     { group: "cmd_grp_actions", id: "act-new-note", label: t("lib_new_note"), sub: ".md", kbd: "", run: () => { if (typeof openNewNoteModal === "function") { openNewNoteModal(); } } },
     { group: "cmd_grp_actions", id: "act-gap-scan", label: t("gap_title"), sub: "", kbd: "", run: () => { if (typeof openGapAnalysisModal === "function") { openGapAnalysisModal(); } } },
-    { group: "cmd_grp_actions", id: "act-study", label: t("study_title"), sub: "", kbd: "", run: () => { if (typeof openStudyDeck === "function") { openStudyDeck({}); } } },
-    { group: "cmd_grp_actions", id: "act-briefing", label: t("br_title"), sub: "", kbd: "", run: () => { if (typeof openBriefingModal === "function") { openBriefingModal({}); } } },
+    { group: "cmd_grp_actions", id: "act-study", mod: "learning_craft", label: t("study_title"), sub: "", kbd: "", run: () => { if (typeof openStudyDeck === "function") { openStudyDeck({}); } } },
+    { group: "cmd_grp_actions", id: "act-briefing", mod: "learning_craft", label: t("br_title"), sub: "", kbd: "", run: () => { if (typeof openBriefingModal === "function") { openBriefingModal({}); } } },
     { group: "cmd_grp_actions", id: "act-voice-loop", label: t("vl_title"), sub: (typeof voiceLoopEnabled !== "undefined" && voiceLoopEnabled) ? "ON" : "OFF", kbd: "", run: () => { if (typeof setVoiceLoopEnabled === "function") { setVoiceLoopEnabled(!voiceLoopEnabled); } } },
     { group: "cmd_grp_actions", id: "act-new-area", label: t("new_area_btn"), sub: "", kbd: "", run: () => openNewAreaDialog() },
     { group: "cmd_grp_actions", id: "act-link-folder", label: t("open_vault"), sub: "", kbd: "", run: () => linkExistingFolder() },
@@ -78,12 +80,8 @@ function buildCommandPaletteItems() {
       items.push({ group: "cmd_grp_guides", id: "doc-" + g.doc_id, label: g.title || g.doc_id, sub: sub, run: () => renderGuideReader(g, null, -1) });
     }
   }
-  if (Array.isArray(savedChats)) {
-    for (const c of savedChats.slice(0, 30)) {
-      items.push({ group: "cmd_grp_chats", id: "chat-" + c.chat_id, label: c.title || c.chat_id, sub: "", run: () => openSavedChat(c.chat_id) });
-    }
-  }
-  return items;
+  if (Array.isArray(savedChats)) { for (const c of savedChats.slice(0, 30)) { items.push({ group: "cmd_grp_chats", id: "chat-" + c.chat_id, label: c.title || c.chat_id, sub: "", run: () => openSavedChat(c.chat_id) }); } }
+  return items.filter(function (it) { return !it.mod || modOn(it.mod); });
 }
 
 function renderCommandResults(queryText) {

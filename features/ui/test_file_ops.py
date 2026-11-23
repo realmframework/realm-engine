@@ -109,3 +109,23 @@ def test_public_mode_never_exposes_terminal_routes(tmp_path: Path) -> None:
     pub = TestClient(build_public_app(data_dir=tmp_path))
     assert pub.get("/api/terminal/sessions").status_code == 404
     assert pub.post("/api/terminal/sessions", json={}).status_code == 404
+    assert pub.get("/api/modules").status_code == 404
+    assert pub.patch("/api/modules/work_os", json={"enabled": True}).status_code == 404
+
+
+def test_modules_hub_ui_markup_and_gating_hooks(area_client: TestClient) -> None:
+    html = area_client.get("/").text
+    for marker in (
+        'id="rail-modules-btn"',
+        'id="modules-modal"',
+        'id="mod-ready-grid"',
+        'id="mod-planned-grid"',
+        'id="settings-open-modules-btn"',
+        'id="onboarding-modules-list"',
+        'data-mod-gate="work_os"',
+        'data-mod-gate="workflows"',
+        "rescueStrandedModuleView",
+        "syncBottomPanelModules",
+    ):
+        assert marker in html
+    assert area_client.get("/api/modules").status_code == 200

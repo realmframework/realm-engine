@@ -209,7 +209,7 @@ function renderTurnTutorHtml(turn, tIdx) {
   const speakBtn = isVoiceEnabled() ? "<button type='button' data-speak-turn='" + tIdx + "' aria-pressed='" + String(speaking) + "' class='turn-icon-btn' title='" + escapeHtml(speakLbl) + "' aria-label='" + escapeHtml(speakLbl) + "'>" + (speaking ? STOP_SVG : SPEAKER_SVG) + "</button>" : "";
   const exportMenu = typeof exportMenuHtml === "function" ? exportMenuHtml("turn", tIdx, false, true) : "";
   const moreItems = "<button type='button' data-review-turn='" + tIdx + "' class='turn-popover-item'>" + escapeHtml(t("chat_cross_examine")) + "…</button>"
-    + "<button type='button' data-extract-turn='" + tIdx + "' class='turn-popover-item'>" + escapeHtml(t("wb_extract_to_board")) + "</button>"
+    + "<button type='button' data-extract-turn='" + tIdx + "' data-mod-gate='work_os' class='turn-popover-item'" + (typeof isModuleEnabled === "function" && !isModuleEnabled("work_os") ? " hidden" : "") + ">" + escapeHtml(t("wb_extract_to_board")) + "</button>"
     + "<button type='button' data-format-turn='" + tIdx + "' class='turn-popover-item'>" + escapeHtml(t("chat_format_btn")) + "</button>"
     + (knowledgeAreas.length ? "<button type='button' data-save-turn='" + tIdx + "' class='turn-popover-item'>" + escapeHtml(t("chat_save_guide")) + "</button>" : "")
     + (currentChatId ? "<button type='button' data-fork-turn='" + tIdx + "' class='turn-popover-item'>" + escapeHtml(t("chat_fork")) + "</button>" : "");
