@@ -127,8 +127,9 @@ function cpRenderActionCard(act, mIdx, aIdx) {
       + (act.error ? ("<span class='text-xs text-[#FCA5A5]'>" + escapeHtml(act.error) + "</span>") : "")
       + "</div>";
   }
+  const tierTag = act.action_tier ? ("<span class='pr-tier is-" + escapeHtml(act.needs_approval ? "tier_3" : act.action_tier) + "' title='" + escapeHtml(act.autonomy_reason || "") + "'>" + escapeHtml(act.action_tier === "tier_2" ? t("aut_tier_2_short") : t("aut_tier_1_short")) + (act.needs_approval ? (" · " + escapeHtml(t("aut_needs_appr"))) : "") + "</span>") : "";
   return "<div class='cp-action-card" + (st === "applied" ? " is-applied" : (st === "dismissed" ? " is-dismissed" : "")) + "'>"
-    + "<div class='cp-act-head'><span class='cp-act-badge'>" + escapeHtml(badge) + "</span></div>"
+    + "<div class='cp-act-head flex items-center justify-between gap-1.5 flex-wrap'><span class='cp-act-badge'>" + escapeHtml(badge) + "</span>" + tierTag + "</div>"
     + "<div class='cp-act-title'>" + escapeHtml(act.title || badge) + "</div>"
     + (act.summary ? ("<div class='cp-act-sum'>" + escapeHtml(act.summary) + "</div>") : "")
     + cpPreviewDetailsHtml(act) + footer + "</div>";

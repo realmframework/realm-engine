@@ -99,7 +99,10 @@ def test_copilot_stream_route_hides_action_xml_and_emits_done(tmp_path: Path) ->
     assert meta["agent_name"] == "Security Hawk" and meta["model"] == "qwen3.5:9b" and meta["model_pinned"] is True
     done = next(d for ev, d in events if ev == "done")
     actions = done["actions"]
-    assert isinstance(actions, list) and len(actions) == 1 and actions[0]["kind"] == "create_task"
+    assert isinstance(actions, list) and len(actions) == 1 and isinstance(actions[0], dict) and actions[0]["kind"] == "create_task"
+    assert actions[0]["action_tier"] == "tier_1" and actions[0]["needs_approval"] is False
+    meta = done.get("meta")
+    assert isinstance(meta, dict) and meta["autonomy_ceiling"] == "tier_1_2"
 
 
 def test_copilot_context_grounds_selected_excerpt_and_extra_files() -> None:

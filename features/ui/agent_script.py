@@ -224,7 +224,7 @@ function renderAgentRoster() {
   grid.innerHTML = list.map(function (a) {
     const isAct = a.id === activeAgentId, isDef = a.id === defaultAgentId, pal = paletteColorsFor(a.palette);
     const pairedFmt = a.default_format ? (fmts.find(f => f.id === a.default_format) || { name: a.default_format }).name : "";
-    const clsBadge = typeof realmClassBadgeHtml === "function" ? realmClassBadgeHtml(a.realm_class) : "";
+    const clsBadge = (typeof realmClassBadgeHtml === "function" ? realmClassBadgeHtml(a.realm_class) : "") + (typeof agentAutonomyBadgeHtml === "function" ? agentAutonomyBadgeHtml(a.id) : "");
     const tagChip = isAct ? "<span class='px-2 py-0.5 rounded-full bg-[#4BB8E8]/15 text-[#4BB8E8] text-2xs font-mono'>" + escapeHtml(inChat ? t("agents_tag_chat") : t("agents_btn_active")) + "</span>" : (isDef ? "<span class='px-2 py-0.5 rounded-full bg-white/[0.06] text-[#A0B0C8] text-2xs font-mono'>" + escapeHtml(t("agents_tag_default")) + "</span>" : (a.customized ? "<span class='px-2 py-0.5 rounded-full bg-white/[0.06] text-[#A0B0C8] text-2xs font-mono'>" + escapeHtml(t("agents_tag_edited")) + "</span>" : (!a.builtin ? "<span class='px-2 py-0.5 rounded-full bg-white/[0.06] text-[#A0B0C8] text-2xs font-mono'>" + escapeHtml(t("agents_tag_custom")) + "</span>" : "")));
     const resetBtn = a.builtin && a.customized ? "<button type='button' data-reset-agent='" + escapeHtml(a.id) + "' title='Restore default persona.md' class='px-2 py-1.5 rounded-lg border border-white/10 text-xs text-[#A0B0C8] hover:text-[#EEF2F8] transition'>" + escapeHtml(t("agents_btn_reset")) + "</button>" : "";
     const delBtn = agentTeam.length > 1 ? "<button type='button' data-del-agent='" + escapeHtml(a.id) + "' title='Remove agent' aria-label='Remove " + escapeHtml(a.name) + "' class='px-1.5 py-1 text-xs text-[#738196] hover:text-[#EF4444] transition'>✕</button>" : "";
@@ -241,6 +241,7 @@ function renderAgentRoster() {
   grid.querySelectorAll("[data-select-agent]").forEach(b => b.addEventListener("click", () => selectAgentUI(b.dataset.selectAgent)));
   grid.querySelectorAll("[data-edit-agent]").forEach(b => b.addEventListener("click", () => { const a = agentTeam.find(x => x.id === b.dataset.editAgent); if (a) { openAgentEditor(a); } }));
   grid.querySelectorAll("[data-dup-agent]").forEach(b => b.addEventListener("click", () => { const a = agentTeam.find(x => x.id === b.dataset.dupAgent); if (a && typeof duplicateAgentToEditor === "function") { duplicateAgentToEditor(a); } }));
+  grid.querySelectorAll("[data-agent-aut]").forEach(b => b.addEventListener("click", () => { if (typeof openAgentAutonomy === "function") { openAgentAutonomy(b.dataset.agentAut); } }));
   grid.querySelectorAll("[data-reset-agent]").forEach(b => b.addEventListener("click", () => resetAgentUI(b.dataset.resetAgent)));
   grid.querySelectorAll("[data-del-agent]").forEach(b => b.addEventListener("click", () => deleteAgentUI(b.dataset.delAgent)));
 }

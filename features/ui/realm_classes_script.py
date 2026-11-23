@@ -75,11 +75,42 @@ function renderSidebarAgentBadge(badge, ag, name) {
   badge.title = ag && ag.realm_class ? (name + " · " + realmClassTooltip(ag.realm_class)) : name;
 }
 
+function openAgentAutonomy(agentId) {
+  const agModal = document.getElementById("agent-studio-modal");
+  if (agModal && agModal.open) { agModal.close(); }
+  if (typeof openProgrammingHub === "function") { openProgrammingHub("autonomy", agentId ? ("agent:" + agentId) : "workspace"); }
+}
+
+function agentAutonomyBadgeHtml(agentId) {
+  if (typeof autonomyState === "undefined" || !autonomyState || !agentId) { return ""; }
+  const ov = autonomyState.agent_ceilings && autonomyState.agent_ceilings[agentId];
+  if (!ov) { return ""; }
+  const lbl = typeof ceilingDisplayName === "function" ? ceilingDisplayName(ov) : ov;
+  const cls = ov === "review_all" ? "is-tier_3" : (ov === "tier_1_3_patched" ? "is-tier_1" : "is-tier_2");
+  return "<button type='button' data-agent-aut='" + escapeHtml(agentId) + "' title='" + escapeHtml(t("aut_custom_override")) + "' class='pr-tier " + cls + " cursor-pointer'>" + escapeHtml(lbl) + "</button>";
+}
+
+function syncAgentEditorAutonomyRow(agent) {
+  const row = document.getElementById("agent-ed-autonomy-row");
+  if (!row) { return; }
+  const aid = (agent && agent.id) || "";
+  const st = typeof autonomyState !== "undefined" ? autonomyState : null;
+  const ov = aid && st && st.agent_ceilings ? st.agent_ceilings[aid] : "";
+  const eff = ov || (st && st.workspace_ceiling) || "tier_1_2";
+  const lbl = typeof ceilingDisplayName === "function" ? ceilingDisplayName(eff) : eff;
+  const note = ov ? t("aut_custom_override") : t("aut_ws_inherited");
+  row.innerHTML = "<div class='flex items-center gap-2 flex-wrap min-w-0'><span class='text-xs text-[#A0B0C8]'>" + escapeHtml(t("aut_agent_lbl")) + ":</span><span class='pr-tier is-" + (eff === "review_all" ? "tier_3" : (eff === "tier_1_3_patched" ? "tier_1" : "tier_2")) + "'>" + escapeHtml(lbl) + "</span><span class='text-2xs text-[#738196]'>" + escapeHtml(note) + "</span></div>"
+    + "<button type='button' id='agent-ed-aut-btn' class='wb-btn wb-btn-sm'>" + escapeHtml(t("aut_manage_tiers")) + "</button>";
+  const btn = document.getElementById("agent-ed-aut-btn");
+  if (btn) { btn.addEventListener("click", function () { openAgentAutonomy(aid); }); }
+}
+
 function fillAgentV2Fields(agent) {
   const mEl = document.getElementById("agent-ed-mode"), rEl = document.getElementById("agent-ed-reach"), oEl = document.getElementById("agent-ed-owes");
   if (mEl) { mEl.value = (agent && agent.mode === "summoned") ? "summoned" : "permanent"; }
   if (rEl) { rEl.checked = Boolean(agent && agent.reach); }
   if (oEl) { oEl.value = (agent && agent.owes_back) || ""; }
+  syncAgentEditorAutonomyRow(agent);
 }
 
 function readAgentV2Fields() {

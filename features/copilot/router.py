@@ -11,7 +11,7 @@ from typing import cast
 from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
-from core import model_routing
+from core import autonomy, autonomy_rules, model_routing
 from core.agent_personas import active_persona_prompt
 from core.ai_stream import (
     StreamMessagesFn,
@@ -74,9 +74,11 @@ def build_router(
         prompt_msgs = service.build_copilot_messages(
             body, cfg.language, agent.name, persona_instr, fmt_instr
         )
+        aut_state = await asyncio.to_thread(autonomy.load_autonomy_state, root)
         run_meta: dict[str, object] = {
             "agent_id": agent.id,
             "agent_name": agent.name,
+            "autonomy_ceiling": autonomy.effective_ceiling(aut_state, agent.id),
             "provider": eff_prov,
             "model": eff_model or tcfg.model,
             "model_pinned": is_pinned,
@@ -117,7 +119,12 @@ def build_router(
                                     emitted_len = safe_end
                 if not in_action and emitted_len < len(raw_buf):
                     yield _sse("token", {"delta": raw_buf[emitted_len:]})
-                reply, actions = service.parse_copilot_response(raw_buf, body.context)
+                reply, raw_actions = service.parse_copilot_response(raw_buf, body.context)
+                actions = []
+                for act in raw_actions:
+                    tier = autonomy_rules.copilot_action_tier(act.kind)
+                    gate = autonomy.evaluate_action(aut_state, tier, agent_id=agent.id)
+                    actions.append(act.model_copy(update={"action_tier": tier, "needs_approval": bool(gate["needs_approval"]), "autonomy_reason": str(gate["reason"])[:240]}))
                 yield _sse("done", {"reply": reply, "actions": [a.model_dump() for a in actions], "meta": run_meta})
             except Exception as exc:
                 yield _sse("error", {"detail": str(exc) or "Copilot request failed"})

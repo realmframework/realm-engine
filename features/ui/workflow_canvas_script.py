@@ -7,7 +7,7 @@ let wfNodeRunState = {}, wfActiveRunId = "", wfRunAbort = null, wfLiveSteps = []
 let wfZoom = 1, wfPanX = 0, wfPanY = 0, wfWireDraft = null, wfLastFitId = "";
 const WF_KIND_KEYS = { trigger: "wf_k_trigger", vault_search: "wf_k_vault_search", run_agent: "wf_k_run_agent", condition: "wf_k_condition", extract_tasks: "wf_k_extract_tasks", generate_slides: "wf_k_generate_slides", save_guide: "wf_k_save_guide", log_impact: "wf_k_log_impact" };
 const WF_TRIG_KEYS = { manual: "wf_trig_manual", schedule: "wf_trig_schedule", file_imported: "wf_trig_file", task_done: "wf_trig_task" };
-const WF_STAT_KEYS = { completed: "wf_st_completed", running: "wf_st_running", failed: "wf_st_failed", cancelled: "wf_st_cancelled", skipped: "wf_st_skipped" };
+const WF_STAT_KEYS = { completed: "wf_st_completed", running: "wf_st_running", failed: "wf_st_failed", cancelled: "wf_st_cancelled", skipped: "wf_st_skipped", needs_approval: "aut_needs_appr" };
 const WF_NODE_W = 204, WF_NODE_H = 96;
 
 function wfAnnounce(msg) {

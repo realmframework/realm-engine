@@ -108,9 +108,10 @@ function renderWorkflowInspector(wf) {
     const outEdge = (wf.edges || []).find(function (e) { return e.source === node.id; });
     fields += "<div class='wb-field'><label for='wfi-next'>" + escapeHtml(t("wf_connect_next")) + "</label><select id='wfi-next' class='wb-select'>" + nodeOpts(outEdge ? outEdge.target : "") + "</select></div>";
   }
+  const tierLbl = ["trigger", "vault_search", "condition"].includes(node.kind) ? t("aut_tier_read") : t("aut_tier_2_short");
   const rmBtn = wf.nodes.length > 1 ? "<button id='wfi-remove-btn' type='button' class='wb-btn wb-btn-sm wb-btn-danger'>" + escapeHtml(t("wf_remove_step")) + "</button>" : "";
   box.innerHTML = "<div style='display:flex;flex-direction:column;gap:0.65rem'>"
-    + "<div style='display:flex;align-items:center;justify-content:space-between'><span class='wf-node-badge'>" + escapeHtml(t(WF_KIND_KEYS[node.kind] || "wf_k_trigger")) + "</span>" + rmBtn + "</div>" + fields + "</div>";
+    + "<div style='display:flex;align-items:center;justify-content:space-between;gap:0.4rem;flex-wrap:wrap'><span class='inline-flex items-center gap-1.5'><span class='wf-node-badge'>" + escapeHtml(t(WF_KIND_KEYS[node.kind] || "wf_k_trigger")) + "</span><span class='wb-chip'>" + escapeHtml(tierLbl) + "</span></span>" + rmBtn + "</div>" + fields + "</div>";
   const bindVal = function (id, fn) { const el = document.getElementById(id); if (el) { el.addEventListener("change", function () { fn(el.value); renderWorkflowCanvas(wf); }); } };
   bindVal("wfi-label", function (v) { if (v.trim()) { node.label = v.trim(); } });
   bindVal("wfi-agent", function (v) { node.config.agent_id = v; });
@@ -154,14 +155,19 @@ function renderWorkflowInspector(wf) {
     });
   }
 }
+let wfPendingApprovalInput = "";
 function renderWorkflowRuns() {
   const liveBox = document.getElementById("wf-live-console"), histBox = document.getElementById("wf-runs-history");
   if (liveBox) {
     liveBox.innerHTML = wfLiveSteps.map(function (s) {
-      return "<div class='wf-run-step'><div style='display:flex;justify-content:space-between;gap:0.4rem'><strong>" + escapeHtml(s.label) + "</strong><span class='wb-chip'>" + escapeHtml(t(WF_STAT_KEYS[s.status] || "wf_st_completed")) + (s.duration_ms ? (" · " + s.duration_ms + "ms") : "") + "</span></div>"
+      const apprBtns = s.status === "needs_approval"
+        ? "<div class='flex items-center gap-1.5 pt-1'><button type='button' data-wf-approve-once class='wb-btn wb-btn-sm wb-btn-primary'>" + escapeHtml(t("aut_approve_once")) + "</button><button type='button' data-wf-open-aut class='wb-btn wb-btn-sm'>" + escapeHtml(t("aut_manage_tiers")) + "</button></div>" : "";
+      return "<div class='wf-run-step'><div style='display:flex;justify-content:space-between;gap:0.4rem'><strong>" + escapeHtml(s.label) + "</strong><span class='wb-chip'>" + escapeHtml(s.status === "needs_approval" ? t("aut_needs_appr") : t(WF_STAT_KEYS[s.status] || "wf_st_completed")) + (s.duration_ms ? (" · " + s.duration_ms + "ms") : "") + "</span></div>"
         + (s.artifact_note ? "<div style='color:var(--accent);font-size:calc(0.8rem * var(--ui-scale,1))'>" + escapeHtml(s.artifact_note) + "</div>" : "")
-        + (s.output_preview ? "<div style='color:var(--text-muted);font-size:calc(0.78rem * var(--ui-scale,1));white-space:pre-wrap;max-height:5rem;overflow:auto'>" + escapeHtml(s.output_preview.slice(0, 260)) + "</div>" : "") + "</div>";
+        + (s.output_preview ? "<div style='color:var(--text-muted);font-size:calc(0.78rem * var(--ui-scale,1));white-space:pre-wrap;max-height:5rem;overflow:auto'>" + escapeHtml(s.output_preview.slice(0, 260)) + "</div>" : "") + apprBtns + "</div>";
     }).join("");
+    liveBox.querySelectorAll("[data-wf-approve-once]").forEach(function (b) { b.addEventListener("click", function () { runActiveWorkflowStream(wfPendingApprovalInput, true); }); });
+    liveBox.querySelectorAll("[data-wf-open-aut]").forEach(function (b) { b.addEventListener("click", function () { if (typeof openProgrammingHub === "function") { openProgrammingHub("autonomy"); } }); });
   }
   if (histBox) {
     const runs = wfState.runs || [];
@@ -190,8 +196,9 @@ function openWorkflowTemplatesModal() {
   });
   modal.showModal();
 }
-async function runActiveWorkflowStream(inputText) {
+async function runActiveWorkflowStream(inputText, approved) {
   const wf = activeWorkflow(); if (!wf) { return; }
+  wfPendingApprovalInput = inputText || wf.name;
   await persistActiveWorkflow(false);
   wfNodeRunState = {}; wfLiveSteps = []; wfActiveRunId = "pending";
   setWorkflowSideTab("runs");
@@ -201,15 +208,16 @@ async function runActiveWorkflowStream(inputText) {
   const ctrl = new AbortController(); wfRunAbort = ctrl;
   const apiKey = getApiKey(), headers = Object.assign({ "Content-Type": "application/json" }, apiKey ? { "x-api-key": apiKey } : {});
   try {
-    const res = await areaFetch("/api/workflows/" + encodeURIComponent(wf.id) + "/run/stream", { method: "POST", headers: headers, signal: ctrl.signal, body: JSON.stringify({ input_text: inputText || wf.name, provider: providerEl ? providerEl.value : "ollama", model: (modelEl && modelEl.value) || "", trigger_source: "manual" }) });
+    const res = await areaFetch("/api/workflows/" + encodeURIComponent(wf.id) + "/run/stream", { method: "POST", headers: headers, signal: ctrl.signal, body: JSON.stringify({ input_text: inputText || wf.name, provider: providerEl ? providerEl.value : "ollama", model: (modelEl && modelEl.value) || "", trigger_source: "manual", approved: Boolean(approved) }) });
     if (!res.ok) { const d = await safeJson(res); throw new Error(d.detail || "Workflow run failed"); }
     await readSseStream(res, function (evName, ev) {
       if (evName === "run_start") { wfActiveRunId = ev.run_id || ""; }
       else if (evName === "step_start") { wfNodeRunState[ev.node_id] = "running"; renderWorkflowCanvas(wf); }
+      else if (evName === "approval_required" && ev.step) { wfNodeRunState[ev.step.node_id] = "needs_approval"; wfLiveSteps.push(ev.step); renderWorkflowCanvas(wf); renderWorkflowRuns(); showToast(ev.step.artifact_note || t("aut_needs_appr"), 4000); }
       else if (evName === "step_done" && ev.step) { wfNodeRunState[ev.step.node_id] = ev.step.status; wfLiveSteps.push(ev.step); renderWorkflowCanvas(wf); renderWorkflowRuns(); }
       else if (evName === "step_skipped" && ev.step) { wfNodeRunState[ev.step.node_id] = "skipped"; wfLiveSteps.push(ev.step); renderWorkflowCanvas(wf); renderWorkflowRuns(); }
       else if (evName === "run_error") { showToast(ev.error || "Workflow failed", 4000); }
-      else if (evName === "run_done" && ev.run) { showToast(ev.run.status === "cancelled" ? t("wf_run_stopped_toast") : t("wf_run_done_toast")); }
+      else if (evName === "run_done" && ev.run) { if (ev.run.status !== "needs_approval") { showToast(ev.run.status === "cancelled" ? t("wf_run_stopped_toast") : t("wf_run_done_toast")); } }
     }, function () { return ctrl.signal.aborted; });
   } catch (err) {
     if (!ctrl.signal.aborted) { showToast(err.message || "Workflow error", 3800); }

@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from core.autonomy import ActionTier
 from core.contracts import ProviderName, StrictModel
 
 CopilotViewKind = Literal["file", "work", "focus", "impact", "workflows", "library", "chat", "graph"]
@@ -61,3 +62,6 @@ class CopilotActionProposal(StrictModel):
     payload: dict[str, object] = Field(default_factory=dict)
     diff_before: str = Field(default="", max_length=4000)
     diff_after: str = Field(default="", max_length=4000)
+    action_tier: ActionTier = "tier_1"
+    needs_approval: bool = False
+    autonomy_reason: str = Field(default="", max_length=240)

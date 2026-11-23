@@ -74,7 +74,7 @@ def build_router(get_root: Callable[[], Path], is_local_only: Callable[[], bool]
         try:
             return service.invoke_tool_guarded(
                 get_root(), server_id, payload.tool_name, payload.arguments,
-                approved=payload.approved, local_only=is_local_only(),
+                approved=payload.approved, local_only=is_local_only(), agent_id=payload.agent_id,
             )
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc

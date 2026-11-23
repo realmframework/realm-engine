@@ -62,7 +62,11 @@ const I18N_PROG = {
     pr_patch_ok: "REALM Autonomy Patch recorded & enforced.",
     pr_foot_note: "REALM v2.0 Platform Autonomy Engine enforces Tier 1–3 reversibility boundaries & append-only DECISIONS/.",
     pr_copied: "Copied to clipboard.",
-    sh_st_autonomy: "Autonomy Tier"
+    sh_st_autonomy: "Autonomy Tier",
+    aut_tier_read: "Read-Only", aut_tier_1_short: "Tier 1", aut_tier_2_short: "Tier 2 · Pipeline",
+    aut_needs_appr: "Approval Required", aut_approve_once: "Approve & Run Once",
+    aut_manage_tiers: "Manage Tiers…", aut_agent_lbl: "Autonomy Boundary",
+    aut_custom_override: "Custom agent patch", aut_ws_inherited: "Inherited from Workspace"
   },
   de: {
     pr_title: "Programmier-Studio",
@@ -124,7 +128,11 @@ const I18N_PROG = {
     pr_patch_ok: "REALM Autonomie-Patch protokolliert & aktiv.",
     pr_foot_note: "Die REALM v2.0 Autonomie-Engine setzt Tier-1–3-Reversibilitätsgrenzen & unveränderliche DECISIONS/ durch.",
     pr_copied: "In die Zwischenablage kopiert.",
-    sh_st_autonomy: "Autonomie-Stufe"
+    sh_st_autonomy: "Autonomie-Stufe",
+    aut_tier_read: "Nur Lesen", aut_tier_1_short: "Tier 1", aut_tier_2_short: "Tier 2 · Pipeline",
+    aut_needs_appr: "Freigabe nötig", aut_approve_once: "Einmalig freigeben",
+    aut_manage_tiers: "Stufen verwalten…", aut_agent_lbl: "Autonomie-Grenze",
+    aut_custom_override: "Eigener Agenten-Patch", aut_ws_inherited: "Vom Arbeitsbereich geerbt"
   },
   es: {
     pr_title: "Estudio de Programación",
@@ -186,7 +194,11 @@ const I18N_PROG = {
     pr_patch_ok: "Parche de Autonomía REALM registrado y activo.",
     pr_foot_note: "El motor de autonomía REALM v2.0 aplica límites Tier 1–3 por reversibilidad y DECISIONS/ inmutables.",
     pr_copied: "Copiado al portapapeles.",
-    sh_st_autonomy: "Nivel Autonomía"
+    sh_st_autonomy: "Nivel Autonomía",
+    aut_tier_read: "Solo lectura", aut_tier_1_short: "Tier 1", aut_tier_2_short: "Tier 2 · Flujo",
+    aut_needs_appr: "Requiere aprobación", aut_approve_once: "Aprobar y ejecutar una vez",
+    aut_manage_tiers: "Gestionar niveles…", aut_agent_lbl: "Límite de autonomía",
+    aut_custom_override: "Parche propio del agente", aut_ws_inherited: "Heredado del espacio"
   }
 };
 Object.keys(I18N_PROG).forEach(function (k) { Object.assign(I18N[k], I18N_PROG[k]); });

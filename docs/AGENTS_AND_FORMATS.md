@@ -56,14 +56,15 @@ Open **Agents** in the left rail to browse, edit, duplicate, or create agents:
 
 Following REALM Framework v2.0, **Autonomy Tiers bound what a Character *does*, never what it *reads***, and are cut on **reversibility + who sees it first**:
 
-| Action Tier | Boundary Rule | Examples in REALM Engine |
+| Action Tier | Boundary Rule | App-Wide Enforcement in REALM Engine |
 |---|---|---|
-| **Tier 1** | Reversible local action where the Player directly sees what changed. | Test/lint verification presets, viewport scrolling, staged drafts. |
-| **Tier 2** | Reversible work another Character builds on via the Codex before the Player looks. | Multi-step Workflows, internal A2A Character handoffs. |
-| **Tier 3** | Irreversible, spends money, or externally visible outside the Realm — **requires Player approval first**. | Local `git commit`, external browser clicks/typing/keypresses, write/exec external actions. |
+| **Reads (Ungated)** | Tiers bound actions only — never reads. | Workflow `trigger` / `vault_search` / `condition` nodes, RAG search, Git status/diff. |
+| **Tier 1** | Reversible local action where the Player directly sees what changed. | Programming test/lint presets, Browser scrolling, local `stdio` read-only MCP tools (`allow`), Copilot document/note/task/event/goal edits. |
+| **Tier 2** | Reversible work another Character builds on via the Codex before the Player looks. | Workflow agent/mutation nodes (`run_agent`, `extract_tasks`, `generate_slides`, `save_guide`, `log_impact`), Copilot `upsert_agent` / `upsert_workflow` proposals. |
+| **Tier 3** | Irreversible, spends money, or externally visible outside the Realm — **requires Player approval first**. | Local `git commit`, external Browser clicks/typing/keypresses, remote HTTP or mutating/exec MCP tool calls (`write`, `delete`, `exec`, `create`, `push`, etc.). |
 
 ### Ceilings & Immutable Patch Ledger (`<data_dir>/autonomy.json`)
-Access **Autonomy Tiers** anytime from the **Shell Status Popover** (`Autonomy Tier`), `⌘K`, or **Programming Studio → Autonomy Tiers**:
+Access **Autonomy Tiers** anytime — even on Lean Core — from the **Shell Status Popover** (`Autonomy Tier`), `⌘K`, **Agents → Edit → Autonomy Boundary → Manage Tiers…** (pre-selected to that Character), clickable per-agent override pills on Roster cards, or **Programming Studio → Autonomy Tiers**:
 
 | Ceiling | Behavior |
 |---|---|

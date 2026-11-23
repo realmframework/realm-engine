@@ -96,6 +96,7 @@ class McpToolCallRequest(StrictModel):
     tool_name: str = Field(..., min_length=1, max_length=120)
     arguments: dict[str, object] = Field(default_factory=dict)
     approved: bool = False
+    agent_id: str = Field(default="", max_length=64)
 
 
 class A2AAgentCard(StrictModel):

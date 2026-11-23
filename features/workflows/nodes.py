@@ -5,6 +5,7 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
+from core import autonomy_rules
 from core.agent_personas import list_agents
 from core.ai_stream import (
     StreamMessagesFn,
@@ -69,6 +70,15 @@ async def _run_agent_node(
         return _fallback_agent_text(agent_name, user_msg, prev_output), f"Agent: {agent_name} (offline fallback)"
     text = raw.strip() or _fallback_agent_text(agent_name, user_msg, prev_output)
     return text, f"Agent: {agent_name} ({eff_cfg.model})"
+
+
+def check_node_autonomy(node: WorkflowNode, root: Path | None, approved: bool = False) -> dict[str, object] | None:
+    """Return an autonomy gate dict when a workflow node requires Player approval, else None."""
+    tier = autonomy_rules.workflow_node_tier(node.kind)
+    if tier is None:
+        return None
+    gate = autonomy_rules.check_action_gate(root or data_root(), tier, agent_id=str(node.config.get("agent_id") or ""), approved=approved)
+    return gate if gate.get("needs_approval") else None
 
 
 def evaluate_condition(node: WorkflowNode, text: str) -> bool:

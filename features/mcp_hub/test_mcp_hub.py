@@ -9,6 +9,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from core import autonomy
 from features.mcp_hub import router as mcp_router
 
 
@@ -101,3 +102,21 @@ def test_symlinked_mcp_store_is_rejected(tmp_path: Path) -> None:
     (vault / "ai_forge" / "mcp_servers.json").symlink_to(outside)
     client = _client(vault)
     assert client.get("/api/mcp-hub").status_code == 400
+
+
+def test_mcp_autonomy_tiers_gate_review_all_and_mutating_tools(tmp_path: Path) -> None:
+    client = _client(tmp_path, local_only=True)
+    assert client.post(
+        "/api/mcp-hub/servers",
+        json={"id": "self-allow", "name": "Local MCP", "transport": "stdio", "command": sys.executable, "args": ["-m", "core.cli_commands", "mcp", "--data-dir", str(tmp_path)], "default_policy": "allow"},
+    ).status_code == 200
+    # Mutating tool name is classified Tier 3 -> pauses for Player approval even when server policy is "allow"!
+    r_mut = client.post("/api/mcp-hub/servers/self-allow/call", json={"tool_name": "write_file", "arguments": {}, "approved": False})
+    assert r_mut.status_code == 200 and r_mut.json()["status"] == "approval_required" and r_mut.json()["action_tier"] == "tier_3"
+
+    # Under review_all, even an "allow" read-only local stdio tool pauses for Player approval until approved=True
+    autonomy.apply_autonomy_patch(tmp_path, scope="workspace", new_ceiling="review_all")
+    r_rev = client.post("/api/mcp-hub/servers/self-allow/call", json={"tool_name": "realm_list_agents", "arguments": {}, "approved": False})
+    assert r_rev.status_code == 200 and r_rev.json()["status"] == "approval_required" and r_rev.json()["action_tier"] == "tier_1"
+    r_ok = client.post("/api/mcp-hub/servers/self-allow/call", json={"tool_name": "realm_list_agents", "arguments": {}, "approved": True})
+    assert r_ok.status_code == 200 and r_ok.json()["status"] == "ok"

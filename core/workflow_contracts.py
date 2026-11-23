@@ -18,8 +18,8 @@ NodeKind = Literal[
     "log_impact",
 ]
 EdgeBranch = Literal["default", "true", "false"]
-StepStatus = Literal["completed", "skipped", "failed", "cancelled"]
-RunStatus = Literal["running", "completed", "cancelled", "failed"]
+StepStatus = Literal["completed", "skipped", "failed", "cancelled", "needs_approval"]
+RunStatus = Literal["running", "completed", "cancelled", "failed", "needs_approval"]
 
 _ID_RE = r"^[a-zA-Z0-9_-]{1,64}$"
 
@@ -105,3 +105,4 @@ class WorkflowRunBody(StrictModel):
     provider: ProviderName = "ollama"
     model: str = Field(default="", max_length=120)
     trigger_source: str = Field(default="manual", max_length=40)
+    approved: bool = False

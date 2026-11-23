@@ -202,7 +202,7 @@ async function loadProgrammingOverview() {
 async function loadAutonomyState() {
   try {
     const r = await fetch("/api/autonomy"), d = await safeJson(r);
-    if (r.ok && d) { syncAutonomyBadges(d); }
+    if (r.ok && d) { renderAutonomyPanel(d); }
   } catch (_e) {}
 }
 
@@ -250,7 +250,7 @@ async function loadSpecHandoff(reqId) {
   }
 }
 
-async function openProgrammingHub(tab) {
+async function openProgrammingHub(tab, scope) {
   const isAutOnly = tab === "autonomy";
   if (!isAutOnly && typeof isModuleEnabled === "function" && !isModuleEnabled("programming")) {
     if (typeof openModulesHub === "function") { openModulesHub(); }
@@ -260,7 +260,15 @@ async function openProgrammingHub(tab) {
   if (!modal) { return; }
   hideProgApproval();
   setProgTab(tab || progActiveTab || "git");
-  await loadProgrammingOverview();
+  if (isAutOnly && typeof isModuleEnabled === "function" && !isModuleEnabled("programming")) {
+    await loadAutonomyState();
+  } else {
+    await loadProgrammingOverview();
+  }
+  if (scope) {
+    const sc = document.getElementById("pr-aut-scope");
+    if (sc && Array.from(sc.options).some(function (o) { return o.value === scope; })) { sc.value = scope; if (autonomyState) { renderAutonomyPanel(autonomyState); } }
+  }
   if (!modal.open) { modal.showModal(); }
 }
 
@@ -312,7 +320,7 @@ function bindProgUX() {
       const d = await safeJson(r);
       if (!r.ok) { setProgStatus((d && d.detail) || "Patch rejected."); return; }
       ["pr-aut-ev", "pr-aut-note"].forEach(function (id) { const el = document.getElementById(id); if (el) { el.value = ""; } });
-      if (d && d.autonomy) { if (progOverview) { progOverview.autonomy = d.autonomy; } renderAutonomyPanel(d.autonomy); }
+      if (d && d.autonomy) { if (progOverview) { progOverview.autonomy = d.autonomy; } renderAutonomyPanel(d.autonomy); if (typeof renderAgentRoster === "function") { renderAgentRoster(); } }
       setProgStatus(t("pr_patch_ok"));
     });
   }

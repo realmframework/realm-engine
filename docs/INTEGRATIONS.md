@@ -18,7 +18,7 @@ Enable **AI Engineering & Forge** in **Modules Hub** to unlock REALM's interoper
 Connect REALM agents and workflows outward to external **Model Context Protocol (MCP)** tool servers:
 - **Transports:** Local `stdio` subprocess servers and Streamable HTTP JSON-RPC 2.0 endpoints.
 - **Import & Schema Inspector:** Paste standard `mcpServers` JSON (`POST /api/mcp-hub/import-json`), run **Test Connection** (`POST /api/mcp-hub/servers/{id}/test`), and inspect every tool's input JSON schema visually.
-- **Per-Tool Permission Matrix:** Assign `allow` (read-safe), `ask` (confirm before write/exec), or `block` per tool (`PATCH /api/mcp-hub/servers/{id}/policy`).
+- **Per-Tool Permission Matrix & REALM Autonomy Tiers:** Assign `allow`, `ask`, or `block` per tool (`PATCH /api/mcp-hub/servers/{id}/policy`). Explicit `block` always denies (`403`); local `stdio` read-only `allow` calls run at **Tier 1** (pausing under `review_all`), while remote HTTP calls, `ask` tools, and mutating/exec tool names (`write`, `delete`, `exec`, `create`, `push`, etc.) enforce **Tier 3 Player Approval**.
 - **Local-Only Respect:** Remote HTTP MCP servers are blocked whenever **Strict Local-Only Lock** is enabled; secrets stay in `core/secrets.py`, never in Markdown.
 
 ### C. A2A Protocol — Agent Cards & Party Delegation (`/api/a2a`)

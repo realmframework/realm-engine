@@ -141,7 +141,8 @@ async function callForgeMcpTool(serverId, toolName, approved, customArgs) {
     if (!res.ok) { throw new Error((data && data.detail) || "Tool call failed."); }
     if (data && data.status === "approval_required") {
       forgePendingApproval = { serverId: serverId, toolName: toolName, args: argsObj };
-      if (apprCopy) { apprCopy.textContent = (data.server_name || serverId) + " → " + toolName + "(" + JSON.stringify(argsObj) + ")"; }
+      const tierTxt = data.action_tier ? (" [" + String(data.action_tier).replace("_", " ").toUpperCase() + "]") : "";
+      if (apprCopy) { apprCopy.textContent = (data.server_name || serverId) + " → " + toolName + "(" + JSON.stringify(argsObj) + ")" + tierTxt + (data.reason ? (" — " + data.reason) : ""); }
       if (apprBox) { apprBox.hidden = false; }
       setForgeStatus(t("fg_mcp_appr_wait"));
       return;

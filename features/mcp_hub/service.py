@@ -8,20 +8,18 @@ import sys
 from pathlib import Path
 
 from core import agentic_contracts as ac
+from core import autonomy_rules
 from core.json_store import load_model_json, save_model_json, store_lock, utc_now
 from core.net_security import scrub_secrets
 from core.runtime import is_frozen
 from features.mcp_hub import client as mcp_client
 
 _ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,47}$")
-
-
 def _slug(raw: str) -> str:
     clean = re.sub(r"[^a-z0-9_-]+", "-", str(raw or "").strip().lower()).strip("-_")[:48]
     return clean if _ID_RE.fullmatch(clean) else ""
 def _store_path(root: Path) -> Path:
-    folder = root / "ai_forge"
-    path = folder / "mcp_servers.json"
+    folder, path = root / "ai_forge", root / "ai_forge" / "mcp_servers.json"
     if folder.is_symlink() or path.is_symlink():
         raise ValueError("MCP hub storage cannot be a symbolic link")
     return path
@@ -34,8 +32,6 @@ def _save_state(root: Path, state: ac.McpHubState) -> ac.McpHubState:
     with store_lock(path):
         path.parent.mkdir(parents=True, exist_ok=True)
         return save_model_json(state, path, ac.McpHubState)
-
-
 def get_hub_overview(root: Path, *, local_only: bool = False) -> dict[str, object]:
     state = load_state(root)
     self_args = ["mcp", "--data-dir", str(root)] if is_frozen() else ["-m", "core.cli_commands", "mcp", "--data-dir", str(root)]
@@ -136,7 +132,7 @@ def set_tool_policy(root: Path, server_id: str, tool_name: str, policy: ac.ToolP
     return get_hub_overview(root, local_only=local_only)
 
 
-def invoke_tool_guarded(root: Path, server_id: str, tool_name: str, arguments: dict[str, object], *, approved: bool = False, local_only: bool = False) -> dict[str, object]:
+def invoke_tool_guarded(root: Path, server_id: str, tool_name: str, arguments: dict[str, object], *, approved: bool = False, local_only: bool = False, agent_id: str = "") -> dict[str, object]:
     srv = next((s for s in load_state(root).servers if s.id == server_id), None)
     if srv is None:
         raise KeyError(f"Unknown MCP server: {server_id}")
@@ -145,6 +141,8 @@ def invoke_tool_guarded(root: Path, server_id: str, tool_name: str, arguments: d
     policy = srv.tool_policies.get(tool_name, srv.default_policy)
     if policy == "block":
         raise PermissionError(f"Tool '{tool_name}' is blocked by MCP security policy")
-    if policy == "ask" and not approved:
-        return {"status": "approval_required", "server_id": srv.id, "server_name": srv.name, "tool_name": tool_name, "arguments": arguments, "policy": "ask"}
-    return {"status": "ok", "server_id": srv.id, "tool_name": tool_name, "policy": policy, "result": mcp_client.call_server_tool(srv, tool_name, arguments, local_only=local_only)}
+    tier = autonomy_rules.mcp_tool_tier(policy, srv.transport, tool_name)
+    gate = autonomy_rules.check_action_gate(root, tier, agent_id=agent_id, approved=approved)
+    if (policy == "ask" and not approved) or gate.get("needs_approval"):
+        return {"status": "approval_required", "server_id": srv.id, "server_name": srv.name, "tool_name": tool_name, "arguments": arguments, "policy": policy, "action_tier": tier, "effective_ceiling": gate["effective_ceiling"], "reason": gate["reason"]}
+    return {"status": "ok", "server_id": srv.id, "tool_name": tool_name, "policy": policy, "action_tier": tier, "result": mcp_client.call_server_tool(srv, tool_name, arguments, local_only=local_only)}
