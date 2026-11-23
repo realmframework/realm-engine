@@ -60,7 +60,7 @@ def build_router(
         root = get_data_root() if get_data_root is not None else Path.cwd()
         api_key = x_api_key or body.api_key
         agent, persona_instr = await asyncio.to_thread(
-            active_persona_prompt, root, body.agent_id or cfg.active_agent, cfg.agent_name
+            active_persona_prompt, root, body.agent_id or cfg.active_agent, cfg.agent_name, area=cfg.knowledge_dir
         )
         eff_prov, eff_model, eff_key, is_pinned, _notice = await asyncio.to_thread(
             model_routing.resolve_agent_model, agent, cfg, body.provider, body.model, api_key

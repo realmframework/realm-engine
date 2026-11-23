@@ -7,6 +7,7 @@ from features.ui.i18n_ide_script import I18N_IDE_SCRIPT
 from features.ui.i18n_local_ai_script import I18N_LOCAL_AI_SCRIPT
 from features.ui.i18n_m4_script import I18N_M4_SCRIPT
 from features.ui.i18n_m5_script import I18N_M5_SCRIPT
+from features.ui.i18n_memory_script import I18N_MEMORY_SCRIPT
 from features.ui.i18n_settings_script import I18N_SETTINGS_SCRIPT
 from features.ui.i18n_shell_script import I18N_SHELL_SCRIPT
 from features.ui.i18n_split_script import I18N_SPLIT_SCRIPT
@@ -142,6 +143,7 @@ const I18N = {
     + I18N_SHELL_SCRIPT
     + I18N_IDE_SCRIPT
     + I18N_LOCAL_AI_SCRIPT
+    + I18N_MEMORY_SCRIPT
     + r"""
 
 const STARTER_TERMS = {
@@ -262,6 +264,7 @@ function applyLanguage(lang, persistLocal) {
   if (typeof renderCenterChatTabs === "function") { renderCenterChatTabs(); }
   if (typeof renderSplitChatTabs === "function") { renderSplitChatTabs(); }
   if (typeof renderLocalAiPanels === "function") { renderLocalAiPanels(); }
+  if (typeof renderMemoryHub === "function" && typeof memoryOverview !== "undefined" && memoryOverview) { renderMemoryHub(memoryOverview); }
   if (typeof broadcastToEmbedFrames === "function") { broadcastToEmbedFrames({ type: "realm:sync-theme", lang: safe }); }
   if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); }
   if (typeof renderWorkspaceFilesTree === "function") { renderWorkspaceFilesTree(); }

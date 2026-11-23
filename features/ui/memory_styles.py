@@ -1,0 +1,31 @@
+"""Styles for Living Memory (USER.md / MEMORY.md), Curation Queue & Proactive Briefings."""
+
+MEMORY_STYLES_CSS: str = r"""<style id="realm-memory-styles">
+#memory-modal[open] { display: flex; flex-direction: column; width: min(54rem, calc(100vw - 2rem)); max-height: min(47rem, 86dvh); padding: 0; overflow: hidden; }
+.mem-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 1rem 1.35rem; border-bottom: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--surface-raised) 92%, transparent); }
+.mem-tabs { flex: none; display: flex; align-items: center; gap: 0.35rem; padding: 0.55rem 1.35rem; border-bottom: 1px solid var(--border-subtle); overflow-x: auto; scrollbar-width: none; background: color-mix(in oklab, var(--background) 60%, transparent); }
+.mem-tabs::-webkit-scrollbar { display: none; }
+.mem-tab { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.38rem 0.78rem; border-radius: 0.65rem; border: 1px solid transparent; background: transparent; color: var(--text-muted); font-size: calc(0.8rem * var(--ui-scale, 1)); font-weight: 500; cursor: pointer; white-space: nowrap; transition: background-color 0.12s ease, color 0.12s ease; }
+.mem-tab:hover { background: var(--hover-tint); color: var(--text); }
+.mem-tab[aria-selected="true"] { background: color-mix(in oklab, var(--accent) 16%, transparent); border-color: color-mix(in oklab, var(--accent) 38%, transparent); color: var(--accent); font-weight: 600; }
+.mem-tab-cnt { font-family: ui-monospace, monospace; font-size: calc(0.68rem * var(--ui-scale, 1)); padding: 0.04rem 0.36rem; border-radius: 999px; background: color-mix(in oklab, var(--accent) 18%, transparent); color: var(--accent); }
+.mem-tab-cnt[hidden] { display: none !important; }
+.mem-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1.1rem 1.35rem 1.4rem; display: flex; flex-direction: column; gap: 1rem; }
+.mem-panel[hidden] { display: none !important; }
+.mem-panel { display: flex; flex-direction: column; gap: 0.9rem; }
+.mem-card { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.85rem 1rem; border-radius: 0.88rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 86%, transparent); }
+.mem-card.is-unread { border-color: color-mix(in oklab, var(--accent) 44%, transparent); background: color-mix(in oklab, var(--background) 80%, var(--accent) 6%); }
+.mem-card.is-urgent { border-color: color-mix(in oklab, var(--status-danger) 50%, transparent); }
+.mem-card-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.mem-card-title { font-size: calc(0.9rem * var(--ui-scale, 1)); font-weight: 600; color: var(--text); }
+.mem-card-copy { font-size: calc(0.81rem * var(--ui-scale, 1)); color: var(--text-muted); line-height: 1.48; margin: 0; }
+.mem-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; padding-top: 0.35rem; }
+.mem-hb-box { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.85rem 1rem; border-radius: 0.88rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 80%, transparent); }
+.mem-hb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.68rem 1.45rem; }
+.mem-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: calc(0.8rem * var(--ui-scale, 1)); color: var(--text-muted); cursor: pointer; }
+.mem-doc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(21rem, 1fr)); gap: 0.85rem; }
+.mem-ta { width: 100%; min-height: 13rem; resize: vertical; border-radius: 0.72rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--surface-raised) 82%, transparent); color: var(--text); padding: 0.72rem 0.85rem; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: calc(0.8rem * var(--ui-scale, 1)); line-height: 1.55; outline: none; }
+.mem-ta:focus { border-color: var(--accent); }
+.mem-daily-pre { margin: 0; padding: 0.85rem 1rem; border-radius: 0.78rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 86%, transparent); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: calc(0.8rem * var(--ui-scale, 1)); line-height: 1.58; color: var(--text); white-space: pre-wrap; max-height: 20rem; overflow-y: auto; }
+.mem-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.78rem 1.35rem; border-top: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--surface-raised) 92%, transparent); flex-wrap: wrap; }
+</style>"""

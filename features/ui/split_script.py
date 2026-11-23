@@ -253,6 +253,7 @@ function resetSplitOnAreaChange() {
   wbLayout.activeSplitTabId = wbLayout.splitTabs[0].id;
   renderSplitChatTabs();
   if (typeof renderWorkspaceFilesTree === "function") { renderWorkspaceFilesTree(); }
+  if (typeof loadMemoryOverview === "function") { loadMemoryOverview(); }
   if (wbLayout.rightOpen && wbLayout.rightTab === "copilot" && typeof syncCopilotContextUI === "function") { syncCopilotContextUI(); }
   if (typeof broadcastToEmbedFrames === "function") { broadcastToEmbedFrames({ type: "realm:sync-area" }); }
 }

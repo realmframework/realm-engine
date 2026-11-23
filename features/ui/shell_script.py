@@ -126,6 +126,7 @@ function handleShellAction(act) {
   else if (act === "link-folder" && typeof linkExistingFolder === "function") { linkExistingFolder(); }
   else if (act === "settings" && typeof openSettings === "function") { openSettings("workspace"); }
   else if (act === "modules" && typeof openModulesHub === "function") { openModulesHub(); }
+  else if (act === "memory" && typeof openMemoryHub === "function") { openMemoryHub("briefings"); }
   else if (act === "guide" && typeof openGuideModal === "function") { openGuideModal(); }
   else if (act === "new-note" && typeof openNewNoteModal === "function") { openNewNoteModal(); }
   else if (act === "upload" && typeof openUploadDialog === "function") { openUploadDialog(); }

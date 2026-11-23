@@ -61,7 +61,7 @@ def build_router(config: Callable[[], contracts.WorkspaceConfig], index: Callabl
                     eff = eff.model_copy(update={"subfolder": existing.subfolder, "doc_id": existing.doc_id})
                 eff = eff.model_copy(update={"api_key": x_api_key or eff.api_key})
                 fmt = get_format(workspace.REPO_ROOT, eff.format_id)
-                agent, persona_instr = active_persona_prompt(workspace.REPO_ROOT, eff.agent_id or active.active_agent, active.agent_name)
+                agent, persona_instr = active_persona_prompt(workspace.REPO_ROOT, eff.agent_id or active.active_agent, active.agent_name, area="" if is_free else area)
                 eff_prov, eff_model, eff_key, is_pinned, model_notice = model_routing.resolve_agent_model(agent, active, eff.provider, eff.model, eff.api_key)
                 require_local(active, eff_prov, eff_model)
                 return active, is_free, area, dirs, chunks, path, identities, existing, eff, fmt, agent, persona_instr, eff_prov, eff_model, eff_key, is_pinned, model_notice

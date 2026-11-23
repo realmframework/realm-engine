@@ -15,6 +15,8 @@ from features.ui.ide_menus_template import IDE_MENUS_HTML
 from features.ui.ide_styles import IDE_STYLES_CSS
 from features.ui.impact_focus_styles import IMPACT_FOCUS_STYLES_CSS
 from features.ui.impact_template import IMPACT_MODALS_HTML, IMPACT_VIEW_HTML
+from features.ui.memory_styles import MEMORY_STYLES_CSS
+from features.ui.memory_template import MEMORY_MODAL_HTML
 from features.ui.modals import MODALS_HTML
 from features.ui.modules_styles import MODULES_STYLES_CSS
 from features.ui.modules_template import MODULES_MODAL_HTML
@@ -189,6 +191,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + IDE_STYLES_CSS
     + TERMINAL_STYLES_CSS
     + MODULES_STYLES_CSS
+    + MEMORY_STYLES_CSS
     + REALM_CLASSES_STYLES_CSS
     + IMPACT_FOCUS_STYLES_CSS
     + WORKFLOW_STUDIO_STYLES_CSS
@@ -307,6 +310,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + IMPACT_MODALS_HTML
     + WORKFLOWS_MODALS_HTML
     + MODULES_MODAL_HTML
+    + MEMORY_MODAL_HTML
     + IDE_MENUS_HTML
     + "\n"
     + CLIENT_SCRIPT

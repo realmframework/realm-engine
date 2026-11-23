@@ -3,8 +3,7 @@
 import os
 from pathlib import Path
 
-from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
 from core import contracts, secrets
@@ -21,7 +20,10 @@ from features.ingestion.anonymizer import anonymize_slug, inspect_anonymization
 from features.ingestion.embedder import embed_text
 from features.ingestion.service import ingest_directory
 from features.local_ai import router as local_ai_router
+from features.memory import heartbeat as memory_heartbeat
+from features.memory import router as memory_router
 from features.modules import router as modules_router
+from features.modules import service as modules_service
 from features.search.router import route_query_intent
 from features.search.service import hybrid_search
 from features.slides import router as slides_router
@@ -45,10 +47,7 @@ from features.ui import (
     workspace,
 )
 from features.ui.cloud_access import build_embedder, build_guard
-from features.ui.hardware import hardware_advice
-from features.ui.privacy import require_local
 from features.ui.startup import area_lifespan
-from features.ui.template import HTML_PAGE
 from features.ui.upload_guard import upload_body_guard
 from features.work_board import router as work_board_router
 from features.work_board import service as work_board_service
@@ -111,7 +110,10 @@ def build_public_app(data_dir: Path | None = None, quota_check: public_rate_limi
 def _build_local_app() -> FastAPI:
     cloud_guard = build_guard(lambda: WORKSPACE_CONFIG, budget.check_and_record_budget, budget.estimate_usage)
     wf_cbs = lambda cfg: workflow_bridge.build_workflow_callbacks(cfg, get_index, _reindex, hybrid_search, stream_messages_events, cloud_guard, slides_service.export_deck_bytes, work_board_service.add_tasks_from_text, impact_router.log_workflow_impact)  # noqa: E731
-    local = FastAPI(title="REALM Engine", version=APP_VERSION, lifespan=area_lifespan(converters.repair_directory_topics, _invalidate_index, lambda: WORKSPACE_CONFIG, lambda: workflow_engine.tick_scheduled_workflows(WORKSPACE_CONFIG, wf_cbs(WORKSPACE_CONFIG), workspace.REPO_ROOT), terminal_service.close_all_sessions))
+    async def _bg_tick() -> None:
+        await workflow_engine.tick_scheduled_workflows(WORKSPACE_CONFIG, wf_cbs(WORKSPACE_CONFIG), workspace.REPO_ROOT)
+        memory_heartbeat.run_heartbeat(workspace.REPO_ROOT, WORKSPACE_CONFIG.knowledge_dir, work_enabled=modules_service.is_module_enabled(workspace.REPO_ROOT, "work_os"))
+    local = FastAPI(title="REALM Engine", version=APP_VERSION, lifespan=area_lifespan(converters.repair_directory_topics, _invalidate_index, lambda: WORKSPACE_CONFIG, _bg_tick, terminal_service.close_all_sessions))
     install_safe_error_handlers(local)
     local.add_middleware(upload_body_guard)
     local.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
@@ -119,6 +121,7 @@ def _build_local_app() -> FastAPI:
         "stream_messages": stream_messages_events, "reset_ollama": embedder.reset_ollama_status, "convert_bytes": converters.convert_bytes_to_markdown, "inspect_anon": inspect_anonymization, "anon_slug": anonymize_slug, "ingest_dir": ingest_directory, "route_intent": route_query_intent, "hybrid_search": hybrid_search, "embedder": build_embedder(lambda *a, **kw: embed_text(*a, **kw), cloud_guard), "run_tutor": lambda *args, **kwargs: run_tutor(*args, **kwargs), "stream_tutor": stream_tutor_events, "budget_snapshot": budget.budget_snapshot, "reset_budget": budget.reset_budget, "verify_key": key_verify.verify_provider_key,
     }
     routers = (
+        ui_routers.build_shell_router(lambda: WORKSPACE_CONFIG, get_index, STATIC_DIR, lambda m: discover_models(m), lambda p, k: list_provider_models(p, k)),
         *ui_routers.build_ui_routers(get_config=lambda: WORKSPACE_CONFIG, set_config=_set_workspace_config, activate_workspace=activate_workspace, get_index=get_index, reindex=_reindex, cloud_guard=cloud_guard, deps=deps),
         slides_router.build_router(slides_source.build_source_resolver(lambda: WORKSPACE_CONFIG, get_index)),
         work_board_router.build_router(lambda: WORKSPACE_CONFIG, work_bridge.build_work_source_resolver(lambda: WORKSPACE_CONFIG, get_index), stream_messages_events, work_bridge.build_work_vault_sync(lambda: WORKSPACE_CONFIG, _reindex), lambda: workspace.REPO_ROOT),
@@ -128,22 +131,10 @@ def _build_local_app() -> FastAPI:
         copilot_router.build_router(lambda: WORKSPACE_CONFIG, stream_messages_events, lambda: workspace.REPO_ROOT),
         local_ai_router.build_router(lambda: workspace.REPO_ROOT),
         modules_router.build_router(lambda: workspace.REPO_ROOT),
+        memory_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: modules_service.is_module_enabled(workspace.REPO_ROOT, "work_os")),
         terminal_router.build_router(lambda: route_helpers.safe_terminal_cwd(WORKSPACE_CONFIG, workspace.resolve_safe_knowledge_dir, workspace.REPO_ROOT)),
     )
     for router in routers:
         local.include_router(router)
-    local.add_api_route("/favicon.ico", lambda: FileResponse(STATIC_DIR / "favicon.ico"), methods=["GET"], include_in_schema=False)
-    local.add_api_route("/healthz", lambda: {"status": "ok", "mode": "local", "version": APP_VERSION}, methods=["GET"])
-    local.add_api_route("/", lambda: HTMLResponse(content=HTML_PAGE), methods=["GET"], response_class=HTMLResponse)
-    @local.get("/api/system-status")
-    def get_system_status() -> dict[str, object]:
-        st, hw = workspace.probe_system_status(get_index()), hardware_advice()
-        raw = st.get("ollama_models")
-        return {**st, **hw, **discover_models([str(m) for m in raw] if isinstance(raw, list) else [])}
-    @local.get("/api/models")
-    def api_models(provider: contracts.ProviderName = "ollama", x_api_key: str | None = Header(default=None, alias="x-api-key")) -> dict[str, object]:
-        require_local(WORKSPACE_CONFIG, provider)
-        models = list_provider_models(provider, x_api_key)
-        return {"provider": provider, "models": models, "chat_models": models}
     return local
 app = build_public_app() if app_mode() == "public" else _build_local_app()

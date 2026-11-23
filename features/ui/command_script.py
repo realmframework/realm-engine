@@ -25,6 +25,7 @@ function buildCommandPaletteItems() {
     { group: "cmd_grp_actions", id: "act-new-chat", label: t("new_chat"), sub: "", kbd: "", run: () => resetHome() },
     { group: "cmd_grp_actions", id: "act-free-chat", label: t("free_chat"), sub: (typeof freeChatMode !== "undefined" && freeChatMode) ? "ON" : "OFF", kbd: "", run: () => { if (typeof setFreeChatMode === "function") { setFreeChatMode(!freeChatMode); } } },
     { group: "cmd_grp_actions", id: "act-modules", label: t("mod_hub_title"), sub: t("mod_cmd_sub"), kbd: "", run: () => { if (typeof openModulesHub === "function") { openModulesHub(); } } },
+    { group: "cmd_grp_actions", id: "act-memory", label: t("mem_title"), sub: "USER.md · MEMORY.md", kbd: "", run: () => { if (typeof openMemoryHub === "function") { openMemoryHub("briefings"); } } },
     { group: "cmd_grp_actions", id: "act-library", label: t("library"), sub: String(workspaceDocCount || 0), kbd: "", run: () => { setActiveTag(null); openLibraryCatalog(null); } },
     { group: "cmd_grp_actions", id: "act-work-board", mod: "work_os", label: t("work_board_nav"), sub: "Work OS", kbd: "", run: () => { if (typeof openWorkBoardView === "function") { openWorkBoardView("kanban"); } } },
     { group: "cmd_grp_actions", id: "act-focus", mod: "work_os", label: t("focus_nav"), sub: "Work OS", kbd: "", run: () => { if (typeof openFocusView === "function") { openFocusView(); } } },

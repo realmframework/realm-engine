@@ -1,11 +1,13 @@
 """Aggregate UI-local FastAPI routers so app.py stays concise as the composition root."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Header
+from fastapi.responses import FileResponse, HTMLResponse
 
 from core import contracts
+from core.version import APP_VERSION
 from features.ui import (
     agent_builder_routes,
     appearance_routes,
@@ -16,12 +18,52 @@ from features.ui import (
     chat_routes,
     compliance_routes,
     document_routes,
+    hardware,
     model_routes,
     power_routes,
+    privacy,
     query_routes,
     study_routes,
+    template,
+    workspace,
     workspace_templates,
 )
+
+
+def build_shell_router(
+    get_config: Callable[[], contracts.WorkspaceConfig],
+    get_index: Callable[[], list[contracts.KnowledgeChunk]],
+    static_dir: Path,
+    discover_models_fn: Callable[[list[str]], Mapping[str, object]],
+    list_provider_models_fn: Callable[[contracts.ProviderName, str | None], list[str]],
+) -> APIRouter:
+    router = APIRouter()
+
+    @router.get("/favicon.ico", include_in_schema=False)
+    def favicon() -> FileResponse:
+        return FileResponse(static_dir / "favicon.ico")
+
+    @router.get("/healthz")
+    def healthz() -> dict[str, str]:
+        return {"status": "ok", "mode": "local", "version": APP_VERSION}
+
+    @router.get("/", response_class=HTMLResponse)
+    def home() -> HTMLResponse:
+        return HTMLResponse(content=template.HTML_PAGE)
+
+    @router.get("/api/system-status")
+    def get_system_status() -> dict[str, object]:
+        st, hw = workspace.probe_system_status(get_index()), hardware.hardware_advice()
+        raw = st.get("ollama_models")
+        return {**st, **hw, **discover_models_fn([str(m) for m in raw] if isinstance(raw, list) else [])}
+
+    @router.get("/api/models")
+    def api_models(provider: contracts.ProviderName = "ollama", x_api_key: str | None = Header(default=None, alias="x-api-key")) -> dict[str, object]:
+        privacy.require_local(get_config(), provider)
+        models = list_provider_models_fn(provider, x_api_key)
+        return {"provider": provider, "models": models, "chat_models": models}
+
+    return router
 
 
 def build_ui_routers(

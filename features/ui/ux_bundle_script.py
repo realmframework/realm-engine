@@ -15,6 +15,7 @@ from features.ui.guide_script import GUIDE_SCRIPT
 from features.ui.ide_actions_script import IDE_ACTIONS_SCRIPT
 from features.ui.impact_script import IMPACT_SCRIPT
 from features.ui.local_ai_script import LOCAL_AI_SCRIPT
+from features.ui.memory_script import MEMORY_SCRIPT
 from features.ui.mention_script import MENTION_SCRIPT
 from features.ui.modules_script import MODULES_SCRIPT
 from features.ui.power_script import POWER_SCRIPT
@@ -59,6 +60,7 @@ UX_BUNDLE_SCRIPT: str = (
     + COPILOT_SCRIPT
     + LOCAL_AI_SCRIPT
     + MODULES_SCRIPT
+    + MEMORY_SCRIPT
     + REALM_CLASSES_SCRIPT
     + r"""
 function bindAllUXBundles() {
@@ -90,6 +92,7 @@ function bindAllUXBundles() {
     typeof bindCopilotUX === "function" && bindCopilotUX,
     typeof bindLocalAiUX === "function" && bindLocalAiUX,
     typeof bindModulesUX === "function" && bindModulesUX,
+    typeof bindMemoryUX === "function" && bindMemoryUX,
     typeof bindRealmClassesUX === "function" && bindRealmClassesUX,
   ]) {
     if (fn) { try { fn(); } catch (err) { console.error("UX bundle init failed:", err); } }
