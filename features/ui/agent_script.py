@@ -84,6 +84,7 @@ async function loadAgentTeam() {
     const res = await fetch("/api/agents"); if (!res.ok) { return; }
     const d = await safeJson(res);
     agentTeam = Array.isArray(d.agents) ? d.agents : []; defaultAgentId = d.active_agent || "saga";
+    if (Array.isArray(d.realm_classes) && typeof realmClassesCatalog !== "undefined") { realmClassesCatalog = d.realm_classes; }
     const isSplit = isSplitChatEmbed();
     if (isSplit) {
       const wanted = window._embedRequestedAgentId || (typeof EMBED_AGENT_ID !== "undefined" && EMBED_AGENT_ID) || activeAgentId || defaultAgentId;
@@ -117,6 +118,7 @@ function buildRawMarkdownFromGuided() {
   const name = document.getElementById("agent-ed-name").value.trim() || "Custom Agent";
   const id = document.getElementById("agent-edit-id").value.trim() || name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "") || "agent";
   const role = document.getElementById("agent-ed-role").value.trim() || "Specialist";
+  const rClass = (document.getElementById("agent-ed-class") && document.getElementById("agent-ed-class").value.trim()) || "";
   const tagline = document.getElementById("agent-ed-tagline").value.trim();
   const palette = document.getElementById("agent-ed-palette").value || "realm";
   const fmt = document.getElementById("agent-ed-format").value || "";
@@ -124,7 +126,7 @@ function buildRawMarkdownFromGuided() {
   const mdl = prov && document.getElementById("agent-ed-model") ? (document.getElementById("agent-ed-model").value || "") : "";
   const temp = document.getElementById("agent-ed-temp").value || "0.2";
   const body = document.getElementById("agent-ed-instructions").value.trim();
-  return "---\nid: " + id + "\nname: " + name + "\nrole: " + role + "\ntagline: " + tagline + "\npalette: " + palette + "\ndefault_format: " + fmt + "\nmodel_provider: " + prov + "\nmodel_name: " + mdl + "\ntemperature: " + temp + "\n---\n\n" + body + "\n";
+  return "---\nid: " + id + "\nname: " + name + "\nrole: " + role + "\nrealm_class: " + rClass + "\ntagline: " + tagline + "\npalette: " + palette + "\ndefault_format: " + fmt + "\nmodel_provider: " + prov + "\nmodel_name: " + mdl + "\ntemperature: " + temp + "\n---\n\n" + body + "\n";
 }
 function setAgentEditorMode(raw) {
   agentEditorRawMode = Boolean(raw);
@@ -197,23 +199,34 @@ function openAgentEditor(agent) {
   syncAgentModelChoices(pinProv, pinMdl);
   document.getElementById("agent-ed-temp").value = isNew ? "0.2" : String(agent.temperature ?? 0.2);
   document.getElementById("agent-ed-instructions").value = isNew ? "## Analytical Lens\n\n\n## Signature Moves\n- \n\n## Communication Style\n\n\n## Boundaries\nNever " : (agent.instructions || "");
+  if (typeof renderRealmClassPicker === "function") { renderRealmClassPicker(isNew ? "" : (agent.realm_class || "")); }
   const rawEl = document.getElementById("agent-ed-raw");
   if (rawEl) { rawEl.value = isNew ? "" : (agent.raw_markdown || ""); rawEl.dataset.synced = isNew ? "0" : "1"; }
   setAgentEditorMode(false); setAgentStudioTab("editor");
 }
 function renderAgentRoster() {
+  if (typeof renderRealmClassFilterBar === "function") { renderRealmClassFilterBar(); }
   const grid = document.getElementById("agent-cards-grid");
   if (!grid) { return; }
   const fmts = typeof availableFormats !== "undefined" ? availableFormats : [];
   const inChat = isInsideChat();
-  grid.innerHTML = agentTeam.map(function (a) {
+  const filt = typeof agentRosterClassFilter !== "undefined" ? agentRosterClassFilter : "";
+  const list = filt ? agentTeam.filter(function (a) { return String(a.realm_class || "") === filt; }) : agentTeam;
+  if (!list.length && filt) {
+    grid.innerHTML = "<div class='sm:col-span-2 rounded-xl bg-[#04060F] border border-white/10 p-5 text-center text-xs text-[#A0B0C8] flex flex-col items-center gap-2'><span>" + escapeHtml(t("rc_empty_class")) + "</span><button id='rc-create-filtered-btn' type='button' class='px-3 py-1.5 rounded-lg bg-[#4BB8E8] text-[#04060F] font-semibold'>" + escapeHtml(t("agents_tab_create")) + "</button></div>";
+    const cBtn = document.getElementById("rc-create-filtered-btn");
+    if (cBtn) { cBtn.addEventListener("click", function () { openAgentEditor(null); if (typeof renderRealmClassPicker === "function") { renderRealmClassPicker(filt); applyRealmClassDefaultsToEditor(filt, false); } }); }
+    return;
+  }
+  grid.innerHTML = list.map(function (a) {
     const isAct = a.id === activeAgentId, isDef = a.id === defaultAgentId, pal = paletteColorsFor(a.palette);
     const pairedFmt = a.default_format ? (fmts.find(f => f.id === a.default_format) || { name: a.default_format }).name : "";
+    const clsBadge = typeof realmClassBadgeHtml === "function" ? realmClassBadgeHtml(a.realm_class) : "";
     const tagChip = isAct ? "<span class='px-2 py-0.5 rounded-full bg-[#4BB8E8]/15 text-[#4BB8E8] text-2xs font-mono'>" + escapeHtml(inChat ? t("agents_tag_chat") : t("agents_btn_active")) + "</span>" : (isDef ? "<span class='px-2 py-0.5 rounded-full bg-white/[0.06] text-[#A0B0C8] text-2xs font-mono'>" + escapeHtml(t("agents_tag_default")) + "</span>" : (a.customized ? "<span class='px-2 py-0.5 rounded-full bg-white/[0.06] text-[#A0B0C8] text-2xs font-mono'>" + escapeHtml(t("agents_tag_edited")) + "</span>" : (!a.builtin ? "<span class='px-2 py-0.5 rounded-full bg-white/[0.06] text-[#A0B0C8] text-2xs font-mono'>" + escapeHtml(t("agents_tag_custom")) + "</span>" : "")));
     const resetBtn = a.builtin && a.customized ? "<button type='button' data-reset-agent='" + escapeHtml(a.id) + "' title='Restore default persona.md' class='px-2 py-1.5 rounded-lg border border-white/10 text-xs text-[#A0B0C8] hover:text-[#EEF2F8] transition'>" + escapeHtml(t("agents_btn_reset")) + "</button>" : "";
     const delBtn = agentTeam.length > 1 ? "<button type='button' data-del-agent='" + escapeHtml(a.id) + "' title='Remove agent' aria-label='Remove " + escapeHtml(a.name) + "' class='px-1.5 py-1 text-xs text-[#738196] hover:text-[#EF4444] transition'>✕</button>" : "";
     return "<article class='rounded-xl bg-[#04060F] border " + (isAct ? "border-[#4BB8E8]" : "border-white/10") + " p-3.5 flex flex-col gap-2.5'>"
-      + "<div class='flex items-start justify-between gap-2'><div class='flex items-center gap-2 min-w-0'><span aria-hidden='true' class='w-3 h-3 rounded-full shrink-0' style='background:linear-gradient(135deg," + pal.accent + "," + pal.glow + ")'></span><div class='min-w-0'><h3 class='text-sm font-semibold text-[#EEF2F8] truncate'>" + escapeHtml(a.name) + "</h3><div class='text-xs font-mono text-[#4BB8E8] truncate'>" + escapeHtml(a.role) + "</div></div></div><div class='flex items-center gap-1 shrink-0'>" + tagChip + delBtn + "</div></div>"
+      + "<div class='flex items-start justify-between gap-2'><div class='flex items-center gap-2 min-w-0'><span aria-hidden='true' class='w-3 h-3 rounded-full shrink-0' style='background:linear-gradient(135deg," + pal.accent + "," + pal.glow + ")'></span><div class='min-w-0'><div class='flex items-center gap-1.5 flex-wrap'><h3 class='text-sm font-semibold text-[#EEF2F8] truncate'>" + escapeHtml(a.name) + "</h3>" + clsBadge + "</div><div class='text-xs font-mono text-[#4BB8E8] truncate'>" + escapeHtml(a.role) + "</div></div></div><div class='flex items-center gap-1 shrink-0'>" + tagChip + delBtn + "</div></div>"
       + (a.tagline ? "<p class='text-xs text-[#A0B0C8] leading-relaxed'>" + escapeHtml(a.tagline) + "</p>" : "")
       + "<div class='text-xs font-mono text-[#738196] truncate'>persona.md" + (a.model_name ? " · " + escapeHtml(a.model_name) : "") + " · temp " + Number(a.temperature ?? 0.2).toFixed(2) + (pairedFmt ? " · " + escapeHtml(pairedFmt) : "") + "</div>"
       + "<div class='flex items-center gap-1.5 mt-auto pt-2 border-t border-white/[0.06]'>"
@@ -263,7 +276,7 @@ async function saveAgentUI(event) {
   const edProv = document.getElementById("agent-ed-provider"), edMdl = document.getElementById("agent-ed-model");
   const payload = agentEditorRawMode
     ? { id: document.getElementById("agent-edit-id").value.trim(), name: document.getElementById("agent-ed-name").value.trim(), raw_markdown: document.getElementById("agent-ed-raw").value }
-    : { id: document.getElementById("agent-edit-id").value.trim(), name: document.getElementById("agent-ed-name").value.trim(), role: document.getElementById("agent-ed-role").value.trim(), tagline: document.getElementById("agent-ed-tagline").value.trim(), palette: document.getElementById("agent-ed-palette").value, default_format: document.getElementById("agent-ed-format").value, model_provider: edProv ? edProv.value : "", model_name: edProv && edProv.value && edMdl ? edMdl.value : "", temperature: Number(document.getElementById("agent-ed-temp").value || 0.2), instructions: document.getElementById("agent-ed-instructions").value };
+    : { id: document.getElementById("agent-edit-id").value.trim(), name: document.getElementById("agent-ed-name").value.trim(), role: document.getElementById("agent-ed-role").value.trim(), realm_class: (document.getElementById("agent-ed-class") && document.getElementById("agent-ed-class").value) || "", tagline: document.getElementById("agent-ed-tagline").value.trim(), palette: document.getElementById("agent-ed-palette").value, default_format: document.getElementById("agent-ed-format").value, model_provider: edProv ? edProv.value : "", model_name: edProv && edProv.value && edMdl ? edMdl.value : "", temperature: Number(document.getElementById("agent-ed-temp").value || 0.2), instructions: document.getElementById("agent-ed-instructions").value };
   try {
     const res = await fetch("/api/agents", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const d = await safeJson(res);

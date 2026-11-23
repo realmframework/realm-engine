@@ -6,6 +6,7 @@ from pathlib import Path
 from core import persona_codec
 from core.agent_presets import BUILTIN_AGENT_MAP, BUILTIN_AGENTS, AgentPersona
 from core.db import atomic_write_text
+from core.realm_classes import normalize_realm_class
 
 
 def agents_root(root: Path) -> Path:
@@ -80,7 +81,7 @@ def get_agent(root: Path, agent_id: str | None, saga_name_override: str = "") ->
     return next((a for a in agents if a.id == wanted), agents[0] if agents else BUILTIN_AGENTS[0])
 
 
-def save_agent(root: Path, *, name: str = "", role: str = "Specialist", tagline: str = "", palette: str = "realm", default_format: str = "", model_provider: str = "", model_name: str = "", temperature: float = 0.2, instructions: str = "", agent_id: str = "", raw_markdown: str = "") -> AgentPersona:
+def save_agent(root: Path, *, name: str = "", role: str = "Specialist", realm_class: str = "", tagline: str = "", palette: str = "realm", default_format: str = "", model_provider: str = "", model_name: str = "", temperature: float = 0.2, instructions: str = "", agent_id: str = "", raw_markdown: str = "") -> AgentPersona:
     seed_default_agents(root)
     if raw_markdown.strip():
         parsed = persona_codec.parse_persona_md(raw_markdown, persona_codec.slugify_agent(agent_id or name))
@@ -95,7 +96,7 @@ def save_agent(root: Path, *, name: str = "", role: str = "Specialist", tagline:
         prov = persona_codec.slugify_agent(model_provider or "")
         prov = prov if prov in {"ollama", "openai", "kimi", "deepseek", "gemini", "xai", "mistral", "anthropic"} else ""
         persona = AgentPersona(
-            id=aid, name=clean_name, role=(role.strip() or "Specialist")[:64], tagline=tagline.strip()[:160],
+            id=aid, name=clean_name, role=(role.strip() or "Specialist")[:64], realm_class=normalize_realm_class(realm_class), tagline=tagline.strip()[:160],
             palette=persona_codec.slugify_agent(palette or "realm") or "realm", default_format=persona_codec.slugify_agent(default_format or ""),
             model_provider=prov, model_name=model_name.strip()[:120] if prov else "",
             temperature=max(0.0, min(1.0, float(temperature))), instructions=instructions.strip()[:3000],

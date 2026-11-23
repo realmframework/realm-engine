@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import Field
 
 from core.contracts import StrictModel
+from core.module_contracts import RealmClass
 
 
 class SlideItem(StrictModel):
@@ -26,6 +27,7 @@ class DeckSpec(StrictModel):
 class AgentDraft(StrictModel):
     name: str = Field(..., min_length=1, max_length=40)
     role: str = Field(default="Specialist", max_length=64)
+    realm_class: RealmClass = ""
     tagline: str = Field(default="", max_length=160)
     palette: str = Field(default="realm", max_length=32)
     default_format: str = Field(default="", max_length=64)

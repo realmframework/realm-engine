@@ -12,6 +12,7 @@ from core import agent_personas
 from core.agent_presets import BUILTIN_AGENTS
 from core.contracts import WorkspaceConfig
 from core.persona_codec import render_persona_md
+from core.realm_classes import REALM_CLASSES
 from features.ui import workspace
 
 
@@ -23,7 +24,6 @@ def _open_dir_in_os(target: Path) -> None:
     else:
         subprocess.Popen(["xdg-open", str(target)])
 
-
 async def _read_json(request: Request) -> dict[str, object]:
     try:
         body = await request.json()
@@ -33,13 +33,13 @@ async def _read_json(request: Request) -> dict[str, object]:
         raise HTTPException(status_code=400, detail="Provide a JSON object")
     return body
 
-
 def _serialize_team(cfg: WorkspaceConfig) -> dict[str, object]:
     agents = agent_personas.list_agents(workspace.REPO_ROOT, saga_name_override=cfg.agent_name)
     ids = {a.id for a in agents}
     active_id = cfg.active_agent if cfg.active_agent in ids else (agents[0].id if agents else "saga")
     return {
         "agents": [{**a.model_dump(), "raw_markdown": render_persona_md(a)} for a in agents],
+        "realm_classes": [c.model_dump() for c in REALM_CLASSES],
         "active_agent": active_id,
         "sync_agent_palette": cfg.sync_agent_palette,
         "agents_dir": str(agent_personas.agents_root(workspace.REPO_ROOT)),
@@ -86,11 +86,11 @@ def build_router(get_config: Callable[[], WorkspaceConfig], set_config: Callable
                     saved = agent_personas.save_agent(
                         workspace.REPO_ROOT,
                         name=str(body.get("name") or ""), role=str(body.get("role") or "Specialist"),
-                        tagline=str(body.get("tagline") or ""), palette=str(body.get("palette") or "realm"),
-                        default_format=str(body.get("default_format") or ""), model_provider=str(body.get("model_provider") or ""),
-                        model_name=str(body.get("model_name") or ""), temperature=temp_val,
-                        instructions=str(body.get("instructions") or ""), agent_id=str(body.get("id") or ""),
-                        raw_markdown=str(body.get("raw_markdown") or ""),
+                        realm_class=str(body.get("realm_class") or ""), tagline=str(body.get("tagline") or ""),
+                        palette=str(body.get("palette") or "realm"), default_format=str(body.get("default_format") or ""),
+                        model_provider=str(body.get("model_provider") or ""), model_name=str(body.get("model_name") or ""),
+                        temperature=temp_val, instructions=str(body.get("instructions") or ""),
+                        agent_id=str(body.get("id") or ""), raw_markdown=str(body.get("raw_markdown") or ""),
                     )
                     cfg = get_config()
                     if saved.id == "saga" and saved.name != cfg.agent_name:

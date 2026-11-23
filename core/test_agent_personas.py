@@ -66,3 +66,33 @@ def test_cannot_delete_last_agent_and_prompt_keeps_craft_guardrail(tmp_path: Pat
     assert "Never introduce yourself as Kimi" in prompt
     assert "never break into fictional cosplay" in prompt
     assert build_persona_prompt(None) == ""
+
+
+def test_realm_classes_catalog_and_legacy_persona_backwards_compat(tmp_path: Path) -> None:
+    from core.realm_classes import REALM_CLASSES
+
+    assert [c.id for c in REALM_CLASSES] == ["warrior", "mage", "cleric", "hunter", "bard"]
+    for spec in REALM_CLASSES:
+        assert spec.what and spec.why and spec.best_for and spec.prompt_directive and "## Analytical Lens" in spec.starter_instructions
+
+    team = agent_personas.list_agents(tmp_path)
+    assert {a.realm_class for a in team} == {"warrior", "mage", "cleric", "hunter", "bard"}
+
+    # Legacy persona.md on disk WITHOUT a realm_class line inherits built-in class without false customized flag
+    plague = agent_personas.get_agent(tmp_path, "plague")
+    legacy_md = "\n".join(ln for ln in render_persona_md(plague).splitlines() if not ln.startswith("realm_class:")) + "\n"
+    parsed_legacy = parse_persona_md(legacy_md, "plague")
+    assert parsed_legacy is not None and parsed_legacy.realm_class == "warrior" and parsed_legacy.customized is False
+
+    # Custom Cleric agent persists realm_class and injects archetype directive into system prompt
+    healer = agent_personas.save_agent(tmp_path, name="Vitality Coach", role="Health Steward", realm_class="cleric", instructions="## Analytical Lens\nTrack sleep and sport.")
+    assert healer.realm_class == "cleric"
+    assert "realm_class: cleric" in (tmp_path / "agents" / "vitality_coach" / "persona.md").read_text(encoding="utf-8")
+    _, h_prompt = agent_personas.active_persona_prompt(tmp_path, "vitality_coach")
+    assert "REALM Class: Cleric (" in h_prompt and "never break into fictional cosplay" in h_prompt
+
+    # Explicitly clearing a built-in agent's class marks customized=True, and reset restores default class
+    cleared_md = render_persona_md(plague).replace("realm_class: warrior", "realm_class: ")
+    cleared = agent_personas.save_agent(tmp_path, agent_id="plague", raw_markdown=cleared_md)
+    assert cleared.realm_class == "" and cleared.customized is True
+    assert agent_personas.reset_agent(tmp_path, "plague").realm_class == "warrior"

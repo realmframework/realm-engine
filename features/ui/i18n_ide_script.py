@@ -88,7 +88,20 @@ const I18N_IDE = {
     mod_coming_soon: "Coming Soon",
     mod_need_developer: "Enable the Developer & Integrated Terminal module in Modules Hub to use the Terminal.",
     ob_mod_head: "Optional Modules (Enable Anytime)",
-    ob_mod_sub: "REALM starts lean with Chat, Files, Library, Graph & Copilot. Toggle any extra module on here or later from Modules Hub."
+    ob_mod_sub: "REALM starts lean with Chat, Files, Library, Graph & Copilot. Toggle any extra module on here or later from Modules Hub.",
+    rc_pick_lbl: "REALM Class (Optional Archetype)",
+    rc_pick_hint: "Pick a class to see what it does, why to use it & auto-fill defaults",
+    rc_filter_all: "All",
+    rc_filter_aria: "Filter agents by REALM Class",
+    rc_guide_toggle: "? REALM Classes",
+    rc_what_lbl: "What",
+    rc_why_lbl: "Why",
+    rc_best_for_lbl: "Best for",
+    rc_apply_defaults: "Apply Class Defaults",
+    rc_applied_toast: "Applied {name} class defaults.",
+    rc_none_name: "Custom",
+    rc_none_sub: "No class",
+    rc_empty_class: "No agents in this REALM class yet."
   },
   de: {
     ft_filter_ph: "Dateien filtern…",
@@ -176,7 +189,20 @@ const I18N_IDE = {
     mod_coming_soon: "Demnächst",
     mod_need_developer: "Aktiviere das Modul „Entwickler & Terminal“ im Modul-Hub, um das Terminal zu nutzen.",
     ob_mod_head: "Optionale Module (Jederzeit zuschaltbar)",
-    ob_mod_sub: "REALM startet schlank mit Chat, Dateien, Bibliothek, Graph & Copilot. Schalte weitere Module hier oder später im Modul-Hub frei."
+    ob_mod_sub: "REALM startet schlank mit Chat, Dateien, Bibliothek, Graph & Copilot. Schalte weitere Module hier oder später im Modul-Hub frei.",
+    rc_pick_lbl: "REALM-Klasse (Optionaler Archetyp)",
+    rc_pick_hint: "Wähle eine Klasse für Erklärung (Was/Warum) & passende Vorlagen",
+    rc_filter_all: "Alle",
+    rc_filter_aria: "Agenten nach REALM-Klasse filtern",
+    rc_guide_toggle: "? REALM-Klassen",
+    rc_what_lbl: "Was",
+    rc_why_lbl: "Warum",
+    rc_best_for_lbl: "Ideal für",
+    rc_apply_defaults: "Klassen-Vorlage laden",
+    rc_applied_toast: "Vorlage für Klasse {name} übernommen.",
+    rc_none_name: "Frei",
+    rc_none_sub: "Ohne Klasse",
+    rc_empty_class: "Noch keine Agenten in dieser REALM-Klasse."
   },
   es: {
     ft_filter_ph: "Filtrar archivos…",
@@ -264,7 +290,20 @@ const I18N_IDE = {
     mod_coming_soon: "Próximamente",
     mod_need_developer: "Activa el módulo Desarrollador y Terminal en el Centro de Módulos para usar la terminal.",
     ob_mod_head: "Módulos opcionales (Actívalos cuando quieras)",
-    ob_mod_sub: "REALM empieza ligero con Chat, Archivos, Biblioteca, Grafo y Copilot. Activa cualquier módulo aquí o después en el Centro de Módulos."
+    ob_mod_sub: "REALM empieza ligero con Chat, Archivos, Biblioteca, Grafo y Copilot. Activa cualquier módulo aquí o después en el Centro de Módulos.",
+    rc_pick_lbl: "Clase REALM (Arquetipo opcional)",
+    rc_pick_hint: "Elige una clase para ver qué hace, por qué usarla y cargar su plantilla",
+    rc_filter_all: "Todos",
+    rc_filter_aria: "Filtrar agentes por clase REALM",
+    rc_guide_toggle: "? Clases REALM",
+    rc_what_lbl: "Qué es",
+    rc_why_lbl: "Por qué",
+    rc_best_for_lbl: "Ideal para",
+    rc_apply_defaults: "Aplicar plantilla",
+    rc_applied_toast: "Plantilla de clase {name} aplicada.",
+    rc_none_name: "Libre",
+    rc_none_sub: "Sin clase",
+    rc_empty_class: "Aún no hay agentes en esta clase REALM."
   }
 };
 Object.keys(I18N_IDE).forEach(function (k) { Object.assign(I18N[k], I18N_IDE[k]); });

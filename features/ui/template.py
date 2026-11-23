@@ -19,6 +19,7 @@ from features.ui.modals import MODALS_HTML
 from features.ui.modules_styles import MODULES_STYLES_CSS
 from features.ui.modules_template import MODULES_MODAL_HTML
 from features.ui.power_template import POWER_MODAL_HTML, POWER_STYLES_CSS
+from features.ui.realm_classes_styles import REALM_CLASSES_STYLES_CSS
 from features.ui.script import CLIENT_SCRIPT
 from features.ui.shell_styles import SHELL_STYLES_CSS
 from features.ui.sidebar_template import (
@@ -188,6 +189,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + IDE_STYLES_CSS
     + TERMINAL_STYLES_CSS
     + MODULES_STYLES_CSS
+    + REALM_CLASSES_STYLES_CSS
     + IMPACT_FOCUS_STYLES_CSS
     + WORKFLOW_STUDIO_STYLES_CSS
     + SHELL_STYLES_CSS

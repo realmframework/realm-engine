@@ -159,11 +159,14 @@ async function applyModulesPreset(ids) {
   }
 }
 
-function modAgentOptionsHtml(selectedId) {
+function modAgentOptionsHtml(selectedId, recClass) {
   const list = typeof agentTeam !== "undefined" && Array.isArray(agentTeam) ? agentTeam : [];
   let html = "<option value=''>" + escapeHtml(t("mod_agent_auto")) + "</option>";
   list.forEach(function (ag) {
-    html += "<option value='" + escapeHtml(ag.id) + "'" + (ag.id === selectedId ? " selected" : "") + ">" + escapeHtml(ag.name) + "</option>";
+    const cls = ag.realm_class && typeof realmClassLabel === "function" ? realmClassLabel(ag.realm_class) : "";
+    const match = recClass && ag.realm_class === recClass ? " ★" : "";
+    const lbl = ag.name + (cls ? (" · " + cls) : "") + match;
+    html += "<option value='" + escapeHtml(ag.id) + "'" + (ag.id === selectedId ? " selected" : "") + ">" + escapeHtml(lbl) + "</option>";
   });
   return html;
 }
@@ -171,7 +174,7 @@ function modAgentOptionsHtml(selectedId) {
 function renderModuleCardHtml(m) {
   const planned = m.status !== "ready";
   const on = !planned && isModuleEnabled(m.id);
-  const clsBadge = m.recommended_class ? "<span class='mod-badge mod-badge-cls'>" + escapeHtml(m.recommended_class) + "</span>" : "";
+  const clsBadge = m.recommended_class ? (typeof realmClassBadgeHtml === "function" ? realmClassBadgeHtml(m.recommended_class) : ("<span class='mod-badge mod-badge-cls'>" + escapeHtml(m.recommended_class) + "</span>")) : "";
   const privBadge = m.privacy_default === "local_only" ? "<span class='mod-badge mod-badge-priv'>" + escapeHtml(t("mod_local_only")) + "</span>" : "";
   const soonBadge = planned ? "<span class='mod-badge mod-badge-soon'>" + escapeHtml(t("mod_coming_soon")) + "</span>" : "";
   const caps = (Array.isArray(m.capabilities) ? m.capabilities : []).map(function (c) { return "<span class='mod-cap'>" + escapeHtml(c) + "</span>"; }).join("");
@@ -180,7 +183,7 @@ function renderModuleCardHtml(m) {
     : "<input type='checkbox' switch role='switch' data-mod-toggle='" + escapeHtml(m.id) + "'" + (on ? " checked" : "") + " aria-label='" + escapeHtml(m.name) + "' class='shrink-0'/>";
   const agentRow = planned ? "" : (
     "<div class='mod-agent-row'><label class='mod-agent-lbl' for='mod-ag-" + escapeHtml(m.id) + "'>" + escapeHtml(t("mod_agent_lbl")) + "</label>"
-    + "<select id='mod-ag-" + escapeHtml(m.id) + "' data-mod-agent='" + escapeHtml(m.id) + "' class='mod-agent-sel'>" + modAgentOptionsHtml(getModuleBoundAgent(m.id)) + "</select></div>"
+    + "<select id='mod-ag-" + escapeHtml(m.id) + "' data-mod-agent='" + escapeHtml(m.id) + "' class='mod-agent-sel'>" + modAgentOptionsHtml(getModuleBoundAgent(m.id), m.recommended_class) + "</select></div>"
   );
   return "<article class='mod-card" + (on ? " is-enabled" : "") + (planned ? " is-planned" : "") + "' data-mod-card='" + escapeHtml(m.id) + "'>"
     + "<div class='mod-card-top'><div class='min-w-0'><div class='mod-card-title'>" + escapeHtml(m.name) + "</div><p class='mod-card-tag mt-1'>" + escapeHtml(m.tagline) + "</p></div>" + ctrl + "</div>"

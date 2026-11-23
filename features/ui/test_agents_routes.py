@@ -98,3 +98,21 @@ def test_mid_chat_agent_switching_stamps_turns_and_injects_persona(
     assert "escapeHtml(turnAuthorName(turn))" in html
     assert "turn.agent_name || activeAgentName()" not in html
     assert "resolveSessionAgentId" in html
+
+
+def test_realm_classes_api_payload_crud_and_ui_markup(area_client: TestClient) -> None:
+    body = area_client.get("/api/agents").json()
+    assert [c["id"] for c in body["realm_classes"]] == ["warrior", "mage", "cleric", "hunter", "bard"]
+    created = area_client.post(
+        "/api/agents",
+        json={"name": "Growth Bard", "role": "SEO Storyteller", "realm_class": "bard", "palette": "blomkvist", "temperature": 0.35, "instructions": "## Analytical Lens\nWrite clear GEO copy."},
+    )
+    assert created.status_code == 200
+    ag = created.json()["agent"]
+    assert ag["realm_class"] == "bard" and "realm_class: bard" in ag["raw_markdown"]
+    # Invalid class normalizes safely to empty string
+    bad = area_client.post("/api/agents", json={"name": "Neutral Bot", "role": "Helper", "realm_class": "paladin", "instructions": "Help cleanly."})
+    assert bad.status_code == 200 and bad.json()["agent"]["realm_class"] == ""
+    html = area_client.get("/").text
+    for marker in ('id="agent-class-filter-bar"', 'id="agent-realm-guide"', 'id="agent-class-picker"', 'id="agent-class-detail"', "renderRealmClassPicker", "applyRealmClassDefaultsToEditor"):
+        assert marker in html

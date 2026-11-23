@@ -22,6 +22,8 @@ AGENT_MODAL_HTML: str = r"""<dialog id="agent-studio-modal" closedby="any" aria-
     </div>
   </div>
   <div id="agent-roster-pane" role="tabpanel" aria-labelledby="agent-tab-roster" class="min-h-0 flex-1 overflow-y-auto overscroll-contain flex flex-col gap-3 pr-1">
+    <div id="agent-class-filter-bar" class="rc-filter-row"></div>
+    <div id="agent-realm-guide" hidden class="rc-guide-panel" aria-label="REALM Agent Classes guide"></div>
     <div id="agent-cards-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-2"></div>
   </div>
   <section id="agent-builder-pane" role="tabpanel" aria-labelledby="agent-tab-builder" hidden class="min-h-0 flex-1 flex flex-col gap-3 overflow-hidden">
@@ -51,6 +53,12 @@ AGENT_MODAL_HTML: str = r"""<dialog id="agent-studio-modal" closedby="any" aria-
       </div>
     </div>
     <div id="agent-guided-pane" class="flex flex-col gap-3">
+      <div class="rc-picker-wrap">
+        <div class="flex items-center justify-between gap-2"><span data-i18n="rc_pick_lbl" class="text-xs text-[#A0B0C8]">REALM Class (Optional Archetype)</span><span data-i18n="rc_pick_hint" class="text-2xs text-[#738196]">Pick a class to see what it does, why to use it &amp; auto-fill defaults</span></div>
+        <input id="agent-ed-class" type="hidden" value="" />
+        <div id="agent-class-picker" role="group" aria-label="Choose REALM Class" class="rc-picker-grid"></div>
+        <div id="agent-class-detail" hidden class="rc-detail-card"></div>
+      </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <label class="flex flex-col gap-1"><span data-i18n="agents_ed_name" class="text-xs text-[#A0B0C8]">Agent Name</span><input id="agent-ed-name" type="text" maxlength="40" placeholder="e.g. IREB Examiner" class="w-full rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-sm" /></label>
         <label class="flex flex-col gap-1"><span data-i18n="agents_ed_role" class="text-xs text-[#A0B0C8]">Role / Craft</span><input id="agent-ed-role" type="text" maxlength="64" placeholder="e.g. Requirements Reviewer" class="w-full rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-sm" /></label>

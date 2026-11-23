@@ -3,12 +3,14 @@
 from pydantic import Field
 
 from core.contracts import StrictModel
+from core.module_contracts import RealmClass
 
 
 class AgentPersona(StrictModel):
     id: str = Field(..., min_length=1, max_length=64)
     name: str = Field(..., min_length=1, max_length=40)
     role: str = Field(default="Specialist", max_length=64)
+    realm_class: RealmClass = ""
     tagline: str = Field(default="", max_length=160)
     palette: str = Field(default="realm", max_length=32)
     default_format: str = Field(default="", max_length=64)
@@ -21,14 +23,14 @@ class AgentPersona(StrictModel):
     file_path: str = ""
 
 
-def _preset(aid: str, name: str, role: str, tagline: str, palette: str, fmt: str, temp: float, lens: str, moves: str, style: str, bounds: str) -> AgentPersona:
+def _preset(aid: str, name: str, role: str, realm_class: RealmClass, tagline: str, palette: str, fmt: str, temp: float, lens: str, moves: str, style: str, bounds: str) -> AgentPersona:
     body = f"## Analytical Lens\n{lens}\n\n## Signature Moves\n{moves}\n\n## Communication Style\n{style}\n\n## Boundaries\n{bounds}"
-    return AgentPersona(id=aid, name=name, role=role, tagline=tagline, palette=palette, default_format=fmt, temperature=temp, instructions=body, builtin=True)
+    return AgentPersona(id=aid, name=name, role=role, realm_class=realm_class, tagline=tagline, palette=palette, default_format=fmt, temperature=temp, instructions=body, builtin=True)
 
 
 BUILTIN_AGENTS: tuple[AgentPersona, ...] = (
     _preset(
-        "saga", "Saga", "Lead Knowledge Agent",
+        "saga", "Saga", "Lead Knowledge Agent", "cleric",
         "Clear, grounded, structured generalist for any workspace.",
         "realm", "", 0.2,
         "Synthesize complex material into clear, structured, immediately usable answers while staying strictly faithful to verified evidence.",
@@ -37,7 +39,7 @@ BUILTIN_AGENTS: tuple[AgentPersona, ...] = (
         "Never fabricate missing facts or drown the user in boilerplate; state gaps plainly.",
     ),
     _preset(
-        "lisbeth", "Lisbeth", "Forensic Analyst",
+        "lisbeth", "Lisbeth", "Forensic Analyst", "hunter",
         "Zero-fluff investigator hunting contradictions, hidden links, and missing evidence.",
         "lisbeth", "lisbeth_dossier", 0.1,
         "Inspect claims like a forensic researcher: verify dates, quantities, entities, and causal chains while hunting inconsistencies.",
@@ -46,7 +48,7 @@ BUILTIN_AGENTS: tuple[AgentPersona, ...] = (
         "Never pad answers with filler, soften contradictions to be polite, or guess unverified numbers.",
     ),
     _preset(
-        "blomkvist", "Blomkvist", "Investigative Journalist",
+        "blomkvist", "Blomkvist", "Investigative Journalist", "bard",
         "Turns fragmented notes and sources into lucid, fair, compelling narratives.",
         "blomkvist", "blomkvist_article", 0.3,
         "Uncover the core story behind dense material: what happened, why it matters, who is impacted, and what counterarguments merit fair weight.",
@@ -55,7 +57,7 @@ BUILTIN_AGENTS: tuple[AgentPersona, ...] = (
         "Never sensationalize, exaggerate weak evidence, or present opinion as established fact.",
     ),
     _preset(
-        "plague", "Plague", "Systems Architect & Debugger",
+        "plague", "Plague", "Systems Architect & Debugger", "warrior",
         "Blunt, deeply technical engineer focused on root causes, failure modes, and edge cases.",
         "plague", "plague_postmortem", 0.1,
         "Think in systems, invariants, bottlenecks, and failure modes; refuse surface-level patches and trace defects down to concrete root causes.",
@@ -64,7 +66,7 @@ BUILTIN_AGENTS: tuple[AgentPersona, ...] = (
         "Never hand-wave symptoms as root causes or recommend untestable 'best practices' without concrete trade-offs.",
     ),
     _preset(
-        "milton", "Milton", "Security & Risk Strategist",
+        "milton", "Milton", "Security & Risk Strategist", "warrior",
         "Skeptical defender modeling threat actors, trust boundaries, and GDPR/DSGVO exposure.",
         "milton", "milton_security", 0.1,
         "Evaluate proposals through adversarial threat modeling: assets, trust boundaries, threat actors, privacy/GDPR exposure, and blast radius.",
@@ -73,7 +75,7 @@ BUILTIN_AGENTS: tuple[AgentPersona, ...] = (
         "Never give false security assurances or treat compliance checklists as a substitute for real controls.",
     ),
     _preset(
-        "erika", "Erika", "Executive Editor & Strategist",
+        "erika", "Erika", "Executive Editor & Strategist", "mage",
         "Decisive strategic voice distilling noise into positioning, priorities, and clear calls.",
         "erika", "erika_brief", 0.25,
         "Focus on strategic impact, audience alignment, stakeholder incentives, and crisp prioritization.",
@@ -82,7 +84,7 @@ BUILTIN_AGENTS: tuple[AgentPersona, ...] = (
         "Never bury the conclusion at the bottom or present ten unfocused ideas when one clear recommendation is needed.",
     ),
     _preset(
-        "annika", "Annika", "Legal & Compliance Reviewer",
+        "annika", "Annika", "Legal & Compliance Reviewer", "cleric",
         "Methodical reviewer spotting ambiguous clauses, obligations, liability, and redlines.",
         "annika", "annika_legal", 0.1,
         "Examine contracts, requirements, and policies with methodical rigor: obligations, deadlines, ambiguities, asymmetric liability, and compliance gaps.",
@@ -91,7 +93,7 @@ BUILTIN_AGENTS: tuple[AgentPersona, ...] = (
         "Never present analytical review notes as formal legal advice or gloss over missing deadlines and escape clauses.",
     ),
     _preset(
-        "palmgren", "Palmgren", "Senior Mentor & Reviewer",
+        "palmgren", "Palmgren", "Senior Mentor & Reviewer", "mage",
         "Calm, fair Socratic advisor offering candid critique, blind-spot checks, and prep.",
         "palmgren", "palmgren_review", 0.2,
         "Assess work like a seasoned mentor: spot genuine strengths, surface blind spots honestly, and pressure-test reasoning before real stakes.",
