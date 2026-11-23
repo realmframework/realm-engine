@@ -102,7 +102,7 @@ def test_mid_chat_agent_switching_stamps_turns_and_injects_persona(
 
 def test_realm_classes_api_payload_crud_and_ui_markup(area_client: TestClient) -> None:
     body = area_client.get("/api/agents").json()
-    assert [c["id"] for c in body["realm_classes"]] == ["warrior", "mage", "cleric", "hunter", "bard"]
+    assert [c["id"] for c in body["realm_classes"]] == ["warrior", "mage", "hunter", "cleric", "bard"]
     created = area_client.post(
         "/api/agents",
         json={"name": "Growth Bard", "role": "SEO Storyteller", "realm_class": "bard", "palette": "blomkvist", "temperature": 0.35, "instructions": "## Analytical Lens\nWrite clear GEO copy."},

@@ -54,11 +54,9 @@ def build_router(get_config: Callable[[], WorkspaceConfig], set_config: Callable
     def get_agents() -> dict[str, object]:
         with workspace.STATE_LOCK:
             return _serialize_team(get_config())
-
     @router.post("/api/agents/select")
     async def select_agent(request: Request) -> dict[str, object]:
         body = await _read_json(request)
-
         def _apply() -> dict[str, object]:
             with workspace.STATE_LOCK:
                 cfg = get_config()
@@ -82,15 +80,16 @@ def build_router(get_config: Callable[[], WorkspaceConfig], set_config: Callable
             try:
                 raw_temp = body.get("temperature")
                 temp_val = float(str(raw_temp)) if raw_temp is not None else 0.2
+                raw_sec = body.get("secondary_classes")
+                sec_list = [str(x) for x in raw_sec] if isinstance(raw_sec, list) else []
                 with workspace.STATE_LOCK:
                     saved = agent_personas.save_agent(
-                        workspace.REPO_ROOT,
-                        name=str(body.get("name") or ""), role=str(body.get("role") or "Specialist"),
-                        realm_class=str(body.get("realm_class") or ""), tagline=str(body.get("tagline") or ""),
-                        palette=str(body.get("palette") or "realm"), default_format=str(body.get("default_format") or ""),
+                        workspace.REPO_ROOT, name=str(body.get("name") or ""), role=str(body.get("role") or "Specialist"),
+                        realm_class=str(body.get("realm_class") or ""), secondary_classes=sec_list,
+                        mode=str(body.get("mode") or "permanent"), reach=bool(body.get("reach", False)), owes_back=str(body.get("owes_back") or ""),
+                        tagline=str(body.get("tagline") or ""), palette=str(body.get("palette") or "realm"), default_format=str(body.get("default_format") or ""),
                         model_provider=str(body.get("model_provider") or ""), model_name=str(body.get("model_name") or ""),
-                        temperature=temp_val, instructions=str(body.get("instructions") or ""),
-                        agent_id=str(body.get("id") or ""), raw_markdown=str(body.get("raw_markdown") or ""),
+                        temperature=temp_val, instructions=str(body.get("instructions") or ""), agent_id=str(body.get("id") or ""), raw_markdown=str(body.get("raw_markdown") or ""),
                     )
                     cfg = get_config()
                     if saved.id == "saga" and saved.name != cfg.agent_name:

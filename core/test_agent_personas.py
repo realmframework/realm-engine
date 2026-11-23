@@ -71,7 +71,7 @@ def test_cannot_delete_last_agent_and_prompt_keeps_craft_guardrail(tmp_path: Pat
 def test_realm_classes_catalog_and_legacy_persona_backwards_compat(tmp_path: Path) -> None:
     from core.realm_classes import REALM_CLASSES
 
-    assert [c.id for c in REALM_CLASSES] == ["warrior", "mage", "cleric", "hunter", "bard"]
+    assert [c.id for c in REALM_CLASSES] == ["warrior", "mage", "hunter", "cleric", "bard"]
     for spec in REALM_CLASSES:
         assert spec.what and spec.why and spec.best_for and spec.prompt_directive and "## Analytical Lens" in spec.starter_instructions
 

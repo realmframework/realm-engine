@@ -23,6 +23,7 @@ from features.ui.memory_script import MEMORY_SCRIPT
 from features.ui.mention_script import MENTION_SCRIPT
 from features.ui.modules_script import MODULES_SCRIPT
 from features.ui.power_script import POWER_SCRIPT
+from features.ui.prog_script import PROG_SCRIPT
 from features.ui.realm_classes_script import REALM_CLASSES_SCRIPT
 from features.ui.req_script import REQ_SCRIPT
 from features.ui.seo_script import SEO_SCRIPT
@@ -73,6 +74,7 @@ UX_BUNDLE_SCRIPT: str = (
     + HEALTH_SCRIPT
     + REQ_SCRIPT
     + SEO_SCRIPT
+    + PROG_SCRIPT
     + REALM_CLASSES_SCRIPT
     + r"""
 function bindAllUXBundles() {
@@ -111,6 +113,7 @@ function bindAllUXBundles() {
     typeof bindHealthUX === "function" && bindHealthUX,
     typeof bindReqUX === "function" && bindReqUX,
     typeof bindSeoUX === "function" && bindSeoUX,
+    typeof bindProgUX === "function" && bindProgUX,
     typeof bindRealmClassesUX === "function" && bindRealmClassesUX,
   ]) {
     if (fn) { try { fn(); } catch (err) { console.error("UX bundle init failed:", err); } }

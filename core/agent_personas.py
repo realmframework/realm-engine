@@ -6,13 +6,11 @@ from pathlib import Path
 from core import living_memory, persona_codec, skills_store
 from core.agent_presets import BUILTIN_AGENT_MAP, BUILTIN_AGENTS, AgentPersona
 from core.db import atomic_write_text
-from core.realm_classes import normalize_realm_class
+from core.realm_classes import normalize_realm_class, normalize_secondary_classes
 
 
 def agents_root(root: Path) -> Path:
     return root / "agents"
-
-
 def _load_removed(root: Path) -> set[str]:
     path = agents_root(root) / ".removed.json"
     if not path.is_file() or path.is_symlink():
@@ -22,8 +20,6 @@ def _load_removed(root: Path) -> set[str]:
         return {str(x) for x in data} if isinstance(data, list) else set()
     except (OSError, ValueError):
         return set()
-
-
 def _save_removed(root: Path, removed: set[str]) -> None:
     folder = agents_root(root)
     if folder.is_symlink():
@@ -81,7 +77,7 @@ def get_agent(root: Path, agent_id: str | None, saga_name_override: str = "") ->
     return next((a for a in agents if a.id == wanted), agents[0] if agents else BUILTIN_AGENTS[0])
 
 
-def save_agent(root: Path, *, name: str = "", role: str = "Specialist", realm_class: str = "", tagline: str = "", palette: str = "realm", default_format: str = "", model_provider: str = "", model_name: str = "", temperature: float = 0.2, instructions: str = "", agent_id: str = "", raw_markdown: str = "") -> AgentPersona:
+def save_agent(root: Path, *, name: str = "", role: str = "Specialist", realm_class: str = "", secondary_classes: list[str] | None = None, mode: str = "permanent", reach: bool = False, owes_back: str = "", tagline: str = "", palette: str = "realm", default_format: str = "", model_provider: str = "", model_name: str = "", temperature: float = 0.2, instructions: str = "", agent_id: str = "", raw_markdown: str = "") -> AgentPersona:
     seed_default_agents(root)
     if raw_markdown.strip():
         parsed = persona_codec.parse_persona_md(raw_markdown, persona_codec.slugify_agent(agent_id or name))
@@ -95,12 +91,14 @@ def save_agent(root: Path, *, name: str = "", role: str = "Specialist", realm_cl
             raise ValueError("Provide an agent name with letters or numbers")
         prov = persona_codec.slugify_agent(model_provider or "")
         prov = prov if prov in {"ollama", "openai", "kimi", "deepseek", "gemini", "xai", "mistral", "anthropic"} else ""
+        prim = normalize_realm_class(realm_class)
+        secs = normalize_secondary_classes(secondary_classes, prim)
         persona = AgentPersona(
-            id=aid, name=clean_name, role=(role.strip() or "Specialist")[:64], realm_class=normalize_realm_class(realm_class), tagline=tagline.strip()[:160],
-            palette=persona_codec.slugify_agent(palette or "realm") or "realm", default_format=persona_codec.slugify_agent(default_format or ""),
-            model_provider=prov, model_name=model_name.strip()[:120] if prov else "",
-            temperature=max(0.0, min(1.0, float(temperature))), instructions=instructions.strip()[:3000],
-            builtin=aid in BUILTIN_AGENT_MAP,
+            id=aid, name=clean_name, role=(role.strip() or "Specialist")[:64], realm_class=prim, secondary_classes=secs,
+            mode="summoned" if str(mode).strip().lower() == "summoned" else "permanent", reach=bool(reach), owes_back=owes_back.strip()[:240],
+            tagline=tagline.strip()[:160], palette=persona_codec.slugify_agent(palette or "realm") or "realm",
+            default_format=persona_codec.slugify_agent(default_format or ""), model_provider=prov, model_name=model_name.strip()[:120] if prov else "",
+            temperature=max(0.0, min(1.0, float(temperature))), instructions=instructions.strip()[:3000], builtin=aid in BUILTIN_AGENT_MAP,
         )
     target = _write_persona(root, persona)
     removed = _load_removed(root)

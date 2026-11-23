@@ -131,6 +131,7 @@ function handleShellAction(act) {
   else if (act === "health" && typeof openHealthHub === "function") { openHealthHub("today"); }
   else if (act === "requirements" && typeof openRequirementsHub === "function") { openRequirementsHub("catalog"); }
   else if (act === "seo" && typeof openSeoHub === "function") { openSeoHub("audit"); }
+  else if (act === "programming" && typeof openProgrammingHub === "function") { openProgrammingHub("git"); }
   else if (act === "guide" && typeof openGuideModal === "function") { openGuideModal(); }
   else if (act === "new-note" && typeof openNewNoteModal === "function") { openNewNoteModal(); }
   else if (act === "upload" && typeof openUploadDialog === "function") { openUploadDialog(); }

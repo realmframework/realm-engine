@@ -16,6 +16,7 @@ ACTIVITY_RAIL_HTML: str = (
     f'<button id="rail-health-btn" type="button" data-mod-gate="health_vitality" class="rail-btn" aria-label="Health &amp; Vitality" title="Health &amp; Vitality" data-i18n-aria-label="hl_title" data-i18n-title="hl_title">{ic.ICON_HEALTH}</button>'
     f'<button id="rail-req-btn" type="button" data-mod-gate="requirements_eng" class="rail-btn" aria-label="Requirements Studio" title="Requirements Studio" data-i18n-aria-label="rq_title" data-i18n-title="rq_title">{ic.ICON_REQ}</button>'
     f'<button id="rail-seo-btn" type="button" data-mod-gate="seo_aeo_geo" class="rail-btn" aria-label="SEO, AEO &amp; GEO Studio" title="SEO, AEO &amp; GEO Studio" data-i18n-aria-label="seo_title" data-i18n-title="seo_title">{ic.ICON_SEO}</button>'
+    f'<button id="rail-prog-btn" type="button" data-mod-gate="programming" class="rail-btn" aria-label="Programming Studio" title="Programming Studio" data-i18n-aria-label="pr_title" data-i18n-title="pr_title">{ic.ICON_PROG}</button>'
     f'<button id="rail-studio-btn" type="button" data-rail-section="studio" class="rail-btn" aria-label="Agents &amp; Answer Formats" title="Agents &amp; Answer Formats" data-i18n-aria-label="sh_rail_studio" data-i18n-title="sh_rail_studio">{ic.ICON_AGENTS}</button>'
     '<span class="rail-spacer" aria-hidden="true"></span>'
     f'<button id="rail-memory-btn" type="button" class="rail-btn" aria-label="Living Memory &amp; Briefings" title="Living Memory &amp; Briefings" data-i18n-aria-label="mem_title" data-i18n-title="mem_title">{ic.ICON_MEMORY}<span id="rail-briefing-count" hidden class="rail-mod-count" aria-hidden="true">0</span></button>'
@@ -26,6 +27,7 @@ ACTIVITY_RAIL_HTML: str = (
     '<div class="shell-pop-row"><span data-i18n="sh_st_privacy">Privacy</span><strong id="sh-pop-privacy" class="text-right">Local Only</strong></div>'
     '<div class="shell-pop-row"><span data-i18n="sh_st_agent">Active Agent</span><strong id="sh-pop-agent">Saga</strong></div>'
     '<div class="shell-pop-row"><span data-i18n="sh_st_timer">Work Timer</span><strong id="sh-pop-timer">00:00</strong></div>'
+    '<button id="sh-pop-autonomy-btn" type="button" class="shell-pop-row w-full text-left hover:text-[#4BB8E8] transition cursor-pointer"><span data-i18n="sh_st_autonomy">Autonomy Tier</span><strong id="sh-pop-autonomy" class="text-[#4BB8E8]">Standard REALM v2.0</strong></button>'
     "</div>"
     f'<button id="open-guide-btn" type="button" class="rail-btn" title="Quick Guide" aria-label="Quick Guide" data-i18n-title="aria_quick_guide" data-i18n-aria-label="aria_quick_guide">{ic.ICON_HELP}</button>'
     f'<button id="open-settings-btn" type="button" class="rail-btn" title="Settings" aria-label="Settings" data-i18n-title="settings" data-i18n-aria-label="settings">{ic.ICON_SETTINGS}</button>'
@@ -114,6 +116,7 @@ SIDEBAR_HTML: str = (
     f'<button type="button" data-shell-act="health" data-mod-gate="health_vitality" class="drawer-item"><span data-i18n-span="hl_title" class="drawer-item-lead">{ic.ICON_HEALTH}<span>Health &amp; Vitality</span></span></button>'
     f'<button type="button" data-shell-act="requirements" data-mod-gate="requirements_eng" class="drawer-item"><span data-i18n-span="rq_title" class="drawer-item-lead">{ic.ICON_REQ}<span>Requirements Studio</span></span></button>'
     f'<button type="button" data-shell-act="seo" data-mod-gate="seo_aeo_geo" class="drawer-item"><span data-i18n-span="seo_title" class="drawer-item-lead">{ic.ICON_SEO}<span>SEO, AEO &amp; GEO Studio</span></span></button>'
+    f'<button type="button" data-shell-act="programming" data-mod-gate="programming" class="drawer-item"><span data-i18n-span="pr_title" class="drawer-item-lead">{ic.ICON_PROG}<span>Programming Studio</span></span></button>'
     f'<button type="button" data-shell-act="memory" class="drawer-item"><span data-i18n-span="mem_title" class="drawer-item-lead">{ic.ICON_MEMORY}<span>Living Memory &amp; Briefings</span></span></button>'
     f'<button type="button" data-shell-act="modules" class="drawer-item"><span data-i18n-span="mod_hub_title" class="drawer-item-lead">{ic.ICON_MODULES}<span>Modules Hub</span></span></button>'
     f'<button type="button" data-shell-act="guide" class="drawer-item"><span data-i18n-span="aria_quick_guide" class="drawer-item-lead">{ic.ICON_HELP}<span>Quick Guide</span></span></button>'

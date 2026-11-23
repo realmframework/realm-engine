@@ -78,6 +78,7 @@ function renderRealmClassFilterBar() {
           + "<div class='rc-guide-arch'>" + escapeHtml(c.archetype) + "</div>"
           + "<p class='rc-guide-copy'><strong>" + escapeHtml(t("rc_what_lbl")) + ":</strong> " + escapeHtml(c.what) + "</p>"
           + "<p class='rc-guide-copy'><strong>" + escapeHtml(t("rc_why_lbl")) + ":</strong> " + escapeHtml(c.why) + "</p>"
+          + (c.owes_back ? ("<p class='rc-guide-copy'><strong>Owes Back:</strong> " + escapeHtml(c.owes_back) + "</p>") : "")
           + "<div class='rc-detail-chips'>" + uses + "</div></article>";
       }).join("");
     }
@@ -121,6 +122,7 @@ function renderRealmClassDetail(cid) {
     + "<button id='agent-apply-class-btn' type='button' class='wb-btn wb-btn-sm'>" + escapeHtml(t("rc_apply_defaults")) + "</button></div>"
     + "<p class='rc-detail-row'><strong>" + escapeHtml(t("rc_what_lbl")) + ":</strong> " + escapeHtml(spec.what) + "</p>"
     + "<p class='rc-detail-row'><strong>" + escapeHtml(t("rc_why_lbl")) + ":</strong> " + escapeHtml(spec.why) + "</p>"
+    + (spec.owes_back ? ("<p class='rc-detail-row'><strong>Owes Back:</strong> " + escapeHtml(spec.owes_back) + "</p>") : "")
     + "<div class='rc-detail-chips'><span class='text-2xs font-mono uppercase tracking-wider text-[#738196] self-center mr-1'>" + escapeHtml(t("rc_best_for_lbl")) + ":</span>" + bestFor + "</div>"
     + (strengths ? ("<div class='rc-detail-chips'>" + strengths + "</div>") : "");
   const appBtn = document.getElementById("agent-apply-class-btn");

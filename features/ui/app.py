@@ -26,6 +26,7 @@ from features.memory import heartbeat as memory_heartbeat
 from features.memory import router as memory_router
 from features.modules import router as modules_router
 from features.modules import service as modules_service
+from features.programming import router as programming_router
 from features.requirements import router as requirements_router
 from features.search.router import route_query_intent
 from features.search.service import hybrid_search
@@ -138,6 +139,7 @@ def _build_local_app() -> FastAPI:
         health_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
         requirements_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
         seo_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.strict_local_only),
+        programming_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: route_helpers.safe_terminal_cwd(WORKSPACE_CONFIG, workspace.resolve_safe_knowledge_dir, workspace.REPO_ROOT)),
         terminal_router.build_router(lambda: route_helpers.safe_terminal_cwd(WORKSPACE_CONFIG, workspace.resolve_safe_knowledge_dir, workspace.REPO_ROOT)),
     )
     for router in routers:

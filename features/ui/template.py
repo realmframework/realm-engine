@@ -25,6 +25,8 @@ from features.ui.modals import MODALS_HTML
 from features.ui.modules_styles import MODULES_STYLES_CSS
 from features.ui.modules_template import MODULES_MODAL_HTML
 from features.ui.power_template import POWER_MODAL_HTML, POWER_STYLES_CSS
+from features.ui.prog_styles import PROG_STYLES_CSS
+from features.ui.prog_template import PROG_MODAL_HTML
 from features.ui.realm_classes_styles import REALM_CLASSES_STYLES_CSS
 from features.ui.req_styles import REQ_STYLES_CSS
 from features.ui.req_template import REQ_MODAL_HTML
@@ -204,6 +206,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + HEALTH_STYLES_CSS
     + REQ_STYLES_CSS
     + SEO_STYLES_CSS
+    + PROG_STYLES_CSS
     + REALM_CLASSES_STYLES_CSS
     + IMPACT_FOCUS_STYLES_CSS
     + WORKFLOW_STUDIO_STYLES_CSS
@@ -327,6 +330,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + HEALTH_MODAL_HTML
     + REQ_MODAL_HTML
     + SEO_MODAL_HTML
+    + PROG_MODAL_HTML
     + IDE_MENUS_HTML
     + "\n"
     + CLIENT_SCRIPT

@@ -1,9 +1,13 @@
 """Default REALM Agent Team presets (Saga + 7 Millennium tribute specialists)."""
 
+from typing import Literal
+
 from pydantic import Field
 
 from core.contracts import StrictModel
 from core.module_contracts import RealmClass
+
+CharacterMode = Literal["permanent", "summoned"]
 
 
 class AgentPersona(StrictModel):
@@ -11,6 +15,10 @@ class AgentPersona(StrictModel):
     name: str = Field(..., min_length=1, max_length=40)
     role: str = Field(default="Specialist", max_length=64)
     realm_class: RealmClass = ""
+    secondary_classes: list[RealmClass] = Field(default_factory=list, max_length=4)
+    mode: CharacterMode = "permanent"
+    reach: bool = False
+    owes_back: str = Field(default="", max_length=240)
     tagline: str = Field(default="", max_length=160)
     palette: str = Field(default="realm", max_length=32)
     default_format: str = Field(default="", max_length=64)
