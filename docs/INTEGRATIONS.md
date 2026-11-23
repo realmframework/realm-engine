@@ -1,10 +1,48 @@
-# Developer Integrations, CLI, MCP & Public API
+# Integrations, Agentic Protocols, CLI, MCP, A2A & Public API
 
-REALM Engine works both as a standalone desktop/web workspace and as a local knowledge backend for editors, terminals, AI clients, and static documentation sites.
+REALM Engine works as a standalone Company-of-One desktop/web workspace, an **Agentic Protocol Hub** (`SKILL.md`, outbound MCP Client, A2A Agent Cards, declarative `.realm-pack.zip` Blueprint Packs, isolated CDP Browser), and a local knowledge backend for editors, terminals, AI clients, and static documentation sites.
 
 ---
 
-## 1. Local OpenAI-Compatible API (`/v1`)
+## 1. AI Engineering & Creator Forge (`ai_engineering` Module)
+
+Enable **AI Engineering & Forge** in **Modules Hub** to unlock REALM's interoperable protocol stack:
+
+### A. Declarative Skills (`SKILL.md`, `/api/skills`)
+- **File-First Storage:** Skills live under `<data_dir>/skills/<slug>/SKILL.md` with YAML frontmatter (`name`, `description`, `triggers`, `realm_classes`, `required_modules`, `allowed_tools`, `enabled`).
+- **Progressive Disclosure:** Only enabled skill names and short descriptions enter the system prompt; full instructions load on demand when a trigger matches — keeping context small for local models.
+- **Visual Skill Creator & Converter:** Author skills manually, test trigger matching live (`POST /api/skills/test-match`), or convert an existing Chat thread or Workflow into a reusable `SKILL.md` via **Convert into Skill** (`POST /api/skills/synthesize`).
+- **Security:** Strictly declarative Markdown instructions — zero unreviewed auto-executed scripts.
+
+### B. Outbound MCP Client Hub (`/api/mcp-hub`)
+Connect REALM agents and workflows outward to external **Model Context Protocol (MCP)** tool servers:
+- **Transports:** Local `stdio` subprocess servers and Streamable HTTP JSON-RPC 2.0 endpoints.
+- **Import & Schema Inspector:** Paste standard `mcpServers` JSON (`POST /api/mcp-hub/import-json`), run **Test Connection** (`POST /api/mcp-hub/servers/{id}/test`), and inspect every tool's input JSON schema visually.
+- **Per-Tool Permission Matrix:** Assign `allow` (read-safe), `ask` (confirm before write/exec), or `block` per tool (`PATCH /api/mcp-hub/servers/{id}/policy`).
+- **Local-Only Respect:** Remote HTTP MCP servers are blocked whenever **Strict Local-Only Lock** is enabled; secrets stay in `core/secrets.py`, never in Markdown.
+
+### C. A2A Protocol — Agent Cards & Party Delegation (`/api/a2a`)
+- **Standard Agent Cards:** Serves `GET /.well-known/agent.json` and `GET /api/a2a/cards` synthesized directly from each Character's `persona.md`, REALM v2.0 Class, and bound Skills.
+- **Visual Party Delegation:** Configure *"Who may delegate to whom"* (`PATCH /api/a2a/rules`), invoke structured internal party handoffs (`POST /api/a2a/delegate`, e.g., Mage delegating evidence collection to Hunter), and inspect full handoff traces.
+
+### D. Declarative Blueprint Packs (`.realm-pack.zip`, `/api/packs`)
+- **Export & Share:** Package a curated bundle of module presets, custom Character personas, `SKILL.md` files, and workflow templates into a portable `.realm-pack.zip` (`POST /api/packs/export`).
+- **Inspect Before Import:** Preview every included item (`POST /api/packs/inspect`) before importing (`POST /api/packs/import`). Strictly declarative (JSON + Markdown only) with zip-bomb and path-traversal guards.
+
+---
+
+## 2. Isolated Built-In Browser (Local Chrome/Edge/Brave CDP)
+
+Enable **Built-In Browser & Web Pilot** (`browser_pilot`) to drive an already-installed **Google Chrome**, **Brave**, **Microsoft Edge**, or **Chromium** binary over a zero-dependency pure-stdlib RFC 6455 loopback WebSocket (`ws://127.0.0.1:<port>/...`) — adding **0 MB** to the desktop app:
+
+- **Isolated Profile:** Launches with `--headless=new --user-data-dir=<data_dir>/.browser_profile --remote-debugging-address=127.0.0.1`, completely separated from your personal browser cookies, extensions, and logins.
+- **SEO SPA DOM Handoff:** Extracts live JavaScript-rendered DOM (`GET /api/browser/dom`) and hands it directly into **SEO, AEO & GEO Studio** (`Audit in SEO Studio`) for accurate scoring of Next.js, React, and SPA pages.
+- **Clip to Codex:** Archives cleaned Markdown directly into `<area>/clips/<slug>.md` via `POST /api/browser/clip`.
+- **Clean Shutdown:** Automatically terminates the isolated browser process on Stop (`POST /api/browser/close`) or app shutdown.
+
+---
+
+## 3. Local OpenAI-Compatible API (`/v1`)
 
 Connect **VS Code**, **Cursor**, **Raycast**, **Apple Shortcuts**, or custom scripts directly to your grounded local vaults:
 
@@ -25,7 +63,7 @@ curl -s http://127.0.0.1:8000/v1/chat/completions \
 
 ---
 
-## 2. Terminal CLI (`realm-engine ask`)
+## 4. Terminal CLI (`realm-engine ask`)
 
 Query your vaults directly from any shell or script without opening the browser:
 
@@ -44,7 +82,7 @@ realm-engine --version
 
 ---
 
-## 3. Model Context Protocol Server (`realm-engine mcp`)
+## 5. Inbound Model Context Protocol Server (`realm-engine mcp`)
 
 Expose your local REALM vaults to **Claude Desktop**, **Cursor**, **VS Code**, or any MCP-compatible host over `stdio`:
 
@@ -71,7 +109,7 @@ If running directly from a source checkout, replace `"command": "realm-engine", 
 
 ---
 
-## 4. Headless Read-Only Public API (`REALM_MODE=public`)
+## 6. Headless Read-Only Public API (`REALM_MODE=public`)
 
 Publish selected vaults as a stateless, read-only JSON API for static websites, Next.js docs, or internal portals:
 
@@ -98,6 +136,6 @@ uv run python main.py --public --host 0.0.0.0 --port 8000
 
 ### Public Mode Hardening
 - **Fail-Closed Area Selection:** Refuses to expose vaults if `REALM_PUBLIC_AREAS` is unset or empty, and filters out `excluded_subfolders` configured in `workspace.json`.
-- **Unmounted Admin Surface:** All local write, upload, settings, secret, backup, and GDPR scrub routes are completely unmounted (`404`).
+- **Unmounted Local Surface:** Every local write, upload, settings, secret, backup, GDPR scrub, Terminal, Modules, Living Memory, Skills, MCP Hub, A2A, Blueprint Packs, Health, Requirements, SEO, Programming, Autonomy, and Built-In Browser route is completely unmounted (`404`).
 - **Complete Quota Accounting & Graceful Degradation:** Tracks combined embedding + LLM + conversation history cost per IP (`REALM_PUBLIC_IP_RPM`, `REALM_PUBLIC_IP_DAILY`) and globally (`REALM_PUBLIC_DAILY_LIMIT`, `REALM_PUBLIC_DAILY_USD`) with a per-process random IP salt, never touches local `budget_state.json` (safe on read-only containers), and falls back cleanly to `$0` search results (`fallback_mode: "search_only"`, header `X-Realm-Fallback: quota_limit`).
 - **Trusted Proxy Verification:** Only honors `X-Forwarded-For` from loopback or IPs explicitly listed in `REALM_PUBLIC_TRUSTED_PROXIES`.

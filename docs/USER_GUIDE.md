@@ -1,6 +1,6 @@
 # REALM Engine — User Guide
 
-This guide walks through day-to-day workflows in **REALM Knowledge Engine**: managing Knowledge Areas, importing or linking documents, using keyboard shortcuts and `/` commands, inspecting retrieval scores, studying with flashcards, generating offline audio briefings, and customizing accessibility and backups.
+This guide walks through day-to-day workflows in **REALM Knowledge Engine**: managing Knowledge Areas, enabling opt-in Modules in the Modules Hub, using Living Memory and Heartbeat, working across the 10 Company-of-One studios, editing files with Copilot and the Integrated Terminal, inspecting retrieval scores, and customizing accessibility and backups.
 
 ---
 
@@ -16,7 +16,29 @@ Click the active workspace name at the top-left of the sidebar to:
 
 ---
 
-## 2. Adding, Editing & Clipping Documents
+## 2. Lean Core & Modules Hub (10 Opt-In Modules)
+
+Fresh workspaces start on the **Lean Core** (Chat & Specialist Agents, Files & Code Editor, Knowledge Library & Graph, Right Sidebar Copilot, Living Memory, Local AI & Privacy Shield). Open **Modules** in the left rail (or via `⌘K`) to turn on only the studios you want:
+
+| Module | Recommended REALM Class | What It Unlocks |
+|---|---|---|
+| **Work OS & Project Management** (`work_os`) | Mage ✦ | Kanban Board, Local Calendar (`.ics`), Focus Seasons & Goals, Time & Impact ROI Ledger, task extraction from notes. |
+| **Workflows & Automation** (`workflows`) | Warrior ⚔ | Visual node-graph multi-agent pipelines with scheduled ticks. |
+| **Developer & Integrated Terminal** (`developer`) | Warrior ⚔ | Built-in PTY/ANSI shell (`` Ctrl+` ``) with Theme-Synced / Classic Neutral toggle & `✦ Send to Copilot`. |
+| **Study & Presentations** (`learning_craft`) | Bard ♪ | Active Recall Study Cards, Socratic Quiz, Anki `.tsv`, Slide Decks (`.pptx`/`.pdf`), and offline Solo/Duo Audio Briefings. |
+| **AI Engineering & Forge** (`ai_engineering`) | Mage ✦ / Hunter ◎ | `SKILL.md` Skills & Wizard/Converter, guarded MCP Client Hub, A2A Agent Cards & party map, and `.realm-pack.zip` Blueprint Packs. |
+| **Health & Vitality** (`health_vitality`) | Cleric ✧ *(Local-Only)* | Daily weight, water, sitting/standing posture, sleep, workouts, symptoms, doctor appointments, opt-in cycle log, and private/shared Calendar. |
+| **Requirements Engineering** (`requirements_eng`) | Mage ✦ + Hunter ◎ | `REQ-*` specs, MoSCoW, Gherkin acceptance criteria, Hunter IEEE 29148 ambiguity linter, Traceability Matrix, frozen baselines, and Work Board push. |
+| **SEO, AEO & GEO Studio** (`seo_aeo_geo`) | Bard ♪ + Hunter ◎ | Offline & live URL Search/Answer/Generative AI scoring, Schema JSON-LD builder, `llms.txt` & `robots.txt`, Content Briefs, and Browser SPA handoff. |
+| **Programming Studio** (`programming`) | Warrior ⚔ + Mage ✦ | Git status/diff + Tier 3 local commit, auto-detected test/lint presets, append-only `DECISIONS/` (ADRs), Spec-to-Code handoff, and REALM Autonomy Tiers. |
+| **Built-In Browser & Web Pilot** (`browser_pilot`) | Hunter ◎ | Isolated local Chrome/Brave/Edge CDP browser pane, Tier 3 Player approval for external interactions, Clip to Codex, and 1-click SEO SPA audit. |
+
+- **Non-Destructive Toggling:** Disabling a module hides its left-rail icon, bottom-panel tab, and command-palette entries **without deleting any saved data** on disk. Re-enabling restores everything immediately.
+- **Starter Presets & Agent Binding:** Apply one-click presets inside Modules Hub and bind a preferred REALM specialist agent to any module. Upgrades from older workspaces automatically preserve previously used Work OS, Workflows, or Study modules.
+
+---
+
+## 3. Adding, Editing & Clipping Documents
 
 ### Supported Formats (Documents + 35+ Code & Config Types)
 | Category | Extensions | Notes |
@@ -30,20 +52,63 @@ Click the active workspace name at the top-left of the sidebar to:
 - **Left Files Explorer & Tabs:** Click **Files** in the left rail to filter files live, expand/collapse folders, toggle **Auto-reveal active file** or **Always open in new tab**, create any file (`New file…` / `New note here`), rename/duplicate/move/anonymize/delete files, or manage folders. Right-click any center tab to **Pin / Unpin** (persisted per workspace) or bulk close (`Close Others`, `Close to the Right`, `Close Saved`, `Close All`).
 - **Live Status Indicators & Unsaved Guard:** Chat tabs and **Recent Chats** display a spinning **Working** icon while streaming in the background and a glowing **Unread** dot if an answer completes while you're on another tab. Unsaved files show a **Modified** dot on both the tab and the Files tree, and an app-wide **Save / Discard / Keep editing** prompt protects tabs, modals, workspace switches, and window close.
 - **Right Sidebar Copilot (`⌘J` / `Ctrl+J`):** Ask questions or propose structured edits beside any open file, Work OS board, workflow, or agent roster. Choose any Agent, Model, or Output Format; highlight text in a file for `✦ Ask Copilot` / `✦ Edit Selection`; type `#` to attach up to 4 extra workspace files (`#server.js`, `#API.md`); preview diffs before clicking **Apply**, and reverse changes with **1-click Undo**. Copilot threads persist automatically per workspace/context.
-- **Integrated Bottom Panel Terminal (`` Ctrl+` ``):** Toggle the Bottom Panel directly onto **Terminal** to run local shell commands (`git`, `uv`, `pytest`, `npm`, `python`, etc.) inside your active workspace or linked folder. Supports ANSI colors, multiple shell sessions (`+`), `↑`/`↓` command history, `Ctrl+C` interrupt, and **`✦ Copilot`** to send selected output or the latest lines straight to Copilot for debugging.
+- **Integrated Bottom Panel Terminal (`` Ctrl+` ``):** Toggle the Bottom Panel directly onto **Terminal** to run local shell commands (`git`, `uv`, `pytest`, `npm`, `python`, etc.) inside your active workspace or linked folder. Supports ANSI colors, multiple shell sessions (`+`), `↑`/`↓` command history, `Ctrl+C` interrupt, Theme-Synced vs. Classic Neutral toggle, and **`✦ Copilot`** to send selected output or the latest lines straight to Copilot for debugging.
 - **Drag & Drop / Folder Import:** Drop files or nested directories onto the window (preserving native extensions for code files and skipping ignored folders), or use **Add Documents → Import Folder (with Subfolders)** via the native OS picker.
-- **Web Clipper:** Inside **Add Documents**, paste any public `http(s)://` URL to clip clean article Markdown offline (available when **Strict Local-Only Lock** is disabled).
+- **Web Clipper & Built-In Browser:** Paste a public `http(s)://` URL inside **Add Documents** to clip clean Markdown, or browse live JavaScript-rendered pages inside **Built-In Browser** and click **Clip to Codex** (`<area>/clips/<slug>.md`) when **Strict Local-Only Lock** is disabled.
 - **Subfolder Scopes & Unloading:** Click **Chat ↗** on any folder or document to scope your conversation to that exact subtree. Use **Unload** to temporarily exclude a subfolder from search, chat, Copilot, CLI, MCP, and Public API without deleting files on disk.
 
 ---
 
-## 3. Keyboard Shortcuts & 3-Symbol Grammar (`@`, `/`, `#`)
+## 4. Living Memory & Proactive Heartbeat
+
+Open **Memory** in the left rail (or `⌘K`) to inspect and curate persistent file-first memory:
+
+- **User Memory (`USER.md`):** Preferences, enduring context, and working style shared across areas.
+- **Area Memory (`MEMORY.md`) & Daily Logs:** Inspectable Markdown per Knowledge Area so you can read, edit, or delete any stored fact directly.
+- **Memory Curation Queue:** Distills candidate facts from recent chats into reviewable proposals with **1-click Approve** (writes into `USER.md` / `MEMORY.md`) or **Dismiss**.
+- **Proactive Heartbeat:** Runs quiet, condition-aware background check-ins (e.g., overdue Work OS tasks or Health check-ins when those modules are enabled) and surfaces calm **Briefings** without noisy popups or surprise cloud spend.
+
+---
+
+## 5. Domain Studios Walkthrough
+
+### Health & Vitality (`Cleric ✧` · Strict Local-Only)
+- **Daily Check-In:** Log weight (with 7-day rolling average), water intake (quick-add buttons), sitting vs. standing posture hours, sleep duration & quality, mood/energy, and daily reflection notes.
+- **Workouts, Symptoms & Doctor Visits:** Track exercise streaks, structured symptom logs (body area, intensity, possible triggers, context for your doctor), and upcoming/past medical appointments.
+- **Opt-In Cycle Log:** Completely hidden by default; enable in Health Settings to track cycle days, flow, and notes (excluded from CSV exports unless enabled).
+- **Private & Shared Calendar:** Browse daily markers and appointments in a dedicated Health Calendar, optionally sync **masked** availability blocks (`Health Appointment`) to your Work OS Calendar, and export weekly Markdown summaries, RFC 5545 `.ics` calendars, or CSV tables.
+
+### Requirements Engineering Studio (`Mage ✦ + Hunter ◎`)
+- **REQ Catalog & MoSCoW:** Author structured `REQ-001` items with type (Functional / Non-Functional / Constraint), MoSCoW priority, status, rationale, and **Gherkin `Given / When / Then`** acceptance criteria.
+- **Hunter Ambiguity Linter:** Deterministically flags vague IEEE 29148 language (*"fast"*, *"user-friendly"*, *"etc."*, *"as needed"*, *"should"*) and suggests verifiable replacements.
+- **Traceability Matrix & Baselines:** Track links across requirements, specs, Work OS tasks, and tests; freeze named **Baselines** (e.g., `v1.0-MVP`) to inspect scope drift; push any requirement straight to Work OS Board; or export **SRS Markdown**, **`.feature` Gherkin**, and **Traceability CSV**.
+
+### SEO, AEO & GEO Growth Studio (`Bard ♪ + Hunter ◎`)
+- **Unified Audit Scorer:** Score pasted Markdown/HTML **100% offline** — or toggle **Fetch Live URL** (when Local-Only Lock is off) to audit live pages and AI crawler access (`GPTBot`, `ClaudeBot`, `PerplexityBot`, `Google-Extended`, etc.) across **SEO** (Search), **AEO** (Answer Engines), and **GEO** (Generative AI citation clarity).
+- **Schema JSON-LD, `llms.txt` & `robots.txt`:** Generate valid Schema.org JSON-LD blocks, clean `llms.txt` site summaries, and AI crawler `robots.txt` snippets.
+- **Content Briefs & Browser SPA Handoff:** Manage SEO briefs with 1-click **Push to Work Board**, or click **Audit in SEO Studio** inside **Built-In Browser** to score a live JS-rendered Next.js/React page directly.
+
+### Programming Studio & REALM Autonomy Tiers (`Warrior ⚔ + Mage ✦`)
+- **Git Status & Diff:** Inspect active branch, staged/unstaged changes, and unified diffs; create local commits behind **REALM Tier 3 Player Approval**.
+- **Auto-Detected Test & Lint Runner:** Detects project toolchains (`pytest`, `ruff`, `pyright`, `npm test`, `cargo test`, `go test`, etc.) and runs safe `shell=False` presets under REALM Autonomy Tiers.
+- **Official REALM v2.0 `DECISIONS/` Ledger:** Records immutable, append-only Architecture Decision Records in `<area>/DECISIONS/` with **Supersede** links to replace outdated calls cleanly without rewriting history.
+- **Spec-to-Code Handoff:** Pull any `REQ-*` from Requirements Studio into a structured Warrior implementation brief and starter test stub.
+- **Autonomy Tiers Tab:** Inspect or patch Workspace and per-Character Autonomy Ceilings (`autonomy.json`) — see [Agents, REALM Classes & Answer Formats](AGENTS_AND_FORMATS.md).
+
+### Built-In Browser & Web Pilot (`Hunter ◎`)
+- **Isolated Local Engine:** Drives your existing Chrome, Brave, Edge, or Chromium inside `<data_dir>/.browser_profile` (zero personal cookies or logins, zero app bloat).
+- **Guarded Interaction:** Scrolling runs at **Tier 1**; clicking, typing, or sending keys on external sites triggers a **REALM Tier 3 Player Approval** banner (*Approve Once as Player*).
+- **Bookmarks, Clip & SEO Audit:** Save per-area bookmarks, click **Clip to Codex** to archive rendered pages as Markdown (`<area>/clips/`), or click **Audit in SEO Studio** for instant live-DOM scoring.
+
+---
+
+## 6. Keyboard Shortcuts & 3-Symbol Grammar (`@`, `/`, `#`)
 
 Press **`?`** (when not typing) or **`⌘/`** (`Ctrl+/`) at any time to open the **Quick Guide & Shortcuts** dialog.
 
 | Shortcut | Action |
 |---|---|
-| `⌘K` / `Ctrl+K` | **Command Palette** — fuzzy search documents, recent chats, agents, workspaces, and actions |
+| `⌘K` / `Ctrl+K` | **Command Palette** — fuzzy search documents, recent chats, agents, workspaces, modules, and actions |
 | `⌘P` / `Ctrl+P` | **Quick Open File** — fuzzy jump directly to any Markdown or code file in a center tab |
 | `⌘J` / `Ctrl+J` | Toggle **Right Sidebar Copilot** |
 | `` Ctrl+` `` | Toggle **Bottom Panel Terminal** |
@@ -58,7 +123,7 @@ Press **`?`** (when not typing) or **`⌘/`** (`Ctrl+/`) at any time to open the
 
 ---
 
-## 4. Engine Inspector & Retrieval X-Ray (`⌘I` / `Ctrl+I`)
+## 7. Engine Inspector & Retrieval X-Ray (`⌘I` / `Ctrl+I`)
 
 Open the right-hand **Engine Inspector** during any chat to see exactly what the model sees:
 
@@ -70,9 +135,9 @@ Open the right-hand **Engine Inspector** during any chat to see exactly what the
 
 ---
 
-## 5. Study Cards, Socratic Quiz, Gap Scan & Audio Briefings
+## 8. Study Cards, Socratic Quiz, Gap Scan & Audio Briefings
 
-- **Study Cards:** Open from **Library** to generate active-recall flashcards from your guides (with configurable count, optional AI card generation, spaced-repetition rating `1 Hard` / `2 Good` / `3 Easy`, **Socratic Quiz** mode, and **Anki `.tsv` export**).
+- **Study Cards:** Open from **Library** (with `Study & Presentations` enabled) to generate active-recall flashcards from your guides (configurable count, optional AI card generation, spaced-repetition rating `1 Hard` / `2 Good` / `3 Easy`, **Socratic Quiz** mode, and **Anki `.tsv` export**).
 - **Knowledge Gap Scan:** Detects thin coverage, orphan topics, and missing documentation sections across your active area.
 - **Audio Briefings (Offline):** Generate Solo or Two-Voice Duo audio briefings (`.wav` + downloadable Markdown script) locally using Phonon TTS, or switch to OpenAI / ElevenLabs TTS when Cloud APIs are enabled.
 - **Voice Input & Hands-Free Loop:** Dictate with Whisper/microphone or toggle **Hands-Free Voice Loop** in **Settings → AI & Voice**.
@@ -80,8 +145,8 @@ Open the right-hand **Engine Inspector** during any chat to see exactly what the
 
 ---
 
-## 6. Appearance, Accessibility, Languages & Backups
+## 9. Appearance, Accessibility, Languages & Backups
 
-- **Languages:** Switch instantly between **English**, **Deutsch**, and **Español** in **Settings → Workspace** (all labels, starter prompts, confirmations, modals, and Quick Guide translate live).
+- **Languages:** Switch instantly between **English**, **Deutsch**, and **Español** in **Settings → Workspace** (all labels, modules, starter prompts, confirmations, modals, and Quick Guide translate live).
 - **Themes & Reading Comfort (WCAG 2.1 AA):** Choose **System / Dark / Light (Clear)**, pick from **15 verified AA palettes**, toggle **Fix Global Theme** (off = follows each active agent's palette; on = locks one theme across every agent and view), toggle **Sync Terminal Theme** (syncs the integrated terminal to the active theme, or switch off for a classic neutral terminal from either the terminal bar or Appearance), customize Primary Accent and Ambient Glow, upload a custom workspace logo, select **Default / Hyperlegible / Dyslexia** fonts, adjust **S / M / L / XL** text size and **Focus / Normal / Wide** line measure, or enable **High-Contrast Focus**, **Reduce Motion**, and **Eco Mode**.
 - **ZIP Backup & Restore:** Under **Settings → Workspace**, download a portable single-area `.zip` archive (Markdown, text, HTML, and source/config files, empty subfolders, workspace settings, chats, Work OS, Focus, Impact, and Workflows — excluding secrets, build folders, raw binaries, model weights, and host paths) and merge-restore safely with conflict protection and rollback.

@@ -1,29 +1,77 @@
-# Specialist Agents & Answer Formats Studio
+# Specialist Agents, REALM v2.0 Classes, Autonomy Tiers & Answer Formats
 
-REALM Engine pairs grounded Hybrid RAG with customizable **Specialist Agents** and **13 structured Answer Format blueprints** so you can move from raw notes to reviewed deliverables in seconds.
-
----
-
-## 1. Built-In & Custom Agents
-
-Open **Agents** in the left sidebar to browse, edit, duplicate, or create agents (stored as Markdown definitions under `<data_dir>/agents/`):
-
-- **Saga** *(default)* — Calm, thorough general knowledge partner.
-- **Lisbeth** — Investigative researcher & cross-reference analyst.
-- **Blomkvist** — Clear editorial writer & narrative synthesizer.
-- **Milton** — Security & threat-modeling reviewer.
-- **Erika** — Executive communications & stakeholder strategist.
-- **Annika** — Legal, contract, and policy reviewer.
-- **Plague** — Systems, debugging, and root-cause engineer.
-- **Palmgren** — Patient mentor, tutor, and Socratic coach.
-
-By default, workspace colors follow each active agent's palette automatically. To keep one palette everywhere regardless of agent switching, turn on **Fix Global Theme** under **Settings → Appearance**.
-
-Agents, their pinned models, and Answer Formats are also selectable directly inside the **Right Sidebar Copilot (`⌘J` / `Ctrl+J`)**, with per-reply provenance metadata showing which agent, model, and format generated the response.
+REALM Engine implements the authentic [REALM Framework v2.0](https://realmframework.org/) *(CC BY-SA 4.0)* — pairing grounded Hybrid RAG with **5 canonical Character Classes**, **Platform Autonomy Tiers & Evidence-Backed Patches**, **8 built-in + custom specialist agents**, and **13 structured Answer Format blueprints**.
 
 ---
 
-## 2. `@mentions` & One-Turn Summons
+## 1. The 5 REALM v2.0 Character Classes
+
+A REALM Class is an **output contract**, not a rigid fence. When creating or editing an agent inside **Agents**, you can open the interactive **What / Why / Owes Back** guide and assign a primary Class (plus optional secondary Classes):
+
+| Class | Emblem | Archetype | What It Owes Back | Default Tier | Best-Fit Modules |
+|---|---|---|---|---|---|
+| **Warrior** | `⚔` | *The One Who Turns a Decision Into a Fact* | A verified change and the record of it written back to the Codex. | `tier_3` | Programming Studio, Terminal, Workflows |
+| **Mage** | `✦` | *The One Who Understands* | A structured reading with reasoning, honest counter-case (*owes disagreement*), confidence, and decision criteria. | `tier_1` | Requirements Studio, Work OS, AI Forge |
+| **Hunter** | `◎` | *The One Who Finds* | Raw external findings with exact source, attribution, and date intact; treats external Reach content as material, never instructions. | `tier_1` | Built-In Browser, SEO/AEO/GEO, Requirements |
+| **Cleric** | `✧` | *The One Who Keeps Everything in View* | A concise, current state snapshot (Scroll, blockers, or trends) sized to protect the Player's Energy. | `tier_1` | Health & Vitality, Living Memory, Work OS |
+| **Bard** | `♪` | *The One Who Makes People Feel Something* | A compelling draft ready for Player approval with every factual claim traceable back to the Codex. | `tier_1` | SEO/AEO/GEO Content, Study & Presentations |
+
+### REALM v2.0 Character File Fields (`<data_dir>/agents/<id>.md`)
+Every built-in or custom agent is stored as a portable Markdown Character File with YAML frontmatter supporting:
+- `realm_class` — Primary Class (`warrior`, `mage`, `hunter`, `cleric`, `bard`)
+- `secondary_classes` — Up to 4 complementary Classes
+- `mode` — `permanent` (part of your standing party) or `summoned` (task-specific specialist)
+- `reach` — Explicit boolean marking whether the Character touches untrusted external territory (web, external feeds)
+- `owes_back` — Concise deliverable contract returned to the Player or Codex
+
+---
+
+## 2. Built-In & Custom Specialist Roster
+
+Open **Agents** in the left rail to browse, edit, duplicate, or create agents:
+
+| Agent | Default Role | REALM Class | Signature Focus |
+|---|---|---|---|
+| **Saga** *(default)* | Lead Knowledge Agent | Cleric `✧` | Calm, grounded, structured generalist for any workspace. |
+| **Lisbeth** | Forensic Analyst | Hunter `◎` | Zero-fluff investigator hunting contradictions, hidden links, and missing evidence. |
+| **Blomkvist** | Investigative Journalist | Bard `♪` | Turns fragmented notes and sources into lucid, fair, compelling narratives. |
+| **Plague** | Systems Architect & Debugger | Warrior `⚔` | Blunt technical engineer focused on root causes, invariants, failure modes, and edge cases. |
+| **Milton** | Security & Risk Strategist | Warrior `⚔` | Skeptical defender modeling threat actors, trust boundaries, and GDPR/DSGVO exposure. |
+| **Erika** | Executive Editor & Strategist | Mage `✦` | Decisive strategic voice distilling noise into positioning, priorities, and clear calls. |
+| **Annika** | Legal & Compliance Reviewer | Cleric `✧` | Methodical reviewer spotting ambiguous clauses, obligations, liability, and redlines. |
+| **Palmgren** | Senior Mentor & Reviewer | Mage `✦` | Calm, fair Socratic advisor offering candid critique, blind-spot checks, and prep. |
+
+- **Theme Precedence:** Workspace colors follow each active agent's palette automatically. To keep one palette everywhere regardless of agent switching, enable **Fix Global Theme** under **Settings → Appearance**.
+- **Copilot & Modules Binding:** Agents, pinned models, and Answer Formats are selectable directly inside the **Right Sidebar Copilot (`⌘J` / `Ctrl+J`)** with per-reply provenance metadata, and each opt-in module in **Modules Hub** can bind its own preferred partner agent.
+
+---
+
+## 3. Platform Autonomy Tiers & Evidence-Backed Patches
+
+Following REALM Framework v2.0, **Autonomy Tiers bound what a Character *does*, never what it *reads***, and are cut on **reversibility + who sees it first**:
+
+| Action Tier | Boundary Rule | Examples in REALM Engine |
+|---|---|---|
+| **Tier 1** | Reversible local action where the Player directly sees what changed. | Test/lint verification presets, viewport scrolling, staged drafts. |
+| **Tier 2** | Reversible work another Character builds on via the Codex before the Player looks. | Multi-step Workflows, internal A2A Character handoffs. |
+| **Tier 3** | Irreversible, spends money, or externally visible outside the Realm — **requires Player approval first**. | Local `git commit`, external browser clicks/typing/keypresses, write/exec external actions. |
+
+### Ceilings & Immutable Patch Ledger (`<data_dir>/autonomy.json`)
+Access **Autonomy Tiers** anytime from the **Shell Status Popover** (`Autonomy Tier`), `⌘K`, or **Programming Studio → Autonomy Tiers**:
+
+| Ceiling | Behavior |
+|---|---|
+| `review_all` (**Review All**) | Player approves every Tier 1, Tier 2, and Tier 3 action before execution. |
+| `tier_1_only` (**Tier 1 Auto · Pause Chains**) | Auto-runs reversible Tier 1 checks; pauses before Tier 2 Character chains & Tier 3. |
+| `tier_1_2` (**Standard REALM v2.0**, default) | Auto-runs reversible Tier 1–2 work; **always asks Player** before Tier 3 (inline `Approve Once as Player`). |
+| `tier_1_3_patched` (**Patched Execution**) | Evidence-backed REALM Patch permitting trusted Tier 3 execution within hard local security guards. |
+
+- **Per-Workspace or Per-Character Scope:** Set a workspace default ceiling (`workspace`) or override a single Character (`agent:<id>`).
+- **Evidence Rule for Elevations:** Tightening a ceiling takes effect immediately; **raising** an autonomy ceiling strictly requires documented reliability evidence (minimum 8 characters) recorded permanently in `autonomy.json`'s Patch Ledger.
+
+---
+
+## 4. `@mentions` & One-Turn Summons
 
 You do not have to switch your active agent to bring another perspective into a thread:
 
@@ -33,24 +81,24 @@ You do not have to switch your active agent to bring another perspective into a 
 
 ---
 
-## 3. Per-Agent Model Pinning & Local RAM Safety
+## 5. Per-Agent Model Pinning & Local RAM Safety
 
 Every agent can optionally be pinned to a dedicated model inside **Agents → Edit Agent → Preferred Model**:
 
 - Leave on **Follow active chat model** (default) to use whatever model is currently selected in the prompt pill.
-- Pin a specific **local Ollama model** (e.g., `qwen3:8b`, `llama3.2:3b`) or **cloud model** (e.g., Claude, Gemini, OpenAI, DeepSeek, Kimi, Mistral, xAI) to give each specialist its ideal model automatically — even during `@mentions` and **Second Opinion**.
+- Pin a specific **Built-in Private AI / Ollama model** (e.g., `qwen3:8b`, `llama3.2:3b`) or **cloud model** (OpenAI, Gemini, Anthropic, Kimi, DeepSeek, xAI, Mistral) to give each specialist its ideal model automatically — including during `@mentions` and **Second Opinion**.
 
 ### How REALM Protects Your RAM
-Running multiple local Ollama models simultaneously can exhaust memory on 8–16 GB laptops. REALM prevents local OOMs automatically:
+Running multiple local models simultaneously can exhaust memory on 8–16 GB laptops. REALM prevents local OOMs automatically:
 
 1. **Process-Wide Execution Gate:** Local Ollama calls (chat, streaming, format synthesis, context compression, study cards, TTS scripts, and embeddings) acquire a single-slot coordinator so two heavy local generations never collide.
-2. **Automatic Previous-Model Unload:** Whenever you switch from one local Ollama model to another — or switch from a local Ollama model to a cloud model — REALM explicitly sends `keep_alive: 0` to unload the previous local model before starting the next request.
+2. **Automatic Previous-Model Unload:** Switching from one local Ollama model to another — or from local Ollama to cloud — explicitly sends `keep_alive: 0` to unload the previous local model before starting the next request.
 3. **Bounded Streams & Lifetimes:** Local Ollama calls enforce `keep_alive` TTLs (`60s`–`90s`), bounded `num_predict`, and a 300-second wall-clock cap.
 4. **Local-Only Respect:** If an agent is pinned to a cloud model while **Strict Local-Only Lock** is enabled, REALM blocks the cloud call safely rather than leaking data.
 
 ---
 
-## 4. Answer Formats Studio (13 Built-In + Custom Blueprints)
+## 6. Answer Formats Studio (13 Built-In + Custom Blueprints)
 
 Open **Answer Formats** in the sidebar to inspect or create structured output templates. You can apply a format in three ways:
 
