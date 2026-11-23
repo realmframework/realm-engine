@@ -8,7 +8,7 @@ let forgeA2AData = null;
 let forgePendingApproval = null;
 
 function setForgeTab(tab) {
-  const safe = ["skills", "mcp", "a2a"].includes(tab) ? tab : "skills";
+  const safe = ["skills", "mcp", "a2a", "packs"].includes(tab) ? tab : "skills";
   forgeActiveTab = safe;
   document.querySelectorAll("#forge-tablist [role='tab']").forEach(function (btn) {
     const on = btn.getAttribute("data-fg-tab") === safe;
@@ -103,6 +103,7 @@ function renderForgeMcp(ov) {
         + "<option value='allow'" + (pol === "allow" ? " selected" : "") + ">Allow</option>"
         + "<option value='ask'" + (pol === "ask" ? " selected" : "") + ">Ask</option>"
         + "<option value='block'" + (pol === "block" ? " selected" : "") + ">Block</option></select>"
+        + "<button type='button' data-sch-srv='" + escapeHtml(s.id) + "' data-sch-tool='" + escapeHtml(tl.name) + "' class='wb-btn wb-btn-sm'>" + escapeHtml(t("fg_mcp_schema_btn")) + "</button>"
         + "<button type='button' data-run-srv='" + escapeHtml(s.id) + "' data-run-tool='" + escapeHtml(tl.name) + "' class='wb-btn wb-btn-sm'>" + escapeHtml(t("fg_mcp_run")) + "</button>"
         + "</div></div>";
     }).join("");
@@ -124,25 +125,23 @@ function renderForgeMcp(ov) {
   list.querySelectorAll("[data-pol-srv]").forEach(function (sel) {
     sel.addEventListener("change", function () { forgeMutate("/api/mcp-hub/servers/" + encodeURIComponent(sel.getAttribute("data-pol-srv") || "") + "/policy", "PATCH", { tool_name: sel.getAttribute("data-pol-tool") || "", policy: sel.value }, renderForgeMcp, t("fg_mcp_pol_saved")); });
   });
-  list.querySelectorAll("[data-run-srv]").forEach(function (btn) {
-    btn.addEventListener("click", function () { callForgeMcpTool(btn.getAttribute("data-run-srv") || "", btn.getAttribute("data-run-tool") || "", false); });
-  });
+  list.querySelectorAll("[data-sch-srv]").forEach(function (btn) { btn.addEventListener("click", function () { if (typeof inspectForgeMcpToolSchema === "function") { inspectForgeMcpToolSchema(btn.getAttribute("data-sch-srv") || "", btn.getAttribute("data-sch-tool") || ""); } }); });
+  list.querySelectorAll("[data-run-srv]").forEach(function (btn) { btn.addEventListener("click", function () { callForgeMcpTool(btn.getAttribute("data-run-srv") || "", btn.getAttribute("data-run-tool") || "", false, {}); }); });
 }
 
-async function callForgeMcpTool(serverId, toolName, approved) {
-  const resEl = document.getElementById("fg-mcp-result");
-  const apprBox = document.getElementById("fg-mcp-approval");
-  const apprCopy = document.getElementById("fg-mcp-appr-copy");
+async function callForgeMcpTool(serverId, toolName, approved, customArgs) {
+  const resEl = document.getElementById("fg-mcp-result"), apprBox = document.getElementById("fg-mcp-approval"), apprCopy = document.getElementById("fg-mcp-appr-copy");
+  const argsObj = customArgs && typeof customArgs === "object" ? customArgs : {};
   try {
     const res = await fetch("/api/mcp-hub/servers/" + encodeURIComponent(serverId) + "/call", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tool_name: toolName, arguments: {}, approved: Boolean(approved) }),
+      body: JSON.stringify({ tool_name: toolName, arguments: argsObj, approved: Boolean(approved) }),
     });
     const data = await safeJson(res);
     if (!res.ok) { throw new Error((data && data.detail) || "Tool call failed."); }
     if (data && data.status === "approval_required") {
-      forgePendingApproval = { serverId: serverId, toolName: toolName };
-      if (apprCopy) { apprCopy.textContent = (data.server_name || serverId) + " → " + toolName + "({})"; }
+      forgePendingApproval = { serverId: serverId, toolName: toolName, args: argsObj };
+      if (apprCopy) { apprCopy.textContent = (data.server_name || serverId) + " → " + toolName + "(" + JSON.stringify(argsObj) + ")"; }
       if (apprBox) { apprBox.hidden = false; }
       setForgeStatus(t("fg_mcp_appr_wait"));
       return;
@@ -182,6 +181,7 @@ function renderForgeA2A(ov) {
     fromEl.value = prevF; toEl.value = prevT === prevF && cards[1] ? cards[1].id : prevT;
     syncA2ARuleCheckbox();
   }
+  if (typeof renderForgeA2AMap === "function") { renderForgeA2AMap(ov); }
   const cBox = document.getElementById("fg-a2a-cards");
   if (cBox) {
     cBox.innerHTML = cards.map(function (c, idx) {
@@ -235,6 +235,7 @@ async function loadForgeAll() {
     try { const r = await fetch(url); const d = await safeJson(r); if (r.ok && d) { fn(d); } } catch (_e) {}
   };
   await Promise.all([fetchOne("/api/skills", renderForgeSkills), fetchOne("/api/mcp-hub", renderForgeMcp), fetchOne("/api/a2a", renderForgeA2A)]);
+  if (typeof loadForgeCreatorExtras === "function") { await loadForgeCreatorExtras(); }
 }
 
 async function openForgeHub(tab) {
@@ -325,12 +326,12 @@ function bindForgeUX() {
   }
   const apCancel = document.getElementById("fg-mcp-appr-cancel"), apOk = document.getElementById("fg-mcp-appr-ok");
   if (apCancel) { apCancel.addEventListener("click", function () { forgePendingApproval = null; const b = document.getElementById("fg-mcp-approval"); if (b) { b.hidden = true; } }); }
-  if (apOk) { apOk.addEventListener("click", function () { if (forgePendingApproval) { callForgeMcpTool(forgePendingApproval.serverId, forgePendingApproval.toolName, true); } }); }
+  if (apOk) { apOk.addEventListener("click", function () { if (forgePendingApproval) { callForgeMcpTool(forgePendingApproval.serverId, forgePendingApproval.toolName, true, forgePendingApproval.args || {}); } }); }
   const wkCopy = document.getElementById("fg-a2a-copy-wk");
   if (wkCopy) { wkCopy.addEventListener("click", function () { if (forgeA2AData && forgeA2AData.well_known_card && navigator.clipboard) { navigator.clipboard.writeText(JSON.stringify(forgeA2AData.well_known_card, null, 2)).catch(function () {}); setForgeStatus(t("fg_a2a_copied")); } }); }
   const a2aFrom = document.getElementById("fg-a2a-from"), a2aTo = document.getElementById("fg-a2a-to"), a2aChk = document.getElementById("fg-a2a-rule-chk");
-  if (a2aFrom) { a2aFrom.addEventListener("change", syncA2ARuleCheckbox); }
-  if (a2aTo) { a2aTo.addEventListener("change", syncA2ARuleCheckbox); }
+  if (a2aFrom) { a2aFrom.addEventListener("change", function () { syncA2ARuleCheckbox(); if (typeof renderForgeA2AMap === "function" && forgeA2AData) { renderForgeA2AMap(forgeA2AData); } }); }
+  if (a2aTo) { a2aTo.addEventListener("change", function () { syncA2ARuleCheckbox(); if (typeof renderForgeA2AMap === "function" && forgeA2AData) { renderForgeA2AMap(forgeA2AData); } }); }
   if (a2aChk && a2aFrom && a2aTo) { a2aChk.addEventListener("change", function () { forgeMutate("/api/a2a/rules", "PATCH", { from_agent: a2aFrom.value, to_agent: a2aTo.value, allowed: Boolean(a2aChk.checked) }, renderForgeA2A, t("fg_a2a_rule_saved")); }); }
   const a2aForm = document.getElementById("fg-a2a-form");
   if (a2aForm) {

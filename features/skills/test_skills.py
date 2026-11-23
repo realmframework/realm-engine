@@ -8,12 +8,13 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from core import skills_store
+from core.json_store import area_store_path
 from features.skills import router as skills_router
 
 
 def _client(root: Path) -> TestClient:
     app = FastAPI()
-    app.include_router(skills_router.build_router(lambda: root))
+    app.include_router(skills_router.build_router(lambda: root, lambda: "knowledge_base"))
     return TestClient(app)
 
 
@@ -86,3 +87,43 @@ def test_symlinked_skill_md_is_rejected(tmp_path: Path) -> None:
     client = _client(vault)
     assert client.get("/api/skills").status_code == 400
     assert client.post("/api/skills", json={"slug": "evil-skill", "name": "Evil", "body": "x"}).status_code == 400
+
+
+def test_skill_synthesizer_from_brief_chat_and_workflow(tmp_path: Path) -> None:
+    import json
+
+    client = _client(tmp_path)
+    # 1. Brief wizard
+    r_br = client.post("/api/skills/synthesize", json={"source_kind": "brief", "content": "Audit release checklists for missing tests and changelog items", "realm_classes": ["warrior"]})
+    assert r_br.status_code == 200
+    d_br = r_br.json()["draft"]
+    assert d_br["realm_classes"] == ["warrior"] and "## Execution Protocol" in d_br["body"]
+
+    # 2. Chat converter
+    r_ch = client.post("/api/skills/synthesize", json={"source_kind": "chat", "title": "Weekly Review", "content": "User: Summarize overdue tasks\nAssistant: Done\nUser: Propose 3 priorities"})
+    assert r_ch.status_code == 200
+    d_ch = r_ch.json()["draft"]
+    assert d_ch["slug"] == "weekly-review" and "Summarize overdue tasks" in d_ch["body"]
+
+    # 3. Workflow converter (reads workflows.json + infers REALM class from referenced agent)
+    wf_path = area_store_path("knowledge_base", "workflows.json", tmp_path)
+    wf_path.parent.mkdir(parents=True, exist_ok=True)
+    wf_path.write_text(json.dumps({
+        "workflows": [{
+            "id": "wf_audit", "name": "Security Audit Flow", "description": "Check vault risks",
+            "created_at": "2026-01-01T00:00:00Z", "updated_at": "2026-01-01T00:00:00Z",
+            "nodes": [
+                {"id": "n1", "kind": "trigger", "label": "Start"},
+                {"id": "n2", "kind": "vault_search", "label": "Find configs", "config": {"query": "security policy"}},
+                {"id": "n3", "kind": "run_agent", "label": "Lisbeth review", "config": {"agent_id": "lisbeth", "prompt": "Find flaws"}},
+            ],
+            "edges": [{"id": "e1", "source": "n1", "target": "n2"}, {"id": "e2", "source": "n2", "target": "n3"}],
+        }],
+    }), encoding="utf-8")
+    src = client.get("/api/skills/sources").json()
+    assert len(src["workflows"]) == 1 and src["workflows"][0]["id"] == "wf_audit"
+    r_wf = client.post("/api/skills/synthesize", json={"source_kind": "workflow", "workflow_id": "wf_audit"})
+    assert r_wf.status_code == 200
+    d_wf = r_wf.json()["draft"]
+    assert d_wf["slug"] == "security-audit-flow" and "hunter" in d_wf["realm_classes"] and "security policy" in d_wf["body"]
+    assert client.post("/api/skills/synthesize", json={"source_kind": "workflow", "workflow_id": "missing"}).status_code == 404

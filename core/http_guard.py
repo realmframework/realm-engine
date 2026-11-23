@@ -12,7 +12,10 @@ from starlette.types import Scope
 _LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 _MUTATING_METHODS = frozenset({"POST", "PUT", "DELETE", "PATCH"})
 _UNIQUE_HEADERS = (b"host", b"origin", b"sec-fetch-site", b"content-length")
-_MULTIPART_PATHS = frozenset({"/api/upload", "/api/backup/import", "/api/workspace/logo", "/api/anonymize/preview", "/api/audio/transcribe"})
+_MULTIPART_PATHS = frozenset({
+    "/api/upload", "/api/backup/import", "/api/workspace/logo", "/api/anonymize/preview",
+    "/api/audio/transcribe", "/api/creator-packs/inspect", "/api/creator-packs/import",
+})
 _BASE_HEADERS = (
     (b"x-content-type-options", b"nosniff"),
     (b"x-frame-options", b"DENY"),

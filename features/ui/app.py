@@ -14,6 +14,7 @@ from core.runtime import app_mode, bundle_root
 from core.version import APP_VERSION
 from features.a2a import router as a2a_router
 from features.copilot import router as copilot_router
+from features.creator_packs import router as creator_packs_router
 from features.focus import router as focus_router
 from features.impact_ledger import router as impact_router
 from features.ingestion import converters, embedder
@@ -135,9 +136,10 @@ def _build_local_app() -> FastAPI:
         local_ai_router.build_router(lambda: workspace.REPO_ROOT),
         modules_router.build_router(lambda: workspace.REPO_ROOT),
         memory_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: modules_service.is_module_enabled(workspace.REPO_ROOT, "work_os")),
-        skills_router.build_router(lambda: workspace.REPO_ROOT),
+        skills_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
         mcp_hub_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.strict_local_only),
         a2a_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.active_agent, workflow_bridge.build_a2a_llm_runner(lambda: WORKSPACE_CONFIG, stream_messages_events, cloud_guard)),
+        creator_packs_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
         terminal_router.build_router(lambda: route_helpers.safe_terminal_cwd(WORKSPACE_CONFIG, workspace.resolve_safe_knowledge_dir, workspace.REPO_ROOT)),
     )
     for router in routers:

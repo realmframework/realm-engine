@@ -1,4 +1,11 @@
-"""Native <dialog> markup for AI Engineering & Forge (Skills SKILL.md, MCP Client Hub & A2A)."""
+"""Native <dialog> markup for AI Engineering & Forge (Skills SKILL.md, MCP Client Hub, A2A & Packs)."""
+
+from features.ui.forge_creator_template import (
+    FORGE_A2A_MAP_HTML,
+    FORGE_MCP_SCHEMA_HTML,
+    FORGE_PACKS_PANEL_HTML,
+    FORGE_SKILL_WIZARD_HTML,
+)
 
 FORGE_MODAL_HTML: str = (
     '<dialog id="forge-modal" closedby="any" aria-labelledby="forge-modal-title" '
@@ -15,6 +22,7 @@ FORGE_MODAL_HTML: str = (
     '<button id="fg-tab-skills" type="button" role="tab" data-fg-tab="skills" aria-selected="true" tabindex="0" class="mem-tab"><span data-i18n="fg_t_skills">Skills (SKILL.md)</span><span id="fg-skills-cnt" hidden class="mem-tab-cnt">0</span></button>'
     '<button id="fg-tab-mcp" type="button" role="tab" data-fg-tab="mcp" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="fg_t_mcp">MCP Client Hub</span><span id="fg-mcp-cnt" hidden class="mem-tab-cnt">0</span></button>'
     '<button id="fg-tab-a2a" type="button" role="tab" data-fg-tab="a2a" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="fg_t_a2a">A2A &amp; Delegation</span><span id="fg-a2a-cnt" hidden class="mem-tab-cnt">0</span></button>'
+    '<button id="fg-tab-packs" type="button" role="tab" data-fg-tab="packs" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="fg_t_packs">Blueprint Packs</span></button>'
     "</div>"
     '<div class="mem-body">'
     # --- TAB 1: SKILLS ---
@@ -23,7 +31,8 @@ FORGE_MODAL_HTML: str = (
     '<span data-i18n="fg_sk_sub" class="text-xs text-[#A0B0C8]">Declarative SKILL.md workflows with progressive disclosure — full instructions load only when triggered.</span>'
     '<div id="fg-sk-templates" class="flex items-center gap-1.5 flex-wrap"></div>'
     "</div>"
-    '<div class="fg-split">'
+    + FORGE_SKILL_WIZARD_HTML
+    + '<div class="fg-split">'
     '<div class="flex flex-col gap-2.5">'
     '<div id="fg-skills-list" class="flex flex-col gap-2"></div>'
     '<div class="mem-card">'
@@ -85,7 +94,8 @@ FORGE_MODAL_HTML: str = (
     '<button id="fg-mcp-appr-ok" type="button" data-i18n="fg_mcp_appr_go" class="px-3 py-1 rounded-lg bg-[#4BB8E8] text-[#04060F] font-semibold text-xs">Approve &amp; Run</button>'
     "</div></div>"
     '<div id="fg-mcp-list" class="flex flex-col gap-2.5"></div>'
-    '<pre id="fg-mcp-result" hidden class="mem-daily-pre" style="max-height:11rem"></pre>'
+    + FORGE_MCP_SCHEMA_HTML
+    + '<pre id="fg-mcp-result" hidden class="mem-daily-pre" style="max-height:11rem"></pre>'
     "</section>"
     # --- TAB 3: A2A & PARTY DELEGATION ---
     '<section id="fg-panel-a2a" role="tabpanel" aria-labelledby="fg-tab-a2a" hidden class="mem-panel">'
@@ -107,11 +117,13 @@ FORGE_MODAL_HTML: str = (
     "</div>"
     '<input id="fg-a2a-task" type="text" maxlength="2000" aria-label="Delegated task brief" data-i18n-placeholder="fg_a2a_task_ph" placeholder="Describe the task to hand off (e.g. Audit architecture risks for Phase 4)…" class="fg-inp"/>'
     "</form>"
-    '<div class="fg-split">'
+    + FORGE_A2A_MAP_HTML
+    + '<div class="fg-split">'
     '<div class="flex flex-col gap-2"><span class="mod-sec-title" data-i18n="fg_a2a_cards_head">A2A Agent Cards</span><div id="fg-a2a-cards" class="flex flex-col gap-2"></div></div>'
     '<div class="flex flex-col gap-2"><span class="mod-sec-title" data-i18n="fg_a2a_traces_head">Recent Handoff Traces</span><div id="fg-a2a-traces" class="flex flex-col gap-2"></div></div>'
     "</div></section>"
-    "</div>"
+    + FORGE_PACKS_PANEL_HTML
+    + "</div>"
     '<footer class="mem-foot">'
     '<span id="fg-status" role="status" aria-live="polite" data-i18n="fg_foot_note" class="mod-foot-note">Strictly local-first protocols — zero silent tool execution, zero unreviewed scripts.</span>'
     '<button id="fg-done-btn" type="button" data-i18n="mod_done" class="px-4 py-1.5 rounded-xl bg-[#4BB8E8] text-[#04060F] font-semibold text-xs hover:brightness-110 transition">Done</button>'

@@ -16,9 +16,11 @@ def test_public_mode_never_exposes_forge_protocol_endpoints(tmp_path: Path, monk
     monkeypatch.setenv("REALM_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("REALM_MODE", "public")
     client = TestClient(ui_app.build_public_app())
-    for path in ("/api/skills", "/api/mcp-hub", "/api/a2a", "/api/a2a/cards", "/.well-known/agent.json"):
+    for path in ("/api/skills", "/api/skills/sources", "/api/mcp-hub", "/api/a2a", "/api/a2a/cards", "/.well-known/agent.json", "/api/creator-packs/inventory"):
         assert client.get(path).status_code == 404, f"Public mode leaked {path}"
     assert client.post("/api/a2a/delegate", json={"from_agent": "saga", "to_agent": "lisbeth", "task": "hi"}).status_code == 404
+    assert client.post("/api/skills/synthesize", json={"source_kind": "brief", "content": "hi"}).status_code == 404
+    assert client.post("/api/creator-packs/export", json={"name": "Pack"}).status_code == 404
 
 
 def test_local_ui_renders_forge_hub_and_mounts_protocol_routes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -34,17 +36,32 @@ def test_local_ui_renders_forge_hub_and_mounts_protocol_routes(tmp_path: Path, m
         'id="fg-tab-skills"',
         'id="fg-tab-mcp"',
         'id="fg-tab-a2a"',
+        'id="fg-tab-packs"',
+        'id="fg-a2a-map"',
+        'id="fg-wiz-src"',
+        'id="fg-mcp-schema-box"',
+        'id="fg-pk-export-form"',
         "openForgeHub",
+        "renderForgeA2AMap",
+        "bindForgeCreatorUX",
         "I18N_FORGE",
     ):
         assert marker in html
 
-    # Verify all 3 protocol routers & /.well-known/agent.json work cleanly in local mode
+    # Verify all protocol & creator pack routes work cleanly in local mode
     assert client.get("/api/skills").status_code == 200
+    assert client.get("/api/skills/sources").status_code == 200
     assert client.get("/api/mcp-hub").status_code == 200
     assert client.get("/api/a2a").status_code == 200
+    assert client.get("/api/creator-packs/inventory").status_code == 200
     wk = client.get("/.well-known/agent.json")
     assert wk.status_code == 200 and wk.json()["protocolVersion"] == "0.2"
+
+    # Verify multipart /api/creator-packs/inspect passes local http_guard middleware cleanly
+    exp = client.post("/api/creator-packs/export", json={"name": "Middleware Check", "modules": ["ai_engineering"]})
+    assert exp.status_code == 200
+    insp = client.post("/api/creator-packs/inspect", files={"file": ("check.realm-pack.zip", exp.content, "application/zip")})
+    assert insp.status_code == 200 and insp.json()["manifest"]["name"] == "Middleware Check"
 
 
 def test_active_persona_prompt_injects_triggered_skills_progressively(tmp_path: Path) -> None:

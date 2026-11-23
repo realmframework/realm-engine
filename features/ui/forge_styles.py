@@ -14,4 +14,16 @@ FORGE_STYLES_CSS: str = r"""<style id="realm-forge-styles">
 .fg-approval[hidden], .mem-card[hidden], #fg-mcp-result[hidden] { display: none !important; }
 .fg-err { color: var(--status-danger); font-size: calc(0.76rem * var(--ui-scale, 1)); }
 .fg-ok { color: var(--status-ok, #38D399); font-size: calc(0.76rem * var(--ui-scale, 1)); }
+.fg-party-map { width: 100%; height: auto; max-height: 14.5rem; border-radius: 0.72rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--surface-raised) 72%, transparent); display: block; }
+.fg-node { cursor: pointer; }
+.fg-node rect { fill: color-mix(in oklab, var(--background) 88%, transparent); stroke: var(--border-subtle); stroke-width: 1.25; transition: stroke 0.14s ease, fill 0.14s ease; }
+.fg-node:hover rect, .fg-node.is-selected rect { stroke: var(--accent); stroke-width: 1.8; fill: color-mix(in oklab, var(--accent) 14%, var(--background)); }
+.fg-node-name { fill: var(--text); font-size: 11px; font-weight: 600; font-family: inherit; }
+.fg-node-cls { fill: var(--accent); font-size: 8.5px; font-weight: 700; font-family: ui-monospace, monospace; letter-spacing: 0.04em; }
+.fg-edge-sel { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-dasharray: 5 4; opacity: 0.75; }
+.fg-edge-hot { fill: none; stroke: var(--accent); stroke-width: 2.2; opacity: 0.92; }
+.fg-edge-blk { fill: none; stroke: var(--status-danger); stroke-width: 1.8; stroke-dasharray: 4 3; opacity: 0.88; }
+.fg-chk-list { display: flex; flex-direction: column; gap: 0.25rem; max-height: 7.5rem; overflow-y: auto; padding: 0.4rem 0.5rem; border-radius: 0.55rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--surface-raised) 70%, transparent); margin-top: 0.25rem; }
+.fg-chk-item { display: flex; align-items: center; gap: 0.4rem; font-size: calc(0.76rem * var(--ui-scale, 1)); color: var(--text-muted); cursor: pointer; }
+.fg-chk-item:hover { color: var(--text); }
 </style>"""

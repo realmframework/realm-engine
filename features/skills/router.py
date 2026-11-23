@@ -12,11 +12,16 @@ from core.agentic_contracts import (
     SkillToggleRequest,
     SkillUpsertRequest,
 )
-from features.skills import service
+from core.pack_contracts import SkillSynthesizeRequest
+from features.skills import service, synthesizer
 
 
-def build_router(get_root: Callable[[], Path]) -> APIRouter:
+def build_router(
+    get_root: Callable[[], Path],
+    get_area: Callable[[], str] | None = None,
+) -> APIRouter:
     router = APIRouter(prefix="/api/skills", tags=["skills"])
+    resolve_area = get_area or (lambda: "knowledge_base")
 
     @router.get("")
     def get_skills() -> dict[str, object]:
@@ -54,6 +59,19 @@ def build_router(get_root: Callable[[], Path]) -> APIRouter:
     def post_test_match(payload: SkillTestRequest) -> dict[str, object]:
         try:
             return service.test_skill_match(get_root(), payload.query, payload.realm_class)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.get("/sources")
+    def get_sources() -> dict[str, object]:
+        return {"workflows": synthesizer.list_convertible_workflows(get_root(), resolve_area())}
+
+    @router.post("/synthesize")
+    def post_synthesize(payload: SkillSynthesizeRequest) -> dict[str, object]:
+        try:
+            return {"draft": synthesizer.synthesize_skill_draft(get_root(), resolve_area(), payload)}
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
