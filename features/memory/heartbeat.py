@@ -32,20 +32,20 @@ def _check_work_deadlines(root: Path, area: str, today: str) -> BriefingItem | N
     except (OSError, ValueError):
         return None
     tasks = raw.get("tasks") if isinstance(raw, dict) else None
-    if not isinstance(tasks, list):
-        return None
+    events = raw.get("events") if isinstance(raw, dict) else None
     overdue, due_today = 0, 0
-    for tk in tasks:
+    for tk in (tasks if isinstance(tasks, list) else []):
         if isinstance(tk, dict) and str(tk.get("column_id") or "") != "done" and (due := str(tk.get("due_date") or "").strip()):
             overdue += int(due < today)
             due_today += int(due == today)
-    if not overdue and not due_today:
+    today_evs = [str(e.get("title") or "").strip() for e in (events if isinstance(events, list) else []) if isinstance(e, dict) and str(e.get("date") or "") == today and str(e.get("title") or "").strip()]
+    if not overdue and not due_today and not today_evs:
         return None
-    parts = [p for p in (f"{overdue} overdue" if overdue else "", f"{due_today} due today" if due_today else "") if p]
+    parts = [p for p in (f"{overdue} overdue" if overdue else "", f"{due_today} due today" if due_today else "", f"{len(today_evs)} calendar event(s) today ({', '.join(today_evs[:2])})" if today_evs else "") if p]
     return BriefingItem(
-        id=js.new_id("brf"), dedupe_key=f"work_deadlines:{area}:{today}:{overdue}:{due_today}",
-        realm_class="mage", severity="urgent" if overdue else "attention", title="Work Board deadlines need attention",
-        summary=f"Your active workspace has {', '.join(parts)} on the Board. Review priorities or reschedule blocked items.",
+        id=js.new_id("brf"), dedupe_key=f"work_deadlines:{area}:{today}:{overdue}:{due_today}:{len(today_evs)}",
+        realm_class="mage", severity="urgent" if overdue else "attention", title="Work Board & today's calendar need attention",
+        summary=f"Your active workspace has {', '.join(parts)}. Review priorities or prep notes on the Board.",
         action_kind="open_work", action_label="Open Work Board", created_at=js.utc_now(),
     )
 

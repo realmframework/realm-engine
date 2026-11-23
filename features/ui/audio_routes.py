@@ -1,11 +1,7 @@
 """Multi-provider TTS (Local Ollama Phonon, OpenAI TTS, ElevenLabs) and Whisper STT routes."""
 
 import re
-import shutil
-import subprocess
-import tempfile
 from collections.abc import Callable
-from pathlib import Path
 
 import httpx
 from fastapi import APIRouter, Header, HTTPException, Request
@@ -13,6 +9,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from starlette.datastructures import UploadFile
 
+from core import local_stt
 from core.contracts import WorkspaceConfig
 from core.runtime import is_loopback_url, ollama_base_url
 from core.secrets import get_api_key
@@ -85,20 +82,16 @@ def _discover_tts_models() -> tuple[list[dict[str, object]], bool]:
         pass
     return (discovered or list(DEFAULT_PHONON_CATALOG)), len(discovered) > 0
 
-def _run_whisper_cli(whisper_bin: str, audio_bytes: bytes) -> str:
-    try:
-        with tempfile.TemporaryDirectory() as tmpdir:
-            tmp_path = Path(tmpdir)
-            (tmp_path / "input.wav").write_bytes(audio_bytes)
-            subprocess.run([whisper_bin, str(tmp_path / "input.wav"), "--output_format", "txt", "--output_dir", str(tmp_path)], capture_output=True, text=True, timeout=15, check=False)
-            return (tmp_path / "input.txt").read_text(encoding="utf-8", errors="replace").strip() if (tmp_path / "input.txt").is_file() else ""
-    except (OSError, subprocess.SubprocessError):
-        return ""
-
 @router.get("/api/audio/status")
 def api_audio_status() -> dict[str, object]:
-    whisper_ok, (local_models, phonon_installed) = shutil.which("whisper") is not None, _discover_tts_models()
-    return {"whisper_available": whisper_ok, "whisper_cli": whisper_ok, "phonon_available": phonon_installed, "tts_models": [*local_models, *CLOUD_TTS_CATALOG], "stt_engine": "whisper-cli" if whisper_ok else "unavailable" if privacy_config().strict_local_only else "web_speech", "tts_engine": "phonon" if phonon_installed else "unavailable" if privacy_config().strict_local_only else "cloud"}
+    stt_info, (local_models, phonon_installed) = local_stt.detect_local_stt(), _discover_tts_models()
+    whisper_ok = bool(stt_info["available"])
+    return {
+        "whisper_available": whisper_ok, "whisper_cli": whisper_ok, "stt_info": stt_info,
+        "phonon_available": phonon_installed, "tts_models": [*local_models, *CLOUD_TTS_CATALOG],
+        "stt_engine": str(stt_info["engine"]) if whisper_ok else ("unavailable" if privacy_config().strict_local_only else "web_speech"),
+        "tts_engine": "phonon" if phonon_installed else ("unavailable" if privacy_config().strict_local_only else "cloud"),
+    }
 
 @router.post("/api/audio/speak")
 def api_audio_speak(payload: dict[str, object], x_api_key: str | None = Header(default=None, alias="x-api-key")) -> Response:
@@ -137,14 +130,21 @@ def api_audio_speak(payload: dict[str, object], x_api_key: str | None = Header(d
 @router.post("/api/audio/transcribe")
 async def api_audio_transcribe(request: Request) -> dict[str, object]:
     form = await request.form() if "multipart/form-data" in request.headers.get("content-type", "") else None
+    fname, lang = "input.wav", ""
     try:
         upload = (form.get("file") or form.get("audio")) if form else None
-        audio_bytes = await upload.read() if isinstance(upload, UploadFile) else await request.body()
+        if form and isinstance(form.get("language"), str):
+            lang = str(form.get("language") or "")
+        if isinstance(upload, UploadFile):
+            fname = upload.filename or "input.wav"
+            audio_bytes = await upload.read()
+        else:
+            audio_bytes = await request.body()
     finally:
         if form is not None:
             await form.close()
-    whisper_bin = shutil.which("whisper")
-    if whisper_bin and audio_bytes and (text := await run_in_threadpool(_run_whisper_cli, whisper_bin, audio_bytes)):
-        return {"text": text, "engine": "whisper-cli"}
+    text, engine = await run_in_threadpool(local_stt.transcribe_audio_bytes, audio_bytes, filename=fname, language=lang)
+    if text:
+        return {"text": text, "engine": engine}
     fallback = "unavailable" if privacy_config().strict_local_only else "web_speech"
     return {"text": "", "fallback": fallback, "engine": fallback}

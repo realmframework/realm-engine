@@ -120,6 +120,7 @@ async function toggleDictation() {
     if (policyVersion !== areaVersion) { return; }
     applyWorkspacePayload(data);
   } catch (error) { areaStatus(error.message); return; }
+  if (window.realmLocalSttAvailable && typeof toggleLocalWhisperDictation === "function") { toggleLocalWhisperDictation(); return; }
   if (localOnly()) { areaStatus(t("st_dict_locked")); return; }
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { areaStatus(t("st_dict_unavail")); return; }

@@ -15,9 +15,9 @@ MODALS_HTML: str = f"""<dialog id="upload-modal" closedby="any" aria-labelledby=
       <button id="upload-mode-chat-btn" type="button" aria-pressed="false" data-i18n="up_tab_chat" class="py-1.5 px-3 rounded-lg text-xs font-medium text-[#A0B0C8] hover:text-[#EEF2F8] transition">Attach to Current Chat</button>
     </div>
     <div id="upload-dropzone" class="bg-[#04060F] border border-dashed border-[rgba(238,242,248,0.16)] hover:border-[#4BB8E8] rounded-2xl p-4 text-center transition flex flex-col items-center justify-center gap-2">
-      <input id="upload-file-input" type="file" accept=".md,.pdf,.docx,.txt,.html,.csv,.tsv,.xlsx,.pptx" multiple class="visually-hidden" />
+      <input id="upload-file-input" type="file" accept=".md,.pdf,.docx,.txt,.html,.csv,.tsv,.xlsx,.pptx,.png,.jpg,.jpeg,.webp,.mp3,.wav,.m4a,.ogg" multiple class="visually-hidden" />
       <input id="upload-folder-input" type="file" webkitdirectory directory multiple hidden tabindex="-1" aria-hidden="true" />
-      <span data-i18n="up_drop_hint" class="text-sm font-medium text-[#EEF2F8]">Drop files or whole folders here (PDF, Word, Excel, PowerPoint, CSV, MD)</span>
+      <span data-i18n="up_drop_hint" class="text-sm font-medium text-[#EEF2F8]">Drop files, photos/receipts, voice memos, or folders (PDF, Office, PNG/JPG, MP3/WAV, MD)</span>
       <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
         <label for="upload-file-input" data-i18n="browse_files" class="cursor-pointer px-3.5 py-2 rounded-xl bg-[#0B1020] border border-[rgba(238,242,248,0.14)] hover:border-[#4BB8E8] text-xs font-medium text-[#EEF2F8] transition">Browse Files</label>
         <button id="import-native-folder-btn" type="button" data-i18n="import_folder" class="cursor-pointer px-3.5 py-2 rounded-xl bg-[#4BB8E8]/15 border border-[#4BB8E8]/40 hover:bg-[#4BB8E8]/25 text-xs font-medium text-[#4BB8E8] transition">Import Folder (with Subfolders)</button>

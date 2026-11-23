@@ -25,7 +25,7 @@ def test_find_workspace_logo_ignores_symlinks_and_missing(tmp_path: Path) -> Non
 
 
 def test_minimize_to_tray_hides_window_instead_of_quitting(tmp_path: Path) -> None:
-    (tmp_path / "workspace_config.json").write_text(json.dumps({"minimize_to_tray": True}), encoding="utf-8")
+    (tmp_path / "workspace.json").write_text(json.dumps({"minimize_to_tray": True}), encoding="utf-8")
     assert desktop_tray.is_minimize_to_tray_enabled(tmp_path) is True
     state = {"hidden": False, "quit": False}
 
@@ -40,7 +40,7 @@ def test_minimize_to_tray_hides_window_instead_of_quitting(tmp_path: Path) -> No
     assert res is False and state["hidden"] is True and state["quit"] is False
 
     # When disabled, window closes cleanly and invokes on_quit
-    (tmp_path / "workspace_config.json").write_text(json.dumps({"minimize_to_tray": False}), encoding="utf-8")
+    (tmp_path / "workspace.json").write_text(json.dumps({"minimize_to_tray": False}), encoding="utf-8")
     res2 = desktop_tray.handle_window_closing(_FakeWin(), tmp_path, lambda: state.__setitem__("quit", True))
     assert res2 is None and state["quit"] is True
 

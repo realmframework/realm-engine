@@ -23,8 +23,8 @@ _TRAY_REFS: list[object] = []
 
 
 def is_minimize_to_tray_enabled(data_dir: Path) -> bool:
-    """Read minimize_to_tray dynamically from workspace_config.json without restarting the app."""
-    cfg_path = data_dir / "workspace_config.json"
+    """Read minimize_to_tray dynamically from workspace.json without restarting the app."""
+    cfg_path = data_dir / "workspace.json"
     if not cfg_path.is_file() or cfg_path.is_symlink():
         return False
     try:

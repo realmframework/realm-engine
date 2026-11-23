@@ -5,6 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 DOC_EXTENSIONS: tuple[str, ...] = (".md", ".txt", ".html", ".docx", ".pdf", ".csv", ".tsv", ".xlsx", ".pptx")
+IMAGE_EXTENSIONS: tuple[str, ...] = (".png", ".jpg", ".jpeg", ".webp")
+AUDIO_EXTENSIONS: tuple[str, ...] = (".mp3", ".wav", ".m4a", ".ogg", ".webm")
+UPLOAD_MEDIA_EXTENSIONS: frozenset[str] = frozenset((*IMAGE_EXTENSIONS, *AUDIO_EXTENSIONS))
 CODE_LANG_BY_EXT: dict[str, str] = {
     ".py": "python",
     ".js": "javascript",

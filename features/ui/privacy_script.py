@@ -17,8 +17,9 @@ function applyLocalPolicy() {
   const speech = document.getElementById("tts-model");
   for (const option of speech.options) { option.disabled = locked && cloudSpeech(option.value); }
   if (locked && cloudSpeech(speech.value)) { speech.value = "disabled"; stopActiveAudio(); }
-  micBtn.disabled = locked;
-  micBtn.title = locked ? "Cloud-backed browser dictation blocked. Local Whisper is available through /api/audio/transcribe." : "Voice dictation (browser service)";
+  const localSttOk = Boolean(window.realmLocalSttAvailable);
+  micBtn.disabled = locked && !localSttOk;
+  micBtn.title = localSttOk ? t("stt_mic_local") : (locked ? t("stt_mic_locked") : t("stt_mic_browser"));
   document.getElementById("governance-lock-state").textContent = locked ? t("priv_lock_on") : t("priv_lock_off");
   const cloudBtn = document.getElementById("toggle-cloud-access-btn"), cloudBanner = document.getElementById("cloud-access-banner");
   if (cloudBtn) { cloudBtn.textContent = locked ? t("allow_cloud") : t("lock_local"); }

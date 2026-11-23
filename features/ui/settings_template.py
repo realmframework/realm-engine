@@ -1,7 +1,7 @@
 """Five focused Settings tabs keeping Workspace, Appearance, AI, RAG and Privacy cleanly separated."""
 from features.ui.appearance_template import APPEARANCE_FIELDS, RESET_ALL_PANEL
 from features.ui.compliance_template import COMPLIANCE_HTML
-from features.ui.everyday_template import DESKTOP_PRESENCE_PANEL
+from features.ui.everyday_template import DESKTOP_PRESENCE_PANEL, OFFLINE_VOICE_PANEL
 from features.ui.experience_template import BACKUP_PANEL, CUSTOM_ENDPOINT_HTML
 from features.ui.local_ai_template import BUILTIN_AI_SETTINGS_PANEL
 from features.ui.setup_template import BUDGET_PANEL_HTML
@@ -144,7 +144,7 @@ SETTINGS_HTML = f"""<dialog id="settings-modal" closedby="any" aria-labelledby="
 <div id="settings-body" class="settings-body">
 <section id="settings-panel-workspace" role="tabpanel" aria-labelledby="settings-tab-workspace"><div class="flex flex-col gap-5 pt-4 pb-10">{WORKSPACE_FIELDS}{DESKTOP_PRESENCE_PANEL}{BACKUP_PANEL}{RESET_ALL_PANEL}</div></section>
 <section id="settings-panel-appearance" role="tabpanel" aria-labelledby="settings-tab-appearance" hidden><div class="flex flex-col gap-5 pt-4 pb-10">{APPEARANCE_FIELDS}</div></section>
-<section id="settings-panel-ai" role="tabpanel" aria-labelledby="settings-tab-ai" hidden><div class="flex flex-col gap-5 pt-4 pb-10">{BUILTIN_AI_SETTINGS_PANEL}{AI_VOICE_FIELDS}{BUDGET_PANEL_HTML}</div></section>
+<section id="settings-panel-ai" role="tabpanel" aria-labelledby="settings-tab-ai" hidden><div class="flex flex-col gap-5 pt-4 pb-10">{BUILTIN_AI_SETTINGS_PANEL}{AI_VOICE_FIELDS}{OFFLINE_VOICE_PANEL}{BUDGET_PANEL_HTML}</div></section>
 <section id="settings-panel-rag" role="tabpanel" aria-labelledby="settings-tab-rag" hidden><div class="flex flex-col gap-5 pt-4 pb-10">{RAG_FIELDS}{PIPELINE_HELP}</div></section>
 <section id="settings-panel-privacy" role="tabpanel" aria-labelledby="settings-tab-privacy" hidden><div class="pt-4 pb-10">{COMPLIANCE_HTML}</div></section>
 </div></dialog>"""

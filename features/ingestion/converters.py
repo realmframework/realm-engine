@@ -1,4 +1,4 @@
-"""Universal document converters (.pdf, .docx, .txt, .html, .md) for the ingestion slice."""
+"""Universal document, code, image (OCR) & audio (Whisper) converters for the ingestion slice."""
 
 import html
 import io
@@ -11,18 +11,19 @@ from pathlib import Path
 
 from pypdf import PdfReader
 
+from core import file_types as ft
 from core.contracts import KnowledgeChunk
 from core.db import atomic_write_text
-from core.file_types import CODE_LANG_BY_EXT, SUPPORTED_EXTENSIONS
+from core.file_types import SUPPORTED_EXTENSIONS
 from features.ingestion import topics as _topics
+from features.ingestion import vision_ocr
 from features.ingestion.code_extractor import extract_code
 from features.ingestion.office_extractors import extract_csv, extract_pptx, extract_xlsx
 from features.ingestion.parser import parse_markdown_text
 from features.ingestion.topics import infer_document_tags, repair_directory_topics
 
 __all__ = ["SUPPORTED_EXTENSIONS", "convert_bytes_to_markdown", "convert_file_to_chunks", "infer_document_tags", "repair_directory_topics"]
-
-SECTION_CHAR_TARGET, MAX_DOCX_XML_BYTES = 1200, 20 * 1024 * 1024
+SECTION_CHAR_TARGET, MAX_DOCX_XML_BYTES, MAX_LOCAL_INGEST_BYTES = 1200, 20 * 1024 * 1024, 15 * 1024 * 1024
 
 
 def _title_from_stem(filename: str) -> str:
@@ -36,8 +37,7 @@ def _chunk_paragraphs(paragraphs: list[str], target_chars: int = SECTION_CHAR_TA
     sections, bucket, bucket_len = [], [], 0
     for para in cleaned:
         if bucket and bucket_len + len(para) > target_chars:
-            sec_name = "Overview" if not sections and len(cleaned) == len(bucket) else f"Section {len(sections) + 1}"
-            sections.append((sec_name, "\n\n".join(bucket)))
+            sections.append(("Overview" if not sections and len(cleaned) == len(bucket) else f"Section {len(sections) + 1}", "\n\n".join(bucket)))
             bucket, bucket_len = [], 0
         bucket.append(para)
         bucket_len += len(para)
@@ -47,17 +47,16 @@ def _chunk_paragraphs(paragraphs: list[str], target_chars: int = SECTION_CHAR_TA
 
 
 def _extract_html(raw_text: str, fallback_title: str) -> tuple[str, list[tuple[str, str]]]:
-    title_match = re.search(r"<title[^>]*>(.*?)</title>", raw_text, flags=re.IGNORECASE | re.DOTALL)
-    title = html.unescape(title_match.group(1)).strip() if title_match else fallback_title
-    cleaned_html = re.sub(r"<(script|style)[^>]*>[\s\S]*?</\1>", " ", raw_text, flags=re.IGNORECASE)
-    blocks: list[str] = []
+    m = re.search(r"<title[^>]*>(.*?)</title>", raw_text, flags=re.IGNORECASE | re.DOTALL)
+    title = html.unescape(m.group(1)).strip() if m else fallback_title
+    cleaned, blocks = re.sub(r"<(script|style)[^>]*>[\s\S]*?</\1>", " ", raw_text, flags=re.IGNORECASE), []
 
     class _Extractor(HTMLParser):
         def handle_data(self, data: str) -> None:
             if data.strip():
                 blocks.append(data.strip())
 
-    _Extractor().feed(cleaned_html)
+    _Extractor().feed(cleaned)
     return (title or fallback_title), _chunk_paragraphs(blocks)
 
 
@@ -66,8 +65,7 @@ def _extract_docx(raw_bytes: bytes, fallback_title: str) -> tuple[str, list[tupl
         xml_bytes = handle.read(MAX_DOCX_XML_BYTES + 1)
     if len(xml_bytes) > MAX_DOCX_XML_BYTES:
         raise ValueError("DOCX XML exceeds the 20 MiB decompression limit")
-    root = ET.fromstring(xml_bytes)
-    title, sections, current_heading, current_paras = fallback_title, [], None, []
+    root, title, sections, cur_h, cur_p = ET.fromstring(xml_bytes), fallback_title, [], None, []
     for elem in root.iter():
         if not elem.tag.endswith("}p") and elem.tag != "p":
             continue
@@ -79,59 +77,59 @@ def _extract_docx(raw_bytes: bytes, fallback_title: str) -> tuple[str, list[tupl
         if "title" in style_val and title == fallback_title:
             title = line
         elif "heading" in style_val:
-            if current_paras:
-                sections.append((current_heading or "Overview", "\n\n".join(current_paras)))
-                current_paras = []
-            current_heading = line
+            if cur_p:
+                sections.append((cur_h or "Overview", "\n\n".join(cur_p)))
+                cur_p = []
+            cur_h = line
         else:
-            current_paras.append(line)
-    if current_heading and current_paras:
-        sections.append((current_heading, "\n\n".join(current_paras)))
+            cur_p.append(line)
+    if cur_h and cur_p:
+        sections.append((cur_h, "\n\n".join(cur_p)))
     elif not sections:
-        sections = _chunk_paragraphs(current_paras)
+        sections = _chunk_paragraphs(cur_p)
     return title, sections
 
 
 def _extract_pdf(raw_bytes: bytes, fallback_title: str) -> tuple[str, list[tuple[str, str]]]:
     reader = PdfReader(io.BytesIO(raw_bytes))
-    sections = [(f"Page {idx + 1}", text) for idx, page in enumerate(reader.pages) if (text := (page.extract_text() or "").strip())]
+    sections = [(f"Page {idx + 1}", text) for idx, page in enumerate(reader.pages) if (text := (page.extract_text() or "").strip())] or vision_ocr.ocr_scanned_pdf(reader)
     return fallback_title, sections or [("Page 1", "No extractable text content.")]
 
 
 def convert_bytes_to_markdown(filename: str, raw_bytes: bytes, tags: list[str] | None = None) -> str:
-    """Convert raw document or source-code bytes into structured Markdown for RAG indexing."""
+    """Convert raw document, image (OCR), audio (Whisper), or source-code bytes into structured Markdown."""
     ext = Path(filename).suffix.lower()
-    if ext not in SUPPORTED_EXTENSIONS:
+    if ext not in ft.SUPPORTED_EXTENSIONS and ext not in ft.UPLOAD_MEDIA_EXTENSIONS:
         raise ValueError(f"Unsupported file extension: {ext}")
-    fallback_title = _title_from_stem(filename)
+    fb = _title_from_stem(filename)
     if ext == ".md":
         text = raw_bytes.decode("utf-8", errors="replace").lstrip("\ufeff").strip()
-        if text.startswith(("#", "---\n", "---\r\n")):
-            return _topics.normalize_document_tags(text, filename, tags)
-        return _topics.normalize_document_tags(f"# {fallback_title}\n\n## Overview\n{text}", filename, tags)
-    if (code_lang := CODE_LANG_BY_EXT.get(ext)):
+        return _topics.normalize_document_tags(text if text.startswith(("#", "---\n", "---\r\n")) else f"# {fb}\n\n## Overview\n{text}", filename, tags)
+    if ext in ft.IMAGE_EXTENSIONS:
+        title, sections = vision_ocr.extract_image_markdown(raw_bytes, fb)
+        tags = list(dict.fromkeys([*(tags or []), "ocr", "image"]))
+    elif ext in ft.AUDIO_EXTENSIONS:
+        title, sections = vision_ocr.extract_audio_markdown(raw_bytes, filename, fb)
+        tags = list(dict.fromkeys([*(tags or []), "transcript", "audio"]))
+    elif (code_lang := ft.CODE_LANG_BY_EXT.get(ext)):
         title, sections = extract_code(raw_bytes.decode("utf-8", errors="replace"), Path(filename).name, code_lang)
         tags = list(dict.fromkeys([*(tags or []), code_lang, "code"]))
     elif ext == ".txt":
-        paragraphs = [p.strip() for p in re.split(r"\n\s*\n", raw_bytes.decode("utf-8", errors="replace")) if p.strip()]
-        title, sections = fallback_title, _chunk_paragraphs(paragraphs)
+        title, sections = fb, _chunk_paragraphs([p.strip() for p in re.split(r"\n\s*\n", raw_bytes.decode("utf-8", errors="replace")) if p.strip()])
     elif ext == ".html":
-        title, sections = _extract_html(raw_bytes.decode("utf-8", errors="replace"), fallback_title)
+        title, sections = _extract_html(raw_bytes.decode("utf-8", errors="replace"), fb)
     elif ext == ".docx":
-        title, sections = _extract_docx(raw_bytes, fallback_title)
+        title, sections = _extract_docx(raw_bytes, fb)
     elif ext in {".csv", ".tsv"}:
-        title, sections = extract_csv(raw_bytes, fallback_title, delimiter="\t" if ext == ".tsv" else ",")
+        title, sections = extract_csv(raw_bytes, fb, delimiter="\t" if ext == ".tsv" else ",")
     elif ext == ".xlsx":
-        title, sections = extract_xlsx(raw_bytes, fallback_title)
+        title, sections = extract_xlsx(raw_bytes, fb)
     elif ext == ".pptx":
-        title, sections = extract_pptx(raw_bytes, fallback_title)
+        title, sections = extract_pptx(raw_bytes, fb)
     else:
-        title, sections = _extract_pdf(raw_bytes, fallback_title)
+        title, sections = _extract_pdf(raw_bytes, fb)
     sec_blocks = "\n\n".join(f"## {heading}\n{body}" for heading, body in sections)
     return _topics.normalize_document_tags(f"# {title}\n\n{sec_blocks}\n", filename, tags)
-
-
-MAX_LOCAL_INGEST_BYTES = 15 * 1024 * 1024
 
 
 def convert_file_to_chunks(file_path: Path, tags: list[str] | None = None, knowledge_dir: Path | None = None, *, read_only: bool = False, stem_override: str | None = None) -> list[KnowledgeChunk]:

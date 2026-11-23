@@ -15,3 +15,15 @@ DESKTOP_PRESENCE_PANEL: str = r"""    <div class="flex flex-col gap-2.5 pt-3 bor
         <input id="cfg-login-toggle" type="checkbox" switch role="switch" class="shrink-0" />
       </label>
     </div>"""
+
+OFFLINE_VOICE_PANEL: str = r"""    <div class="flex flex-col gap-1.5 rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] px-3.5 py-2.5 mt-1 text-xs">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <span data-i18n="stt_panel_head" class="font-medium text-[#EEF2F8]">Offline Voice Dictation (Local Whisper)</span>
+        <span id="stt-engine-badge" class="ch-badge">Checking…</span>
+      </div>
+      <p id="stt-panel-note" data-i18n="stt_panel_desc" class="text-[#A0B0C8] m-0">When local whisper-cpp, mlx_whisper, or whisper CLI is installed, the prompt microphone and audio uploads work 100% offline even with Local-Only Lock ON.</p>
+      <div id="stt-install-row" hidden class="flex items-center gap-2 flex-wrap pt-1">
+        <code id="stt-install-cmd" class="text-2xs font-mono text-[#4BB8E8] break-all flex-1"></code>
+        <button id="stt-copy-hint-btn" type="button" data-i18n="copy_btn" class="wb-btn wb-btn-sm shrink-0">Copy</button>
+      </div>
+    </div>"""

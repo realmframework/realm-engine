@@ -1,4 +1,4 @@
-"""EN/DE/ES i18n translations for Everyday Power Pack (Starter Packs, Cross-Studio Workflows, Tray/Login)."""
+"""EN/DE/ES i18n translations for Everyday Power Pack (Waves 1–2)."""
 
 I18N_EVERYDAY_SCRIPT: str = r"""
 const I18N_EVERYDAY = {
@@ -21,7 +21,27 @@ const I18N_EVERYDAY = {
     desk_tray_desc: "Closing the window hides it to your Menu Bar instead of stopping background routines.",
     desk_login_lbl: "Launch REALM Engine at Login",
     desk_login_desc: "Starts automatically when you sign into your computer so morning routines never miss a beat.",
-    desk_saved_ok: "Saved"
+    desk_saved_ok: "Saved",
+    stt_panel_head: "Offline Voice Dictation (Local Whisper)",
+    stt_panel_desc: "When local whisper-cpp, mlx_whisper, or whisper CLI is installed, the prompt microphone and audio uploads work 100% offline even with Local-Only Lock ON.",
+    stt_ready: "Offline Ready",
+    stt_optional: "Optional Install",
+    stt_mic_local: "Offline Voice Dictation (Local Whisper)",
+    stt_mic_locked: "Browser dictation blocked under Local-Only Lock — install local whisper-cpp for offline dictation.",
+    stt_mic_browser: "Voice dictation (browser service)",
+    stt_listening: "Listening locally… click mic again to transcribe.",
+    stt_transcribing: "Transcribing locally with Whisper…",
+    stt_empty: "No speech detected in local recording.",
+    cal_feeds_head: "Read-Only Calendar Subscriptions (.ics / webcal://)",
+    cal_feed_name_ph: "Feed name (e.g. Work Calendar)",
+    cal_feed_url_ph: "https://... or webcal://... (.ics)",
+    cal_feed_add: "+ Subscribe",
+    cal_feeds_empty: "No read-only calendar subscriptions yet.",
+    cal_feed_never: "Not synced yet",
+    cal_feed_sync: "Sync",
+    cal_feed_added: "Calendar subscription added.",
+    cal_feed_synced: "Synced {n} calendar event(s).",
+    cal_feed_removed: "Calendar subscription removed."
   },
   de: {
     mod_packs_lbl: "Starter-Pakete:",
@@ -42,7 +62,27 @@ const I18N_EVERYDAY = {
     desk_tray_desc: "Beim Schließen des Fensters wird es nur ausgeblendet, statt geplante Routinen zu beenden.",
     desk_login_lbl: "REALM Engine bei der Anmeldung starten",
     desk_login_desc: "Startet automatisch nach dem Login, damit Morgen-Routinen pünktlich laufen.",
-    desk_saved_ok: "Gespeichert"
+    desk_saved_ok: "Gespeichert",
+    stt_panel_head: "Offline-Spracheingabe (Lokales Whisper)",
+    stt_panel_desc: "Wenn lokal whisper-cpp, mlx_whisper oder whisper CLI installiert ist, funktionieren Mikrofon und Audio-Uploads 100 % offline selbst bei aktiver Nur-Lokal-Sperre.",
+    stt_ready: "Offline bereit",
+    stt_optional: "Optional",
+    stt_mic_local: "Offline-Diktat (Lokales Whisper)",
+    stt_mic_locked: "Browser-Diktat bei Nur-Lokal-Sperre blockiert — installiere lokal whisper-cpp für Offline-Diktat.",
+    stt_mic_browser: "Spracheingabe (Browser-Dienst)",
+    stt_listening: "Hört lokal zu… erneut klicken zum Transkribieren.",
+    stt_transcribing: "Transkribiere lokal mit Whisper…",
+    stt_empty: "Keine Sprache in der Aufnahme erkannt.",
+    cal_feeds_head: "Schreibgeschützte Kalender-Abos (.ics / webcal://)",
+    cal_feed_name_ph: "Name (z. B. Arbeitskalender)",
+    cal_feed_url_ph: "https://... oder webcal://... (.ics)",
+    cal_feed_add: "+ Abonnieren",
+    cal_feeds_empty: "Noch keine schreibgeschützten Kalender-Abos.",
+    cal_feed_never: "Noch nicht synchronisiert",
+    cal_feed_sync: "Synchronisieren",
+    cal_feed_added: "Kalender-Abo hinzugefügt.",
+    cal_feed_synced: "{n} Kalendertermin(e) synchronisiert.",
+    cal_feed_removed: "Kalender-Abo entfernt."
   },
   es: {
     mod_packs_lbl: "Paquetes iniciales:",
@@ -63,7 +103,27 @@ const I18N_EVERYDAY = {
     desk_tray_desc: "Cerrar la ventana la oculta en la barra de menú en lugar de detener las rutinas.",
     desk_login_lbl: "Iniciar REALM Engine al encender el equipo",
     desk_login_desc: "Arranca automáticamente al iniciar sesión para que tus rutinas matutinas nunca fallen.",
-    desk_saved_ok: "Guardado"
+    desk_saved_ok: "Guardado",
+    stt_panel_head: "Dictado sin conexión (Whisper local)",
+    stt_panel_desc: "Cuando whisper-cpp, mlx_whisper o whisper CLI están instalados localmente, el micrófono y las subidas de audio funcionan 100 % sin conexión incluso con el bloqueo local activo.",
+    stt_ready: "Listo sin conexión",
+    stt_optional: "Opcional",
+    stt_mic_local: "Dictado sin conexión (Whisper local)",
+    stt_mic_locked: "Dictado del navegador bloqueado en modo solo local — instala whisper-cpp localmente.",
+    stt_mic_browser: "Dictado por voz (servicio del navegador)",
+    stt_listening: "Escuchando localmente… pulsa otra vez para transcribir.",
+    stt_transcribing: "Transcribiendo localmente con Whisper…",
+    stt_empty: "No se detectó voz en la grabación.",
+    cal_feeds_head: "Suscripciones de calendario de solo lectura (.ics / webcal://)",
+    cal_feed_name_ph: "Nombre (ej. Calendario laboral)",
+    cal_feed_url_ph: "https://... o webcal://... (.ics)",
+    cal_feed_add: "+ Suscribir",
+    cal_feeds_empty: "Aún no hay suscripciones de calendario.",
+    cal_feed_never: "Aún sin sincronizar",
+    cal_feed_sync: "Sincronizar",
+    cal_feed_added: "Suscripción de calendario añadida.",
+    cal_feed_synced: "{n} evento(s) sincronizados.",
+    cal_feed_removed: "Suscripción eliminada."
   }
 };
 ["en", "de", "es"].forEach(function (l) { Object.assign(I18N[l], I18N_EVERYDAY[l]); });

@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from core import ai_stream, json_store
 from core.contracts import WorkspaceConfig
 from core.work_contracts import PriorityLevel, WorkBoardState
-from features.work_board import extractor, ics_codec, payloads, service, store
+from features.work_board import extractor, feeds, ics_codec, payloads, service, store
 
 SourceResolver = Callable[[str, int | None, str, str], str]
 SyncVaultFn = Callable[[str, str, str], dict[str, object]]
@@ -146,5 +146,5 @@ def build_router(
                 except ValueError as exc:
                     raise HTTPException(status_code=400, detail=str(exc)) from exc
             return _payload(state, cfg.knowledge_dir, {"imported_count": len(imported)})
-
+    feeds.register_feed_routes(router, _area_and_path, _payload)
     return router
