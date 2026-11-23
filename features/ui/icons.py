@@ -29,6 +29,7 @@ ICON_FORMATS: str = _svg(15, '<path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a
 ICON_GRAPH: str = _svg(15, '<circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.2 7.2 10.8 16m5-8.8L13.2 16M8.5 6h7"/>', "1.5")
 ICON_MODULES: str = _svg(17, '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/>', "1.5")
 ICON_MEMORY: str = _svg(17, '<path d="M6 4h12a1.5 1.5 0 0 1 1.5 1.5v14.8l-7.5-4.3-7.5 4.3V5.5A1.5 1.5 0 0 1 6 4Z"/><path d="M9.5 10h1.5l1-2 1.2 4 1-2h1.3"/>', "1.5")
+ICON_FORGE: str = _svg(17, '<path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M12 12 4 7.5M12 12l8-4.5M12 12v9"/>', "1.5")
 ICON_MORE: str = (
     '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor">'
     '<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/></svg>'

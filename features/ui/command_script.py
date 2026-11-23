@@ -31,6 +31,7 @@ function buildCommandPaletteItems() {
     { group: "cmd_grp_actions", id: "act-focus", mod: "work_os", label: t("focus_nav"), sub: "Work OS", kbd: "", run: () => { if (typeof openFocusView === "function") { openFocusView(); } } },
     { group: "cmd_grp_actions", id: "act-impact", mod: "work_os", label: t("impact_nav"), sub: "Work OS", kbd: "", run: () => { if (typeof openImpactView === "function") { openImpactView("roi"); } } },
     { group: "cmd_grp_actions", id: "act-workflows", mod: "workflows", label: t("workflows_nav"), sub: "", kbd: "", run: () => { if (typeof openWorkflowsView === "function") { openWorkflowsView(); } } },
+    { group: "cmd_grp_actions", id: "act-forge", mod: "ai_engineering", label: t("fg_title"), sub: "SKILL.md · MCP · A2A", kbd: "", run: () => { if (typeof openForgeHub === "function") { openForgeHub("skills"); } } },
     { group: "cmd_grp_actions", id: "act-split-chat", label: t("sh_toggle_right"), sub: "", kbd: "", run: () => { if (typeof openSplitChat === "function") { if (typeof wbLayout !== "undefined" && wbLayout.splitOpen) { closeSplitChat(); } else { openSplitChat({}); } } } },
     { group: "cmd_grp_actions", id: "act-bottom-panel", label: t("sh_toggle_bottom"), sub: "", kbd: "", run: () => { if (typeof toggleBottomPanel === "function") { toggleBottomPanel(); } } },
     { group: "cmd_grp_actions", id: "act-terminal", mod: "developer", label: t("term_tab"), sub: "Ctrl+`", kbd: "", run: () => { if (typeof toggleBottomPanel === "function") { toggleBottomPanel("terminal"); } } },

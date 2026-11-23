@@ -8,6 +8,8 @@ from features.ui.command_template import (
 from features.ui.editor_template import EDITOR_MODALS_HTML, EDITOR_STYLES_CSS
 from features.ui.experience_template import AREA_TEMPLATE_SELECT
 from features.ui.focus_template import FOCUS_MODALS_HTML, FOCUS_VIEW_HTML
+from features.ui.forge_styles import FORGE_STYLES_CSS
+from features.ui.forge_template import FORGE_MODAL_HTML
 from features.ui.form_styles import FORM_STYLES_CSS
 from features.ui.guide_template import GUIDE_MODAL_HTML, GUIDE_STYLES_CSS
 from features.ui.icons import ICON_GLOBE, ICON_MIC
@@ -192,6 +194,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + TERMINAL_STYLES_CSS
     + MODULES_STYLES_CSS
     + MEMORY_STYLES_CSS
+    + FORGE_STYLES_CSS
     + REALM_CLASSES_STYLES_CSS
     + IMPACT_FOCUS_STYLES_CSS
     + WORKFLOW_STUDIO_STYLES_CSS
@@ -311,6 +314,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + WORKFLOWS_MODALS_HTML
     + MODULES_MODAL_HTML
     + MEMORY_MODAL_HTML
+    + FORGE_MODAL_HTML
     + IDE_MENUS_HTML
     + "\n"
     + CLIENT_SCRIPT

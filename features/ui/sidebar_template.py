@@ -12,6 +12,7 @@ ACTIVITY_RAIL_HTML: str = (
     f'<button id="rail-graph-btn" type="button" data-rail-section="graph" class="rail-btn" aria-label="Graph View" title="Graph View" data-i18n-aria-label="sh_rail_graph" data-i18n-title="sh_rail_graph">{ic.ICON_GRAPH}</button>'
     f'<button id="rail-work-btn" type="button" data-rail-section="work" data-mod-gate="work_os" class="rail-btn" aria-label="Work OS: Board, Focus &amp; Impact" title="Work OS: Board, Focus &amp; Impact" data-i18n-aria-label="sh_rail_work" data-i18n-title="sh_rail_work">{ic.ICON_WORK}<span id="rail-work-dot" hidden class="rail-badge-dot" aria-hidden="true"></span></button>'
     f'<button id="rail-workflows-btn" type="button" data-rail-section="workflows" data-mod-gate="workflows" class="rail-btn" aria-label="Workflows &amp; Schedules" title="Workflows &amp; Schedules" data-i18n-aria-label="sh_rail_workflows" data-i18n-title="sh_rail_workflows">{ic.ICON_WORKFLOWS}</button>'
+    f'<button id="rail-forge-btn" type="button" data-mod-gate="ai_engineering" class="rail-btn" aria-label="AI Engineering &amp; Forge" title="AI Engineering &amp; Forge" data-i18n-aria-label="fg_title" data-i18n-title="fg_title">{ic.ICON_FORGE}</button>'
     f'<button id="rail-studio-btn" type="button" data-rail-section="studio" class="rail-btn" aria-label="Agents &amp; Answer Formats" title="Agents &amp; Answer Formats" data-i18n-aria-label="sh_rail_studio" data-i18n-title="sh_rail_studio">{ic.ICON_AGENTS}</button>'
     '<span class="rail-spacer" aria-hidden="true"></span>'
     f'<button id="rail-memory-btn" type="button" class="rail-btn" aria-label="Living Memory &amp; Briefings" title="Living Memory &amp; Briefings" data-i18n-aria-label="mem_title" data-i18n-title="mem_title">{ic.ICON_MEMORY}<span id="rail-briefing-count" hidden class="rail-mod-count" aria-hidden="true">0</span></button>'
@@ -106,6 +107,7 @@ SIDEBAR_HTML: str = (
     '<div id="drawer-agents-list" class="flex flex-col gap-0.5 flex-1 min-h-0 overflow-y-auto"></div>'
     "</div>"
     '<div class="mobile-drawer-footer">'
+    f'<button type="button" data-shell-act="forge" data-mod-gate="ai_engineering" class="drawer-item"><span data-i18n-span="fg_title" class="drawer-item-lead">{ic.ICON_FORGE}<span>AI Engineering &amp; Forge</span></span></button>'
     f'<button type="button" data-shell-act="memory" class="drawer-item"><span data-i18n-span="mem_title" class="drawer-item-lead">{ic.ICON_MEMORY}<span>Living Memory &amp; Briefings</span></span></button>'
     f'<button type="button" data-shell-act="modules" class="drawer-item"><span data-i18n-span="mod_hub_title" class="drawer-item-lead">{ic.ICON_MODULES}<span>Modules Hub</span></span></button>'
     f'<button type="button" data-shell-act="guide" class="drawer-item"><span data-i18n-span="aria_quick_guide" class="drawer-item-lead">{ic.ICON_HELP}<span>Quick Guide</span></span></button>'

@@ -64,8 +64,9 @@ MODULE_CATALOG: tuple[ModuleManifest, ...] = (
         category="engineering",
         tagline="Skills (SKILL.md), MCP Client Hub, A2A Delegation & Creator Studio.",
         description="Build reusable skills, connect guarded MCP tool servers, and wire multi-agent A2A handoffs visually.",
-        status="coming_soon",
+        status="ready",
         recommended_class="mage",
+        rail_sections=["forge"],
         capabilities=["SKILL.md Engine", "MCP Client Hub", "A2A Agent Cards", "Visual Creator Forge"],
     ),
     ModuleManifest(

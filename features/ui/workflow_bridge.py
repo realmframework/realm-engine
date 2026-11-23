@@ -1,5 +1,6 @@
 """Workspace-scoped callbacks bridging Workflow Engine nodes to Library, Slides, Board & Impact."""
 
+import asyncio
 import re
 import uuid
 from collections.abc import Callable, Sequence
@@ -7,7 +8,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from core.ai_stream import require_local_policy
+from core import model_routing
+from core.agent_presets import AgentPersona
+from core.ai_stream import StreamMessagesFn, require_local_policy
 from core.contracts import KnowledgeChunk, SearchQuery, WorkspaceConfig
 from core.db import atomic_write_bytes, atomic_write_text
 from core.linked_vaults import is_linked_vault
@@ -91,3 +94,28 @@ def build_workflow_callbacks(
         "save_guide": _save_guide,
         "log_impact": lambda what, eff, tag: log_workflow_impact(area, workspace.REPO_ROOT, what, eff, tag),
     }
+
+
+def build_a2a_llm_runner(
+    get_config: Callable[[], WorkspaceConfig],
+    stream_messages: StreamMessagesFn,
+    cloud_guard: Callable[[str, str, str], None],
+) -> Callable[[AgentPersona, str, str], str]:
+    """Run a single grounded A2A specialist handoff through the configured local/cloud model."""
+    def _run(agent: AgentPersona, system_prompt: str, user_brief: str) -> str:
+        cfg = get_config()
+        prov, model, key, _, _ = model_routing.resolve_agent_model(agent, cfg, None, None, None)
+        require_local_policy(cfg, prov, model)
+        cloud_guard(prov, model, system_prompt + user_brief)
+        tcfg = workspace.build_tutor_config(prov, model, key, agent.temperature)
+        async def _collect() -> str:
+            chunks: list[str] = []
+            async for ev in stream_messages(tcfg, [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_brief}]):
+                txt = ev.get("text")
+                if ev.get("type") == "delta" and isinstance(txt, str):
+                    chunks.append(txt)
+                elif ev.get("type") == "error":
+                    raise RuntimeError(str(ev.get("detail") or "Model execution error"))
+            return "".join(chunks).strip()
+        return asyncio.run(_collect())
+    return _run

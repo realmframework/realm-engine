@@ -11,6 +11,7 @@ from features.ui.editor_script import EDITOR_SCRIPT
 from features.ui.file_explorer_script import FILE_EXPLORER_SCRIPT
 from features.ui.file_tab_script import FILE_TAB_SCRIPT
 from features.ui.focus_script import FOCUS_SCRIPT
+from features.ui.forge_script import FORGE_SCRIPT
 from features.ui.guide_script import GUIDE_SCRIPT
 from features.ui.ide_actions_script import IDE_ACTIONS_SCRIPT
 from features.ui.impact_script import IMPACT_SCRIPT
@@ -61,6 +62,7 @@ UX_BUNDLE_SCRIPT: str = (
     + LOCAL_AI_SCRIPT
     + MODULES_SCRIPT
     + MEMORY_SCRIPT
+    + FORGE_SCRIPT
     + REALM_CLASSES_SCRIPT
     + r"""
 function bindAllUXBundles() {
@@ -93,6 +95,7 @@ function bindAllUXBundles() {
     typeof bindLocalAiUX === "function" && bindLocalAiUX,
     typeof bindModulesUX === "function" && bindModulesUX,
     typeof bindMemoryUX === "function" && bindMemoryUX,
+    typeof bindForgeUX === "function" && bindForgeUX,
     typeof bindRealmClassesUX === "function" && bindRealmClassesUX,
   ]) {
     if (fn) { try { fn(); } catch (err) { console.error("UX bundle init failed:", err); } }

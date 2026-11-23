@@ -2,6 +2,7 @@
 
 from features.ui.i18n_extra_script import I18N_EXTRA_SCRIPT
 from features.ui.i18n_feedback_script import I18N_FEEDBACK_SCRIPT
+from features.ui.i18n_forge_script import I18N_FORGE_SCRIPT
 from features.ui.i18n_guide_script import I18N_GUIDE_SCRIPT
 from features.ui.i18n_ide_script import I18N_IDE_SCRIPT
 from features.ui.i18n_local_ai_script import I18N_LOCAL_AI_SCRIPT
@@ -144,6 +145,7 @@ const I18N = {
     + I18N_IDE_SCRIPT
     + I18N_LOCAL_AI_SCRIPT
     + I18N_MEMORY_SCRIPT
+    + I18N_FORGE_SCRIPT
     + r"""
 
 const STARTER_TERMS = {
@@ -265,6 +267,7 @@ function applyLanguage(lang, persistLocal) {
   if (typeof renderSplitChatTabs === "function") { renderSplitChatTabs(); }
   if (typeof renderLocalAiPanels === "function") { renderLocalAiPanels(); }
   if (typeof renderMemoryHub === "function" && typeof memoryOverview !== "undefined" && memoryOverview) { renderMemoryHub(memoryOverview); }
+  if (typeof renderForgeSkills === "function" && typeof forgeSkillsData !== "undefined" && forgeSkillsData) { renderForgeSkills(forgeSkillsData); renderForgeMcp(forgeMcpData); renderForgeA2A(forgeA2AData); }
   if (typeof broadcastToEmbedFrames === "function") { broadcastToEmbedFrames({ type: "realm:sync-theme", lang: safe }); }
   if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); }
   if (typeof renderWorkspaceFilesTree === "function") { renderWorkspaceFilesTree(); }

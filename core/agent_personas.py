@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from core import living_memory, persona_codec
+from core import living_memory, persona_codec, skills_store
 from core.agent_presets import BUILTIN_AGENT_MAP, BUILTIN_AGENTS, AgentPersona
 from core.db import atomic_write_text
 from core.realm_classes import normalize_realm_class
@@ -145,6 +145,6 @@ def restore_default_team(root: Path) -> list[AgentPersona]:
     return list_agents(root)
 
 
-def active_persona_prompt(root: Path, agent_id: str | None, saga_name_override: str = "", *, area: str = "") -> tuple[AgentPersona, str]:
+def active_persona_prompt(root: Path, agent_id: str | None, saga_name_override: str = "", *, area: str = "", query: str = "") -> tuple[AgentPersona, str]:
     agent = get_agent(root, agent_id, saga_name_override=saga_name_override)
-    return agent, "\n\n".join(p for p in (persona_codec.build_persona_prompt(agent), living_memory.build_memory_prompt_block(root, area)) if p)
+    return agent, "\n\n".join(p for p in (persona_codec.build_persona_prompt(agent), living_memory.build_memory_prompt_block(root, area), skills_store.build_skills_prompt_block(root, query=query, realm_class=agent.realm_class)) if p)

@@ -12,6 +12,7 @@ from core.http_guard import install_safe_error_handlers
 from core.linked_vaults import cache_index_for_dir
 from core.runtime import app_mode, bundle_root
 from core.version import APP_VERSION
+from features.a2a import router as a2a_router
 from features.copilot import router as copilot_router
 from features.focus import router as focus_router
 from features.impact_ledger import router as impact_router
@@ -20,12 +21,14 @@ from features.ingestion.anonymizer import anonymize_slug, inspect_anonymization
 from features.ingestion.embedder import embed_text
 from features.ingestion.service import ingest_directory
 from features.local_ai import router as local_ai_router
+from features.mcp_hub import router as mcp_hub_router
 from features.memory import heartbeat as memory_heartbeat
 from features.memory import router as memory_router
 from features.modules import router as modules_router
 from features.modules import service as modules_service
 from features.search.router import route_query_intent
 from features.search.service import hybrid_search
+from features.skills import router as skills_router
 from features.slides import router as slides_router
 from features.slides import service as slides_service
 from features.terminal import router as terminal_router
@@ -132,6 +135,9 @@ def _build_local_app() -> FastAPI:
         local_ai_router.build_router(lambda: workspace.REPO_ROOT),
         modules_router.build_router(lambda: workspace.REPO_ROOT),
         memory_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: modules_service.is_module_enabled(workspace.REPO_ROOT, "work_os")),
+        skills_router.build_router(lambda: workspace.REPO_ROOT),
+        mcp_hub_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.strict_local_only),
+        a2a_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.active_agent, workflow_bridge.build_a2a_llm_runner(lambda: WORKSPACE_CONFIG, stream_messages_events, cloud_guard)),
         terminal_router.build_router(lambda: route_helpers.safe_terminal_cwd(WORKSPACE_CONFIG, workspace.resolve_safe_knowledge_dir, workspace.REPO_ROOT)),
     )
     for router in routers:
