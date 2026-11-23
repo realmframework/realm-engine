@@ -12,6 +12,8 @@ from features.ui.forge_styles import FORGE_STYLES_CSS
 from features.ui.forge_template import FORGE_MODAL_HTML
 from features.ui.form_styles import FORM_STYLES_CSS
 from features.ui.guide_template import GUIDE_MODAL_HTML, GUIDE_STYLES_CSS
+from features.ui.health_styles import HEALTH_STYLES_CSS
+from features.ui.health_template import HEALTH_MODAL_HTML
 from features.ui.icons import ICON_GLOBE, ICON_MIC
 from features.ui.ide_menus_template import IDE_MENUS_HTML
 from features.ui.ide_styles import IDE_STYLES_CSS
@@ -195,6 +197,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + MODULES_STYLES_CSS
     + MEMORY_STYLES_CSS
     + FORGE_STYLES_CSS
+    + HEALTH_STYLES_CSS
     + REALM_CLASSES_STYLES_CSS
     + IMPACT_FOCUS_STYLES_CSS
     + WORKFLOW_STUDIO_STYLES_CSS
@@ -315,6 +318,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + MODULES_MODAL_HTML
     + MEMORY_MODAL_HTML
     + FORGE_MODAL_HTML
+    + HEALTH_MODAL_HTML
     + IDE_MENUS_HTML
     + "\n"
     + CLIENT_SCRIPT

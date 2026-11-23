@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 from core import living_memory as lm
@@ -17,28 +17,18 @@ def _interval_elapsed(last_tick_at: str, interval_minutes: int) -> bool:
         return True
     try:
         prev = datetime.fromisoformat(last_tick_at)
-        prev = prev.replace(tzinfo=UTC) if prev.tzinfo is None else prev
-        return datetime.now(UTC) - prev >= timedelta(minutes=max(5, interval_minutes))
+        return datetime.now(UTC) - (prev.replace(tzinfo=UTC) if prev.tzinfo is None else prev) >= timedelta(minutes=max(5, interval_minutes))
     except ValueError:
         return True
-
-
 def _add_briefing_once(briefings: list[BriefingItem], item: BriefingItem) -> bool:
     if item.dedupe_key and any(b.dedupe_key == item.dedupe_key for b in briefings):
         return False
     briefings.insert(0, item)
     return True
-
-
 def _check_work_deadlines(root: Path, area: str, today: str) -> BriefingItem | None:
     try:
         board_path = area_store_path(area, "work_board.json", root)
-    except ValueError:
-        return None
-    if not board_path.is_file() or board_path.is_symlink():
-        return None
-    try:
-        raw = json.loads(board_path.read_text(encoding="utf-8"))
+        raw = json.loads(board_path.read_text(encoding="utf-8")) if board_path.is_file() and not board_path.is_symlink() else None
     except (OSError, ValueError):
         return None
     tasks = raw.get("tasks") if isinstance(raw, dict) else None
@@ -46,9 +36,7 @@ def _check_work_deadlines(root: Path, area: str, today: str) -> BriefingItem | N
         return None
     overdue, due_today = 0, 0
     for tk in tasks:
-        if not isinstance(tk, dict) or str(tk.get("column_id") or "") == "done":
-            continue
-        if due := str(tk.get("due_date") or "").strip():
+        if isinstance(tk, dict) and str(tk.get("column_id") or "") != "done" and (due := str(tk.get("due_date") or "").strip()):
             overdue += int(due < today)
             due_today += int(due == today)
     if not overdue and not due_today:
@@ -56,14 +44,35 @@ def _check_work_deadlines(root: Path, area: str, today: str) -> BriefingItem | N
     parts = [p for p in (f"{overdue} overdue" if overdue else "", f"{due_today} due today" if due_today else "") if p]
     return BriefingItem(
         id=new_id("brf"), dedupe_key=f"work_deadlines:{area}:{today}:{overdue}:{due_today}",
-        realm_class="mage", severity="urgent" if overdue else "attention",
-        title="Work Board deadlines need attention",
+        realm_class="mage", severity="urgent" if overdue else "attention", title="Work Board deadlines need attention",
         summary=f"Your active workspace has {', '.join(parts)} on the Board. Review priorities or reschedule blocked items.",
         action_kind="open_work", action_label="Open Work Board", created_at=utc_now(),
     )
 
 
-def run_heartbeat(root: Path, area: str = "", *, force: bool = False, work_enabled: bool = False) -> dict[str, object]:
+def _check_health_appointments(root: Path, today: str) -> BriefingItem | None:
+    hp = root / "modules" / "health_vitality" / "health.json"
+    if not hp.is_file() or hp.is_symlink():
+        return None
+    try:
+        raw = json.loads(hp.read_text(encoding="utf-8"))
+        appts = raw.get("appointments") if isinstance(raw, dict) else None
+        limit = (date.fromisoformat(today) + timedelta(days=2)).isoformat()
+    except (OSError, ValueError):
+        return None
+    soon = [a for a in (appts if isinstance(appts, list) else []) if isinstance(a, dict) and a.get("status") == "upcoming" and today <= str(a.get("date") or "") <= limit]
+    if not soon:
+        return None
+    first = soon[0]
+    return BriefingItem(
+        id=new_id("brf"), dedupe_key=f"health_appt:{today}:{len(soon)}:{first.get('id', '')}",
+        realm_class="cleric", severity="attention", title=f"{len(soon)} upcoming health appointment{'s' if len(soon) != 1 else ''} soon",
+        summary=f"Next: {first.get('title', 'Appointment')} on {first.get('date', today)} {first.get('start_time', '')}. Review prep questions in Health & Vitality.",
+        action_kind="open_health", action_label="Open Health Hub", created_at=utc_now(),
+    )
+
+
+def run_heartbeat(root: Path, area: str = "", *, force: bool = False, work_enabled: bool = False, health_enabled: bool = False) -> dict[str, object]:
     """Run quiet deterministic local Heartbeat checks; stay silent unless something matters."""
     with store_lock(lm.state_path(root)):
         state = lm.load_memory_state(root)
@@ -90,6 +99,11 @@ def run_heartbeat(root: Path, area: str = "", *, force: bool = False, work_enabl
         if hb.check_work_deadlines and work_enabled and area:
             work_item = _check_work_deadlines(root, area, today)
             if work_item is not None and _add_briefing_once(state.briefings, work_item):
+                added += 1
+
+        if health_enabled:
+            h_item = _check_health_appointments(root, today)
+            if h_item is not None and _add_briefing_once(state.briefings, h_item):
                 added += 1
 
         if hb.check_daily_reflection:

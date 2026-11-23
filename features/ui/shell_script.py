@@ -128,6 +128,7 @@ function handleShellAction(act) {
   else if (act === "modules" && typeof openModulesHub === "function") { openModulesHub(); }
   else if (act === "memory" && typeof openMemoryHub === "function") { openMemoryHub("briefings"); }
   else if (act === "forge" && typeof openForgeHub === "function") { openForgeHub("skills"); }
+  else if (act === "health" && typeof openHealthHub === "function") { openHealthHub("today"); }
   else if (act === "guide" && typeof openGuideModal === "function") { openGuideModal(); }
   else if (act === "new-note" && typeof openNewNoteModal === "function") { openNewNoteModal(); }
   else if (act === "upload" && typeof openUploadDialog === "function") { openUploadDialog(); }

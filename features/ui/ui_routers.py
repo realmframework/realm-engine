@@ -3,10 +3,12 @@
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 
 from core import contracts
+from core.db import load_chunks_meta, save_chunks
+from core.linked_vaults import cache_index_for_dir
 from core.version import APP_VERSION
 from features.ui import (
     agent_builder_routes,
@@ -28,6 +30,24 @@ from features.ui import (
     workspace,
     workspace_templates,
 )
+
+
+def load_area_chunks(
+    target: Path,
+    repo_root: Path,
+    *,
+    auto_embed: bool,
+    ingest_dir: Callable[..., list[contracts.KnowledgeChunk]],
+    hydrate_embeddings: Callable[..., list[contracts.KnowledgeChunk]],
+    default_embed_model: str,
+) -> list[contracts.KnowledgeChunk]:
+    cache = cache_index_for_dir(target, repo_root)
+    if cache.is_symlink():
+        raise HTTPException(status_code=400, detail="Area index cannot be a symbolic link")
+    cached, meta = load_chunks_meta(cache) if cache.is_file() else ([], {})
+    chunks = hydrate_embeddings(ingest_dir(target, read_only=target.resolve().parent != repo_root.resolve()), cached, embed_missing=auto_embed, cached_model=str(meta.get("embedding_model") or ""))
+    save_chunks(chunks, cache, embedding_model=default_embed_model, embedding_provider="ollama")
+    return chunks
 
 
 def build_shell_router(

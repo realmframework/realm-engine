@@ -32,6 +32,11 @@ function handleBriefingAction(kind) {
   const modal = document.getElementById("memory-modal");
   if (kind === "open_proposals") { setMemoryTab("proposals"); return; }
   if (kind === "open_daily") { setMemoryTab("daily"); return; }
+  if (kind === "open_health") {
+    if (modal && modal.open) { modal.close(); }
+    if (typeof openHealthHub === "function") { openHealthHub("medical"); }
+    return;
+  }
   if (kind === "open_work") {
     if (modal && modal.open) { modal.close(); }
     if (typeof isModuleEnabled === "function" && !isModuleEnabled("work_os")) {

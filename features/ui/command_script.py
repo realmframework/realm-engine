@@ -54,6 +54,7 @@ function buildCommandPaletteItems() {
     { group: "cmd_grp_actions", id: "act-motion", label: t("cmd_act_reduce_motion"), sub: (typeof readingComfort !== "undefined" && readingComfort.reduce_motion) ? "ON" : "OFF", kbd: "", run: () => { if (typeof updateReadingComfort === "function") { updateReadingComfort({ reduce_motion: !readingComfort.reduce_motion }); } } },
     { group: "cmd_grp_actions", id: "act-eco", label: t("eco_title"), sub: (workspaceConfig && workspaceConfig.eco_mode) ? "ON" : "OFF", kbd: "", run: () => { if (typeof setEcoModeUI === "function") { setEcoModeUI(!(workspaceConfig && workspaceConfig.eco_mode)); } } }
   );
+  if (Array.isArray(window.REALM_MODULE_COMMANDS)) { window.REALM_MODULE_COMMANDS.forEach((fn) => { const ex = typeof fn === "function" ? fn() : fn; if (ex) { items.push(ex); } }); }
   if (inChat) {
     items.push(
       { group: "cmd_grp_actions", id: "act-inspector", label: t("cmd_act_inspector"), sub: "", kbd: "", run: () => { if (typeof setInspectorOpen === "function") { setInspectorOpen(true); } } },

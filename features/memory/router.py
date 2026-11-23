@@ -21,8 +21,10 @@ def build_router(
     get_root: Callable[[], Path],
     get_area: Callable[[], str],
     is_work_enabled: Callable[[], bool],
+    is_health_enabled: Callable[[], bool] | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/api/memory", tags=["memory"])
+    health_on = is_health_enabled or (lambda: False)
 
     @router.get("")
     def get_overview() -> dict[str, object]:
@@ -102,7 +104,7 @@ def build_router(
     @router.post("/heartbeat/run")
     def post_heartbeat_run() -> dict[str, object]:
         try:
-            return heartbeat.run_heartbeat(get_root(), get_area(), force=True, work_enabled=is_work_enabled())
+            return heartbeat.run_heartbeat(get_root(), get_area(), force=True, work_enabled=is_work_enabled(), health_enabled=health_on())
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

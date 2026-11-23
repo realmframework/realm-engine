@@ -7,15 +7,14 @@ from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
 from core import contracts, secrets
-from core.db import load_chunks_meta, save_chunks
 from core.http_guard import install_safe_error_handlers
-from core.linked_vaults import cache_index_for_dir
 from core.runtime import app_mode, bundle_root
 from core.version import APP_VERSION
 from features.a2a import router as a2a_router
 from features.copilot import router as copilot_router
 from features.creator_packs import router as creator_packs_router
 from features.focus import router as focus_router
+from features.health import router as health_router
 from features.impact_ledger import router as impact_router
 from features.ingestion import converters, embedder
 from features.ingestion.anonymizer import anonymize_slug, inspect_anonymization
@@ -63,13 +62,7 @@ secrets.load_dotenv_files()
 WORKSPACE_CONFIG, INDEX, _INDEX_KEY = workspace.load_workspace_config(), [], None
 
 def _load_area(target: Path) -> list[contracts.KnowledgeChunk]:
-    cache = cache_index_for_dir(target, workspace.REPO_ROOT)
-    if cache.is_symlink():
-        raise HTTPException(status_code=400, detail="Area index cannot be a symbolic link")
-    cached, meta = load_chunks_meta(cache) if cache.is_file() else ([], {})
-    chunks = embedder.hydrate_embeddings(ingest_directory(target, read_only=target.resolve().parent != workspace.REPO_ROOT.resolve()), cached, embed_missing=AUTO_EMBED, cached_model=str(meta.get("embedding_model") or ""))
-    save_chunks(chunks, cache, embedding_model=embedder.DEFAULT_EMBED_MODEL, embedding_provider="ollama")
-    return chunks
+    return ui_routers.load_area_chunks(target, workspace.REPO_ROOT, auto_embed=AUTO_EMBED, ingest_dir=ingest_directory, hydrate_embeddings=embedder.hydrate_embeddings, default_embed_model=embedder.DEFAULT_EMBED_MODEL)
 def _reindex(target_dir: Path) -> list[contracts.KnowledgeChunk]:
     global INDEX, _INDEX_KEY
     INDEX = selection.merge(WORKSPACE_CONFIG, workspace.REPO_ROOT, _load_area) if len(WORKSPACE_CONFIG.active_dirs) > 1 else selection.filter_chunks(_load_area(target_dir), WORKSPACE_CONFIG.knowledge_dir, WORKSPACE_CONFIG)
@@ -116,7 +109,7 @@ def _build_local_app() -> FastAPI:
     wf_cbs = lambda cfg: workflow_bridge.build_workflow_callbacks(cfg, get_index, _reindex, hybrid_search, stream_messages_events, cloud_guard, slides_service.export_deck_bytes, work_board_service.add_tasks_from_text, impact_router.log_workflow_impact)  # noqa: E731
     async def _bg_tick() -> None:
         await workflow_engine.tick_scheduled_workflows(WORKSPACE_CONFIG, wf_cbs(WORKSPACE_CONFIG), workspace.REPO_ROOT)
-        memory_heartbeat.run_heartbeat(workspace.REPO_ROOT, WORKSPACE_CONFIG.knowledge_dir, work_enabled=modules_service.is_module_enabled(workspace.REPO_ROOT, "work_os"))
+        memory_heartbeat.run_heartbeat(workspace.REPO_ROOT, WORKSPACE_CONFIG.knowledge_dir, work_enabled=modules_service.is_module_enabled(workspace.REPO_ROOT, "work_os"), health_enabled=modules_service.is_module_enabled(workspace.REPO_ROOT, "health_vitality"))
     local = FastAPI(title="REALM Engine", version=APP_VERSION, lifespan=area_lifespan(converters.repair_directory_topics, _invalidate_index, lambda: WORKSPACE_CONFIG, _bg_tick, terminal_service.close_all_sessions))
     install_safe_error_handlers(local)
     local.add_middleware(upload_body_guard)
@@ -135,11 +128,12 @@ def _build_local_app() -> FastAPI:
         copilot_router.build_router(lambda: WORKSPACE_CONFIG, stream_messages_events, lambda: workspace.REPO_ROOT),
         local_ai_router.build_router(lambda: workspace.REPO_ROOT),
         modules_router.build_router(lambda: workspace.REPO_ROOT),
-        memory_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: modules_service.is_module_enabled(workspace.REPO_ROOT, "work_os")),
+        memory_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: modules_service.is_module_enabled(workspace.REPO_ROOT, "work_os"), lambda: modules_service.is_module_enabled(workspace.REPO_ROOT, "health_vitality")),
         skills_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
         mcp_hub_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.strict_local_only),
         a2a_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.active_agent, workflow_bridge.build_a2a_llm_runner(lambda: WORKSPACE_CONFIG, stream_messages_events, cloud_guard)),
         creator_packs_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
+        health_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
         terminal_router.build_router(lambda: route_helpers.safe_terminal_cwd(WORKSPACE_CONFIG, workspace.resolve_safe_knowledge_dir, workspace.REPO_ROOT)),
     )
     for router in routers:
