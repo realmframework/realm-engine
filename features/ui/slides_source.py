@@ -6,17 +6,15 @@ from pathlib import Path
 from fastapi import HTTPException, Request
 
 from core.contracts import KnowledgeChunk, WorkspaceConfig
+from core.pdf_fonts import find_workspace_logo
 from core.runtime import bundle_root
 from features.ui import chat_store, selection, workspace
 
-_LOGO_EXTS = (".png", ".jpg", ".jpeg")
-
 
 def _active_logo_path() -> Path | None:
-    for ext in _LOGO_EXTS:
-        cand = workspace.REPO_ROOT / f"custom_logo{ext}"
-        if cand.is_file() and not cand.is_symlink():
-            return cand
+    custom = find_workspace_logo(workspace.REPO_ROOT)
+    if custom is not None:
+        return custom
     default = bundle_root() / "features" / "ui" / "static" / "logo-512.png"
     return default if default.is_file() else None
 

@@ -5,7 +5,7 @@ let wfState = { workflows: [], runs: [], templates: [] };
 let wfViewOpen = false, wfActiveId = "", wfSelectedNodeId = "", wfViewMode = "canvas", wfSideTab = "inspect";
 let wfNodeRunState = {}, wfActiveRunId = "", wfRunAbort = null, wfLiveSteps = [];
 let wfZoom = 1, wfPanX = 0, wfPanY = 0, wfWireDraft = null, wfLastFitId = "";
-const WF_KIND_KEYS = { trigger: "wf_k_trigger", vault_search: "wf_k_vault_search", run_agent: "wf_k_run_agent", condition: "wf_k_condition", extract_tasks: "wf_k_extract_tasks", generate_slides: "wf_k_generate_slides", save_guide: "wf_k_save_guide", log_impact: "wf_k_log_impact" };
+const WF_KIND_KEYS = { trigger: "wf_k_trigger", vault_search: "wf_k_vault_search", run_agent: "wf_k_run_agent", condition: "wf_k_condition", extract_tasks: "wf_k_extract_tasks", generate_slides: "wf_k_generate_slides", save_guide: "wf_k_save_guide", log_impact: "wf_k_log_impact", web_pilot_read: "wf_k_web_pilot_read", social_atomize: "wf_k_social_atomize", mcp_tool: "wf_k_mcp_tool" };
 const WF_TRIG_KEYS = { manual: "wf_trig_manual", schedule: "wf_trig_schedule", file_imported: "wf_trig_file", task_done: "wf_trig_task" };
 const WF_STAT_KEYS = { completed: "wf_st_completed", running: "wf_st_running", failed: "wf_st_failed", cancelled: "wf_st_cancelled", skipped: "wf_st_skipped", needs_approval: "aut_needs_appr" };
 const WF_NODE_W = 204, WF_NODE_H = 96;
@@ -56,6 +56,9 @@ function wfNodeSummary(node) {
   if (node.kind === "condition") { return "if contains '" + String(c.contains || "...") + "'"; }
   if (node.kind === "generate_slides") { return String(c.output_format || "pptx").toUpperCase() + " · " + String(c.title || "Slides"); }
   if (node.kind === "save_guide") { return String(c.subfolder || "workflows") + "/" + String(c.title || "note"); }
+  if (node.kind === "web_pilot_read") { return String(c.url || "{{input}}"); }
+  if (node.kind === "social_atomize") { return String(c.platforms || "linkedin,x_thread") + " · " + String(c.title || "Post"); }
+  if (node.kind === "mcp_tool") { return String(c.server_id || "server") + "." + String(c.tool_name || "tool"); }
   if (node.kind === "trigger") { return t(WF_TRIG_KEYS[c.trigger_kind || "manual"] || "wf_trig_manual"); }
   return t(WF_KIND_KEYS[node.kind] || "wf_k_trigger");
 }

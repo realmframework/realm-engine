@@ -97,6 +97,30 @@ def starter_templates(now: str) -> list[WorkflowDefinition]:
             created_at=now,
             updated_at=now,
         ),
+        WorkflowDefinition(
+            id="tpl_weekly_content_digest",
+            name="Weekly Content Digest -> Vault -> Bard -> Social Studio",
+            description="Search recent workspace highlights, distill a creator angle with Blomkvist (Bard), and atomize ready-to-export LinkedIn & X drafts into Social Studio.",
+            enabled=True,
+            trigger_kind="schedule",
+            schedule_kind="weekly",
+            schedule_time="08:00",
+            schedule_days=[1],
+            schedule_minutes=10080,
+            nodes=[
+                WorkflowNode(id="n1", kind="trigger", label="Monday Morning Trigger", x=24, y=126, config={"trigger_kind": "schedule"}),
+                WorkflowNode(id="n2", kind="vault_search", label="Gather Weekly Highlights", x=248, y=126, config={"query": "{{input}} progress lessons shipped", "top_k": 5}),
+                WorkflowNode(id="n3", kind="run_agent", label="Craft Creator Angle (Blomkvist)", x=472, y=126, config={"agent_id": "blomkvist", "prompt": "Distill 3 sharp, concrete builder lessons from these notes with zero clichés:\n\n{{prev}}"}),
+                WorkflowNode(id="n4", kind="social_atomize", label="Draft Posts in Social Studio", x=700, y=126, config={"title": "Weekly Builder Notes", "platforms": "linkedin,x_thread,instagram_reel"}),
+            ],
+            edges=[
+                WorkflowEdge(id="e1", source="n1", target="n2"),
+                WorkflowEdge(id="e2", source="n2", target="n3"),
+                WorkflowEdge(id="e3", source="n3", target="n4"),
+            ],
+            created_at=now,
+            updated_at=now,
+        ),
     ]
 
 

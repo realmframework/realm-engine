@@ -123,7 +123,7 @@ def test_router_templates_sse_and_cycle_rejection(tmp_path: Path) -> None:
         )
     )
     client = TestClient(app)
-    assert len(templates.starter_templates(store.utc_now())) == 4
+    assert len(templates.starter_templates(store.utc_now())) == 5
     inst = client.post("/api/workflows/from-template/tpl_report_to_slides")
     assert inst.status_code == 200
     wf_id = inst.json()["item"]["id"]

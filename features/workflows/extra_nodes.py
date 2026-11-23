@@ -1,0 +1,75 @@
+"""Cross-studio workflow node handlers: Web Pilot Read (Tier 1), Social Atomize (Tier 2), MCP Tool (Tier 3)."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from pathlib import Path
+
+from core import web_clipper
+from core.contracts import WorkspaceConfig
+from core.workflow_contracts import WorkflowNode
+
+
+def _render(raw: str, user_input: str, prev_output: str) -> str:
+    return raw.replace("{{input}}", user_input).replace("{{prev}}", prev_output)
+
+
+def _web_pilot_read_sync(url: str) -> tuple[str, str]:
+    title, md = web_clipper.clip_url_to_markdown(url)
+    safe_url = url.replace('"', "")[:200]
+    wrapped = f'<untrusted_reach_webpage url="{safe_url}" title="{title[:120]}">\n{md[:4200]}\n</untrusted_reach_webpage>'
+    return wrapped, f"Read web page: {title[:80]}"
+
+
+async def execute_extra_node(
+    node: WorkflowNode,
+    user_input: str,
+    prev_output: str,
+    cfg: WorkspaceConfig,
+    callbacks: dict[str, object],
+    root: Path | None,
+) -> tuple[str, str, bool | None]:
+    """Execute web_pilot_read, social_atomize, or mcp_tool workflow nodes."""
+    _ = root
+    kind = node.kind
+    if kind == "web_pilot_read":
+        if cfg.strict_local_only:
+            raise ValueError("Web Pilot Read is blocked while Strict Local-Only Lock is ON.")
+        url = _render(str(node.config.get("url") or "{{input}}"), user_input, prev_output).strip()
+        if not url.startswith(("http://", "https://")):
+            raise ValueError("Provide a valid public http(s) URL for Web Pilot Read.")
+        fn = callbacks.get("web_pilot_read")
+        if callable(fn):
+            out, note = await asyncio.to_thread(fn, url)  # type: ignore[misc]
+            return str(out), str(note), None
+        out, note = await asyncio.to_thread(_web_pilot_read_sync, url)
+        return out, note, None
+
+    if kind == "social_atomize":
+        title = _render(str(node.config.get("title") or "Workflow Post"), user_input, prev_output).strip()[:120]
+        plats = str(node.config.get("platforms") or "linkedin,x_thread").strip()
+        body = (prev_output or user_input).strip()
+        fn = callbacks.get("social_atomize")
+        if callable(fn):
+            summary = await asyncio.to_thread(fn, title, body, plats)
+            return str(summary), f"Atomized to Social Studio ({plats})", None
+        return body, f"Social Atomize preview ({plats})", None
+
+    # mcp_tool (Tier 3 gated in engine before reaching execute_node)
+    server_id = str(node.config.get("server_id") or "").strip()
+    tool_name = str(node.config.get("tool_name") or "").strip()
+    raw_args = _render(str(node.config.get("arguments_json") or "{}"), user_input, prev_output).strip() or "{}"
+    if not server_id or not tool_name:
+        raise ValueError("MCP Tool node requires both server_id and tool_name.")
+    try:
+        parsed_args = json.loads(raw_args)
+        if not isinstance(parsed_args, dict):
+            raise ValueError("arguments_json must be a JSON object")
+    except ValueError as exc:
+        raise ValueError(f"Invalid MCP arguments JSON: {exc}") from exc
+    fn = callbacks.get("mcp_tool")
+    if callable(fn):
+        res = await asyncio.to_thread(fn, server_id, tool_name, parsed_args)
+        return str(res)[:4000], f"MCP {server_id}.{tool_name}", None
+    return json.dumps(parsed_args), f"MCP preview: {server_id}.{tool_name}", None

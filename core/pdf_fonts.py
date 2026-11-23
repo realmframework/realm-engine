@@ -61,6 +61,15 @@ def hex_to_rgb(hex_color: str, fallback: str = "#4BB8E8") -> tuple[int, int, int
         return (int(fb[0:2], 16), int(fb[2:4], 16), int(fb[4:6], 16))
 
 
+def find_workspace_logo(root: Path) -> Path | None:
+    """Return custom_logo.{png,jpg,jpeg} in root when present and not a symlink."""
+    for ext in (".png", ".jpg", ".jpeg"):
+        cand = root / f"custom_logo{ext}"
+        if cand.is_file() and not cand.is_symlink():
+            return cand
+    return None
+
+
 def draw_pdf_logo(pdf: FPDF, logo_path: Path | None, x: float, y: float, h: float) -> bool:
     """Render an optional workspace logo image into a PDF, returning True if drawn."""
     if logo_path and logo_path.is_file() and logo_path.suffix.lower() in {".png", ".jpg", ".jpeg"}:

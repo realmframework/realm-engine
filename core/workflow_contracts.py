@@ -19,6 +19,9 @@ NodeKind = Literal[
     "generate_slides",
     "save_guide",
     "log_impact",
+    "web_pilot_read",
+    "social_atomize",
+    "mcp_tool",
 ]
 EdgeBranch = Literal["default", "true", "false"]
 StepStatus = Literal["completed", "skipped", "failed", "cancelled", "needs_approval"]

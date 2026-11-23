@@ -8,7 +8,7 @@ from typing import Annotated
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
-from core import policy
+from core import desktop_tray, policy
 from core.contracts import AppearanceUpdate, WorkspaceConfig
 from core.custom_endpoint import normalize_custom_base
 from core.db import atomic_write_bytes
@@ -67,6 +67,8 @@ def build_router(
             updated = policy.apply_policy_to_workspace(get_config().model_copy(update=patch), workspace.REPO_ROOT)
             workspace.save_workspace_config(updated)
             set_config(updated)
+        if "launch_at_login" in patch:
+            desktop_tray.sync_launch_at_login(bool(updated.launch_at_login), data_dir=workspace.REPO_ROOT)
         return {"config": updated.model_dump(), "policy": policy.public_policy_summary(workspace.REPO_ROOT)}
 
     @router.post("/api/workspace/reset-defaults")

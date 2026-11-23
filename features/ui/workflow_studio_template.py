@@ -30,6 +30,9 @@ WORKFLOWS_VIEW_HTML: str = r"""<section id="workflows-view" class="wb-view hidde
         <option value="generate_slides" data-i18n="wf_k_generate_slides">Generate Slides</option>
         <option value="save_guide" data-i18n="wf_k_save_guide">Save Guide</option>
         <option value="log_impact" data-i18n="wf_k_log_impact">Log Impact</option>
+        <option value="web_pilot_read" data-i18n="wf_k_web_pilot_read">Web Pilot Read (Tier 1)</option>
+        <option value="social_atomize" data-i18n="wf_k_social_atomize">Social Studio Atomize (Tier 2)</option>
+        <option value="mcp_tool" data-i18n="wf_k_mcp_tool">MCP Tool Call (Tier 3)</option>
       </select>
       <button id="wf-add-node-btn" type="button" data-i18n="wf_add_step" class="wf-tb-btn">+ Add Step</button>
       <button id="wf-add-gateway-btn" type="button" data-i18n="wf_add_gateway" class="wf-tb-btn">+ If / Gateway</button>

@@ -27,6 +27,12 @@ MODULES_MODAL_HTML: str = (
     '<h3 id="mod-ready-heading" data-i18n="mod_ready_head" class="mod-sec-title">Optional Modules</h3>'
     '<span data-i18n="mod_ready_sub" class="mod-sec-sub">Toggle on or off anytime and optionally pair a dedicated agent.</span>'
     "</div>"
+    '<div class="flex items-center gap-1.5 flex-wrap pb-2.5" role="group" aria-label="Role starter packs">'
+    '<span data-i18n="mod_packs_lbl" class="text-xs text-[#738196] mr-1">Starter Packs:</span>'
+    '<button id="mod-preset-everyday-btn" type="button" data-i18n="mod_pack_everyday" class="rt-tpl-pill">Everyday &amp; Study</button>'
+    '<button id="mod-preset-creator-btn" type="button" data-i18n="mod_pack_creator" class="rt-tpl-pill">Solo Creator</button>'
+    '<button id="mod-preset-builder-btn" type="button" data-i18n="mod_pack_builder" class="rt-tpl-pill">Builder &amp; Dev</button>'
+    "</div>"
     '<div id="mod-ready-grid" class="mod-grid"></div>'
     "</section>"
     '<section id="mod-planned-sec" hidden aria-labelledby="mod-planned-heading">'

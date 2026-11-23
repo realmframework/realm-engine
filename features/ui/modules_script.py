@@ -260,6 +260,15 @@ function bindModulesUX() {
   const coreBtn = document.getElementById("mod-preset-core-btn"), allBtn = document.getElementById("mod-preset-all-btn");
   if (coreBtn) { coreBtn.addEventListener("click", function () { applyModulesPreset([]); }); }
   if (allBtn) { allBtn.addEventListener("click", function () { applyModulesPreset(modulesReadyIds.slice()); }); }
+  const rolePacks = {
+    "mod-preset-everyday-btn": ["work_os", "learning_craft", "health_vitality", "channels_bridge"],
+    "mod-preset-creator-btn": ["work_os", "social_studio", "seo_aeo_geo", "browser_pilot", "workflows"],
+    "mod-preset-builder-btn": ["work_os", "developer", "programming", "requirements_eng", "ai_engineering", "workflows"],
+  };
+  Object.keys(rolePacks).forEach(function (bid) {
+    const b = document.getElementById(bid);
+    if (b) { b.addEventListener("click", function () { applyModulesPreset(rolePacks[bid].filter(function (id) { return modulesReadyIds.includes(id); })); }); }
+  });
   window.addEventListener("message", function (e) {
     if (e.origin !== window.location.origin || !e.data || e.data.type !== "realm:sync-modules") { return; }
     if (Array.isArray(e.data.enabledIds)) {

@@ -21,6 +21,7 @@ from features.ingestion.embedder import embed_text
 from features.ingestion.service import ingest_directory
 from features.local_ai import router as local_ai_router
 from features.mcp_hub import router as mcp_hub_router
+from features.mcp_hub import service as mcp_hub_service
 from features.memory import heartbeat as memory_heartbeat
 from features.memory import router as memory_router
 from features.modules import router as modules_router
@@ -35,6 +36,7 @@ from features.seo import router as seo_router
 from features.skills import router as skills_router
 from features.slides import router as slides_router
 from features.slides import service as slides_service
+from features.social import atomizer as social_atomizer
 from features.social import router as social_router
 from features.terminal import router as terminal_router
 from features.terminal import service as terminal_service
@@ -99,7 +101,7 @@ def build_public_app(data_dir: Path | None = None, quota_check: ui_deps.public_r
     return ui_deps.public_config.build_public_fastapi(lambda d: ingest_directory(d, read_only=True), route_query_intent, hybrid_search, lambda *a, **kw: embed_text(*a, **kw), lambda *a, **kw: run_tutor(*a, skip_local_budget=True, public_mode=True, **kw), budget.estimate_usage, data_dir=data_dir, quota_check=quota_check)
 def _build_local_app() -> FastAPI:
     cloud_guard = ui_deps.cloud_access.build_guard(lambda: WORKSPACE_CONFIG, budget.check_and_record_budget, budget.estimate_usage)
-    wf_cbs = lambda cfg: ui_deps.workflow_bridge.build_workflow_callbacks(cfg, get_index, _reindex, hybrid_search, stream_messages_events, cloud_guard, slides_service.export_deck_bytes, work_board_service.add_tasks_from_text, impact_router.log_workflow_impact)  # noqa: E731
+    wf_cbs = lambda cfg: ui_deps.workflow_bridge.build_workflow_callbacks(cfg, get_index, _reindex, hybrid_search, stream_messages_events, cloud_guard, slides_service.export_deck_bytes, work_board_service.add_tasks_from_text, impact_router.log_workflow_impact, social_atomize=lambda t, b, p: social_atomizer.atomize_sync(workspace.REPO_ROOT, cfg.knowledge_dir or "knowledge_base", t, b, p), mcp_tool=lambda sid, tn, args: str(mcp_hub_service.invoke_tool_guarded(workspace.REPO_ROOT, sid, tn, args, approved=True, local_only=cfg.strict_local_only).get("result") or "ok"))  # noqa: E731
     async def _bg_tick() -> None:
         cbs = wf_cbs(WORKSPACE_CONFIG)
         await workflow_engine.tick_scheduled_workflows(WORKSPACE_CONFIG, cbs, workspace.REPO_ROOT)

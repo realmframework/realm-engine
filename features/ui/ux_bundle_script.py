@@ -10,6 +10,7 @@ from features.ui.copilot_extras_script import COPILOT_EXTRAS_SCRIPT
 from features.ui.copilot_script import COPILOT_SCRIPT
 from features.ui.eco_sync_script import ECO_SYNC_SCRIPT
 from features.ui.editor_script import EDITOR_SCRIPT
+from features.ui.everyday_script import EVERYDAY_SCRIPT
 from features.ui.file_explorer_script import FILE_EXPLORER_SCRIPT
 from features.ui.file_tab_script import FILE_TAB_SCRIPT
 from features.ui.focus_script import FOCUS_SCRIPT
@@ -85,6 +86,7 @@ UX_BUNDLE_SCRIPT: str = (
     + CHANNELS_SCRIPT
     + SOCIAL_SCRIPT
     + TRUST_PACK_SCRIPT
+    + EVERYDAY_SCRIPT
     + PERSON_CARD_SCRIPT
     + ROUTINES_SCRIPT
     + REALM_CLASSES_SCRIPT
@@ -130,6 +132,7 @@ function bindAllUXBundles() {
     typeof bindChannelsUX === "function" && bindChannelsUX,
     typeof bindSocialStudioUX === "function" && bindSocialStudioUX,
     typeof bindTrustPackUX === "function" && bindTrustPackUX,
+    typeof bindEverydayUX === "function" && bindEverydayUX,
     typeof bindPersonCardUX === "function" && bindPersonCardUX,
     typeof bindRoutinesUX === "function" && bindRoutinesUX,
     typeof bindRealmClassesUX === "function" && bindRealmClassesUX,

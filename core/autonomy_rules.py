@@ -19,6 +19,10 @@ def workflow_node_tier(kind: str) -> ActionTier | None:
     """Tiers bound actions only, never reads: triggers/search/conditions are never gated."""
     if kind in _WF_READ_KINDS:
         return None
+    if kind == "web_pilot_read":
+        return "tier_1"
+    if kind == "mcp_tool":
+        return "tier_3"
     return "tier_2"
 
 

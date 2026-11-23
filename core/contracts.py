@@ -69,6 +69,9 @@ class AppearanceUpdate(StrictModel):
     reduce_motion: bool = False
     eco_mode: bool = False
     enable_local_api: bool = False
+    minimize_to_tray: bool = False
+    launch_at_login: bool = False
+    mobile_companion_enabled: bool = False
     custom_base_url: str = Field(default="", max_length=255)
     custom_model: str = Field(default="", max_length=120)
 class WorkspaceConfig(BudgetLimits, AppearanceUpdate):

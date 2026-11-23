@@ -97,6 +97,15 @@ function renderWorkflowInspector(wf) {
   } else if (node.kind === "save_guide") {
     fields += "<div class='wb-field'><label for='wfi-title'>" + escapeHtml(t("wf_out_title")) + "</label><input id='wfi-title' type='text' value='" + escapeHtml(cfg.title || "Workflow Note") + "' class='wb-input'/></div>"
       + "<div class='wb-field'><label for='wfi-sub'>" + escapeHtml(t("wf_subfolder_lbl")) + "</label><input id='wfi-sub' type='text' value='" + escapeHtml(cfg.subfolder || "workflows") + "' class='wb-input'/></div>";
+  } else if (node.kind === "web_pilot_read") {
+    fields += "<div class='wb-field'><label for='wfi-url'>" + escapeHtml(t("wf_url_lbl")) + "</label><input id='wfi-url' type='text' placeholder='https://example.com' value='" + escapeHtml(cfg.url || "{{input}}") + "' class='wb-input'/></div>";
+  } else if (node.kind === "social_atomize") {
+    fields += "<div class='wb-field'><label for='wfi-title'>" + escapeHtml(t("wf_out_title")) + "</label><input id='wfi-title' type='text' value='" + escapeHtml(cfg.title || "Weekly Builder Notes") + "' class='wb-input'/></div>"
+      + "<div class='wb-field'><label for='wfi-plats'>" + escapeHtml(t("soc_plats_aria")) + "</label><input id='wfi-plats' type='text' value='" + escapeHtml(cfg.platforms || "linkedin,x_thread,instagram_reel") + "' class='wb-input font-mono'/></div>";
+  } else if (node.kind === "mcp_tool") {
+    fields += "<div class='wb-field'><label for='wfi-mcpsrv'>" + escapeHtml(t("wf_mcp_srv_lbl")) + "</label><input id='wfi-mcpsrv' type='text' value='" + escapeHtml(cfg.server_id || "") + "' class='wb-input font-mono'/></div>"
+      + "<div class='wb-field'><label for='wfi-mcptool'>" + escapeHtml(t("wf_mcp_tool_lbl")) + "</label><input id='wfi-mcptool' type='text' value='" + escapeHtml(cfg.tool_name || "") + "' class='wb-input font-mono'/></div>"
+      + "<div class='wb-field'><label for='wfi-mcpargs'>" + escapeHtml(t("wf_mcp_args_lbl")) + "</label><textarea id='wfi-mcpargs' rows='2' class='wb-textarea font-mono'>" + escapeHtml(cfg.arguments_json || "{}") + "</textarea></div>";
   }
   const otherNodes = (wf.nodes || []).filter(function (n) { return n.id !== node.id; });
   const nodeOpts = function (cur) {
@@ -112,7 +121,7 @@ function renderWorkflowInspector(wf) {
     const outEdge = (wf.edges || []).find(function (e) { return e.source === node.id; });
     fields += "<div class='wb-field'><label for='wfi-next'>" + escapeHtml(t("wf_connect_next")) + "</label><select id='wfi-next' class='wb-select'>" + nodeOpts(outEdge ? outEdge.target : "") + "</select></div>";
   }
-  const tierLbl = ["trigger", "vault_search", "condition"].includes(node.kind) ? t("aut_tier_read") : t("aut_tier_2_short");
+  const tierLbl = ["trigger", "vault_search", "condition"].includes(node.kind) ? t("aut_tier_read") : (node.kind === "web_pilot_read" ? t("aut_tier_1_short") : (node.kind === "mcp_tool" ? t("aut_tier_3_short") : t("aut_tier_2_short")));
   const rmBtn = wf.nodes.length > 1 ? "<button id='wfi-remove-btn' type='button' class='wb-btn wb-btn-sm wb-btn-danger'>" + escapeHtml(t("wf_remove_step")) + "</button>" : "";
   box.innerHTML = "<div style='display:flex;flex-direction:column;gap:0.65rem'>"
     + "<div style='display:flex;align-items:center;justify-content:space-between;gap:0.4rem;flex-wrap:wrap'><span class='inline-flex items-center gap-1.5'><span class='wf-node-badge'>" + escapeHtml(t(WF_KIND_KEYS[node.kind] || "wf_k_trigger")) + "</span><span class='wb-chip'>" + escapeHtml(tierLbl) + "</span></span>" + rmBtn + "</div>" + fields + "</div>";
@@ -125,6 +134,11 @@ function renderWorkflowInspector(wf) {
   bindVal("wfi-title", function (v) { node.config.title = v; });
   bindVal("wfi-fmt", function (v) { node.config.output_format = v; });
   bindVal("wfi-sub", function (v) { node.config.subfolder = v; });
+  bindVal("wfi-url", function (v) { node.config.url = v; });
+  bindVal("wfi-plats", function (v) { node.config.platforms = v; });
+  bindVal("wfi-mcpsrv", function (v) { node.config.server_id = v.trim(); });
+  bindVal("wfi-mcptool", function (v) { node.config.tool_name = v.trim(); });
+  bindVal("wfi-mcpargs", function (v) { node.config.arguments_json = v; });
   if (node.kind === "condition") {
     const bindBr = function (selId, addId, br) {
       const selEl = document.getElementById(selId), addEl = document.getElementById(addId);

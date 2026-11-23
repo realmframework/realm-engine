@@ -127,3 +127,15 @@ async def atomize_content(
         else:
             upgraded.append(d)
     return upgraded
+
+
+def atomize_sync(root: Path, area: str, title: str, body: str, platforms_csv: str = "linkedin,x_thread") -> str:
+    """Synchronous offline atomizer bridge for scheduled workflows (zero network/LLM dependency)."""
+    from features.social import store
+
+    valid: dict[str, sc.SocialPlatform] = {"linkedin": "linkedin", "x_thread": "x_thread", "instagram_reel": "instagram_reel", "youtube_short": "youtube_short", "newsletter": "newsletter"}
+    plats: list[sc.SocialPlatform] = [valid[p.strip().lower()] for p in platforms_csv.split(",") if p.strip().lower() in valid] or ["linkedin", "x_thread"]
+    voice = store.load_state(root, area).brand_voice
+    drafts = [_offline_post(pl, title or "Workflow Post", body or title, voice, "") for pl in dict.fromkeys(plats)]
+    store.add_posts(root, area, drafts)
+    return "\n".join(f"- [{d.platform}] {d.title} (Hook {d.hook_score}/100)" for d in drafts)

@@ -36,6 +36,8 @@ def build_workflow_callbacks(
     export_deck_bytes: Callable[..., tuple[bytes, str, str, object]],
     add_tasks_from_text: Callable[[str, str, str, Path | None], int],
     log_workflow_impact: Callable[[str, Path | None, str, str, str], str],
+    social_atomize: Callable[[str, str, str], str] | None = None,
+    mcp_tool: Callable[[str, str, dict[str, object]], str] | None = None,
 ) -> dict[str, object]:
     area = cfg.knowledge_dir
     _ = cloud_guard
@@ -93,6 +95,8 @@ def build_workflow_callbacks(
         "generate_slides": _generate_slides,
         "save_guide": _save_guide,
         "log_impact": lambda what, eff, tag: log_workflow_impact(area, workspace.REPO_ROOT, what, eff, tag),
+        **({"social_atomize": social_atomize} if social_atomize is not None else {}),
+        **({"mcp_tool": mcp_tool} if mcp_tool is not None else {}),
     }
 
 

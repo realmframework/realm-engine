@@ -14,7 +14,7 @@ from urllib.error import URLError
 
 import uvicorn
 
-from core import desktop_support, logging_config, runtime, secrets
+from core import desktop_support, desktop_tray, logging_config, runtime, secrets
 from core.version import APP_VERSION
 
 DEFAULT_HOST, DEFAULT_PORT, WINDOW_BG = "127.0.0.1", 8000, "#04060F"
@@ -56,14 +56,7 @@ def smoke_check(url: str) -> None:
         if sys.platform in {"darwin", "win32"}:
             importlib.import_module("webview.platforms.cocoa" if sys.platform == "darwin" else "webview.platforms.edgechromium")
 def _guard_window_close(win: Any) -> bool | None:
-    try:
-        if hasattr(win, "evaluate_js") and win.evaluate_js("typeof ugHasAnyUnsavedWork === 'function' && ugHasAnyUnsavedWork()") and hasattr(win, "create_confirmation_dialog") and not win.create_confirmation_dialog("Unsaved changes", "You have unsaved edits. Close REALM Engine without saving?"):
-            return False
-    except Exception:
-        pass
-    if _ACTIVE_CLOSING is not None:
-        _ACTIVE_CLOSING()
-    return None
+    return desktop_tray.handle_window_closing(win, runtime.data_root(), _ACTIVE_CLOSING)
 def open_native_window(url: str, title: str = "REALM Engine") -> None:
     if sys.platform == "win32" and not desktop_support.has_windows_webview2():
         logging_config.get_logger("desktop").warning("WebView2 runtime missing; launching browser fallback")
@@ -77,7 +70,10 @@ def open_native_window(url: str, title: str = "REALM Engine") -> None:
         win = webview.create_window(title, url, width=1360, height=880, min_size=(960, 640), background_color=WINDOW_BG, text_select=True, zoomable=True)
         if _ACTIVE_CLOSING is not None and hasattr(win, "events") and hasattr(win.events, "closing"):
             win.events.closing += lambda: _guard_window_close(win)
-        webview.start(private_mode=False, storage_path=str(storage), gui="edgechromium" if sys.platform == "win32" else None)
+        def _on_gui_ready() -> None:
+            if _ACTIVE_CLOSING is not None and desktop_tray.is_minimize_to_tray_enabled(runtime.data_root()):
+                desktop_tray.start_macos_menu_bar(win, _ACTIVE_CLOSING, url)
+        webview.start(_on_gui_ready, private_mode=False, storage_path=str(storage), gui="edgechromium" if sys.platform == "win32" else None)
     except Exception as exc:
         if sys.platform in {"linux", "win32"}:
             logging_config.get_logger("desktop").warning("Native WebView unavailable (%s); falling back to browser", type(exc).__name__)

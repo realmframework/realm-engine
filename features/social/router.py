@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse, Response
 
-from core import ai_stream, audit_log, autonomy, policy
+from core import ai_stream, audit_log, autonomy, pdf_fonts, policy
 from core import json_store as js
 from core import social_contracts as sc
 from core.contracts import WorkspaceConfig
@@ -95,7 +95,7 @@ def build_router(
     def post_carousel(post_id: str) -> dict[str, object]:
         root, cfg, area = _guard()
         st, post = _post(root, area, post_id)
-        raw = graphics.render_carousel_pdf(post, cfg.theme_accent, cfg.theme_glow, None, st.brand_voice.brand_name)
+        raw = graphics.render_carousel_pdf(post, cfg.theme_accent, cfg.theme_glow, pdf_fonts.find_workspace_logo(root), st.brand_voice.brand_name)
         return _save_exp(root, area, post.id, "carousel_pdf", f"{store.slugify(post.title)}-carousel.pdf", raw, f"4:5 PDF Carousel ({len(raw)} bytes)")
 
     @router.post("/posts/{post_id}/export-graphic")
@@ -134,7 +134,7 @@ def build_router(
     def get_pack(post_id: str) -> Response:
         root, cfg, area = _guard()
         st, post = _post(root, area, post_id)
-        pdf_b = graphics.render_carousel_pdf(post, cfg.theme_accent, cfg.theme_glow, None, st.brand_voice.brand_name)
+        pdf_b = graphics.render_carousel_pdf(post, cfg.theme_accent, cfg.theme_glow, pdf_fonts.find_workspace_logo(root), st.brand_voice.brand_name)
         png_b = graphics.render_social_graphic_png(post.title, post.content[:260], st.brand_voice.brand_name or "REALM", accent_hex=cfg.theme_accent, glow_hex=cfg.theme_glow)
         pack = graphics.build_asset_pack_zip(post, media_ffmpeg.generate_srt(post), pdf_b, png_b)
         return Response(pack, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{store.slugify(post.title)}-pack.zip"', "Cache-Control": "no-store"})
