@@ -21,9 +21,10 @@ Connect REALM agents and workflows outward to external **Model Context Protocol 
 - **Per-Tool Permission Matrix & REALM Autonomy Tiers:** Assign `allow`, `ask`, or `block` per tool (`PATCH /api/mcp-hub/servers/{id}/policy`). Explicit `block` always denies (`403`); local `stdio` read-only `allow` calls run at **Tier 1** (pausing under `review_all`), while remote HTTP calls, `ask` tools, and mutating/exec tool names (`write`, `delete`, `exec`, `create`, `push`, etc.) enforce **Tier 3 Player Approval**.
 - **Local-Only Respect:** Remote HTTP MCP servers are blocked whenever **Strict Local-Only Lock** is enabled; secrets stay in `core/secrets.py`, never in Markdown.
 
-### C. A2A Protocol — Agent Cards & Party Delegation (`/api/a2a`)
+### C. A2A Protocol — Agent Cards, Party Delegation & External Peers (`/api/a2a`)
 - **Standard Agent Cards:** Serves `GET /.well-known/agent.json` and `GET /api/a2a/cards` synthesized directly from each Character's `persona.md`, REALM v2.0 Class, and bound Skills.
 - **Visual Party Delegation:** Configure *"Who may delegate to whom"* (`PATCH /api/a2a/rules`), invoke structured internal party handoffs (`POST /api/a2a/delegate`, e.g., Mage delegating evidence collection to Hunter), and inspect full handoff traces.
+- **Opt-In External A2A Peers (`/api/a2a/peers`):** Discover remote peer Agent Cards (`POST /api/a2a/peers`) and dispatch JSON-RPC `tasks/send` calls (`POST /api/a2a/peers/{id}/send`) when Local-Only Lock is off — strictly SSRF-pinned (`core/net_security.py`), gated behind **REALM Tier 3 Player Approval** (`202 Accepted`), secret-scrubbed, and tagged as untrusted **Reach** material.
 
 ### D. Declarative Blueprint Packs (`.realm-pack.zip`, `/api/packs`)
 - **Export & Share:** Package a curated bundle of module presets, custom Character personas, `SKILL.md` files, and workflow templates into a portable `.realm-pack.zip` (`POST /api/packs/export`).

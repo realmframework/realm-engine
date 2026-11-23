@@ -76,7 +76,7 @@ Open **Memory** in the left rail (or `⌘K`) to inspect and curate persistent fi
 - **Daily Check-In:** Log weight (with 7-day rolling average), water intake (quick-add buttons), sitting vs. standing posture hours, sleep duration & quality, mood/energy, and daily reflection notes.
 - **Workouts, Symptoms & Doctor Visits:** Track exercise streaks, structured symptom logs (body area, intensity, possible triggers, context for your doctor), and upcoming/past medical appointments.
 - **Opt-In Cycle Log:** Completely hidden by default; enable in Health Settings to track cycle days, flow, and notes (excluded from CSV exports unless enabled).
-- **Private & Shared Calendar:** Browse daily markers and appointments in a dedicated Health Calendar, optionally sync **masked** availability blocks (`Health Appointment`) to your Work OS Calendar, and export weekly Markdown summaries, RFC 5545 `.ics` calendars, or CSV tables.
+- **Private & Shared Calendar & Local Import/Export:** Browse daily markers and appointments in a dedicated Health Calendar, optionally sync **masked** availability blocks (`Health Appointment`) to your Work OS Calendar, **import Apple Health `export.xml` / `.zip` or Health `.csv` files 100% locally** under Settings (non-destructive merge with workout deduplication), and export weekly Markdown summaries, RFC 5545 `.ics` calendars, or CSV tables.
 
 ### Requirements Engineering Studio (`Mage + Hunter`)
 - **REQ Catalog & MoSCoW:** Author structured `REQ-001` items with type (Functional / Non-Functional / Constraint), MoSCoW priority, status, rationale, and **Gherkin `Given / When / Then`** acceptance criteria.

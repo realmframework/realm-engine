@@ -2,6 +2,7 @@
 
 from features.ui.forge_creator_template import (
     FORGE_A2A_MAP_HTML,
+    FORGE_A2A_PEERS_HTML,
     FORGE_MCP_SCHEMA_HTML,
     FORGE_PACKS_PANEL_HTML,
     FORGE_SKILL_WIZARD_HTML,
@@ -121,7 +122,9 @@ FORGE_MODAL_HTML: str = (
     + '<div class="fg-split">'
     '<div class="flex flex-col gap-2"><span class="mod-sec-title" data-i18n="fg_a2a_cards_head">A2A Agent Cards</span><div id="fg-a2a-cards" class="flex flex-col gap-2"></div></div>'
     '<div class="flex flex-col gap-2"><span class="mod-sec-title" data-i18n="fg_a2a_traces_head">Recent Handoff Traces</span><div id="fg-a2a-traces" class="flex flex-col gap-2"></div></div>'
-    "</div></section>"
+    "</div>"
+    + FORGE_A2A_PEERS_HTML
+    + "</section>"
     + FORGE_PACKS_PANEL_HTML
     + "</div>"
     '<footer class="mem-foot">'

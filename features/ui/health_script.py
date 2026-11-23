@@ -233,5 +233,21 @@ function bindHealthUX() {
       }, t("hl_set_saved"));
     });
   }
+  const impBtn = document.getElementById("hl-import-btn"), impInp = document.getElementById("hl-import-file");
+  if (impBtn && impInp) {
+    impBtn.addEventListener("click", async function () {
+      const f = impInp.files && impInp.files[0];
+      if (!f) { setHealthStatus(t("hl_imp_pick")); return; }
+      const fd = new FormData(); fd.append("file", f);
+      try {
+        const r = await fetch("/api/health/import", { method: "POST", body: fd });
+        const d = await safeJson(r);
+        if (!r.ok) { throw new Error((d && d.detail) || "Import failed."); }
+        impInp.value = "";
+        if (d && d.overview) { renderHealthHub(d.overview); }
+        setHealthStatus(t("hl_imp_ok", { days: d.imported_days || 0, workouts: d.imported_workouts || 0 }));
+      } catch (err) { setHealthStatus(err.message || "Import failed."); }
+    });
+  }
 }
 """

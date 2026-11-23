@@ -19,6 +19,7 @@ def test_public_mode_never_exposes_health_endpoints(tmp_path: Path, monkeypatch:
         assert client.get(path).status_code == 404, f"Public mode leaked {path}"
     assert client.post("/api/health/quick", json={"water_delta_ml": 250}).status_code == 404
     assert client.post("/api/health/appointments", json={"title": "GP", "date": "2026-12-01"}).status_code == 404
+    assert client.post("/api/health/import", files={"file": ("h.csv", b"date,weight\n2026-11-20,75\n", "text/csv")}).status_code == 404
 
 
 def test_local_ui_renders_health_hub_and_cleric_heartbeat_respects_module_toggle(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -61,3 +62,7 @@ def test_local_ui_renders_health_hub_and_cleric_heartbeat_respects_module_toggle
     exp = client.post("/api/creator-packs/export", json={"name": "Safe Pack", "modules": ["health_vitality"]})
     assert exp.status_code == 200
     assert b"Annual Checkup" not in exp.content
+
+    # Multipart /api/health/import passes full local http_guard + upload_body_guard middleware cleanly
+    imp = client.post("/api/health/import", files={"file": ("daily.csv", b"date,weight_kg,water_ml\n2026-11-22,76.0,2100\n", "text/csv")})
+    assert imp.status_code == 200 and imp.json()["imported_days"] == 1

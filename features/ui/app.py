@@ -135,7 +135,7 @@ def _build_local_app() -> FastAPI:
         memory_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: modules_service.is_module_enabled(workspace.REPO_ROOT, "work_os"), lambda: modules_service.is_module_enabled(workspace.REPO_ROOT, "health_vitality")),
         skills_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
         mcp_hub_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.strict_local_only),
-        a2a_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.active_agent, workflow_bridge.build_a2a_llm_runner(lambda: WORKSPACE_CONFIG, stream_messages_events, cloud_guard)),
+        a2a_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.active_agent, workflow_bridge.build_a2a_llm_runner(lambda: WORKSPACE_CONFIG, stream_messages_events, cloud_guard), lambda: WORKSPACE_CONFIG.strict_local_only),
         creator_packs_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
         health_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
         requirements_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),

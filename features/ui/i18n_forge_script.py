@@ -94,7 +94,19 @@ const I18N_FORGE = {
     fg_pk_exported: "Downloaded declarative .realm-pack.zip cleanly.",
     fg_pk_pick_file: "Select a .realm-pack.zip file first.",
     fg_pk_inspected: "Pack validated cleanly — review contents and click Import Pack.",
-    fg_pk_imported: "Blueprint pack imported and activated."
+    fg_pk_imported: "Blueprint pack imported and activated.",
+    fg_peer_head: "External A2A Peers (Opt-In · Tier 3 Reach)",
+    fg_peer_lock: "Blocked by Local-Only Lock",
+    fg_peer_name_ph: "Peer name (optional)",
+    fg_peer_url_ph: "https://agent.example.com (discovers /.well-known/agent.json)",
+    fg_peer_add: "Discover Peer",
+    fg_peer_empty: "No external A2A peers registered — internal party handoffs stay 100% local.",
+    fg_peer_task_ph: "Send task to external peer (Tier 3)…",
+    fg_peer_send: "Send (Tier 3)",
+    fg_peer_t3: "REALM Tier 3 External A2A Call — Player Approval Required",
+    fg_peer_saved: "External A2A peer discovered & saved.",
+    fg_peer_del: "External A2A peer removed.",
+    fg_peer_sent: "External A2A task sent."
   },
   de: {
     fg_title: "KI-Engineering & Forge",
@@ -188,7 +200,19 @@ const I18N_FORGE = {
     fg_pk_exported: "Deklaratives .realm-pack.zip sauber heruntergeladen.",
     fg_pk_pick_file: "Wähle zuerst eine .realm-pack.zip-Datei aus.",
     fg_pk_inspected: "Paket erfolgreich geprüft — Inhalt ansehen und auf Paket importieren klicken.",
-    fg_pk_imported: "Blueprint-Paket importiert und aktiviert."
+    fg_pk_imported: "Blueprint-Paket importiert und aktiviert.",
+    fg_peer_head: "Externe A2A-Peers (Opt-In · Tier 3 Reach)",
+    fg_peer_lock: "Durch Lokal-Sperre blockiert",
+    fg_peer_name_ph: "Peer-Name (optional)",
+    fg_peer_url_ph: "https://agent.example.com (lädt /.well-known/agent.json)",
+    fg_peer_add: "Peer erkennen",
+    fg_peer_empty: "Keine externen A2A-Peers registriert — interne Übergaben bleiben 100 % lokal.",
+    fg_peer_task_ph: "Aufgabe an externen Peer senden (Tier 3)…",
+    fg_peer_send: "Senden (Tier 3)",
+    fg_peer_t3: "REALM Tier 3 Externer A2A-Aufruf — Player-Freigabe erforderlich",
+    fg_peer_saved: "Externer A2A-Peer erkannt & gespeichert.",
+    fg_peer_del: "Externer A2A-Peer entfernt.",
+    fg_peer_sent: "Externe A2A-Aufgabe gesendet."
   },
   es: {
     fg_title: "Ingeniería de IA y Forja",
@@ -282,7 +306,19 @@ const I18N_FORGE = {
     fg_pk_exported: "Paquete declarativo .realm-pack.zip descargado.",
     fg_pk_pick_file: "Selecciona primero un archivo .realm-pack.zip.",
     fg_pk_inspected: "Paquete validado — revisa el contenido y pulsa Importar Paquete.",
-    fg_pk_imported: "Paquete Blueprint importado y activado."
+    fg_pk_imported: "Paquete Blueprint importado y activado.",
+    fg_peer_head: "Peers A2A Externos (Opcional · Tier 3 Reach)",
+    fg_peer_lock: "Bloqueado por modo solo local",
+    fg_peer_name_ph: "Nombre del peer (opcional)",
+    fg_peer_url_ph: "https://agent.example.com (descubre /.well-known/agent.json)",
+    fg_peer_add: "Descubrir Peer",
+    fg_peer_empty: "Sin peers A2A externos — la delegación interna sigue 100 % local.",
+    fg_peer_task_ph: "Enviar tarea a peer externo (Tier 3)…",
+    fg_peer_send: "Enviar (Tier 3)",
+    fg_peer_t3: "Llamada A2A Externa REALM Tier 3 — Requiere aprobación del Player",
+    fg_peer_saved: "Peer A2A externo descubierto y guardado.",
+    fg_peer_del: "Peer A2A externo eliminado.",
+    fg_peer_sent: "Tarea A2A externa enviada."
   }
 };
 Object.keys(I18N_FORGE).forEach(function (k) { Object.assign(I18N[k], I18N_FORGE[k]); });

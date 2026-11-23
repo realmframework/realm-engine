@@ -16,8 +16,9 @@ def test_public_mode_never_exposes_forge_protocol_endpoints(tmp_path: Path, monk
     monkeypatch.setenv("REALM_DATA_DIR", str(tmp_path))
     monkeypatch.setenv("REALM_MODE", "public")
     client = TestClient(ui_app.build_public_app())
-    for path in ("/api/skills", "/api/skills/sources", "/api/mcp-hub", "/api/a2a", "/api/a2a/cards", "/.well-known/agent.json", "/api/creator-packs/inventory"):
+    for path in ("/api/skills", "/api/skills/sources", "/api/mcp-hub", "/api/a2a", "/api/a2a/cards", "/api/a2a/peers", "/.well-known/agent.json", "/api/creator-packs/inventory"):
         assert client.get(path).status_code == 404, f"Public mode leaked {path}"
+    assert client.post("/api/a2a/peers", json={"base_url": "https://agent.example.com"}).status_code == 404
     assert client.post("/api/a2a/delegate", json={"from_agent": "saga", "to_agent": "lisbeth", "task": "hi"}).status_code == 404
     assert client.post("/api/skills/synthesize", json={"source_kind": "brief", "content": "hi"}).status_code == 404
     assert client.post("/api/creator-packs/export", json={"name": "Pack"}).status_code == 404

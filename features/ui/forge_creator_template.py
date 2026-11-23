@@ -43,6 +43,27 @@ FORGE_A2A_MAP_HTML: str = (
     "</div>"
 )
 
+FORGE_A2A_PEERS_HTML: str = (
+    '<div class="mem-card">'
+    '<div class="mem-card-top"><span class="mem-card-title" data-i18n="fg_peer_head">External A2A Peers (Opt-In · Tier 3 Reach)</span>'
+    '<span id="fg-peer-lock" hidden class="mod-pill" data-i18n="fg_peer_lock">Blocked by Local-Only Lock</span></div>'
+    '<form id="fg-peer-form" class="flex items-center gap-2 flex-wrap">'
+    '<input id="fg-peer-name" type="text" maxlength="100" aria-label="External peer name" data-i18n-placeholder="fg_peer_name_ph" placeholder="Peer name (optional)" class="fg-inp" style="max-width:11rem"/>'
+    '<input id="fg-peer-url" type="url" maxlength="400" aria-label="External A2A peer URL" data-i18n-placeholder="fg_peer_url_ph" placeholder="https://agent.example.com (discovers /.well-known/agent.json)" class="fg-inp flex-1 min-w-[14rem]"/>'
+    '<button type="submit" data-i18n="fg_peer_add" class="wb-btn wb-btn-sm">Discover Peer</button>'
+    "</form>"
+    '<div id="fg-peer-approval" hidden class="fg-approval">'
+    '<div class="mem-card-top"><span class="mem-card-title" data-i18n="fg_peer_t3">REALM Tier 3 External A2A Call — Player Approval Required</span></div>'
+    '<p id="fg-peer-appr-copy" class="mem-card-copy text-[#EEF2F8]"></p>'
+    '<div class="flex items-center justify-end gap-2">'
+    '<button id="fg-peer-appr-cancel" type="button" data-i18n="cancel" class="wb-btn wb-btn-sm">Cancel</button>'
+    '<button id="fg-peer-appr-ok" type="button" data-i18n="pr_app_confirm" class="px-3 py-1 rounded-lg bg-[#4BB8E8] text-[#04060F] font-semibold text-xs">Approve Once as Player</button>'
+    "</div></div>"
+    '<div id="fg-peer-list" class="flex flex-col gap-2"></div>'
+    '<pre id="fg-peer-out" hidden class="mem-daily-pre" style="max-height:10rem"></pre>'
+    "</div>"
+)
+
 FORGE_PACKS_PANEL_HTML: str = (
     '<section id="fg-panel-packs" role="tabpanel" aria-labelledby="fg-tab-packs" hidden class="mem-panel">'
     '<div class="flex items-center justify-between gap-2 flex-wrap">'

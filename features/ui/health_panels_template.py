@@ -93,6 +93,12 @@ HEALTH_SETTINGS_PANEL_HTML: str = (
     '<button id="hl-copy-md-btn" type="button" data-i18n="copy_btn" class="wb-btn wb-btn-sm">Copy</button>'
     '<a href="/api/health/export.csv" download="realm-health-daily.csv" data-i18n="hl_csv_btn" class="wb-btn wb-btn-sm">Export CSV</a>'
     "</div></div>"
-    '<pre id="hl-summary-pre" class="mem-daily-pre" style="max-height:20rem"></pre>'
+    '<pre id="hl-summary-pre" class="mem-daily-pre" style="max-height:16rem"></pre>'
+    '<div class="flex flex-col gap-1.5 pt-2 border-t border-white/10">'
+    '<span class="text-xs font-medium text-[#A0B0C8]" data-i18n="hl_imp_head">Local Import (Apple Health export.xml / .zip or CSV)</span>'
+    '<div class="flex items-center gap-2 flex-wrap">'
+    '<input id="hl-import-file" type="file" accept=".csv,.tsv,.xml,.zip" aria-label="Select Apple Health XML, ZIP, or CSV file" class="fg-inp flex-1 min-w-[11rem]"/>'
+    '<button id="hl-import-btn" type="button" data-i18n="hl_imp_btn" class="wb-btn wb-btn-sm">Import Locally</button>'
+    "</div></div>"
     "</div></div></section>"
 )

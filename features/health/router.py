@@ -5,11 +5,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Response
+from fastapi import APIRouter, HTTPException, Response, UploadFile
 
 from core import health_contracts as hc
 from core.json_store import today_iso
-from features.health import exporters, service, store
+from features.health import exporters, importers, service, store
 
 
 def build_router(get_root: Callable[[], Path], get_area: Callable[[], str]) -> APIRouter:
@@ -114,5 +114,15 @@ def build_router(get_root: Callable[[], Path], get_area: Callable[[], str]) -> A
             media_type="text/csv; charset=utf-8",
             headers={"Content-Disposition": 'attachment; filename="realm-health-daily.csv"'},
         )
+
+    @router.post("/import")
+    async def post_import(file: UploadFile) -> dict[str, object]:
+        try:
+            raw = await file.read(importers.MAX_IMPORT_BYTES + 1)
+            if len(raw) > importers.MAX_IMPORT_BYTES:
+                raise HTTPException(status_code=413, detail="Health import exceeds 50 MiB limit.")
+            return importers.import_health_bytes(get_root(), file.filename or "health.csv", raw)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     return router

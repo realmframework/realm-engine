@@ -123,6 +123,73 @@ async function loadForgeCreatorExtras() {
     const inv = await safeJson(r2);
     if (r2.ok && inv) { renderPackInventory(inv); }
   } catch (_e) {}
+  try {
+    const r3 = await fetch("/api/a2a/peers");
+    const pv = await safeJson(r3);
+    if (r3.ok && pv) { renderForgeA2APeers(pv); }
+  } catch (_e) {}
+}
+
+let forgePendingPeerSend = null;
+
+function renderForgeA2APeers(ov) {
+  const lock = document.getElementById("fg-peer-lock"), list = document.getElementById("fg-peer-list");
+  if (lock) { lock.hidden = !ov.local_only; }
+  if (!list) { return; }
+  const peers = Array.isArray(ov.peers) ? ov.peers : [];
+  if (!peers.length) {
+    list.innerHTML = "<div class='text-2xs text-[#738196]'>" + escapeHtml(t("fg_peer_empty")) + "</div>";
+    return;
+  }
+  list.innerHTML = peers.map(function (p) {
+    return "<div class='rounded-xl bg-[#04060F] border border-white/10 p-2.5 flex flex-col gap-2'>"
+      + "<div class='flex items-center justify-between gap-2 flex-wrap'><div class='flex items-center gap-2 flex-wrap'><span class='text-xs font-semibold text-[#EEF2F8]'>" + escapeHtml(p.name) + "</span>"
+      + "<span class='text-2xs font-mono text-[#738196]'>" + escapeHtml(p.base_url) + "</span>"
+      + (p.skills_count ? ("<span class='wb-chip'>" + p.skills_count + " skills</span>") : "") + "</div>"
+      + "<button type='button' data-peer-del='" + escapeHtml(p.id) + "' class='text-xs text-[#738196] hover:text-[#EF4444] px-1'>✕</button></div>"
+      + (p.last_error ? ("<div class='text-2xs text-amber-300'>" + escapeHtml(p.last_error) + "</div>") : "")
+      + "<div class='flex items-center gap-1.5 flex-wrap'><input type='text' data-peer-task='" + escapeHtml(p.id) + "' maxlength='2000' aria-label='Task for external peer' placeholder='" + escapeHtml(t("fg_peer_task_ph")) + "' class='fg-inp flex-1 min-w-[10rem]'/>"
+      + "<button type='button' data-peer-send='" + escapeHtml(p.id) + "' class='wb-btn wb-btn-sm'>" + escapeHtml(t("fg_peer_send")) + "</button></div></div>";
+  }).join("");
+  list.querySelectorAll("[data-peer-del]").forEach(function (b) {
+    b.addEventListener("click", function () { forgeMutate("/api/a2a/peers/" + encodeURIComponent(b.getAttribute("data-peer-del") || ""), "DELETE", null, renderForgeA2APeers, t("fg_peer_del")); });
+  });
+  list.querySelectorAll("[data-peer-send]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      const pid = b.getAttribute("data-peer-send") || "";
+      const inp = list.querySelector("[data-peer-task='" + pid + "']");
+      const task = (inp && inp.value.trim()) || "";
+      if (task) { sendForgeA2APeerTask(pid, task, false); }
+    });
+  });
+}
+
+async function sendForgeA2APeerTask(peerId, task, approved) {
+  const box = document.getElementById("fg-peer-approval"), cp = document.getElementById("fg-peer-appr-copy"), out = document.getElementById("fg-peer-out");
+  const fromAg = (document.getElementById("fg-a2a-from") || {}).value || "saga";
+  try {
+    const res = await fetch("/api/a2a/peers/" + encodeURIComponent(peerId) + "/send", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ from_agent: fromAg, task: task, approved: Boolean(approved) }),
+    });
+    const d = await safeJson(res);
+    if (!res.ok) { throw new Error((d && d.detail) || "External A2A send failed."); }
+    if (d && d.needs_approval) {
+      forgePendingPeerSend = { peerId: peerId, task: task };
+      if (cp) { cp.textContent = (d.peer_name || peerId) + " ← " + task.slice(0, 140) + (d.gate && d.gate.reason ? (" — " + d.gate.reason) : ""); }
+      if (box) { box.hidden = false; }
+      setForgeStatus(t("fg_peer_t3"));
+      return;
+    }
+    if (box) { box.hidden = true; }
+    forgePendingPeerSend = null;
+    if (out && d && d.call) { out.hidden = false; out.textContent = "[" + (d.call.peer_name || peerId) + " · Reach] " + (d.call.output || ""); }
+    if (d && d.overview) { renderForgeA2APeers(d.overview); }
+    setForgeStatus(t("fg_peer_sent"));
+  } catch (err) {
+    if (box) { box.hidden = true; }
+    setForgeStatus(err.message || "External A2A send failed.");
+  }
 }
 
 function renderPackInventory(inv) {
@@ -235,5 +302,19 @@ function bindForgeCreatorUX() {
       } catch (err) { setForgeStatus(err.message || "Import failed."); }
     });
   }
+  const peerForm = document.getElementById("fg-peer-form");
+  if (peerForm) {
+    peerForm.addEventListener("submit", async function (e) {
+      e.preventDefault();
+      const url = ((document.getElementById("fg-peer-url") || {}).value || "").trim();
+      const name = ((document.getElementById("fg-peer-name") || {}).value || "").trim();
+      if (!url) { return; }
+      const d = await forgeMutate("/api/a2a/peers", "POST", { name: name, base_url: url }, null, t("fg_peer_saved"));
+      if (d && d.overview) { renderForgeA2APeers(d.overview); const u = document.getElementById("fg-peer-url"); if (u) { u.value = ""; } }
+    });
+  }
+  const pOk = document.getElementById("fg-peer-appr-ok"), pCan = document.getElementById("fg-peer-appr-cancel");
+  if (pOk) { pOk.addEventListener("click", function () { if (forgePendingPeerSend) { sendForgeA2APeerTask(forgePendingPeerSend.peerId, forgePendingPeerSend.task, true); } }); }
+  if (pCan) { pCan.addEventListener("click", function () { forgePendingPeerSend = null; const b = document.getElementById("fg-peer-approval"); if (b) { b.hidden = true; } }); }
 }
 """
