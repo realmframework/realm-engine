@@ -60,7 +60,7 @@ function renderDrawerDynamicLists() {
 }
 
 function setActiveRailSection(section, navigate) {
-  let safe = ["chat", "files", "library", "graph", "work", "workflows", "studio"].includes(section) ? section : "chat";
+  let safe = ["chat", "files", "git", "library", "graph", "work", "workflows", "studio"].includes(section) ? section : "chat";
   if (typeof isModuleEnabled === "function" && ((safe === "work" && !isModuleEnabled("work_os")) || (safe === "workflows" && !isModuleEnabled("workflows")))) { safe = "chat"; }
   const isDirect = safe === "library" || safe === "graph";
   activeRailSection = safe;
@@ -69,11 +69,12 @@ function setActiveRailSection(section, navigate) {
     if (active) { btn.setAttribute("aria-current", "page"); } else { btn.removeAttribute("aria-current"); }
   });
   const drawerTarget = isDirect ? "files" : safe;
-  ["chat", "files", "work", "workflows", "studio"].forEach(function (name) {
+  ["chat", "files", "git", "work", "workflows", "studio"].forEach(function (name) {
     const p = document.getElementById("drawer-panel-" + name);
     if (p) { p.hidden = name !== drawerTarget; }
   });
   if (drawerTarget === "files" && typeof renderWorkspaceFilesTree === "function") { renderWorkspaceFilesTree(); }
+  if (drawerTarget === "git" && typeof refreshGitSidebar === "function") { refreshGitSidebar(true); }
   if (navigate) {
     const narrow = typeof sidebarNarrowMq !== "undefined" && sidebarNarrowMq.matches;
     if (isDirect) {

@@ -13,85 +13,75 @@ from core import programming_contracts as pc
 from features.programming import service
 
 
-def build_router(get_root: Callable[[], Path], get_area: Callable[[], str], get_cwd: Callable[[], Path]) -> APIRouter:
+def build_router(get_root: Callable[[], Path], get_area: Callable[[], str], get_cwd: Callable[[], Path], is_local_only: Callable[[], bool] = lambda: False) -> APIRouter:
     router = APIRouter(tags=["programming", "autonomy"])
 
-    @router.get("/api/autonomy")
-    def get_autonomy() -> dict[str, object]:
+    def _guard(fn: Callable[[], object]) -> object:
         try:
-            return autonomy.get_autonomy_overview(get_root())
+            return fn()
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.get("/api/autonomy")
+    def get_autonomy() -> object:
+        return _guard(lambda: autonomy.get_autonomy_overview(get_root()))
 
     @router.post("/api/autonomy/patch")
-    def post_autonomy_patch(payload: pc.AutonomyPatchRequest) -> dict[str, object]:
-        try:
-            return autonomy.apply_autonomy_patch(
-                get_root(), scope=payload.scope, new_ceiling=payload.new_ceiling,
-                evidence=payload.evidence, note=payload.note,
-            )
-        except PermissionError as exc:
-            raise HTTPException(status_code=403, detail=str(exc)) from exc
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    def post_autonomy_patch(payload: pc.AutonomyPatchRequest) -> object:
+        return _guard(lambda: autonomy.apply_autonomy_patch(get_root(), scope=payload.scope, new_ceiling=payload.new_ceiling, evidence=payload.evidence, note=payload.note))
 
     @router.get("/api/programming")
-    def get_programming() -> dict[str, object]:
-        try:
-            return service.get_overview(get_root(), get_area(), get_cwd())
-        except PermissionError as exc:
-            raise HTTPException(status_code=403, detail=str(exc)) from exc
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    def get_programming() -> object:
+        return _guard(lambda: service.get_overview(get_root(), get_area(), get_cwd()))
+
+    @router.get("/api/programming/git")
+    def get_git() -> object:
+        return _guard(lambda: service.git_status(get_cwd()))
+
+    @router.get("/api/programming/git/diff")
+    def get_git_diff(path: str = "", staged: bool = False, commit: str = "") -> object:
+        return _guard(lambda: service.git_diff(get_cwd(), path, staged=staged, commit=commit))
+
+    @router.post("/api/programming/git/stage")
+    def post_git_stage(payload: pc.GitPathRequest) -> object:
+        return _guard(lambda: service.git_stage(get_cwd(), payload))
+
+    @router.post("/api/programming/git/unstage")
+    def post_git_unstage(payload: pc.GitPathRequest) -> object:
+        return _guard(lambda: service.git_unstage(get_cwd(), payload))
+
+    @router.post("/api/programming/git/discard")
+    def post_git_discard(payload: pc.GitPathRequest) -> object:
+        return _guard(lambda: service.git_discard(get_cwd(), payload))
+
+    @router.post("/api/programming/git/sync")
+    def post_git_sync(payload: pc.GitSyncRequest) -> object:
+        return _guard(lambda: service.git_sync(get_cwd(), payload, strict_local_only=is_local_only()))
 
     @router.post("/api/programming/run")
     def post_run(payload: pc.RunPresetRequest) -> object:
-        try:
+        def _do() -> object:
             res = service.run_preset(get_root(), get_area(), get_cwd(), payload)
-            if res.get("needs_approval"):
-                return JSONResponse(status_code=202, content=res)
-            return res
-        except KeyError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        except PermissionError as exc:
-            raise HTTPException(status_code=403, detail=str(exc)) from exc
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+            return JSONResponse(status_code=202, content=res) if res.get("needs_approval") else res
+        return _guard(_do)
 
     @router.post("/api/programming/commit")
     def post_commit(payload: pc.GitCommitRequest) -> object:
-        try:
+        def _do() -> object:
             res = service.commit_changes(get_root(), get_area(), get_cwd(), payload)
-            if res.get("needs_approval"):
-                return JSONResponse(status_code=202, content=res)
-            return res
-        except PermissionError as exc:
-            raise HTTPException(status_code=403, detail=str(exc)) from exc
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+            return JSONResponse(status_code=202, content=res) if res.get("needs_approval") else res
+        return _guard(_do)
 
     @router.post("/api/programming/decisions")
-    def post_decision(payload: pc.DecisionCreateRequest) -> dict[str, object]:
-        try:
-            return service.record_decision(get_root(), get_area(), get_cwd(), payload)
-        except KeyError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        except PermissionError as exc:
-            raise HTTPException(status_code=403, detail=str(exc)) from exc
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    def post_decision(payload: pc.DecisionCreateRequest) -> object:
+        return _guard(lambda: service.record_decision(get_root(), get_area(), get_cwd(), payload))
 
     @router.get("/api/programming/spec-handoff/{req_id}")
-    def get_handoff(req_id: str) -> dict[str, str]:
-        try:
-            return service.build_spec_handoff(get_root(), get_area(), req_id)
-        except KeyError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
-        except PermissionError as exc:
-            raise HTTPException(status_code=403, detail=str(exc)) from exc
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+    def get_handoff(req_id: str) -> object:
+        return _guard(lambda: service.build_spec_handoff(get_root(), get_area(), req_id))
 
     return router

@@ -3,13 +3,16 @@
 MARKDOWN_SCRIPT: str = r"""
 function safeMarkdownHref(raw) {
   const url = String(raw || "").trim();
-  if (!url || /[\u0000-\u001f"'<>`]/.test(url) || /^javascript:|^data:|^vbscript:/i.test(url)) { return null; }
+  if (!url || /[\u0000-\u001f"'<>`]/.test(url) || /^(?:javascript|data|vbscript|file|mailto|tel):/i.test(url)) { return null; }
   if (/^https?:\/\//i.test(url)) { return { kind: "external", href: url }; }
-  if (/\.md(?:#[^#]*)?$/i.test(url) && !url.startsWith("/") && !url.startsWith("//")) { return { kind: "guide", href: url }; }
+  if (url.startsWith("#") || url.startsWith("//") || /^[a-z][a-z0-9+.-]*:/i.test(url)) { return null; }
+  if (/^[./A-Za-z0-9_%@+-](?:[./A-Za-z0-9_%@+ -]*[A-Za-z0-9_+-])?(?:#[^#]*)?$/.test(url)) { return { kind: "guide", href: url }; }
   return null;
 }
 function resolveRelativeGuideId(currentDocId, relativeHref) {
-  const cleanHref = String(relativeHref || "").split("#")[0].replace(/\.md$/i, "");
+  let cleanHref = String(relativeHref || "").split("#")[0].trim();
+  try { cleanHref = decodeURIComponent(cleanHref); } catch (_e) {}
+  cleanHref = cleanHref.replace(/^\/+/, "").replace(/\.md$/i, "");
   const parts = String(currentDocId || "").split("::").pop().split("/");
   parts.pop();
   for (const seg of cleanHref.split("/")) {
@@ -19,6 +22,39 @@ function resolveRelativeGuideId(currentDocId, relativeHref) {
   const areaPrefix = String(currentDocId || "").includes("::") ? String(currentDocId).split("::")[0] + "::" : "";
   return areaPrefix + parts.join("/");
 }
+function resolveRelativeWorkspacePath(currentDocId, relativeHref) {
+  let cleanHref = String(relativeHref || "").split("#")[0].trim();
+  try { cleanHref = decodeURIComponent(cleanHref); } catch (_e) {}
+  const hadLeadingSlash = cleanHref.startsWith("/");
+  cleanHref = cleanHref.replace(/^\/+/, "");
+  const parts = hadLeadingSlash ? [] : String(currentDocId || "").split("::").pop().split("/");
+  if (!hadLeadingSlash) { parts.pop(); }
+  for (const seg of cleanHref.split("/")) {
+    if (!seg || seg === ".") { continue; }
+    if (seg === "..") { parts.pop(); } else { parts.push(seg); }
+  }
+  return parts.join("/");
+}
+function findGuideForMarkdownLink(list, currentDocId, rawHref) {
+  if (!Array.isArray(list) || !list.length) { return null; }
+  const targetId = resolveRelativeGuideId(currentDocId, rawHref);
+  const relPath = resolveRelativeWorkspacePath(currentDocId, rawHref);
+  const lowId = targetId.toLowerCase(), lowRel = relPath.toLowerCase();
+  const stemRel = lowRel.replace(/\.[^./]+$/, "");
+  const baseName = lowRel.split("/").pop() || "";
+  const curArea = String(currentDocId || "").includes("::") ? String(currentDocId).split("::")[0] : "";
+  const guideRel = function (g) {
+    const fn = typeof ftFileNameOf === "function" ? ftFileNameOf(g) : (g.file_path ? String(g.file_path).split("/").pop() : (g.doc_id || ""));
+    return (g.subfolder ? (g.subfolder + "/" + fn) : fn).toLowerCase();
+  };
+  return list.find(function (g) { return g.doc_id === targetId; })
+    || list.find(function (g) { return (!curArea || g.area === curArea) && guideRel(g) === lowRel; })
+    || list.find(function (g) { return guideRel(g) === lowRel; })
+    || list.find(function (g) { return String(g.doc_id || "").toLowerCase() === lowId || String(g.doc_id || "").toLowerCase().endsWith("/" + stemRel); })
+    || list.find(function (g) { return baseName && guideRel(g).endsWith("/" + baseName); })
+    || list.find(function (g) { return baseName && guideRel(g) === baseName; })
+    || null;
+}
 function formatInline(rawText) {
   const codeSpans = [];
   let text = String(rawText || "").replace(/\u0000/g, "").replace(/`([^`\n]+)`/g, function (_m, code) {
@@ -26,8 +62,14 @@ function formatInline(rawText) {
     return "\u0000C" + idx + "\u0000";
   });
   const linkSpans = [];
-  text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_m, label, href) {
-    const safe = safeMarkdownHref(href);
+  text = text.replace(/\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]/g, function (_m, target, alias) {
+    const safe = safeMarkdownHref(target.trim());
+    if (!safe || safe.kind !== "guide") { return alias || target; }
+    const html = "<button type='button' data-md-doc='" + escapeHtml(safe.href) + "' class='md-link'>" + escapeHtml((alias || target).trim()) + "</button>";
+    return "\u0000L" + (linkSpans.push(html) - 1) + "\u0000";
+  });
+  text = text.replace(/\[([^\]]+)\]\(([^)\n]+)\)/g, function (_m, label, href) {
+    const safe = safeMarkdownHref(href.trim().split(/\s+"/)[0]);
     if (!safe) { return label; }
     const renderedLabel = escapeHtml(label);
     const html = safe.kind === "external"
@@ -139,17 +181,25 @@ function formatMarkdown(raw, stripFooter, baseHeading) {
   return out.join("");
 }
 function bindMarkdownLinks(root, currentDocId, previousTag) {
+  if (!root) { return; }
   root.querySelectorAll("[data-md-doc]").forEach(function (button) {
     button.addEventListener("click", async function (event) {
       event.preventDefault(); event.stopPropagation();
-      const version = areaVersion;
-      const targetId = resolveRelativeGuideId(currentDocId, button.getAttribute("data-md-doc") || "");
+      const version = areaVersion, rawHref = button.getAttribute("data-md-doc") || "";
       try {
         const list = allGuides.length ? allGuides : await loadGuidesCatalog(null);
         if (version !== areaVersion) { return; }
-        const target = list.find(function (g) { return g.doc_id === targetId || g.doc_id.endsWith("/" + targetId); });
-        if (target) { await renderGuideReader(target, previousTag); }
-        else { showToast(t("toast_doc_not_found", { id: targetId })); }
+        const target = findGuideForMarkdownLink(list, currentDocId, rawHref);
+        if (target) {
+          if (typeof openFileInCenterTab === "function" && (typeof IS_EMBED === "undefined" || !IS_EMBED)) {
+            if (typeof closeAllCanvasSurfaces === "function") { closeAllCanvasSurfaces(); }
+            await openFileInCenterTab(target.doc_id, { pin: true });
+          } else {
+            await renderGuideReader(target, previousTag);
+          }
+        } else {
+          showToast(t("toast_doc_not_found", { id: rawHref }));
+        }
       } catch (_e) { showToast(t("toast_doc_open_err")); }
     });
   });

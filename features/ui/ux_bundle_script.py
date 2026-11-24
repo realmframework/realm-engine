@@ -18,6 +18,7 @@ from features.ui.finance_script import FINANCE_SCRIPT
 from features.ui.focus_script import FOCUS_SCRIPT
 from features.ui.forge_creator_script import FORGE_CREATOR_SCRIPT
 from features.ui.forge_script import FORGE_SCRIPT
+from features.ui.git_sidebar_script import GIT_SIDEBAR_SCRIPT
 from features.ui.guide_script import GUIDE_SCRIPT
 from features.ui.harness_controls_script import HARNESS_CONTROLS_SCRIPT
 from features.ui.harness_script import HARNESS_SCRIPT
@@ -74,6 +75,7 @@ UX_BUNDLE_SCRIPT: str = (
     + FILE_EXPLORER_SCRIPT
     + CODE_HIGHLIGHT_SCRIPT
     + FILE_TAB_SCRIPT
+    + GIT_SIDEBAR_SCRIPT
     + IDE_ACTIONS_SCRIPT
     + TERMINAL_SCRIPT
     + UNSAVED_GUARD_SCRIPT
@@ -124,6 +126,7 @@ function bindAllUXBundles() {
     typeof bindWorkbenchTabsUX === "function" && bindWorkbenchTabsUX,
     typeof bindFileExplorerUX === "function" && bindFileExplorerUX,
     typeof bindFileTabUX === "function" && bindFileTabUX,
+    typeof bindGitSidebarUX === "function" && bindGitSidebarUX,
     typeof bindIdeActionsUX === "function" && bindIdeActionsUX,
     typeof bindTerminalUX === "function" && bindTerminalUX,
     typeof bindUnsavedGuardUX === "function" && bindUnsavedGuardUX,

@@ -38,7 +38,7 @@ def test_healthz_works_in_both_local_and_public_modes(tmp_path: Path) -> None:
 
 def test_markdown_renderer_styles_and_scripts_ship_in_html() -> None:
     html = TestClient(ui_app.app).get("/").text
-    for expected in (".md-table-wrap", ".md-pre-wrap", ".md-quote", ".md-math", "bindMarkdownLinks", "resolveRelativeGuideId"):
+    for expected in (".md-table-wrap", ".md-pre-wrap", ".md-quote", ".md-math", "bindMarkdownLinks", "resolveRelativeGuideId", "findGuideForMarkdownLink", 'id="rail-git-btn"', 'id="drawer-panel-git"', 'id="git-diff-modal"'):
         assert expected in html
 
 
@@ -71,3 +71,13 @@ def test_markdown_renderer_handles_code_tables_links_italics_and_xss() -> None:
     assert resolved == "06-eval/metrics"
     sibling = _run_js("resolveRelativeGuideId('04-retrieval-and-rag/hybrid-search', 'pgvector.md')")
     assert sibling == "04-retrieval-and-rag/pgvector"
+    code_links = _run_js("formatMarkdown('See [Helper](./test/hilfe.test.js) and [[ARCHITEKTUR|Arch]]')")
+    assert "data-md-doc='./test/hilfe.test.js'" in code_links
+    assert "data-md-doc='ARCHITEKTUR'" in code_links and ">Arch</button>" in code_links
+    matched = _run_js(
+        "JSON.stringify(findGuideForMarkdownLink(["
+        "{doc_id:'test/hilfe__js',subfolder:'test',file_path:'/repo/test/hilfe.test.js'},"
+        "{doc_id:'ARCHITEKTUR',subfolder:'',file_path:'/repo/ARCHITEKTUR.md'}"
+        "], 'docs/intro', '../test/hilfe.test.js'))"
+    )
+    assert '"doc_id":"test/hilfe__js"' in matched

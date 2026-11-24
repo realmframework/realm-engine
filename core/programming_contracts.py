@@ -68,6 +68,17 @@ class GitCommitRequest(StrictModel):
     message: str = Field(..., min_length=3, max_length=200)
     approved: bool = False
     agent_id: str = Field(default="", max_length=64)
+    stage_all: bool = True
+
+
+class GitPathRequest(StrictModel):
+    path: str = Field(default="", max_length=400)
+    all: bool = False
+
+
+class GitSyncRequest(StrictModel):
+    action: Literal["fetch", "pull", "push"]
+    approved: bool = False
 
 
 class DecisionCreateRequest(StrictModel):

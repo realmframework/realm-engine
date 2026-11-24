@@ -104,6 +104,7 @@ function renderKnowledgeAreas() {
   const seeds = document.getElementById("seed-chips");
   if (seeds && !isActiveView) { seeds.classList.toggle("hidden", isFree); }
   if (typeof renderWorkspaceFilesTree === "function") { renderWorkspaceFilesTree(); }
+  if (typeof refreshGitSidebar === "function") { refreshGitSidebar(false); }
 }
 function adoptWorkspace(data) {
   if (JSON.stringify(selectedAreas()) !== JSON.stringify((data.config || {}).active_dirs || [])) { invalidateAudit(); }

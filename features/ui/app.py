@@ -136,7 +136,7 @@ def _build_local_app() -> FastAPI:
         health_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
         requirements_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
         seo_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.strict_local_only),
-        programming_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: ui_deps.route_helpers.safe_terminal_cwd(WORKSPACE_CONFIG, workspace.resolve_safe_knowledge_dir, workspace.REPO_ROOT)),
+        programming_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: ui_deps.route_helpers.safe_terminal_cwd(WORKSPACE_CONFIG, workspace.resolve_safe_knowledge_dir, workspace.REPO_ROOT), lambda: WORKSPACE_CONFIG.strict_local_only),
         browser_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.strict_local_only, lambda: WORKSPACE_CONFIG, stream_messages_events),
         channels_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.strict_local_only),
         social_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG, stream_messages_events, doc_reader, work_board_service.add_tasks_from_text),

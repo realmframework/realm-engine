@@ -238,6 +238,7 @@ async function submitProgCommit(approved) {
   if (!r.ok) { setProgStatus((d && d.detail) || "Commit failed."); return; }
   const inp = document.getElementById("pr-commit-msg"); if (inp) { inp.value = ""; }
   if (d && d.overview) { renderProgrammingHub(d.overview); }
+  if (d && d.git && typeof renderGitSidebar === "function") { renderGitSidebar(d.git); }
   setProgStatus(t("pr_commit_ok"));
 }
 

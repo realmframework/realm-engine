@@ -1,6 +1,7 @@
 """Two-Tier Spatial Shell: 52px Activity Rail, Context Drawer (with Left Files Tree) & Top-Right Layout Controls."""
 
 from features.ui import icons as ic
+from features.ui.git_template import GIT_DRAWER_HTML
 
 ACTIVITY_RAIL_HTML: str = (
     '<nav aria-label="Primary" id="activity-rail">'
@@ -9,6 +10,7 @@ ACTIVITY_RAIL_HTML: str = (
     '<div class="rail-main">'
     f'<button id="rail-home-btn" type="button" data-rail-section="chat" aria-current="page" class="rail-btn" aria-label="Chat &amp; Home" title="Chat &amp; Home" data-i18n-aria-label="sh_rail_chat" data-i18n-title="sh_rail_chat">{ic.ICON_HOME}</button>'
     f'<button id="rail-files-btn" type="button" data-rail-section="files" class="rail-btn" aria-label="Files" title="Files" data-i18n-aria-label="sh_rail_files" data-i18n-title="sh_rail_files">{ic.ICON_FOLDER_TREE}</button>'
+    f'<button id="rail-git-btn" type="button" hidden data-rail-section="git" class="rail-btn" aria-label="Source Control (Git)" title="Source Control (Git)">{ic.ICON_GIT_BRANCH}<span id="rail-git-count" hidden class="rail-mod-count" aria-hidden="true">0</span></button>'
     f'<button id="rail-library-btn" type="button" data-rail-section="library" class="rail-btn" aria-label="Library" title="Library" data-i18n-aria-label="sh_rail_library" data-i18n-title="sh_rail_library">{ic.ICON_LIBRARY}</button>'
     f'<button id="rail-graph-btn" type="button" data-rail-section="graph" class="rail-btn" aria-label="Graph View" title="Graph View" data-i18n-aria-label="sh_rail_graph" data-i18n-title="sh_rail_graph">{ic.ICON_GRAPH}</button>'
     f'<button id="rail-work-btn" type="button" data-rail-section="work" data-mod-gate="work_os" class="rail-btn" aria-label="Work OS: Board, Focus &amp; Impact" title="Work OS: Board, Focus &amp; Impact" data-i18n-aria-label="sh_rail_work" data-i18n-title="sh_rail_work">{ic.ICON_WORK}<span id="rail-work-dot" hidden class="rail-badge-dot" aria-hidden="true"></span></button>'
@@ -67,20 +69,15 @@ SIDEBAR_HTML: str = (
     '<div id="mobile-rail-strip" class="mobile-rail-strip" role="group" aria-label="Sections">'
     f'<button type="button" data-rail-section="chat" class="rail-btn" aria-label="Chat &amp; Home" data-i18n-aria-label="sh_rail_chat">{ic.ICON_HOME}</button>'
     f'<button type="button" data-rail-section="files" class="rail-btn" aria-label="Files" data-i18n-aria-label="sh_rail_files">{ic.ICON_FOLDER_TREE}</button>'
+    f'<button id="mobile-rail-git-btn" type="button" hidden data-rail-section="git" class="rail-btn" aria-label="Source Control (Git)">{ic.ICON_GIT_BRANCH}</button>'
     f'<button type="button" data-rail-section="library" class="rail-btn" aria-label="Library" data-i18n-aria-label="sh_rail_library">{ic.ICON_LIBRARY}</button>'
     f'<button type="button" data-rail-section="graph" class="rail-btn" aria-label="Graph View" data-i18n-aria-label="sh_rail_graph">{ic.ICON_GRAPH}</button>'
     f'<button type="button" data-rail-section="work" data-mod-gate="work_os" class="rail-btn" aria-label="Work OS" data-i18n-aria-label="sh_rail_work">{ic.ICON_WORK}</button>'
     f'<button type="button" data-rail-section="workflows" data-mod-gate="workflows" class="rail-btn" aria-label="Workflows" data-i18n-aria-label="sh_rail_workflows">{ic.ICON_WORKFLOWS}</button>'
     f'<button type="button" data-rail-section="studio" class="rail-btn" aria-label="Agents &amp; Formats" data-i18n-aria-label="sh_rail_studio">{ic.ICON_AGENTS}</button>'
     "</div>"
-    '<div id="drawer-panel-chat" class="drawer-panel">'
-    '<span data-i18n="recent_chats" class="drawer-heading">Recent Chats</span>'
-    '<div id="recent-chats-list" class="flex flex-col gap-0.5 flex-1 min-h-0 overflow-y-auto"><div data-i18n="no_recent_chats" class="px-2.5 py-1.5 text-xs text-[#738196]">No recent chats</div></div>'
-    "</div>"
-    '<div id="drawer-panel-files" hidden class="drawer-panel left-files-pane">'
-    '<div class="ft-head">'
-    '<span id="files-tree-ws-title" class="ft-ws-title">Files</span>'
-    '<div class="ft-head-actions">'
+    '<div id="drawer-panel-chat" class="drawer-panel"><span data-i18n="recent_chats" class="drawer-heading">Recent Chats</span><div id="recent-chats-list" class="flex flex-col gap-0.5 flex-1 min-h-0 overflow-y-auto"><div data-i18n="no_recent_chats" class="px-2.5 py-1.5 text-xs text-[#738196]">No recent chats</div></div></div>'
+    '<div id="drawer-panel-files" hidden class="drawer-panel left-files-pane"><div class="ft-head"><span id="files-tree-ws-title" class="ft-ws-title">Files</span><div class="ft-head-actions">'
     f'<button id="tree-new-note-btn" type="button" aria-label="New Note" title="New Note" data-i18n-aria-label="sh_new_note" data-i18n-title="sh_new_note" class="wb-icon-btn ft-act-btn">{ic.ICON_PLUS}</button>'
     f'<button id="tree-expand-btn" type="button" aria-label="Expand all folders" title="Expand all folders" data-i18n-aria-label="ft_expand_all" data-i18n-title="ft_expand_all" class="wb-icon-btn ft-act-btn">{ic.ICON_EXPAND_ALL}</button>'
     f'<button id="tree-collapse-btn" type="button" aria-label="Collapse all folders" title="Collapse all folders" data-i18n-aria-label="ft_collapse_all" data-i18n-title="ft_collapse_all" class="wb-icon-btn ft-act-btn">{ic.ICON_COLLAPSE_ALL}</button>'
@@ -99,7 +96,8 @@ SIDEBAR_HTML: str = (
     "</div>"
     '<nav id="workspace-files-tree" aria-label="Workspace files" class="ft-tree"></nav>'
     "</div>"
-    '<div id="drawer-panel-work" hidden class="drawer-panel">'
+    + GIT_DRAWER_HTML
+    + '<div id="drawer-panel-work" hidden class="drawer-panel">'
     '<span data-i18n="work_section_lbl" class="drawer-heading">Work OS</span>'
     f'<button id="sidebar-work-btn" type="button" class="drawer-item"><span data-i18n-span="work_board_nav" class="drawer-item-lead">{ic.ICON_WORK}<span>Board &amp; Calendar</span></span><span id="sidebar-work-badge" class="drawer-badge">0</span></button>'
     f'<button id="sidebar-focus-btn" type="button" class="drawer-item"><span data-i18n-span="focus_nav" class="drawer-item-lead">{ic.ICON_FOCUS}<span>Focus &amp; Goals</span></span><span id="sidebar-focus-badge" class="drawer-badge">0h</span></button>'

@@ -66,7 +66,8 @@ const I18N_PROG = {
     aut_tier_read: "Read-Only", aut_tier_1_short: "Tier 1", aut_tier_2_short: "Tier 2 · Pipeline",
     aut_needs_appr: "Approval Required", aut_approve_once: "Approve & Run Once",
     aut_manage_tiers: "Manage Tiers…", aut_agent_lbl: "Autonomy Boundary",
-    aut_custom_override: "Custom agent patch", aut_ws_inherited: "Inherited from Workspace"
+    aut_custom_override: "Custom agent patch", aut_ws_inherited: "Inherited from Workspace",
+    git_discard_t: "Discard changes?", git_discard_m: "Revert all uncommitted edits in “{path}”? This cannot be undone."
   },
   de: {
     pr_title: "Programmier-Studio",
@@ -132,7 +133,8 @@ const I18N_PROG = {
     aut_tier_read: "Nur Lesen", aut_tier_1_short: "Tier 1", aut_tier_2_short: "Tier 2 · Pipeline",
     aut_needs_appr: "Freigabe nötig", aut_approve_once: "Einmalig freigeben",
     aut_manage_tiers: "Stufen verwalten…", aut_agent_lbl: "Autonomie-Grenze",
-    aut_custom_override: "Eigener Agenten-Patch", aut_ws_inherited: "Vom Arbeitsbereich geerbt"
+    aut_custom_override: "Eigener Agenten-Patch", aut_ws_inherited: "Vom Arbeitsbereich geerbt",
+    git_discard_t: "Änderungen verwerfen?", git_discard_m: "Alle uncommitteten Änderungen in „{path}“ zurücksetzen? Dies kann nicht rückgängig gemacht werden."
   },
   es: {
     pr_title: "Estudio de Programación",
@@ -198,7 +200,8 @@ const I18N_PROG = {
     aut_tier_read: "Solo lectura", aut_tier_1_short: "Tier 1", aut_tier_2_short: "Tier 2 · Flujo",
     aut_needs_appr: "Requiere aprobación", aut_approve_once: "Aprobar y ejecutar una vez",
     aut_manage_tiers: "Gestionar niveles…", aut_agent_lbl: "Límite de autonomía",
-    aut_custom_override: "Parche propio del agente", aut_ws_inherited: "Heredado del espacio"
+    aut_custom_override: "Parche propio del agente", aut_ws_inherited: "Heredado del espacio",
+    git_discard_t: "¿Descartar cambios?", git_discard_m: "¿Revertir todos los cambios sin commit en “{path}”? Esta acción no se puede deshacer."
   }
 };
 Object.keys(I18N_PROG).forEach(function (k) { Object.assign(I18N[k], I18N_PROG[k]); });

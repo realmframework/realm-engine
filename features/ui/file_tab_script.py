@@ -178,6 +178,7 @@ async function saveCenterFileTab(tab) {
     if (typeof applyWorkspacePayload === "function") { applyWorkspacePayload(saved); }
     if (typeof loadGuidesCatalog === "function") { await loadGuidesCatalog(null); }
     if (typeof showToast === "function") { showToast(t("ed_saved_toast"), 2800); }
+    if (typeof refreshGitSidebar === "function") { refreshGitSidebar(false); }
     if (typeof renderCenterChatTabs === "function") { renderCenterChatTabs(); }
     if (activeCenterTabId === tab.id) { renderCenterFileTab(tab); }
   } catch (err) {
@@ -281,7 +282,7 @@ function renderCenterFileTab(tab) {
       if (!tab.dirty && !tab.readOnly) { tab.dirty = true; tab.preview = false; const sb = document.getElementById("cf-save-btn"); if (sb) { sb.hidden = false; sb.disabled = false; sb.classList.add("wb-btn-primary"); } if (typeof renderCenterChatTabs === "function") { renderCenterChatTabs(); } renderWorkspaceFilesTree(); }
       syncCode();
       const pv = document.getElementById("cf-preview-inner");
-      if (pv) { pv.innerHTML = formatMarkdown(ftStripFrontmatter(tab.rawContent)); }
+      if (pv) { pv.innerHTML = formatMarkdown(ftStripFrontmatter(tab.rawContent)); if (typeof bindMarkdownLinks === "function") { bindMarkdownLinks(pv, tab.docId, null); } }
     });
     ta.addEventListener("keydown", function (e) {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "s") { e.preventDefault(); saveCenterFileTab(tab); }
@@ -303,6 +304,8 @@ function renderCenterFileTab(tab) {
       }
     });
   }
+  const initPv = document.getElementById("cf-preview-inner");
+  if (initPv && typeof bindMarkdownLinks === "function") { bindMarkdownLinks(initPv, tab.docId, null); }
   const sBtn = document.getElementById("cf-save-btn");
   if (sBtn) { sBtn.addEventListener("click", function () { saveCenterFileTab(tab); }); }
   ftUpdateStatusBar(tab, ta);
