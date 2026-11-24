@@ -14,6 +14,28 @@ DESKTOP_PRESENCE_PANEL: str = r"""    <div class="flex flex-col gap-2.5 pt-3 bor
         <span><span data-i18n="desk_login_lbl" class="block text-sm font-medium text-[#EEF2F8]">Launch REALM Engine at Login</span><span data-i18n="desk_login_desc" class="block text-xs text-[#A0B0C8] mt-0.5">Starts automatically when you sign into your computer so morning routines never miss a beat.</span></span>
         <input id="cfg-login-toggle" type="checkbox" switch role="switch" class="shrink-0" />
       </label>
+    </div>
+    <div class="flex flex-col gap-2.5 pt-3 border-t border-[rgba(238,242,248,0.08)] text-sm">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <span data-i18n="cmp_head" class="text-xs uppercase tracking-wider text-[#738196] font-mono">Private Mobile Companion (LAN / Tailscale PWA)</span>
+        <span id="cmp-settings-status" role="status" class="text-2xs font-mono text-[#4BB8E8]"></span>
+      </div>
+      <p data-i18n="cmp_sub" class="text-xs text-[#A0B0C8]">Off by default (strict 127.0.0.1). Enable to pair your phone on your private Wi-Fi or Tailscale network via local QR code &amp; HttpOnly session cookie.</p>
+      <label for="cfg-companion-toggle" class="flex items-center justify-between gap-3 rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] px-3.5 py-2.5 cursor-pointer select-none">
+        <span data-i18n="cmp_toggle" class="text-sm font-medium text-[#EEF2F8]">Enable Private LAN / Tailscale Companion</span>
+        <input id="cfg-companion-toggle" type="checkbox" switch role="switch" class="shrink-0" />
+      </label>
+      <div id="cmp-pair-panel" hidden class="rounded-xl bg-[#04060F] border border-[#4BB8E8]/35 p-3.5 flex items-center gap-4 flex-wrap">
+        <div id="cmp-qr-box" class="shrink-0 rounded-lg overflow-hidden"></div>
+        <div class="flex-1 min-w-[13rem] flex flex-col gap-2 text-xs">
+          <div><span data-i18n="cmp_url_lbl" class="block text-2xs text-[#738196]">Companion URL (LAN / Tailscale)</span><code id="cmp-lan-url" class="font-mono text-[#4BB8E8] break-all"></code></div>
+          <div><span data-i18n="cmp_tok_lbl" class="block text-2xs text-[#738196]">One-Time Pairing Token</span><code id="cmp-lan-tok" class="font-mono text-[#EEF2F8] select-all break-all"></code></div>
+          <div class="flex items-center gap-2 flex-wrap pt-1">
+            <button id="cmp-rotate-btn" type="button" data-i18n="cmp_rotate" class="wb-btn wb-btn-sm">Rotate &amp; Revoke Devices</button>
+            <a id="cmp-open-link" href="/companion" target="_blank" rel="noopener noreferrer" data-i18n="cmp_open" class="wb-btn wb-btn-sm">Open Companion Preview</a>
+          </div>
+        </div>
+      </div>
     </div>"""
 
 OFFLINE_VOICE_PANEL: str = r"""    <div class="flex flex-col gap-1.5 rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] px-3.5 py-2.5 mt-1 text-xs">

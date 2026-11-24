@@ -8,7 +8,7 @@ from pydantic import Field
 
 from core.contracts import StrictModel
 
-ChannelKind = Literal["shortcut", "telegram", "signal", "whatsapp", "webhook", "simulator"]
+ChannelKind = Literal["shortcut", "telegram", "signal", "whatsapp", "webhook", "simulator", "companion"]
 CaptureTarget = Literal["health", "work_task", "codex_note"]
 CaptureStatus = Literal["pending", "applied", "dismissed"]
 

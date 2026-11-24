@@ -20,11 +20,16 @@ def test_public_mode_never_exposes_social_or_pilot_endpoints(tmp_path: Path, mon
     assert client.post("/api/social/atomize", json={"source_text": "test"}).status_code == 404
     assert client.post("/api/browser/pilot/step", json={"goal": "test"}).status_code == 404
     assert client.get("/api/mcp-hub/presets").status_code == 404
+    assert client.get("/api/finance").status_code == 404
+    assert client.get("/companion").status_code == 404
+    assert client.get("/api/companion/status").status_code == 404
 
 
 def test_social_studio_registry_backup_and_local_ui_markers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    assert "social_studio" in module_registry.READY_MODULE_IDS and len(module_registry.READY_MODULE_IDS) == 12
+    assert "social_studio" in module_registry.READY_MODULE_IDS and "finance_studio" in module_registry.READY_MODULE_IDS
+    assert len(module_registry.READY_MODULE_IDS) == 13
     assert "social_studio.json" in file_types.REALM_INTERNAL_ROOT_FILES
+    assert "finance.json" in file_types.REALM_INTERNAL_ROOT_FILES
     assert "social_studio.json" in backup_meta.AREA_SIDECAR_NAMES
 
     monkeypatch.setenv("REALM_DATA_DIR", str(tmp_path))
@@ -43,7 +48,13 @@ def test_social_studio_registry_backup_and_local_ui_markers(tmp_path: Path, monk
         'id="bp-pilot-form"',
         'id="bp-goal-inp"',
         'id="fg-mcp-creator-presets"',
+        'id="rail-finance-btn"',
+        'data-mod-gate="finance_studio"',
+        'id="finance-modal"',
+        'id="cfg-companion-toggle"',
+        'id="stt-engine-badge"',
         "openSocialStudio",
+        "openFinanceStudio",
         "runBrowserPilotLoop",
         "renderForgeCreatorMcpPresets",
     ):
@@ -53,3 +64,7 @@ def test_social_studio_registry_backup_and_local_ui_markers(tmp_path: Path, monk
     assert mod.status_code == 200 and "social_studio" in mod.json()["enabled_ids"]
     ov = client.get("/api/social")
     assert ov.status_code == 200 and "brand_voice" in ov.json()
+    assert client.get("/api/finance").status_code == 200
+    assert client.get("/companion").status_code == 200
+    assert client.get("/companion/manifest.webmanifest").status_code == 200
+    assert client.get("/api/companion/status").status_code == 200

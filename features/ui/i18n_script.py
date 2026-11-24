@@ -6,6 +6,7 @@ from features.ui.i18n_channels_script import I18N_CHANNELS_SCRIPT
 from features.ui.i18n_everyday_script import I18N_EVERYDAY_SCRIPT
 from features.ui.i18n_extra_script import I18N_EXTRA_SCRIPT
 from features.ui.i18n_feedback_script import I18N_FEEDBACK_SCRIPT
+from features.ui.i18n_finance_script import I18N_FINANCE_SCRIPT
 from features.ui.i18n_forge_script import I18N_FORGE_SCRIPT
 from features.ui.i18n_guide_script import I18N_GUIDE_SCRIPT
 from features.ui.i18n_health_script import I18N_HEALTH_SCRIPT
@@ -166,6 +167,7 @@ const I18N = {
     + I18N_AUTONOMY_PACK_SCRIPT
     + I18N_SOCIAL_PILOT_SCRIPT
     + I18N_EVERYDAY_SCRIPT
+    + I18N_FINANCE_SCRIPT
     + r"""
 
 const STARTER_TERMS = {
@@ -297,6 +299,7 @@ function applyLanguage(lang, persistLocal) {
   if (typeof renderBrowserHub === "function" && typeof browserOverview !== "undefined" && browserOverview) { renderBrowserHub(browserOverview); }
   if (typeof renderChannelsHub === "function" && typeof channelsOverview !== "undefined" && channelsOverview) { renderChannelsHub(channelsOverview); }
   if (typeof renderSocialStudio === "function" && typeof socialOverview !== "undefined" && socialOverview) { renderSocialStudio(socialOverview); }
+  if (typeof renderFinanceStudio === "function" && typeof financeOverview !== "undefined" && financeOverview) { renderFinanceStudio(financeOverview); }
   if (typeof syncTrustPackUI === "function") { syncTrustPackUI(); }
   if (typeof broadcastToEmbedFrames === "function") { broadcastToEmbedFrames({ type: "realm:sync-theme", lang: safe }); }
   if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); }

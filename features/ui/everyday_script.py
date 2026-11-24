@@ -4,6 +4,23 @@ EVERYDAY_SCRIPT: str = r"""
 let localSttRecorder = null;
 let localSttChunks = [];
 
+async function syncCompanionUI() {
+  const cfg = typeof workspaceConfig !== "undefined" && workspaceConfig ? workspaceConfig : {};
+  const tog = document.getElementById("cfg-companion-toggle"), box = document.getElementById("cmp-pair-panel");
+  if (tog) { tog.checked = Boolean(cfg.mobile_companion_enabled); }
+  if (!box) { return; }
+  if (!cfg.mobile_companion_enabled) { box.hidden = true; return; }
+  try {
+    const r = await fetch("/api/companion/status"), d = r.ok ? await safeJson(r) : null;
+    if (!d || !d.enabled) { box.hidden = true; return; }
+    const qr = document.getElementById("cmp-qr-box"), u = document.getElementById("cmp-lan-url"), tk = document.getElementById("cmp-lan-tok");
+    if (qr) { qr.innerHTML = d.qr_svg || ""; }
+    if (u) { u.textContent = d.companion_url || ""; }
+    if (tk) { tk.textContent = d.pairing_token || ""; }
+    box.hidden = false;
+  } catch (_e) { box.hidden = true; }
+}
+
 function syncEverydaySettingsUI() {
   const cfg = typeof workspaceConfig !== "undefined" && workspaceConfig ? workspaceConfig : {};
   const tray = document.getElementById("cfg-tray-toggle"), login = document.getElementById("cfg-login-toggle");
@@ -108,19 +125,36 @@ function renderCalFeeds(feedsList) {
 function bindEverydayUX() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
   const st = document.getElementById("desk-bg-status");
+  const saveImmediate = async function (patch) {
+    const r = await areaFetch("/api/workspace/appearance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
+    if (r.ok) { const d = await safeJson(r); if (d && d.config) { workspaceConfig = d.config; } return true; }
+    return false;
+  };
   const bindToggle = function (id, key) {
     const el = document.getElementById(id);
     if (!el) { return; }
     el.addEventListener("change", async function () {
       const patch = {}; patch[key] = Boolean(el.checked);
-      if (typeof persistAppearancePatch === "function") {
-        await persistAppearancePatch(patch);
-        if (st) { st.textContent = t("desk_saved_ok"); }
-      }
+      if (await saveImmediate(patch) && st) { st.textContent = t("desk_saved_ok"); }
     });
   };
   bindToggle("cfg-tray-toggle", "minimize_to_tray");
   bindToggle("cfg-login-toggle", "launch_at_login");
+  const cmpTog = document.getElementById("cfg-companion-toggle"), cmpSt = document.getElementById("cmp-settings-status");
+  if (cmpTog) {
+    cmpTog.addEventListener("change", async function () {
+      const ok = await saveImmediate({ mobile_companion_enabled: Boolean(cmpTog.checked) });
+      if (ok && cmpSt) { cmpSt.textContent = t("desk_saved_ok"); }
+      await syncCompanionUI();
+    });
+  }
+  const cmpRot = document.getElementById("cmp-rotate-btn");
+  if (cmpRot) {
+    cmpRot.addEventListener("click", async function () {
+      const r = await fetch("/api/companion/rotate", { method: "POST" });
+      if (r.ok) { if (cmpSt) { cmpSt.textContent = t("cmp_rotated_ok"); } syncCompanionUI(); }
+    });
+  }
   const copyHint = document.getElementById("stt-copy-hint-btn");
   if (copyHint) {
     copyHint.addEventListener("click", function () {

@@ -13,6 +13,7 @@ from features.ui.editor_script import EDITOR_SCRIPT
 from features.ui.everyday_script import EVERYDAY_SCRIPT
 from features.ui.file_explorer_script import FILE_EXPLORER_SCRIPT
 from features.ui.file_tab_script import FILE_TAB_SCRIPT
+from features.ui.finance_script import FINANCE_SCRIPT
 from features.ui.focus_script import FOCUS_SCRIPT
 from features.ui.forge_creator_script import FORGE_CREATOR_SCRIPT
 from features.ui.forge_script import FORGE_SCRIPT
@@ -85,6 +86,7 @@ UX_BUNDLE_SCRIPT: str = (
     + BROWSER_SCRIPT
     + CHANNELS_SCRIPT
     + SOCIAL_SCRIPT
+    + FINANCE_SCRIPT
     + TRUST_PACK_SCRIPT
     + EVERYDAY_SCRIPT
     + PERSON_CARD_SCRIPT
@@ -131,6 +133,7 @@ function bindAllUXBundles() {
     typeof bindBrowserUX === "function" && bindBrowserUX,
     typeof bindChannelsUX === "function" && bindChannelsUX,
     typeof bindSocialStudioUX === "function" && bindSocialStudioUX,
+    typeof bindFinanceStudioUX === "function" && bindFinanceStudioUX,
     typeof bindTrustPackUX === "function" && bindTrustPackUX,
     typeof bindEverydayUX === "function" && bindEverydayUX,
     typeof bindPersonCardUX === "function" && bindPersonCardUX,

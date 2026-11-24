@@ -99,6 +99,13 @@ MODULE_CATALOG: tuple[ModuleManifest, ...] = (
         status="ready", recommended_class="bard", rail_sections=["social"],
         capabilities=["Multi-Platform Atomizer", "Hunter Hook & Cliché Linter", "4:5 PDF Carousels & PNG Cards", "Content Calendar & .srt/ffmpeg Reels"],
     ),
+    ModuleManifest(
+        id="finance_studio", name="Solo Finance, Receipts & Invoices", category="productivity",
+        tagline="Strict local-only receipts (with OCR import), subscriptions & branded PDF invoices.",
+        description="Track solo expenses, recurring subscriptions, and Time-to-Invoice PDFs 100% locally with accountant-ready CSV export.",
+        status="ready", recommended_class="cleric", privacy_default="local_only", rail_sections=["finance"],
+        capabilities=["OCR Receipt Parser", "Subscriptions Burn Rate", "Time-to-Invoice PDF", "Tax-Ready CSV Export"],
+    ),
 )
 
 MODULE_MAP: dict[str, ModuleManifest] = {m.id: m for m in MODULE_CATALOG}

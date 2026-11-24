@@ -135,6 +135,7 @@ function handleShellAction(act) {
   else if (act === "browser" && typeof openBrowserHub === "function") { openBrowserHub(""); }
   else if (act === "channels" && typeof openChannelsHub === "function") { openChannelsHub("inbox"); }
   else if (act === "social" && typeof openSocialStudio === "function") { openSocialStudio("atomize"); }
+  else if (act === "finance" && typeof openFinanceStudio === "function") { openFinanceStudio("expenses"); }
   else if (act === "guide" && typeof openGuideModal === "function") { openGuideModal(); }
   else if (act === "new-note" && typeof openNewNoteModal === "function") { openNewNoteModal(); }
   else if (act === "upload" && typeof openUploadDialog === "function") { openUploadDialog(); }

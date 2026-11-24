@@ -57,4 +57,10 @@ MEMORY_STYLES_CSS: str = r"""<style id="realm-memory-styles">
 .soc-score-lo { border-color: color-mix(in oklab, #EF4444 48%, transparent); color: light-dark(#B91C1C, #FCA5A5); background: color-mix(in oklab, #EF4444 12%, transparent); }
 .soc-slide-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.6rem; }
 .soc-slide-card { padding: 0.65rem 0.78rem; border-radius: 0.75rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--surface-raised) 86%, transparent); display: flex; flex-direction: column; gap: 0.25rem; }
+#finance-modal[open] { display: flex; flex-direction: column; width: min(56rem, calc(100vw - 2rem)); max-height: min(49rem, 88dvh); padding: 0; overflow: hidden; }
+#finance-modal .mem-tab { position: relative; }
+#finance-modal .mem-tab[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0.55rem 0; border-block-end: 2px solid currentColor; }
+.fin-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0.65rem; }
+.fin-kpi { padding: 0.72rem 0.9rem; border-radius: 0.82rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 84%, transparent); display: flex; flex-direction: column; gap: 0.18rem; }
+#cmp-pair-panel[hidden], #stt-install-row[hidden] { display: none !important; }
 </style>"""

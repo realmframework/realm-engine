@@ -14,7 +14,8 @@ from urllib.error import URLError
 
 import uvicorn
 
-from core import desktop_support, desktop_tray, logging_config, runtime, secrets
+from core import companion, desktop_support, desktop_tray, runtime, secrets
+from core.logging_config import get_logger, log_file_path
 from core.version import APP_VERSION
 
 DEFAULT_HOST, DEFAULT_PORT, WINDOW_BG = "127.0.0.1", 8000, "#04060F"
@@ -59,7 +60,7 @@ def _guard_window_close(win: Any) -> bool | None:
     return desktop_tray.handle_window_closing(win, runtime.data_root(), _ACTIVE_CLOSING)
 def open_native_window(url: str, title: str = "REALM Engine") -> None:
     if sys.platform == "win32" and not desktop_support.has_windows_webview2():
-        logging_config.get_logger("desktop").warning("WebView2 runtime missing; launching browser fallback")
+        get_logger("desktop").warning("WebView2 runtime missing; launching browser fallback")
         desktop_support.run_browser_fallback(url)
         return
     try:
@@ -76,7 +77,7 @@ def open_native_window(url: str, title: str = "REALM Engine") -> None:
         webview.start(_on_gui_ready, private_mode=False, storage_path=str(storage), gui="edgechromium" if sys.platform == "win32" else None)
     except Exception as exc:
         if sys.platform in {"linux", "win32"}:
-            logging_config.get_logger("desktop").warning("Native WebView unavailable (%s); falling back to browser", type(exc).__name__)
+            get_logger("desktop").warning("Native WebView unavailable (%s); falling back to browser", type(exc).__name__)
             desktop_support.run_browser_fallback(url)
             return
         raise
@@ -85,9 +86,10 @@ def load_asgi_app() -> Any:
     return importlib.import_module("features.ui.app").app
 def run_native_desktop(port: int = DEFAULT_PORT, title: str = "REALM Engine", smoke_only: bool = False, window_runner: Callable[[str, str], None] = open_native_window) -> int:
     global _ACTIVE_CLOSING
-    bound_port = find_available_port(port, DEFAULT_HOST)
+    bind_host = "0.0.0.0" if (not smoke_only and companion.is_companion_enabled(runtime.data_root())) else DEFAULT_HOST
+    bound_port = find_available_port(port, bind_host)
     url = f"http://{DEFAULT_HOST}:{bound_port}"
-    server = uvicorn.Server(uvicorn.Config(load_asgi_app(), host=DEFAULT_HOST, port=bound_port, log_config=None, timeout_graceful_shutdown=3))
+    server = uvicorn.Server(uvicorn.Config(load_asgi_app(), host=bind_host, port=bound_port, log_config=None, timeout_graceful_shutdown=3))
     worker = threading.Thread(target=server.run, name="realm-desktop-server", daemon=True)
     worker.start()
     def _on_closing() -> None:
@@ -137,9 +139,9 @@ def main(argv: list[str] | None = None) -> None:
             runtime.seed_starter_vault(directory)
             run_native_desktop(port=args.port, title=args.title, smoke_only=args.smoke_test)
     except Exception as exc:
-        logging_config.get_logger("desktop").exception("Fatal desktop startup error")
+        get_logger("desktop").exception("Fatal desktop startup error")
         if runtime.is_frozen() and not args.smoke_test:
-            desktop_support.show_native_error("REALM Engine could not start", f"{exc}\n\nDiagnostic log:\n{logging_config.log_file_path(directory)}")
+            desktop_support.show_native_error("REALM Engine could not start", f"{exc}\n\nDiagnostic log:\n{log_file_path(directory)}")
         raise
 if __name__ == "__main__":
     main()

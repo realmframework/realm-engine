@@ -13,11 +13,11 @@ from features.browser_pilot import service as browser_service
 from features.channels import router as channels_router
 from features.copilot import router as copilot_router
 from features.creator_packs import router as creator_packs_router
+from features.finance import router as finance_router
 from features.focus import router as focus_router
 from features.health import router as health_router
 from features.impact_ledger import router as impact_router
 from features.ingestion import anonymizer, converters, embedder
-from features.ingestion.embedder import embed_text
 from features.ingestion.service import ingest_directory
 from features.local_ai import router as local_ai_router
 from features.mcp_hub import router as mcp_hub_router
@@ -46,12 +46,12 @@ from features.tutor_agent.providers import list_provider_models
 from features.tutor_agent.service import ask_tutor as run_tutor
 from features.tutor_agent.streaming import stream_messages_events, stream_tutor_events
 from features.ui import deps_bundle as ui_deps
-from features.ui import workspace
 from features.work_board import router as work_board_router
 from features.work_board import service as work_board_service
 from features.workflows import engine as workflow_engine
 from features.workflows import router as workflow_router
 
+workspace, embed_text = ui_deps.workspace, embedder.embed_text
 STATIC_DIR, AUTO_EMBED = runtime.bundle_root() / "features" / "ui" / "static", os.environ.get("REALM_AUTO_EMBED", "1").strip().lower() not in {"0", "false", "no"}
 secrets.load_dotenv_files()
 WORKSPACE_CONFIG, INDEX, _INDEX_KEY = workspace.load_workspace_config(), [], None
@@ -114,9 +114,8 @@ def _build_local_app() -> FastAPI:
     http_guard.install_safe_error_handlers(local)
     local.add_middleware(ui_deps.upload_guard.upload_body_guard)
     local.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-    deps: dict[str, object] = {
-        "stream_messages": stream_messages_events, "reset_ollama": embedder.reset_ollama_status, "convert_bytes": converters.convert_bytes_to_markdown, "inspect_anon": anonymizer.inspect_anonymization, "anon_slug": anonymizer.anonymize_slug, "ingest_dir": ingest_directory, "route_intent": route_query_intent, "hybrid_search": hybrid_search, "embedder": ui_deps.cloud_access.build_embedder(lambda *a, **kw: embed_text(*a, **kw), cloud_guard), "run_tutor": lambda *args, **kwargs: run_tutor(*args, **kwargs), "stream_tutor": stream_tutor_events, "budget_snapshot": budget.budget_snapshot, "reset_budget": budget.reset_budget, "verify_key": key_verify.verify_provider_key,
-    }
+    deps: dict[str, object] = {"stream_messages": stream_messages_events, "reset_ollama": embedder.reset_ollama_status, "convert_bytes": converters.convert_bytes_to_markdown, "inspect_anon": anonymizer.inspect_anonymization, "anon_slug": anonymizer.anonymize_slug, "ingest_dir": ingest_directory, "route_intent": route_query_intent, "hybrid_search": hybrid_search, "embedder": ui_deps.cloud_access.build_embedder(lambda *a, **kw: embed_text(*a, **kw), cloud_guard), "run_tutor": lambda *args, **kwargs: run_tutor(*args, **kwargs), "stream_tutor": stream_tutor_events, "budget_snapshot": budget.budget_snapshot, "reset_budget": budget.reset_budget, "verify_key": key_verify.verify_provider_key}
+    doc_reader = lambda d: "\n\n".join(c.content for c in get_index() if c.doc_id == d or c.title == d)[:8000]  # noqa: E731
     routers = (
         ui_deps.ui_routers.build_shell_router(lambda: WORKSPACE_CONFIG, get_index, STATIC_DIR, lambda m: discover_models(m), lambda p, k: list_provider_models(p, k)),
         *ui_deps.ui_routers.build_ui_routers(get_config=lambda: WORKSPACE_CONFIG, set_config=_set_workspace_config, activate_workspace=activate_workspace, get_index=get_index, reindex=_reindex, cloud_guard=cloud_guard, deps=deps),
@@ -140,7 +139,8 @@ def _build_local_app() -> FastAPI:
         programming_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: ui_deps.route_helpers.safe_terminal_cwd(WORKSPACE_CONFIG, workspace.resolve_safe_knowledge_dir, workspace.REPO_ROOT)),
         browser_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.strict_local_only, lambda: WORKSPACE_CONFIG, stream_messages_events),
         channels_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.strict_local_only),
-        social_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG, stream_messages_events, lambda d: "\n\n".join(c.content for c in get_index() if c.doc_id == d or c.title == d)[:8000], work_board_service.add_tasks_from_text),
+        social_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG, stream_messages_events, doc_reader, work_board_service.add_tasks_from_text),
+        finance_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG, doc_reader, lambda a: impact_router.total_tracked_hours(a, workspace.REPO_ROOT)),
         terminal_router.build_router(lambda: ui_deps.route_helpers.safe_terminal_cwd(WORKSPACE_CONFIG, workspace.resolve_safe_knowledge_dir, workspace.REPO_ROOT)),
     )
     for router in routers:

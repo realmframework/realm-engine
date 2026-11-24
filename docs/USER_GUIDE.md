@@ -1,6 +1,6 @@
 # REALM Engine — User Guide
 
-This guide walks through day-to-day workflows in **REALM Knowledge Engine**: managing Knowledge Areas, enabling opt-in Modules in the Modules Hub, using Living Memory and Heartbeat, working across the 11 Company-of-One studios, editing files with Copilot and the Integrated Terminal, inspecting retrieval scores, and customizing accessibility and backups.
+This guide walks through day-to-day workflows in **REALM Knowledge Engine**: managing Knowledge Areas, enabling opt-in Modules in the Modules Hub, using Living Memory and Heartbeat, working across the 13 Company-of-One studios, editing files with Copilot and the Integrated Terminal, inspecting retrieval scores, pairing the optional Private Mobile Companion PWA, and customizing accessibility and backups.
 
 ---
 
@@ -16,23 +16,25 @@ Click the active workspace name at the top-left of the sidebar to:
 
 ---
 
-## 2. Lean Core & Modules Hub (11 Opt-In Modules)
+## 2. Lean Core & Modules Hub (13 Opt-In Modules & Role Packs)
 
-Fresh workspaces start on the **Lean Core** (Chat & Specialist Agents, Files & Code Editor, Knowledge Library & Graph, Right Sidebar Copilot, Living Memory, Local AI & Privacy Shield). Open **Modules** in the left rail (or via `⌘K`) to turn on only the studios you want:
+Fresh workspaces start on the **Lean Core** (Chat & Specialist Agents, Files & Code Editor, Knowledge Library & Graph, Right Sidebar Copilot, Living Memory, Local AI & Privacy Shield). Open **Modules** in the left rail (or via `⌘K`) to apply a 1-click **Role Starter Pack** (*Everyday & Study*, *Solo Creator*, or *Builder & Dev*) or turn on only the studios you want:
 
 | Module | Recommended Operating Class | What It Unlocks |
 |---|---|---|
-| **Work OS & Project Management** (`work_os`) | Mage | Kanban Board, Local Calendar (`.ics`), Focus Seasons & Goals, Time & Impact ROI Ledger, task extraction from notes. |
-| **Workflows & Automation** (`workflows`) | Warrior | Visual node-graph multi-agent pipelines with scheduled ticks. |
+| **Work OS & Project Management** (`work_os`) | Mage | Kanban Board, Local Calendar (`.ics` + read-only external `.ics`/`webcal://` feeds), Focus Seasons & Goals, Time & Impact ROI Ledger, task extraction from notes. |
+| **Workflows & Automation** (`workflows`) | Warrior | Visual node-graph multi-agent pipelines with calendar schedules and cross-studio nodes (`Web Pilot Read`, `Social Atomize`, `MCP Tool`). |
 | **Developer & Integrated Terminal** (`developer`) | Warrior | Built-in PTY/ANSI shell (`` Ctrl+` ``) with Theme-Synced / Classic Neutral toggle & `Send to Copilot`. |
 | **Study & Presentations** (`learning_craft`) | Bard | Active Recall Study Cards, Socratic Quiz, Anki `.tsv`, Slide Decks (`.pptx`/`.pdf`), and offline Solo/Duo Audio Briefings. |
-| **AI Engineering & Forge** (`ai_engineering`) | Mage / Hunter | `SKILL.md` Skills & Wizard/Converter, guarded MCP Client Hub, A2A Agent Cards & party map, and `.realm-pack.zip` Blueprint Packs. |
+| **AI Engineering & Forge** (`ai_engineering`) | Mage / Hunter | `SKILL.md` Skills & Wizard/Converter, guarded MCP Client Hub (+ 1-click Creator MCP Presets), A2A Agent Cards & party map, and `.realm-pack.zip` Blueprint Packs. |
 | **Health & Vitality** (`health_vitality`) | Cleric *(Local-Only)* | Daily weight, water, sitting/standing posture, sleep, workouts, symptoms, doctor appointments, opt-in cycle log, and private/shared Calendar. |
 | **Requirements Engineering** (`requirements_eng`) | Mage + Hunter | `REQ-*` specs, MoSCoW, Gherkin acceptance criteria, Hunter IEEE 29148 ambiguity linter, Traceability Matrix, frozen baselines, and Work Board push. |
 | **SEO, AEO & GEO Studio** (`seo_aeo_geo`) | Bard + Hunter | Offline & live URL Search/Answer/Generative AI scoring, Schema JSON-LD builder, `llms.txt` & `robots.txt`, Content Briefs, and Browser SPA handoff. |
 | **Programming Studio** (`programming`) | Warrior + Mage | Git status/diff + Tier 3 local commit, auto-detected test/lint presets, append-only `DECISIONS/` (ADRs), Spec-to-Code handoff, and REALM Autonomy Tiers. |
-| **Built-In Browser & Web Pilot** (`browser_pilot`) | Hunter | Isolated local Chrome/Brave/Edge CDP browser pane, Tier 3 Player approval for external interactions, Clip to Codex, and 1-click SEO SPA audit. |
+| **Built-In Browser & Web Pilot** (`browser_pilot`) | Hunter | Isolated local Chrome/Brave/Edge CDP browser pane, Autonomous Web Pilot with Tier 3 Step-In approval, Clip to Codex, and 1-click SEO SPA audit. |
 | **Messaging Channels Bridge** (`channels_bridge`) | Cleric | Opt-in mobile capture via authenticated Apple Shortcuts/Webhook and allowlisted Telegram Bot; offline parser routes into Health, Work OS Tasks, or Codex Inbox. |
+| **Social, Media & Reels Studio** (`social_studio`) | Bard + Hunter | Multi-Platform Content Atomizer, Hunter Hook Linter, Editorial Calendar, workspace-branded 4:5 PDF Carousels, PNG Graphics, `.srt` Captions, and local `ffmpeg` Quick Reels. |
+| **Solo Finance, Receipts & Invoices** (`finance_studio`) | Cleric *(Local-Only)* | Personal bookkeeping helper: OCR receipt parser from Codex docs, Subscriptions Burn Rate, Time-to-Invoice branded PDF (with Impact Ledger hours), and formula-safe Tax CSV. |
 
 - **Non-Destructive Toggling:** Disabling a module hides its left-rail icon, bottom-panel tab, and command-palette entries **without deleting any saved data** on disk. Re-enabling restores everything immediately.
 - **Starter Presets & Agent Binding:** Apply one-click presets inside Modules Hub and bind a preferred REALM specialist agent to any module. Upgrades from older workspaces automatically preserve previously used Work OS, Workflows, or Study modules.
@@ -45,7 +47,8 @@ Fresh workspaces start on the **Lean Core** (Chat & Specialist Agents, Files & C
 | Category | Extensions | Notes |
 |---|---|---|
 | Notes & Markup | `.md`, `.txt`, `.html` | Supports YAML frontmatter (`title`, `description`, `tags`) and `# Title` / `Tags:` syntax. |
-| Documents | `.pdf`, `.docx` | Local extraction; Office XML decompression bounded to prevent zip bombs. |
+| Documents | `.pdf`, `.docx` | Local extraction with automatic **Scanned PDF OCR Rescue** when a PDF has no selectable text; Office XML decompression bounded to prevent zip bombs. |
+| Images & Audio (Local OCR / STT) | `.png`, `.jpg`, `.jpeg`, `.webp`, `.m4a`, `.mp3`, `.wav`, `.ogg`, `.webm` | Local Image OCR (Apple Vision on macOS / `tesseract`, plus optional local Ollama vision) and **Offline Local Whisper** audio transcription (`whisper-cpp` / `mlx_whisper` / `whisper` CLI) convert receipts, whiteboards, and voice memos into searchable Codex Markdown even with Local-Only Lock ON. |
 | Spreadsheets & Data | `.xlsx`, `.csv`, `.tsv` | Structured Markdown table conversion for clean retrieval and quoting. |
 | Presentations | `.pptx` | Slide-by-slide text and speaker-note extraction. |
 | Source Code & Config | `.py`, `.js`, `.ts`, `.tsx`, `.jsx`, `.json`, `.yaml`, `.yml`, `.toml`, `.css`, `.sql`, `.sh`, `.rs`, `.go`, `.java`, `.swift`, `.dart`, etc. | Opens in the Code Editor tab with language badge, synced line-number gutter, and `Ln/Col` footer. Automatically ignores `node_modules/`, `.git/`, `dist/`, `.venv/`, `__pycache__/`, lockfiles, `.env*`, and credentials. |
@@ -109,7 +112,17 @@ Open **Memory** in the left rail (or `⌘K`) to inspect and curate persistent fi
 ### Social, Media & Reels Studio (`Bard + Hunter`)
 - **Atomize & Hunter Hook Linter:** Turn a rough idea or any Codex document into platform-native drafts (LinkedIn + Carousel outline, X/Threads, IG Reels / YT Shorts beat sheets, Newsletter) paired with your **Brand Voice** and permitted Person Card *Work* facet, automatically scored (`0–100`) offline by Hunter for opening hook clarity, length bounds, and zero AI clichés.
 - **Content Calendar:** Filter drafts by status (`Idea`, `Draft`, `Scheduled`, `Posted`), assign publish dates, and push publishing tasks straight to **Work OS Board**.
-- **Carousels, Graphics & Local Quick Reels:** Export **4:5 PDF Carousels**, **PNG Quote / Square 1:1 / 16:9 Thumbnail Graphics**, **`.srt` Captions**, and ready-to-post **Asset Packs (`.zip`)** 100% locally with zero extra installs. If local `ffmpeg` is installed, render **9:16 Quick Reels (`.mp4`)** under REALM Tier 2 controls — or click **Open Creator MCP Presets** to connect **OpenCut**, **Concat**, **Remotion**, or **ComfyUI** inside AI Forge.
+- **Carousels, Graphics & Local Quick Reels:** Export **4:5 PDF Carousels** (auto-stamped with your workspace logo), **PNG Quote / Square 1:1 / 16:9 Thumbnail Graphics**, **`.srt` Captions**, and ready-to-post **Asset Packs (`.zip`)** 100% locally with zero extra installs. If local `ffmpeg` is installed, render **9:16 Quick Reels (`.mp4`)** under REALM Tier 2 controls — or click **Open Creator MCP Presets** to connect **OpenCut**, **Concat**, **Remotion**, or **ComfyUI** inside AI Forge.
+
+### Solo Finance, Receipts & Invoices (`Cleric` · Strict Local-Only)
+- **Expenses & OCR Receipt Parser:** Log expenses manually or click **Parse OCR Receipt** on pasted text or any OCR'd Codex receipt document to automatically extract merchant, ISO/EU date, currency, and total.
+- **Subscriptions Burn Rate:** Track monthly and yearly recurring tools with live monthly/annual burn-rate rollups.
+- **Time-to-Invoice Branded PDF & Tax CSV:** See your tracked hours directly from **Work OS → Impact Ledger**, generate clean A4 **Branded PDF Invoices** (stamped with your workspace logo and theme accent), toggle Draft/Sent/Paid statuses, and export a formula-injection-safe **Accountant Tax CSV** (`finance.json` stays `0o600` locally and is never indexed by RAG or synced to cloud). *Personal bookkeeping helper — not certified tax, legal, or accounting software.*
+
+### Background Presence & Private Mobile Companion PWA
+- **Menu Bar / System Tray & Launch at Login:** Toggle in **Settings → Workspace** to keep Scheduled Routines, Briefings, and local Apple Shortcuts webhooks running quietly when you close the desktop window.
+- **Read-Only External `.ics` Calendar Feeds:** In **Work OS → Calendar**, subscribe to read-only Apple, Google, or Outlook `.ics`/`webcal://` URLs (when Local-Only Lock is off) so your calendar view and Cleric Morning Briefings include today's external meetings without OAuth credentials.
+- **Private LAN / Tailscale Mobile Companion (`/companion`):** OFF by default (strict `127.0.0.1`). Enable under **Settings → Workspace** to display a local QR code and pairing token for your phone on private Wi-Fi or Tailscale (`100.64.0.0/10`) with instant 1-click **Rotate & Revoke Devices**.
 
 ---
 

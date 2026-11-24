@@ -37,6 +37,7 @@ ICON_PROG: str = _svg(17, '<path d="m8 8-4 4 4 4m8-8 4 4-4 4m-2.5-10-3 12"/>', "
 ICON_BROWSER: str = _svg(17, '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/>', "1.5")
 ICON_CHANNELS: str = _svg(17, '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2M4 9a7 7 0 0 0 0 6M20 9a7 7 0 0 1 0 6"/>', "1.5")
 ICON_SOCIAL: str = _svg(17, '<rect x="3" y="5" width="13.5" height="14" rx="2.5"/><path d="m16.5 10 4.5-2.5v9L16.5 14"/><path d="M8.5 9.5 12.8 12l-4.3 2.5v-5Z"/>', "1.5")
+ICON_FINANCE: str = _svg(17, '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3.5"/>', "1.5")
 ICON_MORE: str = (
     '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="currentColor">'
     '<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/></svg>'

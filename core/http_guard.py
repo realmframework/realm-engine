@@ -9,6 +9,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.types import Scope
 
+from core import companion
+
 _LOCAL_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 _MUTATING_METHODS = frozenset({"POST", "PUT", "DELETE", "PATCH"})
 _UNIQUE_HEADERS = (b"host", b"origin", b"sec-fetch-site", b"content-length")
@@ -88,15 +90,10 @@ def validate_local_request(scope: Scope, headers: dict[bytes, bytes], has_dup: b
     except ValueError:
         return 403, "Invalid Host header for local server."
     host_name = (parsed_host.hostname or "").strip("[]").lower()
-    if (
-        parsed_host.username
-        or parsed_host.password
-        or parsed_host.path
-        or parsed_host.query
-        or parsed_host.fragment
-        or (host_name not in _LOCAL_HOSTS and not (is_testclient and host_name == "testserver"))
-    ):
+    if parsed_host.username or parsed_host.password or parsed_host.path or parsed_host.query or parsed_host.fragment:
         return 403, "Invalid Host header for local server."
+    if host_name not in _LOCAL_HOSTS and not (is_testclient and host_name == "testserver"):
+        return companion.validate_companion_request(scope, headers, host_name, raw_host)
 
     path = str(scope.get("path", ""))
     method = str(scope.get("method", "GET")).upper()

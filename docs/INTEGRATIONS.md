@@ -52,6 +52,20 @@ Enable **Messaging Channels Bridge** (`channels_bridge`) to capture mobile notes
 - **Opt-In Telegram Bot Connector (`POST /api/channels/telegram/poll`, `POST /api/channels/telegram/reply`):** Uses SSRF-pinned HTTPS to `https://api.telegram.org` (never listens publicly). Blocked (`403`) whenever **Local-Only Lock** is ON, refuses to poll until at least one numeric **Allowed Chat ID** is configured, silently drops unknown chats, and gates outbound replies behind **REALM Tier 3 Player Approval** (`202 Accepted`).
 - **Public Mode Isolation:** Completely unmounted (`404`) under `REALM_MODE=public`.
 
+### C. Private LAN / Tailscale Mobile Companion PWA (`/companion`)
+
+Access Briefings, Quick Mobile Capture, Local Vault Search, and Social Studio Drafts from your phone over private home Wi-Fi or Tailscale with zero cloud relay:
+
+- **100% Opt-In (OFF by Default):** Desktop launches bind strictly to `127.0.0.1` until you explicitly toggle **Enable Private LAN / Tailscale Companion** in **Settings → Workspace** (disabled automatically if IT `policy.json` sets `enforce_local_only: true`).
+- **Private Peer & Cookie Perimeter (`core/companion.py`):** Restricts non-loopback traffic exclusively to RFC 1918 LAN (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) and Tailscale CGNAT (`100.64.0.0/10`) peers — public WAN peers are always rejected (`403`). Pairing via the offline-rendered QR code (`POST /api/companion/pair`) issues a signed `HttpOnly; SameSite=Strict` HMAC cookie backed by `0o600` `.companion_secrets.json`; clicking **Rotate & Revoke Devices** (`POST /api/companion/rotate`) invalidates all paired phones immediately.
+- **Public Mode Isolation:** `/companion`, `/companion/manifest.webmanifest`, and `/api/companion/*` are completely unmounted (`404`) in `REALM_MODE=public`.
+
+### D. Read-Only External `.ics` / `webcal://` Calendar Feeds (`/api/work/feeds`)
+
+Subscribe to read-only Apple iCloud, Google Calendar, or Outlook `.ics` URLs inside **Work OS → Calendar** without sharing OAuth tokens:
+
+- **SSRF & Local-Only Guards:** Validated via `core/net_security.py` (supports `webcal://` normalized to `https://`), strictly blocked (`403`) whenever **Strict Local-Only Lock** is enabled, cached locally as `read_only=True` events inside `work_board.json`, and automatically surfaced in Cleric Morning Briefings.
+
 ---
 
 ## 3. Custom OpenAI-Compatible Gateways & Local `/v1` API
@@ -160,6 +174,6 @@ uv run python main.py --public --host 0.0.0.0 --port 8000
 
 ### Public Mode Hardening
 - **Fail-Closed Area Selection:** Refuses to expose vaults if `REALM_PUBLIC_AREAS` is unset or empty, and filters out `excluded_subfolders` configured in `workspace.json`.
-- **Unmounted Local Surface:** Every local write, upload, settings, secret, backup, GDPR scrub, Terminal, Modules, Living Memory, Skills, MCP Hub, A2A, Blueprint Packs, Health, Requirements, SEO, Programming, Autonomy, Built-In Browser, and Messaging Channels Bridge route is completely unmounted (`404`).
+- **Unmounted Local Surface:** Every local write, upload, settings, secret, backup, GDPR scrub, Terminal, Modules, Living Memory, Skills, MCP Hub, A2A, Blueprint Packs, Health, Requirements, SEO, Programming, Autonomy, Built-In Browser, Messaging Channels Bridge, Social Studio, Solo Finance Studio, and Mobile Companion route is completely unmounted (`404`).
 - **Complete Quota Accounting & Graceful Degradation:** Tracks combined embedding + LLM + conversation history cost per IP (`REALM_PUBLIC_IP_RPM`, `REALM_PUBLIC_IP_DAILY`) and globally (`REALM_PUBLIC_DAILY_LIMIT`, `REALM_PUBLIC_DAILY_USD`) with a per-process random IP salt, never touches local `budget_state.json` (safe on read-only containers), and falls back cleanly to `$0` search results (`fallback_mode: "search_only"`, header `X-Realm-Fallback: quota_limit`).
 - **Trusted Proxy Verification:** Only honors `X-Forwarded-For` from loopback or IPs explicitly listed in `REALM_PUBLIC_TRUSTED_PROXIES`.

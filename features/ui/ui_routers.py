@@ -18,6 +18,7 @@ from features.ui import (
     backup_routes,
     budget_routes,
     chat_routes,
+    companion_routes,
     compliance_routes,
     document_routes,
     hardware,
@@ -112,4 +113,5 @@ def build_ui_routers(
         budget_routes.build_router(get_config, deps["budget_snapshot"], deps["reset_budget"], deps["verify_key"]),  # type: ignore[arg-type]
         power_routes.build_router(get_config, get_index, reindex),
         study_routes.build_router(get_config, get_index, deps["stream_messages"]),  # type: ignore[arg-type]
+        companion_routes.build_router(get_config),
     )

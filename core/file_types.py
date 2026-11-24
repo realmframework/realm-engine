@@ -98,7 +98,7 @@ REALM_INTERNAL_ROOT_FILES: frozenset[str] = frozenset(
         "work_board.json", "impact_ledger.json", "focus_engine.json", "workflows.json", "routines.json", "social_studio.json",
         "linked_vaults.json", "output_formats.json", "secrets.json", "budget_state.json",
         "local_ai_state.json", "requirements.json", "seo_studio.json", "programming.json",
-        "browser_pilot.json", "autonomy.json", "modules.json", "channels_bridge.json", "health.json", "policy.json",
+        "browser_pilot.json", "autonomy.json", "modules.json", "channels_bridge.json", "health.json", "finance.json", "policy.json",
     }
 )
 

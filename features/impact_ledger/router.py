@@ -44,6 +44,13 @@ def log_workflow_impact(area: str, root: Path | None, what_done: str, effect: st
         return entry.id
 
 
+def total_tracked_hours(area: str, root: Path | None) -> float:
+    """Read-only total tracked hours callback for cross-studio Solo Finance Time-to-Invoice."""
+    path = store.ledger_path(area, root)
+    with store_lock(path):
+        return round(sum(e.duration_minutes for e in store.load_ledger(path).time_entries) / 60.0, 2)
+
+
 def build_router(
     get_config: Callable[[], WorkspaceConfig],
     stream_messages: StreamMessagesFn | None = None,
