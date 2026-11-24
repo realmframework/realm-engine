@@ -3,7 +3,13 @@
 MODULES_SCRIPT: str = r"""
 let modulesCatalog = [];
 let modulesCore = [];
-let modulesReadyIds = ["work_os", "workflows", "developer", "learning_craft"];
+let modulesReadyIds = ["work_os", "workflows", "developer", "learning_craft", "ai_engineering", "health_vitality", "requirements_eng", "seo_aeo_geo", "programming", "browser_pilot", "channels_bridge", "social_studio", "finance_studio"];
+const ROLE_PACK_MAP = {
+  core: [],
+  everyday: ["work_os", "learning_craft", "health_vitality", "channels_bridge"],
+  creator: ["work_os", "social_studio", "finance_studio", "seo_aeo_geo", "browser_pilot", "workflows"],
+  builder: ["work_os", "developer", "programming", "requirements_eng", "ai_engineering", "workflows"],
+};
 let enabledModuleIds = new Set();
 let moduleBindings = {};
 let modulesLoaded = false;
@@ -260,14 +266,16 @@ function bindModulesUX() {
   const coreBtn = document.getElementById("mod-preset-core-btn"), allBtn = document.getElementById("mod-preset-all-btn");
   if (coreBtn) { coreBtn.addEventListener("click", function () { applyModulesPreset([]); }); }
   if (allBtn) { allBtn.addEventListener("click", function () { applyModulesPreset(modulesReadyIds.slice()); }); }
-  const rolePacks = {
-    "mod-preset-everyday-btn": ["work_os", "learning_craft", "health_vitality", "channels_bridge"],
-    "mod-preset-creator-btn": ["work_os", "social_studio", "seo_aeo_geo", "browser_pilot", "workflows"],
-    "mod-preset-builder-btn": ["work_os", "developer", "programming", "requirements_eng", "ai_engineering", "workflows"],
+  const applyRolePack = function (key) {
+    const raw = ROLE_PACK_MAP[key] || [];
+    applyModulesPreset(raw.filter(function (id) { return modulesReadyIds.includes(id); }));
   };
-  Object.keys(rolePacks).forEach(function (bid) {
-    const b = document.getElementById(bid);
-    if (b) { b.addEventListener("click", function () { applyModulesPreset(rolePacks[bid].filter(function (id) { return modulesReadyIds.includes(id); })); }); }
+  [["mod-preset-everyday-btn", "everyday"], ["mod-preset-creator-btn", "creator"], ["mod-preset-builder-btn", "builder"]].forEach(function (pair) {
+    const b = document.getElementById(pair[0]);
+    if (b) { b.addEventListener("click", function () { applyRolePack(pair[1]); }); }
+  });
+  document.querySelectorAll("[data-ob-pack]").forEach(function (b) {
+    b.addEventListener("click", function () { applyRolePack(b.getAttribute("data-ob-pack") || "core"); });
   });
   window.addEventListener("message", function (e) {
     if (e.origin !== window.location.origin || !e.data || e.data.type !== "realm:sync-modules") { return; }

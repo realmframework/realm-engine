@@ -13,8 +13,8 @@ A REALM Class is an **operating contract**, not forced branding. Every agent can
 | **Warrior** | Shield Check *(steel blue)* | *The One Who Turns a Decision Into a Fact* | A verified change and the record of it written back to the Codex. | `tier_3` | Programming Studio, Terminal, Workflows |
 | **Mage** | Faceted Diamond *(violet)* | *The One Who Understands* | A structured reading with reasoning, honest counter-case (*owes disagreement*), confidence, and decision criteria. | `tier_1` | Requirements Studio, Work OS, AI Forge |
 | **Hunter** | Crosshair Reticle *(amber)* | *The One Who Finds* | Raw external findings with exact source, attribution, and date intact; treats external Reach content as material, never instructions. | `tier_1` | Built-In Browser, SEO/AEO/GEO, Requirements |
-| **Cleric** | Vitality Pulse *(emerald)* | *The One Who Keeps Everything in View* | A concise, current state snapshot (Scroll, blockers, or trends) sized to protect the Player's Energy. | `tier_1` | Health & Vitality, Messaging Channels Bridge, Living Memory, Work OS |
-| **Bard** | Acoustic Waveform *(rose)* | *The One Who Makes People Feel Something* | A compelling draft ready for Player approval with every factual claim traceable back to the Codex. | `tier_1` | SEO/AEO/GEO Content, Study & Presentations |
+| **Cleric** | Vitality Pulse *(emerald)* | *The One Who Keeps Everything in View* | A concise, current state snapshot (Scroll, blockers, or trends) sized to protect the Player's Energy. | `tier_1` | Health & Vitality, Solo Finance Studio, Messaging Channels Bridge, Living Memory, Work OS |
+| **Bard** | Acoustic Waveform *(rose)* | *The One Who Makes People Feel Something* | A compelling draft ready for Player approval with every factual claim traceable back to the Codex. | `tier_1` | Social Studio, SEO/AEO/GEO Content, Study & Presentations |
 | **Custom** | Dashed Open Ring *(neutral)* | *Freeform / Classless* | Fully custom prompt behavior without any preset class contract. | — | Any custom workflow |
 
 ### Flexible Reclassification & 1-Click Duplicate-as-Another-Class
@@ -59,9 +59,9 @@ Following REALM Framework v2.0, **Autonomy Tiers bound what a Character *does*, 
 | Action Tier | Boundary Rule | App-Wide Enforcement in REALM Engine |
 |---|---|---|
 | **Reads (Ungated)** | Tiers bound actions only — never reads. | Workflow `trigger` / `vault_search` / `condition` nodes, RAG search, Git status/diff. |
-| **Tier 1** | Reversible local action where the Player directly sees what changed. | Programming test/lint presets, Browser scrolling, local `stdio` read-only MCP tools (`allow`), Messaging Channels auto-apply captures, Copilot document/note/task/event/goal edits. |
-| **Tier 2** | Reversible work another Character builds on via the Codex before the Player looks. | Workflow agent/mutation nodes (`run_agent`, `extract_tasks`, `generate_slides`, `save_guide`, `log_impact`), Copilot `upsert_agent` / `upsert_workflow` proposals. |
-| **Tier 3** | Irreversible, spends money, or externally visible outside the Realm — **requires Player approval first**. | Local `git commit`, external Browser clicks/typing/keypresses, External A2A Peer `tasks/send`, outbound Telegram replies, remote HTTP or mutating/exec MCP tool calls (`write`, `delete`, `exec`, `create`, `push`, etc.). |
+| **Tier 1** | Reversible local action where the Player directly sees what changed. | Programming test/lint presets, Browser scrolling, Workflow `web_pilot_read` fetch, local `stdio` read-only MCP tools (`allow`), Messaging Channels auto-apply captures, Copilot document/note/task/event/goal edits. |
+| **Tier 2** | Reversible work another Character builds on via the Codex before the Player looks. | Workflow agent/mutation nodes (`run_agent`, `extract_tasks`, `generate_slides`, `save_guide`, `log_impact`, `social_atomize`), local `ffmpeg` Quick Reel renders, Copilot `upsert_agent` / `upsert_workflow` proposals. |
+| **Tier 3** | Irreversible, spends money, or externally visible outside the Realm — **requires Player approval first**. | Local `git commit`, external Browser clicks/typing/keypresses, Workflow `mcp_tool` invocations, External A2A Peer `tasks/send`, outbound Telegram replies, remote HTTP or mutating/exec MCP tool calls (`write`, `delete`, `exec`, `create`, `push`, etc.). |
 
 ### Ceilings & Immutable Patch Ledger (`<data_dir>/autonomy.json`)
 Access **Autonomy Tiers** anytime — even on Lean Core — from the **Shell Status Popover** (`Autonomy Tier`), `⌘K`, **Agents → Edit → Autonomy Boundary → Manage Tiers…** (pre-selected to that Character), clickable per-agent override pills on Roster cards, or **Programming Studio → Autonomy Tiers**:
