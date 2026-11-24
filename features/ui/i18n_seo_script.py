@@ -4,7 +4,7 @@ I18N_SEO_SCRIPT: str = r"""
 const I18N_SEO = {
   en: {
     seo_title: "SEO, AEO & GEO Studio",
-    seo_role_pill: "Bard + Hunter · Search & AI Visibility",
+    seo_role_pill: "Search & AI Visibility",
     seo_close_aria: "Close SEO Studio",
     seo_t_audit: "SEO / AEO / GEO Auditor",
     seo_t_briefs: "Content Briefs",
@@ -85,7 +85,7 @@ const I18N_SEO = {
   },
   de: {
     seo_title: "SEO-, AEO- & GEO-Studio",
-    seo_role_pill: "Bard + Hunter · Suche & KI-Sichtbarkeit",
+    seo_role_pill: "Suche & KI-Sichtbarkeit",
     seo_close_aria: "SEO-Studio schließen",
     seo_t_audit: "SEO / AEO / GEO Audit",
     seo_t_briefs: "Content-Briefings",
@@ -166,7 +166,7 @@ const I18N_SEO = {
   },
   es: {
     seo_title: "Estudio SEO, AEO y GEO",
-    seo_role_pill: "Bard + Hunter · Visibilidad en Buscadores e IA",
+    seo_role_pill: "Visibilidad en Buscadores e IA",
     seo_close_aria: "Cerrar Estudio SEO",
     seo_t_audit: "Auditor SEO / AEO / GEO",
     seo_t_briefs: "Briefs de Contenido",

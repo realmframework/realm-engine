@@ -6,7 +6,7 @@ FINANCE_MODAL_HTML: str = (
     '<header class="mem-head">'
     '<div class="flex items-center gap-2.5 min-w-0 flex-wrap">'
     '<h2 id="fin-modal-title" data-i18n="fin_title" class="text-lg font-semibold text-[#EEF2F8]">Solo Finance, Receipts &amp; Invoices</h2>'
-    '<span class="mod-pill" data-i18n="fin_role_pill">Cleric · Strict Local-Only (0600)</span>'
+    '<span class="mod-pill" data-i18n="fin_role_pill">100% Local &amp; Private</span>'
     "</div>"
     '<button id="close-finance-modal" type="button" autofocus aria-label="Close Solo Finance Studio" data-i18n-aria-label="fin_close_aria" '
     'class="h-8 w-8 rounded-full text-[#738196] hover:text-[#EEF2F8] hover:bg-white/[0.06] flex items-center justify-center text-sm shrink-0">✕</button>'

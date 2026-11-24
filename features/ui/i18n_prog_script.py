@@ -4,7 +4,7 @@ I18N_PROG_SCRIPT: str = r"""
 const I18N_PROG = {
   en: {
     pr_title: "Programming Studio",
-    pr_role_pill: "Warrior + Mage · REALM v2.0",
+    pr_role_pill: "Git, Tests & Decisions",
     pr_close_aria: "Close Programming Studio",
     pr_t_git: "Git & Diff",
     pr_t_runner: "Test & Lint Runner",
@@ -70,7 +70,7 @@ const I18N_PROG = {
   },
   de: {
     pr_title: "Programmier-Studio",
-    pr_role_pill: "Warrior + Mage · REALM v2.0",
+    pr_role_pill: "Git, Tests & Entscheidungen",
     pr_close_aria: "Programmier-Studio schließen",
     pr_t_git: "Git & Diff",
     pr_t_runner: "Test- & Lint-Runner",
@@ -136,7 +136,7 @@ const I18N_PROG = {
   },
   es: {
     pr_title: "Estudio de Programación",
-    pr_role_pill: "Warrior + Mage · REALM v2.0",
+    pr_role_pill: "Git, Pruebas y Decisiones",
     pr_close_aria: "Cerrar Estudio de Programación",
     pr_t_git: "Git y Diff",
     pr_t_runner: "Tests y Linters",

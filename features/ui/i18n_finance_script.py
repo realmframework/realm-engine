@@ -4,7 +4,7 @@ I18N_FINANCE_SCRIPT: str = r"""
 const I18N_FINANCE = {
   en: {
     fin_title: "Solo Finance, Receipts & Invoices",
-    fin_role_pill: "Cleric · Strict Local-Only (0600)",
+    fin_role_pill: "100% Local & Private",
     fin_close_aria: "Close Solo Finance Studio",
     fin_tabs_aria: "Solo Finance sections",
     fin_t_exp: "Receipts & Expenses",
@@ -54,7 +54,7 @@ const I18N_FINANCE = {
   },
   de: {
     fin_title: "Solo-Finanzen, Belege & Rechnungen",
-    fin_role_pill: "Kleriker · Strikt Lokal (0600)",
+    fin_role_pill: "100 % Lokal & Privat",
     fin_close_aria: "Solo-Finanzen schließen",
     fin_tabs_aria: "Solo-Finanzen-Bereiche",
     fin_t_exp: "Belege & Ausgaben",
@@ -104,7 +104,7 @@ const I18N_FINANCE = {
   },
   es: {
     fin_title: "Finanzas Solo, Recibos y Facturas",
-    fin_role_pill: "Clérigo · Estricto Local (0600)",
+    fin_role_pill: "100 % Local y Privado",
     fin_close_aria: "Cerrar Finanzas Solo",
     fin_tabs_aria: "Secciones de Finanzas Solo",
     fin_t_exp: "Recibos y Gastos",

@@ -69,7 +69,7 @@ def open_native_window(url: str, title: str = "REALM Engine") -> None:
         win_holder: list[Any] = []
         win = webview.create_window(title, url, width=1360, height=880, min_size=(960, 640), background_color=WINDOW_BG, text_select=True, zoomable=True, js_api=desktop_tray.build_window_js_api(win_holder))
         win_holder.append(win)
-        desktop_tray.bind_window_lifecycle(win, runtime.data_root(), _ACTIVE_CLOSING)
+        desktop_tray.bind_window_lifecycle(win, runtime.data_root(), _ACTIVE_CLOSING, url=url)
         def _on_gui_ready() -> None:
             if _ACTIVE_CLOSING is not None and desktop_tray.is_minimize_to_tray_enabled(runtime.data_root()):
                 desktop_tray.start_macos_menu_bar(win, _ACTIVE_CLOSING, url)

@@ -12,7 +12,7 @@ SEO_MODAL_HTML: str = (
     '<header class="mem-head">'
     '<div class="flex items-center gap-2.5 min-w-0 flex-wrap">'
     '<h2 id="seo-modal-title" data-i18n="seo_title" class="text-lg font-semibold text-[#EEF2F8]">SEO, AEO &amp; GEO Studio</h2>'
-    '<span class="mod-pill" data-i18n="seo_role_pill">Bard + Hunter · Search &amp; AI Visibility</span>'
+    '<span class="mod-pill" data-i18n="seo_role_pill">Search &amp; AI Visibility</span>'
     '<span id="seo-area-pill" class="mod-badge mod-badge-cls">knowledge_base</span>'
     "</div>"
     '<button id="close-seo-modal" type="button" autofocus aria-label="Close SEO Studio" data-i18n-aria-label="seo_close_aria" '

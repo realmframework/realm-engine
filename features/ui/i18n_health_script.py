@@ -4,7 +4,7 @@ I18N_HEALTH_SCRIPT: str = r"""
 const I18N_HEALTH = {
   en: {
     hl_title: "Health & Vitality",
-    hl_priv_pill: "100% Local · Cleric Protected",
+    hl_priv_pill: "100% Local & Private",
     hl_close_aria: "Close Health Hub",
     hl_t_today: "Today & Vitality",
     hl_t_sport: "Sport & Workouts",
@@ -96,7 +96,7 @@ const I18N_HEALTH = {
   },
   de: {
     hl_title: "Gesundheit & Vitalität",
-    hl_priv_pill: "100 % Lokal · Cleric-geschützt",
+    hl_priv_pill: "100 % Lokal & Privat",
     hl_close_aria: "Gesundheits-Hub schließen",
     hl_t_today: "Heute & Vitalität",
     hl_t_sport: "Sport & Training",
@@ -188,7 +188,7 @@ const I18N_HEALTH = {
   },
   es: {
     hl_title: "Salud y Vitalidad",
-    hl_priv_pill: "100 % Local · Protegido por Cleric",
+    hl_priv_pill: "100 % Local y Privado",
     hl_close_aria: "Cerrar Salud y Vitalidad",
     hl_t_today: "Hoy y Vitalidad",
     hl_t_sport: "Deporte y Entreno",

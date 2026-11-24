@@ -12,7 +12,7 @@ HEALTH_MODAL_HTML: str = (
     '<header class="mem-head">'
     '<div class="flex items-center gap-2.5 min-w-0 flex-wrap">'
     '<h2 id="health-modal-title" data-i18n="hl_title" class="text-lg font-semibold text-[#EEF2F8]">Health &amp; Vitality</h2>'
-    '<span class="mod-pill" data-i18n="hl_priv_pill">100% Local · Cleric Protected</span>'
+    '<span class="mod-pill" data-i18n="hl_priv_pill">100% Local &amp; Private</span>'
     "</div>"
     '<button id="close-health-modal" type="button" autofocus aria-label="Close Health Hub" data-i18n-aria-label="hl_close_aria" '
     'class="h-8 w-8 rounded-full text-[#738196] hover:text-[#EEF2F8] hover:bg-white/[0.06] flex items-center justify-center text-sm shrink-0">✕</button>'

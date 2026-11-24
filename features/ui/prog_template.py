@@ -13,7 +13,7 @@ PROG_MODAL_HTML: str = (
     '<header class="mem-head">'
     '<div class="flex items-center gap-2.5 min-w-0 flex-wrap">'
     '<h2 id="prog-modal-title" data-i18n="pr_title" class="text-lg font-semibold text-[#EEF2F8]">Programming Studio</h2>'
-    '<span class="mod-pill" data-i18n="pr_role_pill">Warrior + Mage · REALM v2.0</span>'
+    '<span class="mod-pill" data-i18n="pr_role_pill">Git, Tests &amp; Decisions</span>'
     '<button id="pr-head-autonomy" type="button" aria-label="Change REALM Autonomy Tier" class="pr-tier is-tier_2">Standard REALM v2.0</button>'
     "</div>"
     '<button id="close-prog-modal" type="button" autofocus aria-label="Close Programming Studio" data-i18n-aria-label="pr_close_aria" '

@@ -4,7 +4,7 @@ I18N_CHANNELS_SCRIPT: str = r"""
 const I18N_CHANNELS = {
   en: {
     ch_title: "Messaging Channels Bridge",
-    ch_role_pill: "Cleric · Mobile Capture · Reach",
+    ch_role_pill: "Private Mobile Capture",
     ch_close_aria: "Close Messaging Channels Bridge",
     ch_tabs_aria: "Messaging Channels sections",
     ch_t_inbox: "Inbox & Quick Capture",
@@ -69,7 +69,7 @@ const I18N_CHANNELS = {
   },
   de: {
     ch_title: "Messaging-Kanäle-Brücke",
-    ch_role_pill: "Cleric · Mobile Erfassung · Reach",
+    ch_role_pill: "Private Mobile Erfassung",
     ch_close_aria: "Messaging-Kanäle-Brücke schließen",
     ch_tabs_aria: "Bereiche der Messaging-Brücke",
     ch_t_inbox: "Posteingang & Schnellerfassung",
@@ -134,7 +134,7 @@ const I18N_CHANNELS = {
   },
   es: {
     ch_title: "Puente de Canales de Mensajería",
-    ch_role_pill: "Cleric · Captura Móvil · Reach",
+    ch_role_pill: "Captura Móvil Privada",
     ch_close_aria: "Cerrar Puente de Canales",
     ch_tabs_aria: "Secciones de Canales de Mensajería",
     ch_t_inbox: "Bandeja y Captura Rápida",

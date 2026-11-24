@@ -4,7 +4,7 @@ I18N_REQ_SCRIPT: str = r"""
 const I18N_REQ = {
   en: {
     rq_title: "Requirements Studio",
-    rq_role_pill: "Mage + Hunter · IEEE 29148",
+    rq_role_pill: "Specs & Traceability",
     rq_close_aria: "Close Requirements Studio",
     rq_t_catalog: "Catalog & Author",
     rq_t_linter: "Hunter Linter",
@@ -91,7 +91,7 @@ const I18N_REQ = {
   },
   de: {
     rq_title: "Anforderungs-Studio",
-    rq_role_pill: "Mage + Hunter · IEEE 29148",
+    rq_role_pill: "Spezifikationen & Traceability",
     rq_close_aria: "Anforderungs-Studio schließen",
     rq_t_catalog: "Katalog & Editor",
     rq_t_linter: "Hunter-Prüfung",
@@ -178,7 +178,7 @@ const I18N_REQ = {
   },
   es: {
     rq_title: "Estudio de Requisitos",
-    rq_role_pill: "Mage + Hunter · IEEE 29148",
+    rq_role_pill: "Especificaciones y Trazabilidad",
     rq_close_aria: "Cerrar Estudio de Requisitos",
     rq_t_catalog: "Catálogo y Editor",
     rq_t_linter: "Auditor Hunter",

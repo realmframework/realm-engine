@@ -12,7 +12,7 @@ REQ_MODAL_HTML: str = (
     '<header class="mem-head">'
     '<div class="flex items-center gap-2.5 min-w-0 flex-wrap">'
     '<h2 id="req-modal-title" data-i18n="rq_title" class="text-lg font-semibold text-[#EEF2F8]">Requirements Studio</h2>'
-    '<span class="mod-pill" data-i18n="rq_role_pill">Mage + Hunter · IEEE 29148</span>'
+    '<span class="mod-pill" data-i18n="rq_role_pill">Specs &amp; Traceability</span>'
     '<span id="rq-area-pill" class="mod-badge mod-badge-cls">knowledge_base</span>'
     "</div>"
     '<button id="close-req-modal" type="button" autofocus aria-label="Close Requirements Studio" data-i18n-aria-label="rq_close_aria" '

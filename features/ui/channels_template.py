@@ -6,7 +6,7 @@ CHANNELS_MODAL_HTML: str = (
     '<header class="mem-head">'
     '<div class="flex items-center gap-2.5 min-w-0 flex-wrap">'
     '<h2 id="ch-modal-title" data-i18n="ch_title" class="text-lg font-semibold text-[#EEF2F8]">Messaging Channels Bridge</h2>'
-    '<span class="mod-pill" data-i18n="ch_role_pill">Cleric · Mobile Capture · Reach</span>'
+    '<span class="mod-pill" data-i18n="ch_role_pill">Private Mobile Capture</span>'
     '<span id="ch-pend-pill" hidden class="ch-badge ch-badge-pend">0</span>'
     "</div>"
     '<button id="close-channels-modal" type="button" autofocus aria-label="Close Messaging Channels Bridge" data-i18n-aria-label="ch_close_aria" '

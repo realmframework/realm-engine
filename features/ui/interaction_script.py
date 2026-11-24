@@ -89,6 +89,22 @@ function bindSidebarDrawer() {
       if (!d.contains(e.target)) { d.open = false; }
     });
   });
+  if (!("closedBy" in HTMLDialogElement.prototype)) {
+    let bdDownDlg = null;
+    const isOutsideDlg = function (dlg, ev) {
+      const r = dlg.getBoundingClientRect();
+      return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+    };
+    document.addEventListener("pointerdown", function (e) {
+      const t = e.target;
+      bdDownDlg = (t && t.tagName === "DIALOG" && t.open && t.getAttribute("closedby") === "any" && isOutsideDlg(t, e)) ? t : null;
+    }, true);
+    document.addEventListener("click", function (e) {
+      const dlg = bdDownDlg; bdDownDlg = null;
+      if (!dlg || e.target !== dlg || !dlg.open || !isOutsideDlg(dlg, e)) { return; }
+      if (typeof requestSafeCloseDialog === "function") { requestSafeCloseDialog(dlg); } else { dlg.close(); }
+    });
+  }
   sidebarNarrowMq.addEventListener("change", function () { if (!sidebarNarrowMq.matches) { mobileDrawerOpen = false; } syncSidebarDrawer(""); });
   syncSidebarDrawer("");
 }

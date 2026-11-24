@@ -6,7 +6,7 @@ SOCIAL_MODAL_HTML: str = (
     '<header class="mem-head">'
     '<div class="flex items-center gap-2.5 min-w-0 flex-wrap">'
     '<h2 id="soc-modal-title" data-i18n="soc_title" class="text-lg font-semibold text-[#EEF2F8]">Social, Media &amp; Reels Studio</h2>'
-    '<span class="mod-pill" data-i18n="soc_role_pill">Bard + Hunter · Local Creator Studio</span>'
+    '<span class="mod-pill" data-i18n="soc_role_pill">Local Creator Studio</span>'
     '<span id="soc-ffmpeg-pill" class="ch-badge">ffmpeg</span>'
     "</div>"
     '<button id="close-social-modal" type="button" autofocus aria-label="Close Social Studio" data-i18n-aria-label="soc_close_aria" '

@@ -1,12 +1,10 @@
-"""Cross-platform Menu Bar / System Tray background mode & Launch-at-Login helpers (zero extra deps)."""
+"""Cross-platform Menu Bar / System Tray background mode & non-blocking window close lifecycle."""
 
 from __future__ import annotations
 
 import importlib
+import inspect
 import json
-import os
-import plistlib
-import subprocess
 import sys
 import webbrowser
 from collections.abc import Callable
@@ -14,11 +12,12 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from core.db import atomic_write_bytes, atomic_write_text
-from core.runtime import bundle_root, is_frozen
+from core import desktop_autostart
+from core.runtime import is_frozen
 
-_MAC_LABEL = "org.realm.engine"
+launch_agent_path = desktop_autostart.launch_agent_path
 _FORCE_QUIT = False
+_TRAY_INSTALLED = False
 _TRAY_REFS: list[object] = []
 
 
@@ -34,82 +33,69 @@ def is_minimize_to_tray_enabled(data_dir: Path) -> bool:
         return False
 
 
-def _default_exec_cmd() -> list[str]:
-    return [sys.executable] if is_frozen() else [sys.executable, str((bundle_root() / "desktop_app.py").resolve())]
-def launch_agent_path(home: Path | None = None) -> Path:
-    base = (home or Path.home()).resolve()
-    return (base / "Library" / "LaunchAgents" / f"{_MAC_LABEL}.plist") if sys.platform == "darwin" else (base / ".config" / "autostart" / "realm-engine.desktop")
 def sync_launch_at_login(enabled: bool, *, data_dir: Path | None = None, exec_cmd: list[str] | None = None, home: Path | None = None) -> dict[str, object]:
-    """Enable or disable user-level Launch at Login (macOS LaunchAgent, Windows HKCU Run, Linux autostart)."""
-    cmd = list(exec_cmd or _default_exec_cmd())
-    if data_dir is not None and not is_frozen():
-        cmd += ["--data-dir", str(data_dir.resolve())]
-    if sys.platform == "win32":
-        try:
-            import winreg
-            subkey = r"Software\Microsoft\Windows\CurrentVersion\Run"
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, subkey, 0, winreg.KEY_SET_VALUE) as key:
-                if enabled:
-                    winreg.SetValueEx(key, "REALMEngine", 0, winreg.REG_SZ, subprocess.list2cmdline(cmd))
-                else:
-                    with suppress(FileNotFoundError):
-                        winreg.DeleteValue(key, "REALMEngine")
-            return {"enabled": enabled, "platform": "win32", "path": f"HKCU\\{subkey}\\REALMEngine", "applied": True}
-        except OSError as exc:
-            return {"enabled": enabled, "platform": "win32", "applied": False, "error": str(exc)}
-    target = launch_agent_path(home)
-    if target.is_symlink():
-        raise ValueError("Autostart configuration path cannot be a symbolic link.")
-    if not enabled:
-        target.unlink(missing_ok=True)
-        return {"enabled": False, "platform": sys.platform, "path": str(target), "applied": True}
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if sys.platform == "darwin":
-        atomic_write_bytes(target, plistlib.dumps({"Label": _MAC_LABEL, "ProgramArguments": cmd, "RunAtLoad": True, "KeepAlive": False}, fmt=plistlib.FMT_XML))
-    else:
-        exec_line = " ".join(f'"{a}"' if " " in a else a for a in cmd)
-        atomic_write_text(target, f"[Desktop Entry]\nType=Application\nName=REALM Engine\nExec={exec_line}\nX-GNOME-Autostart-enabled=true\n")
-    if os.name != "nt":
-        with suppress(OSError):
-            os.chmod(target, 0o600)
-    return {"enabled": True, "platform": sys.platform, "path": str(target), "applied": True}
-def handle_window_closing(win: Any, data_dir: Path, on_quit: Callable[[], None] | None) -> bool | None:
+    return desktop_autostart.sync_launch_at_login(enabled, is_frozen_app=is_frozen(), data_dir=data_dir, exec_cmd=exec_cmd, home=home)
+
+def _is_macos_app_terminating() -> bool:
+    """Return True when macOS App Menu Quit (applicationShouldTerminate_) initiated the close."""
+    return sys.platform == "darwin" and any(frame.function == "applicationShouldTerminate_" for frame in inspect.stack()[:10])
+
+
+def handle_window_closing(win: Any, data_dir: Path, on_quit: Callable[[], None] | None, url: str = "") -> bool | None:
     """Non-blocking close handler (never calls evaluate_js/dialogs on Cocoa main thread)."""
     global _FORCE_QUIT
-    if not _FORCE_QUIT and is_minimize_to_tray_enabled(data_dir) and hasattr(win, "hide"):
-        with suppress(Exception):
-            win.hide()
-            return False
+    if not _FORCE_QUIT and not _is_macos_app_terminating() and is_minimize_to_tray_enabled(data_dir) and hasattr(win, "hide"):
+        can_hide = True
+        if sys.platform == "darwin" and not _TRAY_INSTALLED:
+            can_hide = start_macos_menu_bar(win, on_quit or (lambda: None), url, on_main_thread=True)
+        if can_hide:
+            with suppress(Exception):
+                win.hide()
+                return False
     _FORCE_QUIT = False
     if on_quit is not None and not bool(getattr(win, "confirm_close", False)):
         on_quit()
     return None
+
+
 def build_window_js_api(win_holder: list[Any]) -> object:
     """Expose lock-free set_unsaved(dirty) bridge toggling native confirm_close safely."""
     def set_unsaved(dirty: bool) -> None:
         if win_holder:
             win_holder[0].confirm_close = bool(dirty)
+
     return type("_RealmDesktopApi", (), {"set_unsaved": staticmethod(set_unsaved)})()
-def bind_window_lifecycle(win: Any, data_dir: Path, on_quit: Callable[[], None] | None) -> None:
+
+
+def bind_window_lifecycle(win: Any, data_dir: Path, on_quit: Callable[[], None] | None, url: str = "") -> None:
     """Attach non-blocking closing/closed callbacks to a pywebview window."""
     if on_quit is None or not hasattr(win, "events"):
         return
     if hasattr(win.events, "closing"):
-        win.events.closing += lambda: handle_window_closing(win, data_dir, on_quit)
+        win.events.closing += lambda: handle_window_closing(win, data_dir, on_quit, url=url)
     if hasattr(win.events, "closed"):
         win.events.closed += on_quit
 
 
-def start_macos_menu_bar(win: Any, on_quit: Callable[[], None], url: str) -> bool:
-    """Attach a minimal monochrome macOS Menu Bar item via native AppKit (0 extra deps)."""
+def start_macos_menu_bar(win: Any, on_quit: Callable[[], None], url: str, *, on_main_thread: bool = False) -> bool:
+    """Attach an idempotent monochrome macOS Menu Bar item safely on the Cocoa main thread."""
+    global _TRAY_INSTALLED
     if sys.platform != "darwin":
         return False
+    if _TRAY_INSTALLED:
+        return True
     try:
         appkit: Any = importlib.import_module("AppKit")
         foundation: Any = importlib.import_module("Foundation")
+        app_helper: Any = None if on_main_thread else importlib.import_module("PyObjCTools.AppHelper")
     except ImportError:
         return False
-    try:
+
+    def _install() -> None:
+        global _TRAY_INSTALLED
+        if _TRAY_INSTALLED:
+            return
+
         class _RealmTrayDelegate(foundation.NSObject):
             def openApp_(self, _sender: object) -> None:
                 with suppress(Exception):
@@ -117,8 +103,9 @@ def start_macos_menu_bar(win: Any, on_quit: Callable[[], None], url: str) -> boo
                     appkit.NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
 
             def openBrowser_(self, _sender: object) -> None:
-                with suppress(Exception):
-                    webbrowser.open(url, new=1)
+                if url:
+                    with suppress(Exception):
+                        webbrowser.open(url, new=1)
 
             def quitApp_(self, _sender: object) -> None:
                 global _FORCE_QUIT
@@ -140,6 +127,13 @@ def start_macos_menu_bar(win: Any, on_quit: Callable[[], None], url: str) -> boo
             menu.addItem_(mi)
         item.setMenu_(menu)
         _TRAY_REFS.extend((delegate, item, menu))
+        _TRAY_INSTALLED = True
+
+    try:
+        if on_main_thread or app_helper is None:
+            _install()
+        else:
+            app_helper.callAfter(_install)
         return True
     except Exception:
         return False
