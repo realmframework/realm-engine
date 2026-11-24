@@ -298,7 +298,7 @@ function bindFileTabUX() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
   const nBtn = document.getElementById("tree-new-note-btn"), rBtn = document.getElementById("tree-refresh-btn"), cBtn = document.getElementById("tree-collapse-btn");
   if (nBtn) { nBtn.addEventListener("click", function () { if (typeof openNewNoteModal === "function") { openNewNoteModal(); } }); }
-  if (rBtn) { rBtn.addEventListener("click", async function () { const p = document.getElementById("ft-options-menu"); if (p && p.hidePopover) { try { p.hidePopover(); } catch (_e) {} } if (typeof loadGuidesCatalog === "function") { await loadGuidesCatalog(null); } renderWorkspaceFilesTree(); }); }
+  if (rBtn) { rBtn.addEventListener("click", async function () { const p = document.getElementById("ft-options-menu"); if (p && typeof safeHidePopover === "function") { safeHidePopover(p); } if (typeof loadGuidesCatalog === "function") { await loadGuidesCatalog(null); } renderWorkspaceFilesTree(); }); }
   if (cBtn) { cBtn.addEventListener("click", function () { ftExpanded.clear(); renderWorkspaceFilesTree(); }); }
   renderWorkspaceFilesTree();
 }

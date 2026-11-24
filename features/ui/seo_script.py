@@ -298,7 +298,7 @@ function bindSeoUX() {
   ["seo-rob-search", "seo-rob-train"].forEach(function (id) { const el = document.getElementById(id); if (el) { el.addEventListener("change", refreshRobots); } });
   [["seo-sc-copy", "seo-sc-out"], ["seo-rob-copy", "seo-rob-pre"], ["seo-llms-copy", "seo-llms-pre"]].forEach(function (pair) {
     const btn = document.getElementById(pair[0]);
-    if (btn) { btn.addEventListener("click", async function () { try { await navigator.clipboard.writeText((document.getElementById(pair[1]) || {}).textContent || ""); setSeoStatus(t("seo_copied")); } catch (_e) {} }); }
+    if (btn) { btn.addEventListener("click", async function () { if (typeof copyTextSafe === "function" && await copyTextSafe((document.getElementById(pair[1]) || {}).textContent || "")) { setSeoStatus(t("seo_copied")); } }); }
   });
 }
 """

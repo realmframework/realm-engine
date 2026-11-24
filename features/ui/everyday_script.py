@@ -74,11 +74,13 @@ async function toggleLocalWhisperDictation() {
       localSttRecorder = null;
       micBtn.setAttribute("aria-pressed", "false");
       micBtn.className = "w-9 h-9 rounded-full text-[#A0B0C8] hover:text-[#EEF2F8] hover:bg-[#EEF2F8]/10 flex items-center justify-center shrink-0 transition";
-      const blob = new Blob(localSttChunks, { type: rec.mimeType || "audio/webm" });
+      const mime = rec.mimeType || "audio/webm";
+      const ext = mime.includes("mp4") ? "mp4" : mime.includes("ogg") ? "ogg" : mime.includes("wav") ? "wav" : "webm";
+      const blob = new Blob(localSttChunks, { type: mime });
       if (!blob.size) { return; }
       areaStatus(t("stt_transcribing"));
       const fd = new FormData();
-      fd.append("file", blob, "dictation.webm");
+      fd.append("file", blob, "dictation." + ext);
       fd.append("language", typeof activeLanguage === "string" ? activeLanguage : "en");
       const r = await areaFetch("/api/audio/transcribe", { method: "POST", body: fd });
       const d = await safeJson(r);
@@ -161,9 +163,9 @@ function bindEverydayUX() {
   }
   const copyHint = document.getElementById("stt-copy-hint-btn");
   if (copyHint) {
-    copyHint.addEventListener("click", function () {
+    copyHint.addEventListener("click", async function () {
       const c = document.getElementById("stt-install-cmd");
-      if (c && navigator.clipboard) { navigator.clipboard.writeText(c.textContent || "").then(function () { showToast(t("copied_btn")); }).catch(function () {}); }
+      if (c && typeof copyTextSafe === "function" && await copyTextSafe(c.textContent || "")) { showToast(t("copied_btn")); }
     });
   }
   const feedDet = document.getElementById("wb-feeds-details");

@@ -70,9 +70,7 @@ function exportComplianceReport() {
     "", "## Governance references for reviewer assessment",
     "[GDPR / DSGVO, Articles 25 and 32](https://eur-lex.europa.eu/eli/reg/2016/679)",
     "[EU AI Act, Articles 10, 13 and 15](https://eur-lex.europa.eu/eli/reg/2024/1689)", ""];
-  const url = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" }));
-  const link = document.createElement("a"); link.href = url; link.download = report.area + "-technical-audit.md";
-  document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadBlob(new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" }), report.area + "-technical-audit.md");
 }
 document.getElementById("run-audit-btn").addEventListener("click", () => runComplianceAudit());
 document.getElementById("export-compliance-btn").addEventListener("click", exportComplianceReport);
@@ -100,6 +98,6 @@ document.getElementById("refresh-diagnostics-btn")?.addEventListener("click", lo
 document.getElementById("copy-diagnostics-btn")?.addEventListener("click", async () => {
   if (!lastDiagnostics) await loadDiagnostics();
   if (!lastDiagnostics) return;
-  try { await navigator.clipboard.writeText(JSON.stringify(lastDiagnostics, null, 2)); showToast(t("diag_copied")); } catch {}
+  if (typeof copyTextSafe === "function" && await copyTextSafe(JSON.stringify(lastDiagnostics, null, 2))) { showToast(t("diag_copied")); }
 });
 """

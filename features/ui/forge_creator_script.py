@@ -271,11 +271,9 @@ function bindForgeCreatorUX() {
           body: JSON.stringify({ name: name, author: author, description: desc, modules: picks("fg-pk-mods"), agent_ids: picks("fg-pk-agents"), skill_slugs: picks("fg-pk-skills"), workflow_ids: picks("fg-pk-wfs") }),
         });
         if (!res.ok) { const err = await safeJson(res); throw new Error((err && err.detail) || "Export failed."); }
-        const blob = await res.blob(), url = URL.createObjectURL(blob), a = document.createElement("a");
-        const cd = res.headers.get("content-disposition") || "";
+        const blob = await res.blob(), cd = res.headers.get("content-disposition") || "";
         const m = cd.match(/filename="([^"]+)"/);
-        a.href = url; a.download = m ? m[1] : "realm-blueprint.realm-pack.zip";
-        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+        downloadBlob(blob, m ? m[1] : "realm-blueprint.realm-pack.zip");
         setForgeStatus(t("fg_pk_exported"));
       } catch (err) { setForgeStatus(err.message || "Export failed."); }
     });

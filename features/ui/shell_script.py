@@ -6,7 +6,7 @@ let activeRailSection = "chat";
 function closeShellPopovers() {
   ["rail-status-popover", "wb-more-menu", "bottom-panel-more-menu", "cp-options-popover"].forEach(function (id) {
     const el = document.getElementById(id);
-    if (el && el.matches && el.matches(":popover-open") && el.hidePopover) { try { el.hidePopover(); } catch (_e) {} }
+    if (el && typeof safeHidePopover === "function") { safeHidePopover(el); }
   });
 }
 

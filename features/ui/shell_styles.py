@@ -27,6 +27,8 @@ body.has-canvas-page #activity-rail [data-rail-section][aria-current="page"]::be
 .rail-divider { width: 22px; height: 1px; background: var(--border-subtle); margin: 0.12rem 0; flex-shrink: 0; }
 .rail-spacer { flex: 1; }
 .rail-popover { position: fixed; inset: auto; margin: 0; min-width: 14.5rem; max-width: min(19rem, calc(100vw - 2rem)); border-radius: 0.9rem; background: var(--surface-raised); color: var(--text); border: 1px solid var(--border); padding: 0.4rem; box-shadow: var(--dialog-shadow); }
+html.no-popover-api [popover]:not(.is-popover-open) { display: none !important; }
+html.no-popover-api [popover].is-popover-open { display: block; z-index: 90; }
 #rail-status-popover { padding: 0.85rem 0.95rem; min-width: 16.5rem; }
 .shell-pop-item { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; padding: 0.48rem 0.65rem; border-radius: 0.55rem; border: 0; background: transparent; color: var(--text); font-size: calc(0.85rem * var(--ui-scale, 1)); text-align: left; cursor: pointer; transition: background-color 0.12s ease, color 0.12s ease; }
 .shell-pop-item:hover { background: var(--hover-tint); color: var(--accent); }

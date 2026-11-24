@@ -70,10 +70,10 @@ async function toggleAreaSelection(name) {
     await switchKnowledgeArea(next[0], null, null, next);
   }
   const input = Array.from(document.querySelectorAll("[data-area-toggle]")).find(el => el.dataset.areaToggle === name);
-  if (input && document.getElementById("workspace-menu").matches(":popover-open")) { input.focus({ preventScroll: true }); }
+  if (input && typeof isPopoverOpen === "function" && isPopoverOpen(document.getElementById("workspace-menu"))) { input.focus({ preventScroll: true }); }
 }
 function bindAreaButtons(root) {
-  root.querySelectorAll("[data-area]").forEach(function (button) { button.addEventListener("click", async function () { closeWorkspaceMenu(); if (!await switchKnowledgeArea(button.dataset.area)) { document.getElementById("workspace-menu").showPopover(); } }); });
+  root.querySelectorAll("[data-area]").forEach(function (button) { button.addEventListener("click", async function () { closeWorkspaceMenu(); if (!await switchKnowledgeArea(button.dataset.area)) { if (typeof safeShowPopover === "function") { safeShowPopover(document.getElementById("workspace-menu")); } } }); });
   root.querySelectorAll("[data-area-toggle]").forEach(input => input.addEventListener("change", () => toggleAreaSelection(input.dataset.areaToggle)));
   root.querySelectorAll("[data-delete-area]").forEach(function (button) { button.addEventListener("click", function () { closeWorkspaceMenu(); deleteKnowledgeArea(button.dataset.deleteArea); }); });
   root.querySelectorAll("[data-new-area]").forEach(function (button) { button.addEventListener("click", openNewAreaDialog); });
@@ -232,14 +232,14 @@ document.getElementById("select-all-areas-btn").addEventListener("click", async 
   const primary = activeKnowledgeArea || knowledgeAreas[0].name;
   const dirs = [primary, ...knowledgeAreas.map(area => area.name).filter(name => name !== primary)];
   await switchKnowledgeArea(primary, null, null, dirs);
-  if (document.getElementById("workspace-menu").matches(":popover-open")) { document.getElementById("clear-areas-btn").focus(); }
+  if (typeof isPopoverOpen === "function" && isPopoverOpen(document.getElementById("workspace-menu"))) { document.getElementById("clear-areas-btn").focus(); }
 });
 const clearAreasBtn = document.getElementById("clear-areas-btn");
 if (clearAreasBtn) {
   clearAreasBtn.addEventListener("click", async function () {
     if (areaSwitching) { return; }
     if (typeof setFreeChatMode === "function") { await setFreeChatMode(true, false); }
-    if (document.getElementById("workspace-menu").matches(":popover-open")) { document.getElementById("select-all-areas-btn").focus(); }
+    if (typeof isPopoverOpen === "function" && isPopoverOpen(document.getElementById("workspace-menu"))) { document.getElementById("select-all-areas-btn").focus(); }
   });
 }
 for (const linkId of ["link-vault-btn", "settings-link-vault-btn"]) {

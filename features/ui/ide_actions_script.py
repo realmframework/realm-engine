@@ -106,7 +106,8 @@ function promptNameDialog(opts) {
 }
 
 function idePositionPopoverAt(pop, anchorEl, point) {
-  try { if (pop.matches(":popover-open")) { pop.hidePopover(); } pop.showPopover(); } catch (_e) { return false; }
+  if (typeof safeHidePopover === "function") { safeHidePopover(pop); }
+  if (typeof safeShowPopover !== "function" || !safeShowPopover(pop)) { return false; }
   if (point && typeof point.x === "number") {
     const pad = 8, pw = pop.offsetWidth || 210, ph = pop.offsetHeight || 200;
     pop.style.left = Math.round(Math.max(pad, Math.min(window.innerWidth - pw - pad, point.x))) + "px";
@@ -141,7 +142,7 @@ function togglePinCenterTab(tabId) {
 
 async function runTabContextAction(act) {
   const pop = document.getElementById("tab-context-menu");
-  if (pop && pop.matches && pop.matches(":popover-open") && pop.hidePopover) { try { pop.hidePopover(); } catch (_e) {} }
+  if (pop && typeof safeHidePopover === "function") { safeHidePopover(pop); }
   const idx = typeof centerChatTabs !== "undefined" ? centerChatTabs.findIndex(function (x) { return x.id === tcmTabId; }) : -1;
   if (idx < 0) { return; }
   const tb = centerChatTabs[idx];
@@ -182,7 +183,7 @@ function openFolderRowMenu(folderKey, anchorEl, point) {
 
 async function runFolderMenuAction(act) {
   const pop = document.getElementById("ft-folder-menu");
-  if (pop && pop.matches && pop.matches(":popover-open") && pop.hidePopover) { try { pop.hidePopover(); } catch (_e) {} }
+  if (pop && typeof safeHidePopover === "function") { safeHidePopover(pop); }
   if (!ftMenuFolderKey) { return; }
   const meta = ftFolderMeta(ftMenuFolderKey);
   if (act === "new-file") {
@@ -192,8 +193,8 @@ async function runFolderMenuAction(act) {
       openSaveGuideModal({ isNew: true, title: "", content: "## Overview\n\n", tags: "notes", area: meta.area, subfolder: meta.relPath });
     }
   } else if (act === "copy-path") {
-    try { await navigator.clipboard.writeText(meta.relPath || meta.apiPath); } catch (_e) {}
-    if (typeof showToast === "function") { showToast(t("ft_copied_path", { path: meta.relPath || meta.apiPath }), 2200); }
+    const copied = typeof copyTextSafe === "function" ? await copyTextSafe(meta.relPath || meta.apiPath) : false;
+    if (copied && typeof showToast === "function") { showToast(t("ft_copied_path", { path: meta.relPath || meta.apiPath }), 2200); }
   } else if (act === "new-subfolder") {
     const sub = await promptNameDialog({ title: t("ft_fld_new_sub_t"), label: t("ft_fld_name_lbl"), value: "", placeholder: "e.g. specs", confirmLabel: t("ft_fld_create_btn"), selectAll: true });
     if (!sub) { return; }
@@ -289,7 +290,7 @@ function bindIdeActionsUX() {
   if (newFileBtn) {
     newFileBtn.addEventListener("click", function () {
       const p = document.getElementById("ft-options-menu");
-      if (p && p.hidePopover) { try { p.hidePopover(); } catch (_e) {} }
+      if (p && typeof safeHidePopover === "function") { safeHidePopover(p); }
       createAnyFileInFolder("", typeof activeKnowledgeArea !== "undefined" ? activeKnowledgeArea : "");
     });
   }

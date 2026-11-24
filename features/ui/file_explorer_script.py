@@ -173,7 +173,8 @@ function openFileRowMenu(docId, anchorEl, point) {
   ftMenuDocId = docId;
   const ro = ftIsDocReadOnly(guide);
   pop.querySelectorAll("[data-fm-writable]").forEach(function (el) { el.hidden = ro; });
-  try { if (pop.matches(":popover-open")) { pop.hidePopover(); } pop.showPopover(); } catch (_e) { return; }
+  if (typeof safeHidePopover === "function") { safeHidePopover(pop); }
+  if (typeof safeShowPopover !== "function" || !safeShowPopover(pop)) { return; }
   if (point && typeof point.x === "number") {
     const pad = 8, pw = pop.offsetWidth || 200, ph = pop.offsetHeight || 180;
     pop.style.left = Math.round(Math.max(pad, Math.min(window.innerWidth - pw - pad, point.x))) + "px";
@@ -185,7 +186,7 @@ function openFileRowMenu(docId, anchorEl, point) {
 
 async function runFileMenuAction(act) {
   const pop = document.getElementById("ft-file-menu");
-  if (pop && pop.matches && pop.matches(":popover-open") && pop.hidePopover) { try { pop.hidePopover(); } catch (_e) {} }
+  if (pop && typeof safeHidePopover === "function") { safeHidePopover(pop); }
   const docId = ftMenuDocId;
   const guide = (typeof allGuides !== "undefined" && Array.isArray(allGuides)) ? allGuides.find(function (g) { return g.doc_id === docId; }) : null;
   if (!docId || !guide) { return; }
@@ -232,8 +233,8 @@ async function runFileMenuAction(act) {
   } else if (act === "copy-path") {
     const fname = typeof ftFileNameOf === "function" ? ftFileNameOf(guide) : docId;
     const rel = guide.subfolder ? (guide.subfolder + "/" + fname) : fname;
-    try { await navigator.clipboard.writeText(rel); } catch (_e) {}
-    if (typeof showToast === "function") { showToast(t("ft_copied_path", { path: rel }), 2200); }
+    const copied = typeof copyTextSafe === "function" ? await copyTextSafe(rel) : false;
+    if (copied && typeof showToast === "function") { showToast(t("ft_copied_path", { path: rel }), 2200); }
   } else if (act === "anonymize") {
     try {
       const enc = typeof ftEncodeDocPath === "function" ? ftEncodeDocPath(docId) : encodeURIComponent(docId);
@@ -268,7 +269,7 @@ function bindFileExplorerUX() {
   const optRev = document.getElementById("ft-opt-reveal"), optNt = document.getElementById("ft-opt-newtab"), revNow = document.getElementById("ft-act-reveal-now");
   if (optRev) { optRev.addEventListener("click", function () { ftPrefs.autoReveal = !ftPrefs.autoReveal; saveFtPrefs(); if (ftPrefs.autoReveal) { ftRevealActiveFile(); } }); }
   if (optNt) { optNt.addEventListener("click", function () { ftPrefs.alwaysNewTab = !ftPrefs.alwaysNewTab; saveFtPrefs(); }); }
-  if (revNow) { revNow.addEventListener("click", function () { const p = document.getElementById("ft-options-menu"); if (p && p.hidePopover) { try { p.hidePopover(); } catch (_e) {} } ftRevealActiveFile(); }); }
+  if (revNow) { revNow.addEventListener("click", function () { const p = document.getElementById("ft-options-menu"); if (p && typeof safeHidePopover === "function") { safeHidePopover(p); } ftRevealActiveFile(); }); }
   if (typeof bindAnchoredPopover === "function") { bindAnchoredPopover("ft-options-menu", "tree-more-btn", { align: "right" }); }
   const fMenu = document.getElementById("ft-file-menu");
   if (fMenu) {

@@ -22,7 +22,8 @@ from core.version import APP_VERSION
 DEFAULT_HOST, DEFAULT_PORT, WINDOW_BG = "127.0.0.1", 8000, "#04060F"
 _ACTIVE_CLOSING: Callable[[], None] | None = None
 def find_available_port(preferred: int = DEFAULT_PORT, host: str = DEFAULT_HOST) -> int:
-    for candidate in (preferred, 0):
+    pool = (preferred, *range(preferred + 1, preferred + 10), 0) if preferred > 0 else (0,)
+    for candidate in pool:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             try:
                 sock.bind((host, candidate))

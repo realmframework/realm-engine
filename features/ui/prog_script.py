@@ -329,7 +329,7 @@ function bindProgUX() {
   }
   [["pr-copy-brief", "pr-sp-checklist"], ["pr-copy-stub", "pr-sp-stub"]].forEach(function (pair) {
     const b = document.getElementById(pair[0]);
-    if (b) { b.addEventListener("click", async function () { try { await navigator.clipboard.writeText((document.getElementById(pair[1]) || {}).textContent || ""); setProgStatus(t("pr_copied")); } catch (_e) {} }); }
+    if (b) { b.addEventListener("click", async function () { if (typeof copyTextSafe === "function" && await copyTextSafe((document.getElementById(pair[1]) || {}).textContent || "")) { setProgStatus(t("pr_copied")); } }); }
   });
 }
 """

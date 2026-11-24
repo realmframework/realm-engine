@@ -112,9 +112,9 @@ function renderSocialStudio(ov) {
 
 function bindSocialDynamicButtons() {
   document.querySelectorAll("[data-soc-copy]").forEach(function (b) {
-    b.addEventListener("click", function () {
+    b.addEventListener("click", async function () {
       const post = (socialOverview && socialOverview.posts || []).find(function (p) { return p.id === b.getAttribute("data-soc-copy"); });
-      if (post && navigator.clipboard) { navigator.clipboard.writeText(post.content || "").then(function () { setSocialStatus(t("copied_btn")); }).catch(function () {}); }
+      if (post && typeof copyTextSafe === "function" && await copyTextSafe(post.content || "")) { setSocialStatus(t("copied_btn")); }
     });
   });
   document.querySelectorAll("[data-soc-media-go]").forEach(function (b) {

@@ -12,9 +12,7 @@ async function downloadWorkspaceBackup() {
     if (version !== areaVersion) { return; }
     if (!response.ok) { throw new Error((await response.json()).detail || "Backup could not be created."); }
     const blob = await response.blob(); if (version !== areaVersion) { return; }
-    const url = URL.createObjectURL(blob), link = document.createElement("a");
-    link.href = url; link.download = (response.headers.get("content-disposition") || "").match(/filename="([^"]+)"/)?.[1] || "workspace-backup.zip";
-    document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadBlob(blob, (response.headers.get("content-disposition") || "").match(/filename="([^"]+)"/)?.[1] || "workspace-backup.zip");
     status.textContent = "Backup download started. Keep the file somewhere safe.";
   } catch (error) { if (version === areaVersion) { status.textContent = error.message; } }
   finally { button.disabled = false; backupBusy = false; }

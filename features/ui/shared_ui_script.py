@@ -14,7 +14,23 @@ function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob), link = document.createElement("a");
   link.href = url; link.download = filename || "realm-export";
   document.body.appendChild(link); link.click(); link.remove();
-  setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+}
+
+async function copyTextSafe(text) {
+  const s = String(text == null ? "" : text);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try { await navigator.clipboard.writeText(s); return true; } catch (_e) {}
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = s; ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;left:-9999px;top:-9999px;opacity:0";
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return Boolean(ok);
+  } catch (_e) { return false; }
 }
 
 async function readSseStream(res, onEvent, isStale) {
@@ -83,6 +99,59 @@ function positionPopoverNearTrigger(pop, trigger, opts) {
   pop.style.bottom = "auto";
 }
 
+const HAS_NATIVE_POPOVER = typeof HTMLElement !== "undefined" && typeof HTMLElement.prototype.showPopover === "function";
+
+function _dispatchPopEvent(el, name, state) {
+  try { const ev = new Event(name); ev.newState = state; el.dispatchEvent(ev); } catch (_e) {}
+}
+
+function isPopoverOpen(el) {
+  if (!el) { return false; }
+  if (HAS_NATIVE_POPOVER) { try { return Boolean(el.matches && el.matches(":popover-open")); } catch (_e) {} }
+  return el.classList.contains("is-popover-open");
+}
+
+function safeShowPopover(el) {
+  if (!el) { return false; }
+  if (HAS_NATIVE_POPOVER && typeof el.showPopover === "function") {
+    try { el.showPopover(); return true; } catch (_e) { return false; }
+  }
+  document.querySelectorAll('[popover="auto"].is-popover-open').forEach(function (other) {
+    if (other !== el) { safeHidePopover(other); }
+  });
+  _dispatchPopEvent(el, "beforetoggle", "open");
+  el.classList.add("is-popover-open");
+  _dispatchPopEvent(el, "toggle", "open");
+  return true;
+}
+
+function safeHidePopover(el) {
+  if (!el) { return; }
+  if (HAS_NATIVE_POPOVER && typeof el.hidePopover === "function") {
+    try { if (isPopoverOpen(el)) { el.hidePopover(); } } catch (_e) {}
+    return;
+  }
+  if (el.classList.contains("is-popover-open")) {
+    el.classList.remove("is-popover-open");
+    _dispatchPopEvent(el, "toggle", "closed");
+  }
+}
+
+if (!HAS_NATIVE_POPOVER) {
+  document.addEventListener("click", function (e) {
+    const t = e.target;
+    if (t && t.closest && t.closest("[popovertarget]")) { return; }
+    document.querySelectorAll('[popover="auto"].is-popover-open').forEach(function (pop) {
+      if (!pop.contains(t)) { safeHidePopover(pop); }
+    });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      document.querySelectorAll('[popover="auto"].is-popover-open').forEach(safeHidePopover);
+    }
+  });
+}
+
 function bindAnchoredPopover(popId, triggerId, opts) {
   const pop = document.getElementById(popId), trig = document.getElementById(triggerId);
   if (!pop || !trig) { return; }
@@ -91,6 +160,12 @@ function bindAnchoredPopover(popId, triggerId, opts) {
     trig.setAttribute("aria-expanded", String(open));
     if (open) { positionPopoverNearTrigger(pop, trig, opts); }
   });
+  if (!HAS_NATIVE_POPOVER) {
+    trig.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (isPopoverOpen(pop)) { safeHidePopover(pop); } else { safeShowPopover(pop); }
+    });
+  }
 }
 
 function bindDialogCloseAttr() {

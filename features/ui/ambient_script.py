@@ -10,6 +10,14 @@ const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)")
 let ambientPaletteCache = null;
 let ambientAudioCtx = null, ambientAudioSrc = null, ambientAnalyser = null, ambientAudioData = null, ambientVoiceLevel = 0, ambientVoiceActive = false;
 
+function unlockAmbientAudio() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { return; }
+    if (!ambientAudioCtx) { ambientAudioCtx = new AC(); }
+    if (ambientAudioCtx.state === "suspended") { ambientAudioCtx.resume().catch(function () {}); }
+  } catch (_e) {}
+}
 function connectAmbientAudio(audioEl) {
   disconnectAmbientAudio();
   const stage = ambientStageEl();
@@ -21,6 +29,7 @@ function connectAmbientAudio(audioEl) {
     if (!AC) { return; }
     if (!ambientAudioCtx) { ambientAudioCtx = new AC(); }
     if (ambientAudioCtx.state === "suspended") { ambientAudioCtx.resume().catch(function () {}); }
+    if (ambientAudioCtx.state !== "running") { return; }
     const src = ambientAudioCtx.createMediaElementSource(audioEl);
     const analyser = ambientAudioCtx.createAnalyser();
     analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.82;

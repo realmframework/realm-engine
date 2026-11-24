@@ -60,3 +60,16 @@ def test_rosetta_detection_and_arch_keyed_local_ai_bin_dir(monkeypatch: pytest.M
     bdir = local_ai_paths.bin_dir(tmp_path, tag="b9999", platform_key="macos-arm64")
     assert bdir.name == "b9999-macos-arm64"
     assert local_ai_paths.bin_dir(tmp_path, tag="b9999", platform_key="macos-x64").name == "b9999-macos-x64"
+
+
+def test_find_available_port_uses_deterministic_pool_before_ephemeral() -> None:
+    import socket
+
+    import desktop_app
+
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as blocker:
+        blocker.bind(("127.0.0.1", 0))
+        busy_port = int(blocker.getsockname()[1])
+        picked = desktop_app.find_available_port(preferred=busy_port, host="127.0.0.1")
+        assert busy_port < picked <= busy_port + 9
+

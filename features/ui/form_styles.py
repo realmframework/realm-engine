@@ -65,9 +65,10 @@ html.has-native-switch input[type="checkbox"][switch] { transform: scale(1.12); 
 html.no-native-switch input[type="checkbox"][switch] {
   -webkit-appearance: none; appearance: none; position: relative;
   inline-size: 2.75rem; block-size: 1.55rem; border-radius: 9999px;
-  background: light-dark(#64748B, #334155);
+  background: #64748B; background: light-dark(#64748B, #334155);
   border: 1px solid var(--border-control); transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
+:root[data-theme="dark"] html.no-native-switch input[type="checkbox"][switch], html[data-theme="dark"].no-native-switch input[type="checkbox"][switch] { background: #334155; }
 html.no-native-switch input[type="checkbox"][switch]::before {
   content: ""; position: absolute; inset-block-start: 2px; inset-inline-start: 2px;
   inline-size: 1.18rem; block-size: 1.18rem; border-radius: 9999px; background: #FFFFFF;

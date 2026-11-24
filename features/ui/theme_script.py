@@ -56,7 +56,7 @@ function computeHarmonicGlow(accentHex) {
   return hslToHex(h + 48, Math.max(0.55, Math.min(0.92, s || 0.75)), Math.max(0.48, Math.min(0.68, l || 0.58)));
 }
 function applyTextOnAccentFallback(mode, accentHex) {
-  if (typeof CSS !== "undefined" && CSS.supports && (CSS.supports("color", "contrast-color(red)") || CSS.supports("color", "color(from red xyz-d65 0 0 0)"))) {
+  if (typeof CSS !== "undefined" && CSS.supports && (CSS.supports("color", "contrast-color(red)") || CSS.supports("color", "color(from red xyz-d65 calc(sign(1)) 0 0)"))) {
     document.documentElement.style.removeProperty("--text-on-accent");
     return;
   }
@@ -73,6 +73,7 @@ function applyThemeTokens(mode, accent, glow, persistLocal) {
   const safeGlow = /^#[0-9a-f]{6}$/i.test(glow || "") ? glow.toUpperCase() : "#6366F1";
   const meta = document.querySelector('meta[name="color-scheme"]');
   if (meta) { meta.setAttribute("content", safeMode === "system" ? "light dark" : safeMode); }
+  if (safeMode === "system") { delete document.documentElement.dataset.theme; } else { document.documentElement.dataset.theme = safeMode; }
   document.documentElement.style.setProperty("--accent-seed", safeAccent);
   document.documentElement.style.setProperty("--accent-glow", safeGlow);
   applyTextOnAccentFallback(safeMode, safeAccent);

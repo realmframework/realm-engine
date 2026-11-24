@@ -76,7 +76,7 @@ async function completeOnboarding(openUploader) {
 }
 function stopActiveAudio() { ++speechOp; if (typeof disconnectAmbientAudio === "function") { disconnectAmbientAudio(); } if (activeAudio) { activeAudio.pause(); activeAudio = null; } if (activeAudioUrl) { URL.revokeObjectURL(activeAudioUrl); activeAudioUrl = null; } activeSpeechTurn = null; }
 async function previewVoice() {
-  stopActiveAudio(); const op = ++speechOp, mSel = document.getElementById("tts-model"), vSel = document.getElementById("tts-voice"), mVal = (mSel && mSel.value) || "phonon:latest"; if (mVal === "disabled" || localOnly() && cloudSpeech(mVal)) { return; }
+  stopActiveAudio(); if (typeof unlockAmbientAudio === "function") { unlockAmbientAudio(); } const op = ++speechOp, mSel = document.getElementById("tts-model"), vSel = document.getElementById("tts-voice"), mVal = (mSel && mSel.value) || "phonon:latest"; if (mVal === "disabled" || localOnly() && cloudSpeech(mVal)) { return; }
   try {
     const res = await areaFetch("/api/audio/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: mVal.includes("-de") ? "Sprachausgabe bereit." : "Voice check ready.", model: mVal, voice: (vSel && vSel.value) || "default", api_key: getTtsApiKey(mVal) || null }) });
     if (op !== speechOp || !res.ok) { return; }
@@ -88,7 +88,7 @@ async function toggleSpeakTurn(tIdx) {
   if (!isVoiceEnabled()) { return; }
   const speechVersion = areaVersion;
   if (activeSpeechTurn === tIdx) { stopActiveAudio(); renderChatStream(); return; }
-  stopActiveAudio(); const op = ++speechOp, turn = currentTurns[tIdx]; if (!turn || !turn.tutor || !turn.tutor.answer) { return; }
+  stopActiveAudio(); if (typeof unlockAmbientAudio === "function") { unlockAmbientAudio(); } const op = ++speechOp, turn = currentTurns[tIdx]; if (!turn || !turn.tutor || !turn.tutor.answer) { return; }
   activeSpeechTurn = tIdx; renderChatStream();
   try {
     const mSel = document.getElementById("tts-model"), vSel = document.getElementById("tts-voice"), mVal = (mSel && mSel.value) || "phonon:latest";

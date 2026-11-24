@@ -90,9 +90,12 @@ async function loadSocial() {
   const d = await r.json().catch(() => ({})), posts = (d.posts || []).slice(0, 10);
   const box = document.getElementById("cmp-soc-list");
   box.innerHTML = posts.length ? posts.map((p) => "<div class='card'><div style='display:flex;justify-content:space-between;gap:.4rem'><strong>" + esc(p.title) + "</strong><span class='pill'>Hook " + esc(p.hook_score) + "</span></div><p class='mut' style='white-space:pre-wrap'>" + esc((p.content || "").slice(0, 280)) + "</p><button type='button' class='btn' data-copy-id='" + esc(p.id) + "'>Copy Post</button></div>").join("") : "<p class='mut'>No Social Studio drafts yet.</p>";
-  box.querySelectorAll("[data-copy-id]").forEach((b) => b.addEventListener("click", () => {
-    const post = posts.find((x) => x.id === b.dataset.copyId);
-    if (post && navigator.clipboard) navigator.clipboard.writeText(post.content || "").then(() => { b.textContent = "Copied"; });
+  box.querySelectorAll("[data-copy-id]").forEach((b) => b.addEventListener("click", async () => {
+    const post = posts.find((x) => x.id === b.dataset.copyId); if (!post) return;
+    const txt = post.content || ""; let ok = false;
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(txt); ok = true; } } catch {}
+    if (!ok) { try { const ta = document.createElement("textarea"); ta.value = txt; ta.style.cssText = "position:fixed;opacity:0"; document.body.appendChild(ta); ta.select(); ok = document.execCommand("copy"); ta.remove(); } catch {} }
+    if (ok) b.textContent = "Copied";
   }));
 }
 document.querySelectorAll("nav [data-tab]").forEach((b) => b.addEventListener("click", () => setTab(b.dataset.tab)));

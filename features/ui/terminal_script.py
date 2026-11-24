@@ -33,13 +33,12 @@ function termResolveCssVar(pane, cssVar, fallback, keepAlpha) {
 }
 
 function termBuildXtermTheme() {
-  const pane = document.getElementById("bottom-terminal-pane");
-  const isDark = document.documentElement.matches(":has(> head > meta[name='color-scheme'][content='dark'])")
-    || (!document.documentElement.matches(":has(> head > meta[name='color-scheme'][content='light'])")
-      && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const pane = document.getElementById("bottom-terminal-pane"), dt = document.documentElement.dataset.theme;
+  const isDark = dt === "dark" || (dt !== "light" && (document.documentElement.matches(":has(> head > meta[name='color-scheme'][content='dark'])")
+    || (!document.documentElement.matches(":has(> head > meta[name='color-scheme'][content='light'])") && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches)));
   const bgDef = isDark ? "#0D1117" : "#FAFAFB", fgDef = isDark ? "#E6EDF3" : "#1F2328";
-  const bg = termResolveCssVar(pane, "--term-bg-solid", bgDef, false);
-  const fg = termResolveCssVar(pane, "--term-text", fgDef, false);
+  let bg = termResolveCssVar(pane, "--term-bg-solid", bgDef, false), fg = termResolveCssVar(pane, "--term-text", fgDef, false);
+  if (bg.toLowerCase() === fg.toLowerCase()) { bg = bgDef; fg = fgDef; }
   const cur = termResolveCssVar(pane, "--term-prompt", fg, false);
   const sel = termResolveCssVar(pane, "--term-selection", isDark ? "rgba(88,166,255,0.28)" : "rgba(9,105,218,0.22)", true);
   const red = termResolveCssVar(pane, "--term-red", "#F87171", false);

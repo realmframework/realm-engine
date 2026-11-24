@@ -49,10 +49,10 @@ THEME_OVERRIDES_CSS: str = r"""
 .folder-tree-row.is-selected { background: color-mix(in oklab, var(--accent) 14%, transparent) !important; }
 .folder-row-action[data-delete-folder]:hover:not(:disabled) { color: var(--status-danger) !important; }
 .realm-skeleton { background: linear-gradient(90deg, var(--surface-raised), var(--surface-soft), var(--surface-raised)); }
-.pii-cat-email { color: light-dark(#0369A1, #4BB8E8); border-color: color-mix(in oklab, currentColor 42%, transparent); }
+.pii-cat-email { color: #4BB8E8; color: light-dark(#0369A1, #4BB8E8); border-color: color-mix(in oklab, currentColor 42%, transparent); }
 .pii-cat-iban, .pii-cat-dob { color: var(--status-warn); border-color: color-mix(in oklab, currentColor 42%, transparent); }
-.pii-cat-phone, .pii-cat-address { color: light-dark(#7E22CE, #C084FC); border-color: color-mix(in oklab, currentColor 42%, transparent); }
-.pii-cat-name, .pii-cat-health_id { color: light-dark(#BE185D, #F472B6); border-color: color-mix(in oklab, currentColor 42%, transparent); }
+.pii-cat-phone, .pii-cat-address { color: #C084FC; color: light-dark(#7E22CE, #C084FC); border-color: color-mix(in oklab, currentColor 42%, transparent); }
+.pii-cat-name, .pii-cat-health_id { color: #F472B6; color: light-dark(#BE185D, #F472B6); border-color: color-mix(in oklab, currentColor 42%, transparent); }
 .pii-cat-ip { color: var(--status-ok); border-color: color-mix(in oklab, currentColor 42%, transparent); }
 select option { background-color: var(--surface-raised) !important; color: var(--text) !important; }
 .md-code-inline, .md-pre-wrap, .md-table-wrap { background: var(--background) !important; border-color: var(--border) !important; }
@@ -69,6 +69,22 @@ select option { background-color: var(--surface-raised) !important; color: var(-
 .theme-swatch { forced-color-adjust: none; }
 @media (prefers-contrast: more) {
   #prompt-container, #seed-chips .seed-chip, #more-ideas-btn, #home-browse-btn { background: var(--surface-raised) !important; border-color: var(--border-control) !important; color: var(--text) !important; }
+}
+@supports not (color: light-dark(white, black)) {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --background: var(--bg-dark); --surface-raised: var(--surface-dark); --surface-soft: var(--surface-soft-dark);
+    --surface-glass: var(--glass-dark); --surface-glass-strong: var(--glass-strong-dark); --surface-glass-soft: var(--glass-soft-dark);
+    --specular-edge: var(--specular-dark); --card-shadow: var(--card-shadow-dark); --card-shadow-hover: var(--card-hover-dark);
+    --text: #EEF2F8; --text-muted: #A0B0C8; --text-subtle: #8A99AE; --prose: #C8D4E6; --accent: var(--accent-dark);
+    --status-ok: #38D399; --status-warn: #FCD34D; --status-danger: #FCA5A5;
+    --surface-pill: rgba(238, 242, 248, 0.055);
+    --border: var(--border-dark); --border-subtle: var(--border-subtle-dark); --border-control: var(--border-control-dark);
+    --aura-a: var(--aura-a-dark); --aura-b: var(--aura-b-dark); --aura-core: var(--aura-core-dark);
+    --hover-tint: var(--hover-tint-dark); --dialog-shadow: var(--shadow-dark);
+    --scrollbar-thumb: #8A99AE; --scrollbar-track: var(--surface-dark); --text-on-accent: #04060F;
+  }
+  :root[data-theme="dark"] .turn-themed { --turn-accent: color-mix(in oklab, var(--turn-seed, var(--accent-seed)) 88%, white); }
 }
 @media (forced-colors: active) {
   :root { --background: Canvas; --surface-raised: Canvas; --text: CanvasText; --text-muted: CanvasText; --text-subtle: GrayText; --prose: CanvasText; --accent: Highlight; --text-on-accent: HighlightText; --status-ok: CanvasText; --status-warn: CanvasText; --status-danger: CanvasText; --border: ButtonBorder; --border-subtle: ButtonBorder; --border-control: ButtonBorder; }
