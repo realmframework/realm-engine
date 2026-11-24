@@ -26,7 +26,7 @@ function syncAutonomyBadges(aut) {
 }
 
 function setProgTab(tab) {
-  const safe = ["git", "runner", "decisions", "specs", "autonomy"].includes(tab) ? tab : "git";
+  const safe = ["git", "runner", "decisions", "specs", "autonomy", "hooks"].includes(tab) ? tab : "git";
   progActiveTab = safe;
   document.querySelectorAll("#prog-tablist [role='tab']").forEach(function (btn) {
     const on = btn.getAttribute("data-pr-tab") === safe;
@@ -35,6 +35,7 @@ function setProgTab(tab) {
     const panel = document.getElementById("pr-panel-" + (btn.getAttribute("data-pr-tab") || ""));
     if (panel) { panel.hidden = !on; }
   });
+  if (safe === "hooks" && typeof loadHarnessStatus === "function") { loadHarnessStatus(); }
   const body = document.querySelector("#prog-modal .mem-body"); if (body) { body.scrollTop = 0; }
 }
 
@@ -251,7 +252,7 @@ async function loadSpecHandoff(reqId) {
 }
 
 async function openProgrammingHub(tab, scope) {
-  const isAutOnly = tab === "autonomy";
+  const isAutOnly = tab === "autonomy" || tab === "hooks";
   if (!isAutOnly && typeof isModuleEnabled === "function" && !isModuleEnabled("programming")) {
     if (typeof openModulesHub === "function") { openModulesHub(); }
     return;
@@ -262,8 +263,10 @@ async function openProgrammingHub(tab, scope) {
   setProgTab(tab || progActiveTab || "git");
   if (isAutOnly && typeof isModuleEnabled === "function" && !isModuleEnabled("programming")) {
     await loadAutonomyState();
+    if (tab === "hooks" && typeof loadHarnessStatus === "function") { await loadHarnessStatus(); }
   } else {
     await loadProgrammingOverview();
+    if (tab === "hooks" && typeof loadHarnessStatus === "function") { await loadHarnessStatus(); }
   }
   if (scope) {
     const sc = document.getElementById("pr-aut-scope");

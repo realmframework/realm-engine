@@ -62,5 +62,18 @@ MEMORY_STYLES_CSS: str = r"""<style id="realm-memory-styles">
 #finance-modal .mem-tab[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0.55rem 0; border-block-end: 2px solid currentColor; }
 .fin-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0.65rem; }
 .fin-kpi { padding: 0.72rem 0.9rem; border-radius: 0.82rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 84%, transparent); display: flex; flex-direction: column; gap: 0.18rem; }
-#cmp-pair-panel[hidden], #stt-install-row[hidden] { display: none !important; }
+#cmp-pair-panel[hidden], #stt-install-row[hidden], #cp-agent-bar[hidden], #hr-worktree-wrap[hidden], #hr-rewind-last-btn[hidden] { display: none !important; }
+.cp-mode-grp { display: inline-flex; padding: 0.14rem; border-radius: 0.6rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 85%, transparent); gap: 0.12rem; flex-shrink: 0; }
+.cp-mode-btn { border: 0; background: transparent; color: var(--text-muted); font-size: calc(0.71rem * var(--ui-scale, 1)); font-weight: 600; padding: 0.18rem 0.52rem; border-radius: 0.45rem; cursor: pointer; transition: background-color 0.12s ease, color 0.12s ease; }
+.cp-mode-btn[aria-pressed="true"] { background: var(--accent); color: #04060F; }
+.cp-agent-bar { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; padding: 0.42rem 0.72rem; border-bottom: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 70%, transparent); font-size: calc(0.73rem * var(--ui-scale, 1)); }
+.hr-mini-chk { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--text-muted); cursor: pointer; user-select: none; }
+.hr-card { border-radius: 0.8rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 85%, transparent); padding: 0.62rem 0.78rem; display: flex; flex-direction: column; gap: 0.42rem; font-size: calc(0.76rem * var(--ui-scale, 1)); }
+.hr-approval-card { border-color: color-mix(in oklab, #F59E0B 55%, transparent); background: color-mix(in oklab, #F59E0B 10%, var(--background)); }
+.hr-tool-row { border-radius: 0.62rem; border: 1px solid var(--border-subtle); padding: 0.36rem 0.56rem; background: color-mix(in oklab, var(--surface-raised) 70%, transparent); }
+.hr-tool-row summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; list-style: none; font-family: ui-monospace, monospace; font-size: calc(0.72rem * var(--ui-scale, 1)); }
+.hr-tool-pre { margin: 0.35rem 0 0; padding: 0.45rem; border-radius: 0.5rem; background: var(--background); color: var(--text-muted); font-family: ui-monospace, monospace; font-size: calc(0.69rem * var(--ui-scale, 1)); white-space: pre-wrap; max-height: 11rem; overflow-y: auto; }
+.hr-plan-item { display: flex; align-items: center; gap: 0.42rem; font-size: calc(0.75rem * var(--ui-scale, 1)); color: var(--text-muted); }
+.hr-plan-item.is-done { color: light-dark(#047857, #38D399); }
+.hr-plan-item.is-in_progress { color: var(--accent); font-weight: 600; }
 </style>"""

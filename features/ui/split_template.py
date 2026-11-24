@@ -93,7 +93,17 @@ RIGHT_SIDEBAR_HTML: str = (
     '<div id="right-panel-copilot" role="tabpanel" aria-labelledby="right-tab-copilot" class="right-copilot-pane">'
     '<div class="cp-head">'
     '<select id="cp-agent-select" aria-label="Copilot agent" data-i18n-aria-label="cp_agent_aria" class="wb-compact-select cp-agent-select"></select>'
+    '<div role="group" aria-label="Copilot mode" class="cp-mode-grp">'
+    '<button id="cp-mode-chat" type="button" aria-pressed="true" data-i18n="hr_mode_chat" class="cp-mode-btn">Chat</button>'
+    '<button id="cp-mode-agent" type="button" aria-pressed="false" data-i18n="hr_mode_agent" class="cp-mode-btn">Agent</button>'
+    "</div>"
     '<button id="cp-clear-btn" type="button" data-i18n="cp_new" class="wb-btn wb-btn-sm">New</button>'
+    "</div>"
+    '<div id="cp-agent-bar" hidden class="cp-agent-bar">'
+    '<label class="hr-mini-chk"><input id="hr-auto-verify" type="checkbox" checked/><span data-i18n="hr_auto_verify">Auto-Verify</span></label>'
+    '<label id="hr-worktree-wrap" hidden class="hr-mini-chk"><input id="hr-worktree-toggle" type="checkbox"/><span data-i18n="hr_worktree">Git Worktree</span></label>'
+    '<button id="hr-hooks-btn" type="button" data-i18n="hr_hooks_btn" class="wb-btn wb-btn-sm">Hooks</button>'
+    '<button id="hr-rewind-last-btn" type="button" hidden data-i18n="hr_rewind_btn" class="wb-btn wb-btn-sm">↺ Rewind</button>'
     "</div>"
     '<div id="cp-messages" class="cp-messages" aria-live="polite"></div>'
     '<div class="cp-compose-wrap">'

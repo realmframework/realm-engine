@@ -18,6 +18,8 @@ from features.ui.focus_script import FOCUS_SCRIPT
 from features.ui.forge_creator_script import FORGE_CREATOR_SCRIPT
 from features.ui.forge_script import FORGE_SCRIPT
 from features.ui.guide_script import GUIDE_SCRIPT
+from features.ui.harness_controls_script import HARNESS_CONTROLS_SCRIPT
+from features.ui.harness_script import HARNESS_SCRIPT
 from features.ui.health_calendar_script import HEALTH_CALENDAR_SCRIPT
 from features.ui.health_script import HEALTH_SCRIPT
 from features.ui.ide_actions_script import IDE_ACTIONS_SCRIPT
@@ -92,6 +94,8 @@ UX_BUNDLE_SCRIPT: str = (
     + PERSON_CARD_SCRIPT
     + ROUTINES_SCRIPT
     + REALM_CLASSES_SCRIPT
+    + HARNESS_CONTROLS_SCRIPT
+    + HARNESS_SCRIPT
     + r"""
 function bindAllUXBundles() {
   for (const fn of [
@@ -139,6 +143,8 @@ function bindAllUXBundles() {
     typeof bindPersonCardUX === "function" && bindPersonCardUX,
     typeof bindRoutinesUX === "function" && bindRoutinesUX,
     typeof bindRealmClassesUX === "function" && bindRealmClassesUX,
+    typeof bindHarnessControlsUX === "function" && bindHarnessControlsUX,
+    typeof bindHarnessUX === "function" && bindHarnessUX,
   ]) {
     if (fn) { try { fn(); } catch (err) { console.error("UX bundle init failed:", err); } }
   }

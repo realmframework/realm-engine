@@ -77,6 +77,7 @@ function applyWorkspacePayload(ws) {
   const hgc = document.getElementById("home-guide-count"); if (hgc) { hgc.textContent = String(workspaceDocCount); }
   renderLibraryTopics(); if (workspacePrompts.length) { ideaOffset = 0; renderSeedIdeas(); }
   if (typeof loadWorkBoardSummary === "function") { loadWorkBoardSummary(false); }
+  if (typeof syncHarnessSettingsUI === "function") { syncHarnessSettingsUI(); loadHarnessStatus(); }
 }
 async function loadWorkspace() {
   const version = areaVersion;

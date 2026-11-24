@@ -3,6 +3,7 @@
 from features.ui.prog_panels_template import (
     PROG_AUTONOMY_PANEL_HTML,
     PROG_DECISIONS_PANEL_HTML,
+    PROG_HOOKS_PANEL_HTML,
     PROG_SPECS_PANEL_HTML,
 )
 
@@ -24,6 +25,7 @@ PROG_MODAL_HTML: str = (
     '<button id="pr-tab-decisions" type="button" role="tab" data-pr-tab="decisions" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="pr_t_dec">DECISIONS/ (ADRs)</span><span id="pr-cnt-dec" hidden class="mem-tab-cnt">0</span></button>'
     '<button id="pr-tab-specs" type="button" role="tab" data-pr-tab="specs" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="pr_t_specs">Spec-to-Code</span><span id="pr-cnt-specs" hidden class="mem-tab-cnt">0</span></button>'
     '<button id="pr-tab-autonomy" type="button" role="tab" data-pr-tab="autonomy" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="pr_t_aut">Autonomy Tiers</span></button>'
+    '<button id="pr-tab-hooks" type="button" role="tab" data-pr-tab="hooks" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="hr_hooks_tab">Lifecycle Hooks</span></button>'
     "</div>"
     '<div class="mem-body">'
     '<div id="pr-approval-box" hidden class="pr-approval-bar">'
@@ -60,6 +62,7 @@ PROG_MODAL_HTML: str = (
     + PROG_DECISIONS_PANEL_HTML
     + PROG_SPECS_PANEL_HTML
     + PROG_AUTONOMY_PANEL_HTML
+    + PROG_HOOKS_PANEL_HTML
     + '</div><footer class="mem-foot">'
     '<span id="pr-status" role="status" aria-live="polite" data-i18n="pr_foot_note" class="mod-foot-note">REALM v2.0 Platform Autonomy Engine enforces Tier 1–3 reversibility boundaries &amp; append-only DECISIONS/.</span>'
     '<button id="pr-done-btn" type="button" data-i18n="mod_done" class="px-4 py-1.5 rounded-xl bg-[#4BB8E8] text-[#04060F] font-semibold text-xs hover:brightness-110 transition">Done</button>'

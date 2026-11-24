@@ -59,9 +59,9 @@ Following REALM Framework v2.0, **Autonomy Tiers bound what a Character *does*, 
 | Action Tier | Boundary Rule | App-Wide Enforcement in REALM Engine |
 |---|---|---|
 | **Reads (Ungated)** | Tiers bound actions only — never reads. | Workflow `trigger` / `vault_search` / `condition` nodes, RAG search, Git status/diff. |
-| **Tier 1** | Reversible local action where the Player directly sees what changed. | Programming test/lint presets, Browser scrolling, Workflow `web_pilot_read` fetch, local `stdio` read-only MCP tools (`allow`), Messaging Channels auto-apply captures, Copilot document/note/task/event/goal edits. |
-| **Tier 2** | Reversible work another Character builds on via the Codex before the Player looks. | Workflow agent/mutation nodes (`run_agent`, `extract_tasks`, `generate_slides`, `save_guide`, `log_impact`, `social_atomize`), local `ffmpeg` Quick Reel renders, Copilot `upsert_agent` / `upsert_workflow` proposals. |
-| **Tier 3** | Irreversible, spends money, or externally visible outside the Realm — **requires Player approval first**. | Local `git commit`, external Browser clicks/typing/keypresses, Workflow `mcp_tool` invocations, External A2A Peer `tasks/send`, outbound Telegram replies, remote HTTP or mutating/exec MCP tool calls (`write`, `delete`, `exec`, `create`, `push`, etc.). |
+| **Tier 1** | Reversible local action where the Player directly sees what changed. | Agent Mode read tools (`list_files`, `grep_search`, `read_file`, `spawn_subagent`), Programming test/lint presets, Browser scrolling, Workflow `web_pilot_read` fetch, local `stdio` read-only MCP tools (`allow`), Messaging Channels auto-apply captures, Copilot document/note/task/event/goal edits. |
+| **Tier 2** | Reversible work another Character builds on via the Codex before the Player looks. | Agent Mode workspace edits & verifiers (`edit_file`, `write_file`, `run_verification` — always backed by atomic Turn Checkpoints), Workflow agent/mutation nodes (`run_agent`, `extract_tasks`, `generate_slides`, `save_guide`, `log_impact`, `social_atomize`), local `ffmpeg` Quick Reel renders, Copilot `upsert_agent` / `upsert_workflow` proposals. |
+| **Tier 3** | Irreversible, spends money, or externally visible outside the Realm — **requires Player approval first**. | Agent Mode `run_command` shell execution, local `git commit`, external Browser clicks/typing/keypresses, Workflow `mcp_tool` invocations, External A2A Peer `tasks/send`, outbound Telegram replies, remote HTTP or mutating/exec MCP tool calls (`write`, `delete`, `exec`, `create`, `push`, etc.). |
 
 ### Ceilings & Immutable Patch Ledger (`<data_dir>/autonomy.json`)
 Access **Autonomy Tiers** anytime — even on Lean Core — from the **Shell Status Popover** (`Autonomy Tier`), `⌘K`, **Agents → Edit → Autonomy Boundary → Manage Tiers…** (pre-selected to that Character), clickable per-agent override pills on Roster cards, or **Programming Studio → Autonomy Tiers**:
@@ -94,6 +94,7 @@ Every agent can optionally be pinned to a dedicated model inside **Agents → Ed
 
 - Leave on **Follow active chat model** (default) to use whatever model is currently selected in the prompt pill.
 - Pin a specific **Built-in Private AI / Ollama model** (e.g., `qwen3:8b`, `llama3.2:3b`) or **cloud model** (OpenAI, Gemini, Anthropic, Kimi, DeepSeek, xAI, Mistral) to give each specialist its ideal model automatically — including during `@mentions` and **Second Opinion**.
+- **Dual-Speed Utility Model (Settings → AI & Voice):** Optionally route mechanical Agent Mode tasks (auto-compaction and read-only research subagents) to a fast local model while reserving your primary model for planning and edits.
 
 ### How REALM Protects Your RAM
 Running multiple local models simultaneously can exhaust memory on 8–16 GB laptops. REALM prevents local OOMs automatically:

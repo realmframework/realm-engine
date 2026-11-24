@@ -53,8 +53,8 @@ GUIDE_MODAL_HTML: str = r"""<dialog id="guide-modal" closedby="any" aria-labelle
         <p data-i18n="guide_mention_d" class="guide-note">Type @ anywhere (for example @erika, @cleric, or @warrior) to bring another specialist into the same thread. Pin a preferred local or cloud model per agent in Agents.</p>
       </div>
       <div class="guide-card">
-        <h3 data-i18n="guide_copilot_t" class="guide-card-title">Right Sidebar Copilot ( #file )</h3>
-        <p data-i18n="guide_copilot_d" class="guide-note">Press ⌘J to open Copilot beside any document, code file, board, or workflow. Highlight text to ask or edit selections, type # to attach extra files, and review diffs with 1-click Apply &amp; Undo.</p>
+        <h3 data-i18n="guide_copilot_t" class="guide-card-title">Right Sidebar Copilot — Chat &amp; Agent Mode</h3>
+        <p data-i18n="guide_copilot_d" class="guide-note">Click the top-right sidebar button to open Copilot beside any document, code file, board, or workflow. Stay in Chat mode for #file chips &amp; diffs, or switch to Agent mode for bounded multi-step edits, Auto-Verify, Lifecycle Hooks, Turn Rewind &amp; Git Worktrees.</p>
       </div>
       <div class="guide-card">
         <h3 data-i18n="guide_chat_t" class="guide-card-title">Attachments, Offline Voice &amp; Answer Actions</h3>
@@ -95,7 +95,8 @@ GUIDE_MODAL_HTML: str = r"""<dialog id="guide-modal" closedby="any" aria-labelle
         <p data-i18n="guide_priv_d" class="guide-note">Strict Local-Only Lock is ON by default so your files, Built-in Private AI, Ollama, Whisper voice, Health, and Solo Finance stay on your machine. REALM Tier 1–3 boundaries pause before external clicks, commits, or outbound messages. Review GDPR PII redaction, ZIP backups, and Audit Logs anytime in Settings.</p>
       </div>
       <div class="guide-card">
-        <h3 data-i18n="guide_keys_t" class="guide-card-title">Useful Shortcuts</h3>
+        <h3 data-i18n="guide_keys_t" class="guide-card-title">Useful Shortcuts (Optional)</h3>
+        <p data-i18n="guide_keys_toggle_note" class="guide-note">Every feature has a clickable button. Prefer zero shortcut collisions? Turn off Global Keyboard Shortcuts in Settings → Workspace (Copy, Paste &amp; Esc always stay active).</p>
         <div class="guide-row"><code id="guide-kbd-search" class="guide-kbd">⌘K</code><span data-i18n="guide_k_search">Search documents, chats, modules &amp; actions</span></div>
         <div class="guide-row"><code id="guide-kbd-files" class="guide-kbd">⌘P</code><span data-i18n="guide_k_files">Quick open any Markdown or code file</span></div>
         <div class="guide-row"><code id="guide-kbd-copilot" class="guide-kbd">⌘J</code><span data-i18n="guide_k_copilot">Toggle Right Sidebar Copilot</span></div>

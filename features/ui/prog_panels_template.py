@@ -61,3 +61,26 @@ PROG_AUTONOMY_PANEL_HTML: str = (
     '<div id="pr-patch-list" class="flex flex-col gap-2"></div>'
     "</div></section>"
 )
+
+PROG_HOOKS_PANEL_HTML: str = (
+    '<section id="pr-panel-hooks" role="tabpanel" aria-labelledby="pr-tab-hooks" hidden class="mem-panel">'
+    '<div class="mem-card">'
+    '<div class="mem-card-top"><span class="mem-card-title" data-i18n="hr_hooks_head">Deterministic Agent Lifecycle Hooks</span>'
+    '<span class="mod-pill" data-i18n="hr_hooks_sub">PreTool · PostTool · OnStop</span></div>'
+    '<p class="mem-card-copy" data-i18n="hr_hooks_desc">Enforce hard safety rules and automatic verification checks outside the LLM on every Agent Mode tool call.</p>'
+    '<div id="hr-hooks-list" class="flex flex-col gap-1.5"></div>'
+    "</div>"
+    '<form id="hr-hook-form" class="mem-card">'
+    '<div class="mem-card-top"><span class="mem-card-title" data-i18n="hr_hook_add_h">Add Custom Hook Rule</span>'
+    '<button type="submit" data-i18n="hr_hook_add_btn" class="px-3 py-1 rounded-lg bg-[#4BB8E8] text-[#04060F] font-semibold text-xs hover:brightness-110 transition">+ Add Hook</button></div>'
+    '<div class="rt-grid-3">'
+    '<input id="hr-hk-label" type="text" required maxlength="120" aria-label="Hook label" data-i18n-placeholder="hr_hk_lbl_ph" placeholder="Rule label (e.g. Protect migrations)…" class="fg-inp"/>'
+    '<select id="hr-hk-event" aria-label="Hook event" class="fg-inp"><option value="pre_tool">PreToolUse</option><option value="post_tool">PostToolUse</option><option value="on_stop">OnStop</option></select>'
+    '<select id="hr-hk-action" aria-label="Hook action" class="fg-inp"><option value="deny">Deny tool</option><option value="warn">Warn</option><option value="verify_preset">Run verify preset</option><option value="require_verify">Require verify</option></select>'
+    "</div>"
+    '<div class="rt-grid-3">'
+    '<input id="hr-hk-tool" type="text" value="edit_file|write_file" maxlength="80" aria-label="Tool pattern" placeholder="edit_file|write_file" class="fg-inp font-mono"/>'
+    '<input id="hr-hk-path" type="text" maxlength="140" aria-label="Path glob pattern" placeholder="*migrations*|*.lock" class="fg-inp font-mono"/>'
+    '<input id="hr-hk-preset" type="text" maxlength="64" aria-label="Preset ID optional" placeholder="ruff / pytest (optional)" class="fg-inp font-mono"/>'
+    "</div></form></section>"
+)

@@ -267,6 +267,7 @@ function syncInspectorSidebar() {
   if (!inspShown) { return; }
   if (!hasChat) {
     body.innerHTML = "<div class='wb-empty'>" + escapeHtml(t("insp_empty_hint")) + "</div>";
+    if (typeof appendHarnessInspectorCard === "function") { appendHarnessInspectorCard(body); }
     return;
   }
   const ctx = lastContextUsage || { used_tokens: 0, max_tokens: 32768, percent: 0, summary_tokens: 0, history_tokens: 0, notes_tokens: 0, rag_tokens: 0, is_compacted: false };
@@ -286,7 +287,8 @@ function syncInspectorSidebar() {
     if (turnItem.loadingTutor && !m.model) {
       return "<tr class='border-t border-white/[0.06]'><td class='py-1.5 pr-2 font-mono text-[#738196]'>#" + (i + 1) + "</td><td colspan='3' class='py-1.5 font-mono text-[#4BB8E8]'>" + escapeHtml(t("insp_generating")) + "</td></tr>";
     }
-    return "<tr class='border-t border-white/[0.06]'><td class='py-1.5 pr-2 font-mono text-[#738196]'>#" + (i + 1) + "</td><td class='py-1.5 pr-2 truncate max-w-[7rem]'>" + escapeHtml(m.model || "—") + "</td><td class='py-1.5 pr-2 font-mono'>" + (m.prompt_tokens || "—") + "→" + (m.completion_tokens || "—") + "</td><td class='py-1.5 font-mono text-[#738196]'>" + (m.tokens_per_sec ? m.tokens_per_sec + " t/s" : (m.duration_ms ? (m.duration_ms / 1000).toFixed(1) + "s" : "—")) + "</td></tr>";
+    const cTag = Number(m.cache_read_tokens || 0) > 0 ? (" <span class='text-[#38D399]'>· " + escapeHtml(t("hr_cache_hit", { n: fmtTokens(m.cache_read_tokens) })) + "</span>") : "";
+    return "<tr class='border-t border-white/[0.06]'><td class='py-1.5 pr-2 font-mono text-[#738196]'>#" + (i + 1) + "</td><td class='py-1.5 pr-2 truncate max-w-[7rem]'>" + escapeHtml(m.model || "—") + "</td><td class='py-1.5 pr-2 font-mono'>" + (m.prompt_tokens || "—") + "→" + (m.completion_tokens || "—") + cTag + "</td><td class='py-1.5 font-mono text-[#738196]'>" + (m.tokens_per_sec ? m.tokens_per_sec + " t/s" : (m.duration_ms ? (m.duration_ms / 1000).toFixed(1) + "s" : "—")) + "</td></tr>";
   }).join("");
   const agObj = typeof activeAgentObj === "function" ? activeAgentObj() : null;
   const agLabel = (agObj && agObj.name) || activeAgentName();
@@ -307,6 +309,7 @@ function syncInspectorSidebar() {
   if (attVaultBtn) { attVaultBtn.addEventListener("click", () => { const sel = document.getElementById("inspector-vault-select"); attachVaultToActiveChat(sel ? sel.value : ""); }); }
   body.querySelectorAll("[data-detach-note]").forEach(b => b.addEventListener("click", () => detachChatNote(Number(b.dataset.detachNote))));
   if (typeof refreshInspectorXray === "function") { refreshInspectorXray(); }
+  if (typeof appendHarnessInspectorCard === "function") { appendHarnessInspectorCard(body); }
 }
 function bindStudioControls() {
   const sideFmtBtn = document.getElementById("sidebar-formats-btn");

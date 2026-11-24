@@ -9,6 +9,7 @@ from features.ui.i18n_feedback_script import I18N_FEEDBACK_SCRIPT
 from features.ui.i18n_finance_script import I18N_FINANCE_SCRIPT
 from features.ui.i18n_forge_script import I18N_FORGE_SCRIPT
 from features.ui.i18n_guide_script import I18N_GUIDE_SCRIPT
+from features.ui.i18n_harness_script import I18N_HARNESS_SCRIPT
 from features.ui.i18n_health_script import I18N_HEALTH_SCRIPT
 from features.ui.i18n_ide_script import I18N_IDE_SCRIPT
 from features.ui.i18n_local_ai_script import I18N_LOCAL_AI_SCRIPT
@@ -168,6 +169,7 @@ const I18N = {
     + I18N_SOCIAL_PILOT_SCRIPT
     + I18N_EVERYDAY_SCRIPT
     + I18N_FINANCE_SCRIPT
+    + I18N_HARNESS_SCRIPT
     + r"""
 
 const STARTER_TERMS = {
@@ -309,6 +311,7 @@ function applyLanguage(lang, persistLocal) {
   if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); }
   if (typeof renderWorkspaceFilesTree === "function") { renderWorkspaceFilesTree(); }
   if (typeof syncCopilotContextUI === "function") { syncCopilotContextUI(true); }
+  if (typeof renderHarnessRuns === "function") { if (typeof cpHarnessMode !== "undefined" && cpHarnessMode === "agent") { renderHarnessRuns(); const cpi = document.getElementById("cp-input"); if (cpi) { cpi.placeholder = t("hr_agent_ph"); } } if (typeof harnessStatus !== "undefined" && harnessStatus && harnessStatus.hooks) { renderHarnessHooks(harnessStatus.hooks); } }
   if (typeof centerChatTabs !== "undefined" && typeof renderCenterFileTab === "function") {
     const curFile = centerChatTabs.find(function (tb) { return tb.id === activeCenterTabId && tb.kind === "file"; });
     if (curFile) { renderCenterFileTab(curFile); }

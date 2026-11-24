@@ -97,7 +97,14 @@ Open **Memory** in the left rail (or `⌘K`) to inspect and curate persistent fi
 - **Auto-Detected Test & Lint Runner:** Detects project toolchains (`pytest`, `ruff`, `pyright`, `npm test`, `cargo test`, `go test`, etc.) and runs safe `shell=False` presets under REALM Autonomy Tiers.
 - **Official REALM v2.0 `DECISIONS/` Ledger:** Records immutable, append-only Architecture Decision Records in `<area>/DECISIONS/` with **Supersede** links to replace outdated calls cleanly without rewriting history.
 - **Spec-to-Code Handoff:** Pull any `REQ-*` from Requirements Studio into a structured Warrior implementation brief and starter test stub.
-- **Autonomy Tiers Tab:** Inspect or patch Workspace and per-Character Autonomy Ceilings (`autonomy.json`) — see [Agents, REALM Classes & Answer Formats](AGENTS_AND_FORMATS.md).
+- **Autonomy Tiers & Lifecycle Hooks Tabs:** Inspect or patch Workspace and per-Character Autonomy Ceilings (`autonomy.json`), or manage deterministic **Lifecycle Hooks** (`PreToolUse`, `PostToolUse`, `OnStop`) that guard every Agent Mode tool call outside the LLM — see [Agents, REALM Classes & Answer Formats](AGENTS_AND_FORMATS.md).
+
+### Copilot Agent Mode, Workspace Rules (`AGENTS.md`), Rewind & Git Worktrees
+- **Open Agent Mode:** Click the **Right Sidebar** toggle button in the top-right corner, select the **Copilot** tab, and click **Agent** in the `Chat | Agent` switcher at the top of Copilot.
+- **Bounded Tool Loop & Auto-Verify:** Describe a multi-step task (e.g., *"Inspect the codebase, fix the bug, and run tests"*). REALM streams a live **Execution Plan**, collapsible tool steps (`list_files`, `grep_search`, `read_file`, surgical `edit_file`, `write_file`, `spawn_subagent`), inline diffs, **Auto-Verify** test/lint self-repair cycles, and **Tier 3 Approve Once / Deny** cards before any shell command or irreversible step.
+- **Turn Checkpoints (`↺ Rewind`) & Git Worktree Mode:** Every file-editing turn saves an atomic pre-edit snapshot so you can restore files with one click (**↺ Rewind**). In Git repositories, check **Git Worktree** in the Agent Mode bar to run edits in an isolated temporary branch and review **Merge to Workspace** or **Discard Worktree** when done.
+- **Workspace Constitution (`AGENTS.md` / `REALM.md` / `CLAUDE.md`):** Drop an `AGENTS.md`, `REALM.md`, `CLAUDE.md`, or `.realm/rules.md` file into any workspace to teach agents your project rules automatically. Click the **Inspector** tab in the Right Sidebar to verify the active rules file (and click **Trust Workspace Rules** if working inside an external Linked Folder).
+- **Dual-Speed Utility Model:** In **Settings → AI & Voice**, optionally assign a fast local model (`utility_provider` / `utility_model`) to handle mechanical compaction and read-only research subagents while your primary model focuses on planning and edits.
 
 ### Built-In Browser & Autonomous Web Pilot (`Hunter`)
 - **Isolated Local Engine:** Drives your existing Chrome, Brave, Edge, or Chromium inside `<data_dir>/.browser_profile` (zero personal cookies or logins, zero app bloat).
@@ -128,7 +135,9 @@ Open **Memory** in the left rail (or `⌘K`) to inspect and curate persistent fi
 
 ## 6. Keyboard Shortcuts & 3-Symbol Grammar (`@`, `/`, `#`)
 
-Press **`?`** (when not typing) or **`⌘/`** (`Ctrl+/`) at any time to open the **Quick Guide & Shortcuts** dialog.
+Every panel and studio is reachable via clickable toolbar buttons, rail icons, and tabs. If you prefer a **mouse-first workflow** or want to prevent shortcut collisions with other apps, open **Settings → Workspace** and switch **Enable Global Keyboard Shortcuts** OFF (standard Copy, Paste, Cut, Undo, Select All, Enter, and Escape always stay active).
+
+When shortcuts are enabled, press **`?`** (when not typing) or **`⌘/`** (`Ctrl+/`) — or click the **`?` Help** button in the bottom-left utility footer — to open the **Quick Guide & Shortcuts** dialog.
 
 | Shortcut | Action |
 |---|---|
@@ -151,8 +160,8 @@ Press **`?`** (when not typing) or **`⌘/`** (`Ctrl+/`) at any time to open the
 
 Open the right-hand **Engine Inspector** during any chat to see exactly what the model sees:
 
-- **Context Window Meter:** Tracks token utilization against the active model's context budget.
-- **Lossless Compress Context:** Summarizes older turns cleanly while preserving citations and key facts.
+- **Context Window Meter & Auto-Compaction:** Tracks token utilization against the active model's context budget, displays **prompt cache hits (`cached`)** when supported by your provider, and automatically compacts older turns cleanly once utilization passes `78%` (or click **Compress Context** manually anytime).
+- **Workspace Constitution Card:** Shows whether `AGENTS.md` / `REALM.md` / `CLAUDE.md` / `.realm/rules.md` is active for the current workspace and provides the 1-click **Trust Workspace Rules** control for external Linked Folders.
 - **Retrieval X-Ray:** Displays per-passage **BM25**, **Vector Cosine**, and **RRF** scores. Click **Pin** to force a source into the next answer or **Mute** to exclude a noisy passage before re-running.
 - **Mid-Chat File Attachments:** Click `+` inside the prompt pill to attach temporary files directly to the current conversation (shown as removable chips above the active input).
 - **Opt-In Web Search:** Enable the Globe toggle under **Settings → RAG & Search** (DuckDuckGo, Ollama Web Search, or self-hosted SearXNG) to augment individual replies with live web snippets when Local-Only Lock is off.
