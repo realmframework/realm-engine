@@ -69,6 +69,11 @@ class LocalAiPresetView(StrictModel):
     id: str
     tier: LocalAiTier
     label_key: str
+    model_name: str = ""
+    repo: str = ""
+    quant: str = ""
+    supports_reasoning: bool = True
+    ctx_perf: int = 8192
     size_gb: float
     min_ram_gb: int
     installed: bool

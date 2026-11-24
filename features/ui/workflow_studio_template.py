@@ -26,6 +26,7 @@ WORKFLOWS_VIEW_HTML: str = r"""<section id="workflows-view" class="wb-view hidde
         <option value="vault_search" data-i18n="wf_k_vault_search">Vault Search</option>
         <option value="run_agent" data-i18n="wf_k_run_agent">Run Agent</option>
         <option value="condition" data-i18n="wf_k_condition">If / Condition</option>
+        <option value="decision" data-i18n="wf_k_decision">Decision Gate (System One)</option>
         <option value="extract_tasks" data-i18n="wf_k_extract_tasks">Extract Tasks</option>
         <option value="generate_slides" data-i18n="wf_k_generate_slides">Generate Slides</option>
         <option value="save_guide" data-i18n="wf_k_save_guide">Save Guide</option>

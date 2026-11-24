@@ -139,7 +139,7 @@ async def execute_node(
         sub = str(node.config.get("subfolder") or "workflows").strip()
         saved = str(await asyncio.to_thread(fn, title, prev_output or user_input, sub)) if callable(fn) else f"{title}.md"
         return prev_output or user_input, f"Saved document: {saved}", None
-    if kind in {"web_pilot_read", "social_atomize", "mcp_tool"}:
+    if kind in {"web_pilot_read", "social_atomize", "mcp_tool", "decision"}:
         return await extra_nodes.execute_extra_node(node, user_input, prev_output, cfg, callbacks, root)
     fn = callbacks.get("log_impact")
     tag = str(node.config.get("outcome_tag") or "milestone")

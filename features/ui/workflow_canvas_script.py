@@ -5,15 +5,14 @@ let wfState = { workflows: [], runs: [], templates: [] };
 let wfViewOpen = false, wfActiveId = "", wfSelectedNodeId = "", wfViewMode = "canvas", wfSideTab = "inspect";
 let wfNodeRunState = {}, wfActiveRunId = "", wfRunAbort = null, wfLiveSteps = [];
 let wfZoom = 1, wfPanX = 0, wfPanY = 0, wfWireDraft = null, wfLastFitId = "";
-const WF_KIND_KEYS = { trigger: "wf_k_trigger", vault_search: "wf_k_vault_search", run_agent: "wf_k_run_agent", condition: "wf_k_condition", extract_tasks: "wf_k_extract_tasks", generate_slides: "wf_k_generate_slides", save_guide: "wf_k_save_guide", log_impact: "wf_k_log_impact", web_pilot_read: "wf_k_web_pilot_read", social_atomize: "wf_k_social_atomize", mcp_tool: "wf_k_mcp_tool" };
+const WF_KIND_KEYS = { trigger: "wf_k_trigger", vault_search: "wf_k_vault_search", run_agent: "wf_k_run_agent", condition: "wf_k_condition", decision: "wf_k_decision", extract_tasks: "wf_k_extract_tasks", generate_slides: "wf_k_generate_slides", save_guide: "wf_k_save_guide", log_impact: "wf_k_log_impact", web_pilot_read: "wf_k_web_pilot_read", social_atomize: "wf_k_social_atomize", mcp_tool: "wf_k_mcp_tool" };
 const WF_TRIG_KEYS = { manual: "wf_trig_manual", schedule: "wf_trig_schedule", file_imported: "wf_trig_file", task_done: "wf_trig_task" };
 const WF_STAT_KEYS = { completed: "wf_st_completed", running: "wf_st_running", failed: "wf_st_failed", cancelled: "wf_st_cancelled", skipped: "wf_st_skipped", needs_approval: "aut_needs_appr" };
 const WF_NODE_W = 204, WF_NODE_H = 96;
 
 function wfAnnounce(msg) {
   const el = document.getElementById("wf-live-status"); if (!el) { return; }
-  el.textContent = "";
-  setTimeout(function () { el.textContent = msg; }, 50);
+  el.textContent = ""; setTimeout(function () { el.textContent = msg; }, 50);
   setTimeout(function () { if (el.textContent === msg) { el.textContent = ""; } }, 1200);
 }
 function activeWorkflow() {
@@ -54,6 +53,7 @@ function wfNodeSummary(node) {
   if (node.kind === "run_agent") { return (c.agent_id || "saga") + (c.prompt ? " · " + String(c.prompt).slice(0, 42) : ""); }
   if (node.kind === "vault_search") { return String(c.query || "{{input}}"); }
   if (node.kind === "condition") { return "if contains '" + String(c.contains || "...") + "'"; }
+  if (node.kind === "decision") { return String(c.decision_kind || "yes_no") + " · " + String(c.instructions || "Decision").slice(0, 36); }
   if (node.kind === "generate_slides") { return String(c.output_format || "pptx").toUpperCase() + " · " + String(c.title || "Slides"); }
   if (node.kind === "save_guide") { return String(c.subfolder || "workflows") + "/" + String(c.title || "note"); }
   if (node.kind === "web_pilot_read") { return String(c.url || "{{input}}"); }
@@ -110,9 +110,9 @@ function wfClientToStage(cx, cy) {
   return { x: (cx - r.left - wfPanX) / wfZoom, y: (cy - r.top - wfPanY) / wfZoom };
 }
 function wfPortOutPos(node, branch) {
-  const x = Number(node.x || 0) + WF_NODE_W, y = Number(node.y || 0);
-  if (node.kind === "condition" && branch === "true") { return { x: x, y: y + Math.round(WF_NODE_H * 0.38) }; }
-  if (node.kind === "condition" && branch === "false") { return { x: x, y: y + Math.round(WF_NODE_H * 0.76) }; }
+  const x = Number(node.x || 0) + WF_NODE_W, y = Number(node.y || 0), isGw = node.kind === "condition" || node.kind === "decision";
+  if (isGw && branch === "true") { return { x: x, y: y + Math.round(WF_NODE_H * 0.38) }; }
+  if (isGw && branch === "false") { return { x: x, y: y + Math.round(WF_NODE_H * 0.76) }; }
   return { x: x, y: y + Math.round(WF_NODE_H * 0.5) };
 }
 function wfBezierD(x1, y1, x2, y2) {
@@ -151,11 +151,11 @@ function wfRenderEdges(wf) {
 }
 function wfConnectNodes(wf, srcId, dstId, branch) {
   if (!wf || !srcId || !dstId || srcId === dstId) { return; }
-  const src = (wf.nodes || []).find(function (n) { return n.id === srcId; });
-  const br = src && src.kind === "condition" ? (branch === "false" ? "false" : "true") : "default";
+  const src = (wf.nodes || []).find(function (n) { return n.id === srcId; }), isGw = Boolean(src && (src.kind === "condition" || src.kind === "decision"));
+  const br = isGw ? (branch === "false" ? "false" : "true") : "default";
   wf.edges = (wf.edges || []).filter(function (e) {
     if (e.source === srcId && e.target === dstId && e.branch === br) { return false; }
-    if (src && src.kind === "condition" && e.source === srcId && e.branch === br) { return false; }
+    if (isGw && e.source === srcId && e.branch === br) { return false; }
     return true;
   });
   wf.edges.push({ id: "e_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), source: srcId, target: dstId, branch: br });
@@ -245,11 +245,11 @@ function renderWorkflowCanvas(wf) {
   if (isCanvas) {
     if (wfLastFitId !== wf.id) { wfLastFitId = wf.id; wfFitCanvas(wf); } else { wfApplyCanvasTransform(); }
     layer.innerHTML = (wf.nodes || []).map(function (n) {
-      const st = wfNodeRunState[n.id] || "", stCls = st ? (" is-" + st) : "", selCls = n.id === wfSelectedNodeId ? " is-selected" : "", gwCls = n.kind === "condition" ? " is-gateway" : "";
+      const st = wfNodeRunState[n.id] || "", stCls = st ? (" is-" + st) : "", selCls = n.id === wfSelectedNodeId ? " is-selected" : "", isGw = n.kind === "condition" || n.kind === "decision", gwCls = isGw ? " is-gateway" : "";
       const stRow = st ? ("<div style='margin-top:0.15rem'><span class='wb-chip'>" + escapeHtml(t(WF_STAT_KEYS[st] || "wf_st_completed")) + "</span></div>") : "";
       const inPort = n.kind !== "trigger" ? "<span class='wf-port wf-port-in' aria-hidden='true'></span>" : "";
       const hint = escapeHtml(t("wf_port_hint"));
-      const outPorts = n.kind === "condition"
+      const outPorts = isGw
         ? "<span class='wf-port-tag is-true'>TRUE</span><button type='button' class='wf-port wf-port-true' data-wf-out='" + escapeHtml(n.id) + "' data-wf-branch='true' title='" + hint + "' aria-label='TRUE " + hint + "'></button>"
           + "<span class='wf-port-tag is-false'>FALSE</span><button type='button' class='wf-port wf-port-false' data-wf-out='" + escapeHtml(n.id) + "' data-wf-branch='false' title='" + hint + "' aria-label='FALSE " + hint + "'></button>"
         : "<button type='button' class='wf-port wf-port-out' data-wf-out='" + escapeHtml(n.id) + "' data-wf-branch='default' title='" + hint + "' aria-label='" + hint + "'></button>";

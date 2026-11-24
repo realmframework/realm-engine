@@ -82,6 +82,7 @@ function handleVoiceTranscript(target, rawText, alreadyInInput) {
   if (VOICE_STOP_RE.test(text)) {
     if (alreadyInInput && inp) { inp.value = ""; }
     if (typeof setVoiceLoopEnabled === "function") { setVoiceLoopEnabled(false); }
+    if (typeof closeLiveVoiceSession === "function" && typeof liveVoiceOpen !== "undefined" && liveVoiceOpen) { closeLiveVoiceSession(); }
     if (typeof stopActiveAudio === "function") { stopActiveAudio(); }
     voiceStatusShow(target, t("vc_stop_phrase"));
     return;
@@ -90,10 +91,13 @@ function handleVoiceTranscript(target, rawText, alreadyInInput) {
     inp.value = (inp.value ? inp.value.trimEnd() + " " : "") + text;
     if (target === "main" && typeof autoResizeQuery === "function") { autoResizeQuery(); }
     else if (target === "copilot") { inp.style.height = "auto"; inp.style.height = Math.min(120, inp.scrollHeight) + "px"; }
-    inp.focus();
+    if (typeof syncVoiceWaveButtons === "function") { syncVoiceWaveButtons(); }
+    if (!(typeof liveVoiceOpen !== "undefined" && liveVoiceOpen)) { inp.focus(); }
   }
   if (typeof areaStatus === "function") { areaStatus(""); }
-  if (voiceAutoSendEnabled || (typeof voiceLoopEnabled !== "undefined" && voiceLoopEnabled)) { dispatchVoicePrompt(target); }
+  const liveOn = typeof liveVoiceOpen !== "undefined" && liveVoiceOpen;
+  if (liveOn && typeof setLiveVoiceState === "function") { setLiveVoiceState("thinking", text); }
+  if (liveOn || voiceAutoSendEnabled || (typeof voiceLoopEnabled !== "undefined" && voiceLoopEnabled)) { dispatchVoicePrompt(target); }
 }
 
 function attachVoiceVad(stream, rec) {
@@ -110,6 +114,7 @@ function attachVoiceVad(stream, rec) {
       let sum = 0;
       for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
       const rms = Math.sqrt(sum / buf.length), now = Date.now(), elapsed = now - startedAt;
+      if (typeof updateLiveVoiceLevel === "function") { updateLiveVoiceLevel(rms); }
       if (elapsed > 250 && rms > 0.017) { speechTicks += 1; lastLoudAt = now; if (speechTicks >= 2) { heardSpeech = true; } }
       if ((heardSpeech && (now - lastLoudAt) >= 1350) || (!heardSpeech && elapsed >= 7500) || elapsed >= 30000) { rec.stop(); }
     }, 80);
@@ -128,6 +133,7 @@ async function startLocalVoiceCapture(target) {
     const rec = chosen ? new MediaRecorder(stream, { mimeType: chosen }) : new MediaRecorder(stream);
     voiceRec = rec; voiceActiveTarget = target; voiceLastTarget = target;
     setVoiceBtnActive(target, true); voiceStatusShow(target, t("vc_listening"));
+    if (typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && typeof setLiveVoiceState === "function") { setLiveVoiceState("listening"); }
     rec.ondataavailable = function (ev) { if (ev.data && ev.data.size > 0) { voiceChunks.push(ev.data); } };
     rec.onstop = async function () {
       const aborted = Boolean(rec._aborted);
@@ -138,6 +144,7 @@ async function startLocalVoiceCapture(target) {
       const blob = new Blob(voiceChunks, { type: mime });
       if (!blob.size || blob.size < 400) { voiceStatusShow(target, t("stt_empty")); return; }
       voiceStatusShow(target, t("vc_transcribing"));
+      if (typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && typeof setLiveVoiceState === "function") { setLiveVoiceState("transcribing"); }
       try {
         const fd = new FormData();
         fd.append("file", blob, "dictation." + ext);
@@ -230,6 +237,7 @@ async function playSpeechResponse(res, onDone) {
 async function speakVoiceReply(rawText, onDone) {
   const clean = stripMarkdownForSpeech(rawText);
   if (!clean) { if (typeof onDone === "function") { onDone(); } return; }
+  if (typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && typeof setLiveVoiceState === "function") { setLiveVoiceState("speaking", clean.slice(0, 260)); }
   const lang = typeof activeLanguage === "string" ? activeLanguage : "en";
   if (typeof isVoiceEnabled === "function" && isVoiceEnabled()) {
     try {
@@ -252,18 +260,22 @@ async function speakVoiceReply(rawText, onDone) {
 }
 
 function scheduleVoiceLoopResume(target) {
-  if (typeof voiceLoopEnabled === "undefined" || !voiceLoopEnabled) { return; }
-  if (document.querySelector("dialog[open]") || activeController || (typeof cpStreaming !== "undefined" && cpStreaming)) { return; }
+  const liveOn = typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && !(typeof liveVoiceMuted !== "undefined" && liveVoiceMuted);
+  const loopOn = typeof voiceLoopEnabled !== "undefined" && voiceLoopEnabled;
+  if (!liveOn && !loopOn) { return; }
+  if (document.querySelector("dialog[open]:not(#live-voice-modal)") || activeController || (typeof cpStreaming !== "undefined" && cpStreaming)) { return; }
   clearTimeout(voiceLoopRestartTimer);
   voiceLoopRestartTimer = setTimeout(function () {
-    if (voiceLoopEnabled && !voiceRec && !voiceSpeechRec && !activeController && !(typeof cpStreaming !== "undefined" && cpStreaming)) {
+    const stillOn = (typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && !(typeof liveVoiceMuted !== "undefined" && liveVoiceMuted)) || (typeof voiceLoopEnabled !== "undefined" && voiceLoopEnabled);
+    if (stillOn && !voiceRec && !voiceSpeechRec && !activeController && !(typeof cpStreaming !== "undefined" && cpStreaming)) {
       toggleVoiceCapture(target || voiceLastTarget || "main");
     }
-  }, 500);
+  }, 450);
 }
 
 function handleCopilotVoiceLoopAfterAnswer(replyText) {
-  if (typeof voiceLoopEnabled === "undefined" || !voiceLoopEnabled || !replyText) { return; }
+  const liveOn = typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && liveVoiceTarget === "copilot";
+  if ((!liveOn && (typeof voiceLoopEnabled === "undefined" || !voiceLoopEnabled)) || !replyText) { return; }
   speakVoiceReply(replyText, function () { scheduleVoiceLoopResume("copilot"); });
 }
 

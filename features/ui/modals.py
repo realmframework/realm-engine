@@ -189,4 +189,28 @@ MODALS_HTML: str = f"""<dialog id="upload-modal" closedby="any" aria-labelledby=
       </div>
     </div>
   </div>
+</dialog>
+<dialog id="live-voice-modal" closedby="any" aria-labelledby="lv-agent-name">
+  <div class="lv-shell">
+    <div class="flex items-center justify-between w-full gap-2">
+      <span id="lv-agent-name" class="text-sm font-semibold text-[#EEF2F8]">Saga · Live Voice</span>
+      <span id="lv-status" role="status" class="ch-badge ch-badge-ok">Listening…</span>
+    </div>
+    <div class="lv-orb-wrap">
+      <span id="lv-orb-ring" class="lv-orb-ring" aria-hidden="true"></span>
+      <div id="lv-orb" class="lv-orb" aria-hidden="true">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>
+      </div>
+    </div>
+    <p id="lv-transcript" class="lv-transcript m-0">Speak naturally — I will listen, reply aloud, and stay ready.</p>
+    <div class="lv-controls">
+      <button id="lv-mute-btn" type="button" aria-pressed="false" aria-label="Mute microphone" title="Mute microphone" class="lv-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>
+      </button>
+      <button id="lv-interrupt-btn" type="button" aria-label="Interrupt and speak now" title="Interrupt and speak now" class="lv-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>
+      </button>
+      <button id="lv-end-btn" type="button" aria-label="End Live Voice session" title="End Live Voice session" class="lv-btn is-end">✕</button>
+    </div>
+  </div>
 </dialog>"""

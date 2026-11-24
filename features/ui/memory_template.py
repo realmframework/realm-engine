@@ -14,38 +14,24 @@ MEMORY_MODAL_HTML: str = (
     '<span id="mem-area-pill" class="mod-pill">knowledge_base</span>'
     "</div>"
     '<div class="flex items-center gap-2 shrink-0">'
-    '<button id="mem-run-hb-btn" type="button" data-i18n="mem_run_hb" class="wb-btn wb-btn-sm">Run Check Now</button>'
     '<button id="close-memory-modal" type="button" autofocus aria-label="Close Profile &amp; Memory" data-i18n-aria-label="mem_close_aria" '
     'class="h-8 w-8 rounded-full text-[#738196] hover:text-[#EEF2F8] hover:bg-white/[0.06] flex items-center justify-center text-sm shrink-0">✕</button>'
     "</div></header>"
     '<div id="memory-tablist" role="tablist" aria-label="Memory sections" class="mem-tabs">'
-    '<button id="mem-tab-briefings" type="button" role="tab" data-mem-tab="briefings" aria-selected="true" tabindex="0" class="mem-tab"><span data-i18n="mem_t_briefings">Inbox &amp; Digests</span><span id="mem-briefings-cnt" hidden class="mem-tab-cnt">0</span></button>'
-    '<button id="mem-tab-routines" type="button" role="tab" data-mem-tab="routines" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="mem_t_routines">Routines</span></button>'
-    '<button id="mem-tab-person" type="button" role="tab" data-mem-tab="person" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="mem_t_person">My Profile</span></button>'
-    '<button id="mem-tab-proposals" type="button" role="tab" data-mem-tab="proposals" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="mem_t_proposals">Suggested Memories</span><span id="mem-proposals-cnt" hidden class="mem-tab-cnt">0</span></button>'
+    '<button id="mem-tab-person" type="button" role="tab" data-mem-tab="person" aria-selected="true" tabindex="0" class="mem-tab"><span data-i18n="mem_t_person">My Profile</span></button>'
     '<button id="mem-tab-docs" type="button" role="tab" data-mem-tab="docs" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="mem_t_docs">Memory Files</span></button>'
+    '<button id="mem-tab-routines" type="button" role="tab" data-mem-tab="routines" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="mem_t_routines">Routines</span></button>'
+    '<button id="mem-tab-proposals" type="button" role="tab" data-mem-tab="proposals" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="mem_t_proposals">Suggested Memories</span><span id="mem-proposals-cnt" hidden class="mem-tab-cnt">0</span></button>'
     '<button id="mem-tab-daily" type="button" role="tab" data-mem-tab="daily" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="mem_t_daily">Daily Log</span></button>'
+    '<button id="mem-tab-briefings" type="button" role="tab" data-mem-tab="briefings" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="mem_t_briefings">Inbox &amp; Digests</span><span id="mem-briefings-cnt" hidden class="mem-tab-cnt">0</span></button>'
     "</div>"
     '<div class="mem-body">'
-    '<section id="mem-panel-briefings" role="tabpanel" aria-labelledby="mem-tab-briefings" class="mem-panel">'
+    '<section id="mem-panel-briefings" role="tabpanel" aria-labelledby="mem-tab-briefings" hidden class="mem-panel">'
     '<div class="flex items-center justify-between gap-2 flex-wrap">'
-    '<span data-i18n="mem_brf_sub" class="text-xs text-[#A0B0C8]">Quiet zero-token local checks — stays silent unless something genuinely matters.</span>'
+    '<span data-i18n="mem_brf_sub" class="text-xs text-[#A0B0C8]">Updates from your scheduled routines &amp; deadlines — stays quiet unless something matters.</span>'
     '<button id="mem-read-all-btn" type="button" data-i18n="mem_read_all" class="text-xs text-[#4BB8E8] hover:underline">Mark all read</button>'
     "</div>"
-    '<div id="mem-briefings-list" class="flex flex-col gap-2.5"></div>'
-    '<div class="mem-hb-box">'
-    '<div class="flex items-center justify-between gap-2 flex-wrap">'
-    '<span data-i18n="mem_hb_head" class="mod-sec-title">Local Heartbeat Controls</span>'
-    '<span id="mem-hb-last" class="text-2xs font-mono text-[#738196]"></span>'
-    "</div>"
-    '<div class="mem-hb-grid">'
-    '<label class="mem-switch-row"><span data-i18n="mem_hb_en">Enable Heartbeat</span><input id="mem-hb-enabled" type="checkbox" switch role="switch" checked/></label>'
-    '<label class="mem-switch-row"><span data-i18n="mem_hb_work">Work Board deadlines</span><input id="mem-hb-work" type="checkbox" switch role="switch" checked/></label>'
-    '<label class="mem-switch-row"><span data-i18n="mem_hb_curate">Memory curation scan</span><input id="mem-hb-curate" type="checkbox" switch role="switch" checked/></label>'
-    '<label class="mem-switch-row"><span data-i18n="mem_hb_daily">Quiet daily check-in</span><input id="mem-hb-daily" type="checkbox" switch role="switch" checked/></label>'
-    '<label class="mem-switch-row"><span data-i18n="mem_hb_int">Check interval</span>'
-    '<select id="mem-hb-interval" class="mod-agent-sel"><option value="15">15 min</option><option value="30">30 min</option><option value="60" selected>60 min</option><option value="180">3 hours</option></select></label>'
-    "</div></div></section>"
+    '<div id="mem-briefings-list" class="flex flex-col gap-2.5"></div></section>'
     + ROUTINES_PANEL_HTML
     + PERSON_CARD_PANEL_HTML
     + '<section id="mem-panel-proposals" role="tabpanel" aria-labelledby="mem-tab-proposals" hidden class="mem-panel">'

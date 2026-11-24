@@ -193,6 +193,7 @@ function cpSetBusy(busy) {
   btn.classList.toggle("is-stop", cpStreaming);
   btn.textContent = cpStreaming ? "■" : "↑";
   btn.setAttribute("aria-label", cpStreaming ? t("stop_generating") : t("submit_query"));
+  if (!cpStreaming && typeof syncVoiceWaveButtons === "function") { syncVoiceWaveButtons(); }
 }
 
 async function cpApplyAction(mIdx, aIdx) {

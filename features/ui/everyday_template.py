@@ -18,6 +18,21 @@ DESKTOP_APP_PANEL: str = r"""    <div class="flex flex-col gap-3 text-sm">
         <span><span data-i18n="hr_kbd_lbl" class="block text-sm font-medium text-[#EEF2F8]">Enable Global Keyboard Shortcuts</span><span data-i18n="hr_kbd_desc" class="block text-xs text-[#A0B0C8] mt-0.5">Turn off to avoid shortcut collisions and use clickable buttons only (Copy, Paste &amp; Esc always stay active).</span></span>
         <input id="cfg-shortcuts-toggle" type="checkbox" switch role="switch" checked class="shrink-0" />
       </label>
+      <div class="flex flex-col gap-2.5 pt-4 mt-1 border-t border-[rgba(238,242,248,0.08)]">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span data-i18n="mem_hb_head" class="text-xs uppercase tracking-wider text-[#738196] font-mono">Automatic Check-In Settings</span>
+          <div class="flex items-center gap-2"><span id="mem-hb-last" class="text-2xs font-mono text-[#738196]"></span><button id="mem-run-hb-btn" type="button" data-i18n="mem_run_hb" class="wb-btn wb-btn-sm">Run Check Now</button></div>
+        </div>
+        <p data-i18n="mem_brf_sub" class="text-xs text-[#A0B0C8] m-0">Quiet zero-token background checks for Work Board deadlines and daily memory curation — posts updates to Profile &amp; Memory only when something matters.</p>
+        <div class="mem-hb-grid">
+          <label class="mem-switch-row"><span data-i18n="mem_hb_en">Enable automatic checks</span><input id="mem-hb-enabled" type="checkbox" switch role="switch" checked/></label>
+          <label class="mem-switch-row"><span data-i18n="mem_hb_work">Work Board deadlines</span><input id="mem-hb-work" type="checkbox" switch role="switch" checked/></label>
+          <label class="mem-switch-row"><span data-i18n="mem_hb_curate">Scan notes for facts to remember</span><input id="mem-hb-curate" type="checkbox" switch role="switch" checked/></label>
+          <label class="mem-switch-row"><span data-i18n="mem_hb_daily">Quiet daily check-in</span><input id="mem-hb-daily" type="checkbox" switch role="switch" checked/></label>
+          <label class="mem-switch-row"><span data-i18n="mem_hb_int">Check interval</span>
+          <select id="mem-hb-interval" class="mod-agent-sel"><option value="15">15 min</option><option value="30">30 min</option><option value="60" selected>60 min</option><option value="180">3 hours</option></select></label>
+        </div>
+      </div>
     </div>"""
 
 COMPANION_PANEL: str = r"""    <div class="flex flex-col gap-3 text-sm">

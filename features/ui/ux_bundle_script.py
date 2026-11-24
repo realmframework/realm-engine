@@ -10,6 +10,7 @@ from features.ui.command_script import COMMAND_SCRIPT
 from features.ui.copilot_controls_script import COPILOT_CONTROLS_SCRIPT
 from features.ui.copilot_extras_script import COPILOT_EXTRAS_SCRIPT
 from features.ui.copilot_script import COPILOT_SCRIPT
+from features.ui.decisions_script import DECISIONS_SCRIPT
 from features.ui.diff_tab_script import DIFF_TAB_SCRIPT
 from features.ui.eco_sync_script import ECO_SYNC_SCRIPT
 from features.ui.editor_script import EDITOR_SCRIPT
@@ -29,6 +30,7 @@ from features.ui.health_script import HEALTH_SCRIPT
 from features.ui.ide_actions_script import IDE_ACTIONS_SCRIPT
 from features.ui.impact_script import IMPACT_SCRIPT
 from features.ui.inspector_copilot_script import INSPECTOR_COPILOT_SCRIPT
+from features.ui.live_voice_script import LIVE_VOICE_SCRIPT
 from features.ui.local_ai_script import LOCAL_AI_SCRIPT
 from features.ui.memory_script import MEMORY_SCRIPT
 from features.ui.mention_script import MENTION_SCRIPT
@@ -36,6 +38,7 @@ from features.ui.modules_script import MODULES_SCRIPT
 from features.ui.person_card_script import PERSON_CARD_SCRIPT
 from features.ui.power_script import POWER_SCRIPT
 from features.ui.prog_script import PROG_SCRIPT
+from features.ui.provider_cards_script import PROVIDER_CARDS_SCRIPT
 from features.ui.realm_classes_script import REALM_CLASSES_SCRIPT
 from features.ui.req_script import REQ_SCRIPT
 from features.ui.routines_script import ROUTINES_SCRIPT
@@ -106,6 +109,9 @@ UX_BUNDLE_SCRIPT: str = (
     + TRUST_PACK_SCRIPT
     + EVERYDAY_SCRIPT
     + VOICE_CONTROL_SCRIPT
+    + LIVE_VOICE_SCRIPT
+    + PROVIDER_CARDS_SCRIPT
+    + DECISIONS_SCRIPT
     + PERSON_CARD_SCRIPT
     + ROUTINES_SCRIPT
     + REALM_CLASSES_SCRIPT
@@ -159,6 +165,9 @@ function bindAllUXBundles() {
     typeof bindTrustPackUX === "function" && bindTrustPackUX,
     typeof bindEverydayUX === "function" && bindEverydayUX,
     typeof bindVoiceControlUX === "function" && bindVoiceControlUX,
+    typeof bindLiveVoiceUX === "function" && bindLiveVoiceUX,
+    typeof bindProviderCardsUX === "function" && bindProviderCardsUX,
+    typeof bindDecisionsUX === "function" && bindDecisionsUX,
     typeof bindPersonCardUX === "function" && bindPersonCardUX,
     typeof bindRoutinesUX === "function" && bindRoutinesUX,
     typeof bindRealmClassesUX === "function" && bindRealmClassesUX,

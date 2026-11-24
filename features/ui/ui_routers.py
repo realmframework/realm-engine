@@ -21,6 +21,7 @@ from features.ui import (
     chat_routes,
     companion_routes,
     compliance_routes,
+    decision_routes,
     document_routes,
     hardware,
     model_routes,
@@ -136,4 +137,5 @@ def build_ui_routers(
         power_routes.build_router(get_config, get_index, reindex),
         study_routes.build_router(get_config, get_index, deps["stream_messages"]),  # type: ignore[arg-type]
         companion_routes.build_router(get_config),
+        decision_routes.build_router(get_config),
     )

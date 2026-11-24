@@ -91,15 +91,28 @@ function renderLocalAiPanels() {
       const prevVal = sel.value;
       sel.innerHTML = (st.presets || []).map(function (p) {
         const flags = [];
+        if (p.quant) { flags.push(p.quant); }
+        flags.push("~" + p.size_gb + " GB");
+        if (p.min_ram_gb) { flags.push(p.min_ram_gb + " GB RAM"); }
         if (p.recommended) { flags.push(t("lai_tag_rec")); }
         if (p.installed) { flags.push(t("lai_tag_inst")); }
-        const extra = flags.length ? (" · " + flags.join(" · ")) : "";
-        return "<option value='" + escapeHtml(p.id) + "'>" + escapeHtml(t(p.label_key) + " (~" + p.size_gb + " GB" + extra + ")") + "</option>";
+        const mPart = p.model_name ? (" — " + p.model_name) : "";
+        return "<option value='" + escapeHtml(p.id) + "'>" + escapeHtml(t(p.label_key) + mPart + " (" + flags.join(" · ") + ")") + "</option>";
       }).join("");
       const desired = (prevVal && (st.presets || []).some(function (p) { return p.id === prevVal; }))
         ? prevVal : (st.active_model_id || st.recommended_model_id || "");
       if (desired) { sel.value = desired; }
       sel.disabled = !st.supported || localAiBusy;
+      const metaEl = document.getElementById(pfx + "-lai-model-meta");
+      const picked = (st.presets || []).find(function (p) { return p.id === sel.value; });
+      if (metaEl && picked) {
+        const parts = [picked.model_name || picked.id];
+        if (picked.quant) { parts.push(picked.quant); }
+        if (picked.repo) { parts.push(picked.repo); }
+        if (picked.ctx_perf) { parts.push(Math.round(picked.ctx_perf / 1024) + "k ctx"); }
+        parts.push(picked.supports_reasoning ? "Reasoning" : "Fast Instruct");
+        metaEl.textContent = parts.join(" · ");
+      }
     }
     if (setupBtn && sel) {
       const chosen = (st.presets || []).find(function (p) { return p.id === sel.value; });

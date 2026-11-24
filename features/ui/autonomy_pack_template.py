@@ -46,7 +46,7 @@ ROUTINES_PANEL_HTML: str = (
 )
 
 PERSON_CARD_PANEL_HTML: str = (
-    '<section id="mem-panel-person" role="tabpanel" aria-labelledby="mem-tab-person" hidden class="mem-panel">'
+    '<section id="mem-panel-person" role="tabpanel" aria-labelledby="mem-tab-person" class="mem-panel">'
     '<div class="flex items-center justify-between gap-2 flex-wrap">'
     '<span data-i18n="pc_sub" class="text-xs text-[#A0B0C8]">Define yourself once in clean facets and control exactly which agents or REALM Classes can see each part. Local-Only facets are never sent to cloud APIs.</span>'
     '<div class="flex items-center gap-2 shrink-0">'

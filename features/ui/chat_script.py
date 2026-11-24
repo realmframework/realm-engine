@@ -42,6 +42,8 @@ function syncTtsVoices() {
   const entry = ttsCatalog.find(function (item) { return item.model === mSel.value; }) || ttsCatalog[0] || { voices: ["default", "Zoey (US Female)", "Easton (US Male)", "Freya (UK Female)", "Hugh (UK Male)", "Hadley (US Female)", "Alfie", "Bryony", "Delia", "Edwin", "Elodie-Rose", "Everly", "Harper", "Imogen", "Juniper", "Lottie", "Maeve", "Micah", "Miles", "Pippa", "Preston", "Russell", "Spencer", "Teddy", "Toby", "Trevor"] };
   const curated = (entry.voices || ["default"]).filter(function (v) { return !EXCLUDED_RPG_RE.test(v); });
   vSel.innerHTML = (curated.length ? curated : ["default"]).map(function (v) { return "<option value='" + escapeHtml(v) + "'>" + escapeHtml(VOICE_LABELS[v] || v) + "</option>"; }).join("");
+  const savedVoice = safeStorageGet("preferred_tts_voice:" + mSel.value, "") || safeStorageGet("preferred_tts_voice", "");
+  if (savedVoice && Array.from(vSel.options).some(function (o) { return o.value === savedVoice; })) { vSel.value = savedVoice; }
   if (typeof syncTtsKeyUI === "function") { syncTtsKeyUI(); }
   if (currentTurns.length) { renderChatStream(); }
 }
@@ -60,7 +62,16 @@ async function loadSystemStatus() {
     const audRes = await areaFetch("/api/audio/status"), aud = audRes.ok ? await safeJson(audRes) : {}, mSel = document.getElementById("tts-model");
     phononAvailable = aud.phonon_available !== false;
     ttsCatalog = Array.isArray(aud.tts_models) && aud.tts_models.length ? aud.tts_models : [{ model: "phonon:latest", voices: ["default", "Zoey", "Easton", "Freya", "Hugh", "Hadley"] }, { model: "openai:tts-1", voices: ["alloy", "nova", "echo"] }, { model: "elevenlabs:tts", voices: ["Rachel", "Adam", "Josh", "Bella"] }, { model: "disabled", voices: ["none"] }];
-    if (mSel) { mSel.innerHTML = ttsCatalog.map(function (item) { return "<option value='" + escapeHtml(item.model) + "'>" + escapeHtml(formatTtsModelLabel(item.model)) + "</option>"; }).join(""); if (appliedRunMode === "search" || !phononAvailable && !getTtsApiKey("openai")) { mSel.value = "disabled"; } applyLocalPolicy(); syncTtsVoices(); }
+    if (mSel) {
+      const savedTts = safeStorageGet("preferred_tts_model", "");
+      mSel.innerHTML = ttsCatalog.map(function (item) { return "<option value='" + escapeHtml(item.model) + "'>" + escapeHtml(formatTtsModelLabel(item.model)) + "</option>"; }).join("");
+      const canRestore = savedTts && Array.from(mSel.options).some(function (o) { return o.value === savedTts; });
+      if (canRestore) { mSel.value = savedTts; }
+      else if (appliedRunMode === "search" || (!phononAvailable && !getTtsApiKey("openai"))) { mSel.value = "disabled"; }
+      applyLocalPolicy();
+      if (canRestore && !Array.from(mSel.options).find(function (o) { return o.value === savedTts; }).disabled) { mSel.value = savedTts; }
+      syncTtsVoices();
+    }
   } catch (_e) {}
 }
 async function completeOnboarding(openUploader) {

@@ -69,7 +69,7 @@ dialog.is-canvas-page::backdrop { display: none; }
 #settings-modal .cfg-content .bg-\[\#04060F\] { background-color: var(--surface-glass) !important; background-image: var(--accent-sheen); backdrop-filter: blur(16px) saturate(125%); -webkit-backdrop-filter: blur(16px) saturate(125%); box-shadow: var(--card-shadow); }
 #settings-modal .cfg-content input:not([type="checkbox"]):not([type="range"]):not([type="color"]),
 #settings-modal .cfg-content select, #settings-modal .cfg-content textarea { background-color: color-mix(in oklab, var(--background) 85%, var(--surface-raised)) !important; background-image: none; box-shadow: none; }
-.cfg-content-inner { max-inline-size: 56rem; width: 100%; margin-inline: 0 auto; }
+.cfg-content-inner { max-inline-size: 56rem; width: 100%; margin-inline: auto; }
 .cfg-page-head { margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border-subtle); }
 .cfg-page-title { margin: 0; font-size: calc(1.55rem * var(--ui-scale, 1)) !important; font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
 .cfg-page-sub { margin: 0.35rem 0 0; font-size: calc(0.88rem * var(--ui-scale, 1)); color: var(--text-muted); }
@@ -90,8 +90,8 @@ dialog.is-canvas-page[open] > .mem-tabs {
 dialog.is-canvas-page[open] > .mem-tabs .mem-tab { width: 100%; justify-content: space-between; padding: 0.56rem 0.78rem; border-radius: 0.6rem; font-size: calc(0.86rem * var(--ui-scale, 1)); text-align: left; }
 dialog.is-canvas-page[open] > .mem-tabs .mem-tab[aria-selected="true"]::after { display: none !important; }
 dialog.is-canvas-page[open] > .mem-body, dialog.is-canvas-page[open] > .mod-body { grid-area: body; padding: 1.65rem clamp(1.5rem, 3.8vw, 3.25rem) 3.5rem; scrollbar-gutter: stable; }
-dialog.is-canvas-page[open] > .mem-body > * { max-inline-size: 66rem; width: 100%; margin-inline: 0 auto; }
-dialog.is-canvas-page[open] > .mod-body > * { max-inline-size: 76rem; width: 100%; margin-inline: 0 auto; }
+dialog.is-canvas-page[open] > .mem-body > * { max-inline-size: 66rem; width: 100%; margin-inline: auto; }
+dialog.is-canvas-page[open] > .mod-body > * { max-inline-size: 76rem; width: 100%; margin-inline: auto; }
 dialog.is-canvas-page[open] > .mem-foot, dialog.is-canvas-page[open] > .mod-foot { grid-area: foot; padding: 0.72rem 1.5rem; background: var(--surface-glass-strong); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 
 /* Single-Column Full-Canvas Studios */

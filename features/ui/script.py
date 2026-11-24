@@ -87,6 +87,7 @@ function setLoadingState(loading) {
     submitBtn.type = "submit"; submitBtn.textContent = "↑";
     submitBtn.setAttribute("aria-label", t("submit_query")); submitBtn.title = t("submit_query");
     submitBtn.className = "w-9 h-9 rounded-full bg-[#4BB8E8] text-[#04060F] hover:brightness-110 active:scale-95 flex items-center justify-center text-base font-semibold shrink-0 transition";
+    if (typeof syncVoiceWaveButtons === "function") { syncVoiceWaveButtons(); }
   }
 }
 function setViewMode(active, hideDock) {
@@ -325,7 +326,7 @@ document.getElementById("cfg-knowledge-dir").addEventListener("input", function 
 document.getElementById("rag-reset-btn").addEventListener("click", function () { ragConfig = { retrieval_mode: "hybrid", top_k: 5, rrf_k: 60, temperature: 0.2 }; syncRagStudioUI(); });
 document.querySelectorAll("[data-retrieval-mode]").forEach(function (btn) { btn.addEventListener("click", function () { ragConfig.retrieval_mode = btn.getAttribute("data-retrieval-mode") || "hybrid"; syncRagStudioUI(); }); });
 document.getElementById("rag-top-k").addEventListener("input", function (e) { ragConfig.top_k = Number(e.target.value); syncRagStudioUI(); }); document.getElementById("rag-rrf-k").addEventListener("input", function (e) { ragConfig.rrf_k = Number(e.target.value); syncRagStudioUI(); }); document.getElementById("rag-temperature").addEventListener("input", function (e) { ragConfig.temperature = Number(e.target.value); syncRagStudioUI(); });
-document.getElementById("tts-model").addEventListener("change", syncTtsVoices); document.getElementById("tts-test-btn").addEventListener("click", previewVoice); document.getElementById("tts-api-key").addEventListener("input", function () { if (currentTurns.length) { renderChatStream(); } }); micBtn.addEventListener("click", toggleDictation);
+document.getElementById("tts-model").addEventListener("change", function (e) { safeStorageSet("preferred_tts_model", e.target.value); syncTtsVoices(); }); document.getElementById("tts-voice").addEventListener("change", function (e) { const m = (document.getElementById("tts-model") || {}).value || ""; safeStorageSet("preferred_tts_voice", e.target.value); if (m) { safeStorageSet("preferred_tts_voice:" + m, e.target.value); } }); document.getElementById("tts-test-btn").addEventListener("click", previewVoice); document.getElementById("tts-api-key").addEventListener("input", function () { if (currentTurns.length) { renderChatStream(); } }); micBtn.addEventListener("click", toggleDictation);
 bindRunModes(); bindBudgetControls(); bindSettingsTabs(); bindAmbientBackdrop(); bindLanguageControls(); bindAppearanceControls(); bindAllUXBundles(); bindOnboardingTour(); bindWorkspaceMenu(); bindBackupControls(); bindGlobalDrop(); bindWebSearchControls(); bindStudioControls(); bindAgentControls(); bindApiKeyControls(); bindDialogCloseAttr(); bindEmbedMessageBridge();
 document.getElementById("download-local-model-btn").addEventListener("click", installRecommendedLocalAI); bindDialogFallbacks(); bindDestination("upload"); bindCardMoveDialog();
 document.getElementById("cfg-anonymize-uploads").addEventListener("change", function () { if (stagedFiles.length) { previewUploads(); } });

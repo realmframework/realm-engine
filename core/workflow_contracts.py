@@ -22,6 +22,7 @@ NodeKind = Literal[
     "web_pilot_read",
     "social_atomize",
     "mcp_tool",
+    "decision",
 ]
 EdgeBranch = Literal["default", "true", "false"]
 StepStatus = Literal["completed", "skipped", "failed", "cancelled", "needs_approval"]

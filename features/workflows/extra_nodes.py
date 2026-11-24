@@ -6,7 +6,7 @@ import asyncio
 import json
 from pathlib import Path
 
-from core import web_clipper
+from core import decision_models, web_clipper
 from core.contracts import WorkspaceConfig
 from core.workflow_contracts import WorkflowNode
 
@@ -33,6 +33,32 @@ async def execute_extra_node(
     """Execute web_pilot_read, social_atomize, or mcp_tool workflow nodes."""
     _ = root
     kind = node.kind
+    if kind == "decision":
+        q_kind = str(node.config.get("decision_kind") or "yes_no").strip().lower()
+        instr = _render(str(node.config.get("instructions") or "Does this meet the condition?"), user_input, prev_output).strip()
+        raw_opts = str(node.config.get("options") or "")
+        opts = [o.strip() for o in raw_opts.split(",") if o.strip()]
+        match_val = str(node.config.get("match_value") or "").strip()
+        prov = str(node.config.get("decision_provider") or "").strip()
+        mdl = str(node.config.get("decision_model") or "").strip()
+        res = await asyncio.to_thread(
+            decision_models.run_decision,
+            (prev_output or user_input).strip() or "empty",
+            instr,
+            kind=q_kind,
+            options=opts,
+            match_value=match_val,
+            provider=prov,
+            model=mdl,
+            strict_local_only=cfg.strict_local_only,
+            root=root,
+        )
+        passed = bool(res.get("passed"))
+        conf_pct = round(float(str(res.get("confidence") or 0)) * 100)
+        note = f"Decision ({res.get('model')}): {res.get('answer')} ({conf_pct}%, {res.get('latency_ms')}ms) -> {'TRUE' if passed else 'FALSE'}"
+        out = f"{prev_output or user_input}\n\n[Decision: {res.get('answer')} | confidence={conf_pct}%]".strip()
+        return out, note, passed
+
     if kind == "web_pilot_read":
         if cfg.strict_local_only:
             raise ValueError("Web Pilot Read is blocked while Strict Local-Only Lock is ON.")

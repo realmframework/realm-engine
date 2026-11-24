@@ -68,10 +68,10 @@ function wfAddStepNode(kind, fromNode, branch) {
   if (branch === "true") { y = Math.max(20, y - 78); }
   else if (branch === "false") { y = y + 84; }
   else if (outCount > 0) { y = y + outCount * 118; }
-  const cfg = kind === "run_agent" ? { agent_id: "saga", prompt: "Process:\n\n{{prev}}" } : (kind === "condition" ? { contains: "" } : {});
+  const cfg = kind === "run_agent" ? { agent_id: "saga", prompt: "Process:\n\n{{prev}}" } : (kind === "condition" ? { contains: "" } : (kind === "decision" ? { decision_kind: "yes_no", instructions: "Is this urgent or actionable?", options: "urgent, normal, archive", match_value: "" } : {}));
   const node = { id: nid, kind: kind, label: t(WF_KIND_KEYS[kind] || "wf_k_run_agent"), x: Math.round(x), y: Math.round(y), config: cfg };
   wf.nodes.push(node);
-  if (src) { wfConnectNodes(wf, src.id, nid, branch || (src.kind === "condition" ? "true" : "default")); }
+  if (src) { wfConnectNodes(wf, src.id, nid, branch || ((src.kind === "condition" || src.kind === "decision") ? "true" : "default")); }
   wfSelectedNodeId = nid; setWorkflowSideTab("inspect");
   renderWorkflowsView();
   wfFitCanvas(wf);
@@ -91,6 +91,11 @@ function renderWorkflowInspector(wf) {
     fields += "<div class='wb-field'><label for='wfi-query'>" + escapeHtml(t("wf_query_lbl")) + "</label><input id='wfi-query' type='text' value='" + escapeHtml(cfg.query || "{{input}}") + "' class='wb-input'/></div>";
   } else if (node.kind === "condition") {
     fields += "<div class='wb-field'><label for='wfi-contains'>" + escapeHtml(t("wf_contains_lbl")) + "</label><input id='wfi-contains' type='text' placeholder='e.g. urgent, approved, error' value='" + escapeHtml(cfg.contains || "") + "' class='wb-input'/></div>";
+  } else if (node.kind === "decision") {
+    fields += "<div class='wb-field'><label for='wfi-deckind'>Decision Type</label><select id='wfi-deckind' class='wb-select'><option value='yes_no'" + ((cfg.decision_kind || "yes_no") === "yes_no" ? " selected" : "") + ">Yes / No (TRUE/FALSE)</option><option value='choice'" + (cfg.decision_kind === "choice" ? " selected" : "") + ">Choice (Match option)</option><option value='score'" + (cfg.decision_kind === "score" ? " selected" : "") + ">Score (Rubric)</option></select></div>"
+      + "<div class='wb-field'><label for='wfi-decinstr'>Decision Question</label><textarea id='wfi-decinstr' rows='2' class='wb-textarea'>" + escapeHtml(cfg.instructions || "Is this urgent or actionable?") + "</textarea></div>"
+      + "<div class='wb-field'><label for='wfi-decopts'>Options / Levels (comma-separated)</label><input id='wfi-decopts' type='text' value='" + escapeHtml(cfg.options || "") + "' placeholder='billing, technical, sales' class='wb-input font-mono'/></div>"
+      + "<div class='wb-field'><label for='wfi-decmatch'>TRUE Branch Match (optional for choice/score)</label><input id='wfi-decmatch' type='text' value='" + escapeHtml(cfg.match_value || "") + "' placeholder='e.g. technical' class='wb-input font-mono'/></div>";
   } else if (node.kind === "generate_slides") {
     fields += "<div class='wb-field'><label for='wfi-title'>" + escapeHtml(t("wf_out_title")) + "</label><input id='wfi-title' type='text' value='" + escapeHtml(cfg.title || "Executive Brief") + "' class='wb-input'/></div>"
       + "<div class='wb-field'><label for='wfi-fmt'>" + escapeHtml(t("wf_out_fmt")) + "</label><select id='wfi-fmt' class='wb-select'><option value='pptx'" + (cfg.output_format !== "pdf" ? " selected" : "") + ">PowerPoint (.pptx)</option><option value='pdf'" + (cfg.output_format === "pdf" ? " selected" : "") + ">PDF Slides (16:9)</option></select></div>";
@@ -112,7 +117,7 @@ function renderWorkflowInspector(wf) {
     return "<option value=''>" + escapeHtml(t("wf_no_next")) + "</option>"
       + otherNodes.map(function (n) { return "<option value='" + escapeHtml(n.id) + "'" + (n.id === cur ? " selected" : "") + ">" + escapeHtml(n.label) + "</option>"; }).join("");
   };
-  if (node.kind === "condition") {
+  if (node.kind === "condition" || node.kind === "decision") {
     const tEdge = (wf.edges || []).find(function (e) { return e.source === node.id && e.branch === "true"; });
     const fEdge = (wf.edges || []).find(function (e) { return e.source === node.id && e.branch === "false"; });
     fields += "<div class='wb-field'><label for='wfi-next-true' class='wf-branch-lbl-true'>" + escapeHtml(t("wf_true_next")) + "</label><div class='wf-branch-row'><select id='wfi-next-true' class='wb-select'>" + nodeOpts(tEdge ? tEdge.target : "") + "</select><button id='wfi-add-true-btn' type='button' class='wb-btn wb-btn-sm'>" + escapeHtml(t("wf_add_branch_step")) + "</button></div></div>"
@@ -121,7 +126,7 @@ function renderWorkflowInspector(wf) {
     const outEdge = (wf.edges || []).find(function (e) { return e.source === node.id; });
     fields += "<div class='wb-field'><label for='wfi-next'>" + escapeHtml(t("wf_connect_next")) + "</label><select id='wfi-next' class='wb-select'>" + nodeOpts(outEdge ? outEdge.target : "") + "</select></div>";
   }
-  const tierLbl = ["trigger", "vault_search", "condition"].includes(node.kind) ? t("aut_tier_read") : (node.kind === "web_pilot_read" ? t("aut_tier_1_short") : (node.kind === "mcp_tool" ? t("aut_tier_3_short") : t("aut_tier_2_short")));
+  const tierLbl = ["trigger", "vault_search", "condition", "decision"].includes(node.kind) ? t("aut_tier_read") : (node.kind === "web_pilot_read" ? t("aut_tier_1_short") : (node.kind === "mcp_tool" ? t("aut_tier_3_short") : t("aut_tier_2_short")));
   const rmBtn = wf.nodes.length > 1 ? "<button id='wfi-remove-btn' type='button' class='wb-btn wb-btn-sm wb-btn-danger'>" + escapeHtml(t("wf_remove_step")) + "</button>" : "";
   box.innerHTML = "<div style='display:flex;flex-direction:column;gap:0.65rem'>"
     + "<div style='display:flex;align-items:center;justify-content:space-between;gap:0.4rem;flex-wrap:wrap'><span class='inline-flex items-center gap-1.5'><span class='wf-node-badge'>" + escapeHtml(t(WF_KIND_KEYS[node.kind] || "wf_k_trigger")) + "</span><span class='wb-chip'>" + escapeHtml(tierLbl) + "</span></span>" + rmBtn + "</div>" + fields + "</div>";
@@ -131,6 +136,10 @@ function renderWorkflowInspector(wf) {
   bindVal("wfi-prompt", function (v) { node.config.prompt = v; });
   bindVal("wfi-query", function (v) { node.config.query = v; });
   bindVal("wfi-contains", function (v) { node.config.contains = v; });
+  bindVal("wfi-deckind", function (v) { node.config.decision_kind = v; });
+  bindVal("wfi-decinstr", function (v) { node.config.instructions = v; });
+  bindVal("wfi-decopts", function (v) { node.config.options = v; });
+  bindVal("wfi-decmatch", function (v) { node.config.match_value = v; });
   bindVal("wfi-title", function (v) { node.config.title = v; });
   bindVal("wfi-fmt", function (v) { node.config.output_format = v; });
   bindVal("wfi-sub", function (v) { node.config.subfolder = v; });
@@ -139,7 +148,7 @@ function renderWorkflowInspector(wf) {
   bindVal("wfi-mcpsrv", function (v) { node.config.server_id = v.trim(); });
   bindVal("wfi-mcptool", function (v) { node.config.tool_name = v.trim(); });
   bindVal("wfi-mcpargs", function (v) { node.config.arguments_json = v; });
-  if (node.kind === "condition") {
+  if (node.kind === "condition" || node.kind === "decision") {
     const bindBr = function (selId, addId, br) {
       const selEl = document.getElementById(selId), addEl = document.getElementById(addId);
       if (selEl) {

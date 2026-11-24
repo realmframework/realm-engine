@@ -65,6 +65,15 @@ MODEL_PRESETS: tuple[LocalAiModelPreset, ...] = (
 )
 
 MODEL_BY_ID: dict[str, LocalAiModelPreset] = {p.id: p for p in MODEL_PRESETS}
+_PRESET_DISPLAY: dict[str, tuple[str, str, str]] = {
+    "ultra-qwen35-2b": ("Qwen3.5 2B", "unsloth/Qwen3.5-2B-GGUF", "Q4_K_M"),
+    "compact-qwen35-4b": ("Qwen3.5 4B", "unsloth/Qwen3.5-4B-GGUF", "Q4_K_M"),
+    "balanced-qwen35-9b": ("Qwen3.5 9B", "unsloth/Qwen3.5-9B-GGUF", "Q4_K_M"),
+    "advanced-ministral3-14b": ("Ministral 3 14B Instruct (2512)", "unsloth/Ministral-3-14B-Instruct-2512-GGUF", "Q4_K_M"),
+    "flagship-muse-glimmer-30b": ("Muse Glimmer 30B", "meta-models/Muse-Glimmer-30B-GGUF", "Q4_K_M"),
+}
+def preset_meta(preset: LocalAiModelPreset) -> tuple[str, str, str]:
+    return _PRESET_DISPLAY.get(preset.id, (preset.filename.removesuffix(".gguf"), "", "GGUF"))
 
 
 def is_allowed_download_url(raw_url: str) -> bool:

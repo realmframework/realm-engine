@@ -1,5 +1,6 @@
 """HTML template for the AI Engineering Knowledge Engine search UI (Google Stitch design)."""
 
+from features.ui.ai_cards_styles import AI_CARDS_STYLES_CSS
 from features.ui.browser_styles import BROWSER_STYLES_CSS
 from features.ui.channels_template import CHANNELS_MODAL_HTML
 from features.ui.command_template import (
@@ -202,6 +203,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + SPLIT_STYLES_CSS
     + IDE_STYLES_CSS
     + DIFF_STYLES_CSS
+    + AI_CARDS_STYLES_CSS
     + TERMINAL_STYLES_CSS
     + MODULES_STYLES_CSS
     + MEMORY_STYLES_CSS

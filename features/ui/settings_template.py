@@ -3,6 +3,7 @@
 from features.ui import icons as ic
 from features.ui.appearance_template import APPEARANCE_FIELDS, RESET_ALL_PANEL
 from features.ui.compliance_template import COMPLIANCE_HTML
+from features.ui.decisions_template import DECISION_MODELS_PANEL
 from features.ui.everyday_template import (
     COMPANION_PANEL,
     DESKTOP_APP_PANEL,
@@ -91,7 +92,7 @@ SETTINGS_HTML: str = (
     + _panel("workspace", "cfg_nav_general", "General", "cfg_sub_general", "Language, active workspace folder, and optional modules.", WORKSPACE_FIELDS, hidden=False)
     + _panel("appearance", "tab_appearance", "Appearance", "cfg_sub_appearance", "Logo, light or dark theme, colors, and reading comfort.", APPEARANCE_FIELDS)
     + _panel("desktop", "cfg_nav_desktop", "Desktop &amp; Shortcuts", "cfg_sub_desktop", "Menu bar presence, login startup, and keyboard shortcut preferences.", DESKTOP_APP_PANEL)
-    + _panel("ai", "cfg_nav_ai", "AI &amp; Models", "cfg_sub_ai", "Built-in Private AI, Ollama, cloud API keys, dual-speed routing, and cloud budget guard.", BUILTIN_AI_SETTINGS_PANEL + AI_PROVIDERS_FIELDS + DUAL_SPEED_PANEL + BUDGET_PANEL_HTML)
+    + _panel("ai", "cfg_nav_ai", "AI &amp; Models", "cfg_sub_ai", "Built-in Private AI, Ollama, cloud API keys, decision models, dual-speed routing, and cloud budget guard.", BUILTIN_AI_SETTINGS_PANEL + AI_PROVIDERS_FIELDS + DECISION_MODELS_PANEL + DUAL_SPEED_PANEL + BUDGET_PANEL_HTML)
     + _panel("voice", "cfg_nav_voice", "Voice &amp; Audio", "cfg_sub_voice", "Spoken answers, hands-free voice loop, and offline Whisper dictation.", VOICE_SETTINGS_FIELDS + OFFLINE_VOICE_PANEL)
     + _panel("rag", "tab_rag", "RAG &amp; Search", "cfg_sub_rag", "Hybrid search parameters, Eco Mode, and opt-in web search.", RAG_FIELDS + PIPELINE_HELP)
     + _panel("privacy", "tab_privacy", "Privacy &amp; GDPR Audit", "cfg_sub_privacy", "Strict Local-Only Lock, live vault audit, scrubber, and local API bridge.", COMPLIANCE_HTML + LOCAL_API_FIELDS)

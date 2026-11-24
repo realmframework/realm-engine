@@ -27,10 +27,15 @@ function setVoiceLoopEnabled(on) {
 }
 
 function handleVoiceLoopAfterAnswer() {
-  if (!voiceLoopEnabled || !currentTurns.length) { return; }
+  const liveOn = typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && liveVoiceTarget === "main";
+  if ((!voiceLoopEnabled && !liveOn) || !currentTurns.length) { return; }
   const idx = currentTurns.length - 1;
   const turn = currentTurns[idx];
   if (!turn || !turn.tutor || !turn.tutor.answer || turn.stopped) { return; }
+  if (liveOn && typeof speakVoiceReply === "function") {
+    speakVoiceReply(turn.tutor.answer, function () { if (typeof scheduleVoiceLoopResume === "function") { scheduleVoiceLoopResume("main"); } });
+    return;
+  }
   if (isVoiceEnabled()) { toggleSpeakTurn(idx); return; }
   if (typeof speakVoiceReply === "function") {
     speakVoiceReply(turn.tutor.answer, function () { if (typeof scheduleVoiceLoopResume === "function") { scheduleVoiceLoopResume("main"); } });

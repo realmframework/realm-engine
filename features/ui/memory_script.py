@@ -2,10 +2,10 @@
 
 MEMORY_SCRIPT: str = r"""
 let memoryOverview = null;
-let memoryActiveTab = "briefings";
+let memoryActiveTab = "person";
 
 function setMemoryTab(tab) {
-  const safe = ["briefings", "routines", "person", "proposals", "docs", "daily"].includes(tab) ? tab : "briefings";
+  const safe = ["person", "docs", "routines", "proposals", "daily", "briefings"].includes(tab) ? tab : "person";
   memoryActiveTab = safe;
   document.querySelectorAll("#memory-tablist [role='tab']").forEach(function (btn) {
     const on = btn.getAttribute("data-mem-tab") === safe;
@@ -175,7 +175,8 @@ async function loadMemoryOverview() {
 async function openMemoryHub(tab) {
   const modal = document.getElementById("memory-modal");
   if (!modal) { return; }
-  setMemoryTab(tab || memoryActiveTab || "briefings");
+  const defaultTab = (memoryOverview && Number(memoryOverview.unread_briefings_count || 0) > 0) ? "briefings" : "person";
+  setMemoryTab(tab || defaultTab);
   await loadMemoryOverview();
   if (!modal.open) { modal.showModal(); }
 }
@@ -203,7 +204,7 @@ function dismissMemoryBriefing(id) { memApiMutate("/api/memory/briefings/" + enc
 function bindMemoryUX() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
   const railBtn = document.getElementById("rail-memory-btn"), modal = document.getElementById("memory-modal");
-  if (railBtn) { railBtn.addEventListener("click", function () { openMemoryHub("briefings"); }); }
+  if (railBtn) { railBtn.addEventListener("click", function () { openMemoryHub(); }); }
   const closeBtn = document.getElementById("close-memory-modal"), doneBtn = document.getElementById("mem-done-btn");
   if (closeBtn && modal) { closeBtn.addEventListener("click", function () { modal.close(); }); }
   if (doneBtn && modal) { doneBtn.addEventListener("click", function () { modal.close(); }); }
