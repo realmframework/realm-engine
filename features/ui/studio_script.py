@@ -265,8 +265,14 @@ function syncInspectorSidebar() {
   if (!aside || !body) { return; }
   if (typeof wbLayout === "undefined") { aside.hidden = !Boolean(hasChat && inspectorOpen); }
   if (!inspShown) { return; }
+  const cpSnap = typeof inspCopilotSnapshot === "function" ? inspCopilotSnapshot() : { hasAny: false };
+  const hasCopilot = Boolean(cpSnap && cpSnap.hasAny);
+  const useCopilot = hasCopilot && (!hasChat || (typeof inspSourcePref !== "undefined" && inspSourcePref === "copilot") || (typeof inspSourcePref !== "undefined" && inspSourcePref === "auto" && typeof inspLastActivity !== "undefined" && inspLastActivity === "copilot"));
+  if (useCopilot && typeof renderCopilotInspectorBody === "function") { renderCopilotInspectorBody(body, hasChat); return; }
   if (!hasChat) {
-    body.innerHTML = "<div class='wb-empty'>" + escapeHtml(t("insp_empty_hint")) + "</div>";
+    const swHtml = typeof inspSourceSwitcherHtml === "function" ? inspSourceSwitcherHtml("chat", false, hasCopilot) : "";
+    body.innerHTML = swHtml + "<div class='wb-empty'>" + escapeHtml(t("insp_empty_hint")) + "</div>";
+    if (typeof bindInspSourceSwitcher === "function") { bindInspSourceSwitcher(body); }
     if (typeof appendHarnessInspectorCard === "function") { appendHarnessInspectorCard(body); }
     return;
   }
@@ -293,7 +299,8 @@ function syncInspectorSidebar() {
   const agObj = typeof activeAgentObj === "function" ? activeAgentObj() : null;
   const agLabel = (agObj && agObj.name) || activeAgentName();
   const ecoBadge = workspaceConfig && workspaceConfig.eco_mode ? " <span class='px-1.5 py-0.5 rounded bg-[#38D399]/15 text-[#38D399] font-mono text-2xs'>ECO</span>" : "";
-  body.innerHTML = "<div class='rounded-xl bg-[#04060F] border border-white/10 p-3 flex flex-col gap-2.5'>"
+  const swTop = typeof inspSourceSwitcherHtml === "function" ? inspSourceSwitcherHtml("chat", true, hasCopilot) : "";
+  body.innerHTML = swTop + "<div class='rounded-xl bg-[#04060F] border border-white/10 p-3 flex flex-col gap-2.5'>"
     + "<div class='flex items-center justify-between gap-2'><span class='font-mono uppercase tracking-wider text-xs text-[#738196]'>" + escapeHtml(t("insp_ctx")) + " · " + escapeHtml(agLabel) + ecoBadge + "</span><span class='font-mono text-[#EEF2F8]'>" + fmtTokens(ctx.used_tokens) + " / " + fmtTokens(ctx.max_tokens) + " (" + pctLabel + ")</span></div>"
     + "<div role='progressbar' aria-valuemin='0' aria-valuemax='100' aria-valuenow='" + Math.round(pct) + "' aria-label='" + escapeHtml(t("insp_ctx")) + "' class='w-full h-2 rounded-full bg-white/10 overflow-hidden'><div class='h-full rounded-full transition-all duration-300' style='width:" + Math.max(ctx.used_tokens ? 3 : 0, pct) + "%;background:" + barColor + "'></div></div>"
     + "<div class='font-mono text-xs text-[#738196] leading-relaxed'>" + escapeHtml(t("insp_sys")) + " " + fmtTokens(ctx.system_tokens ?? 260) + " · " + escapeHtml(t("insp_persona")) + " " + fmtTokens(ctx.persona_tokens ?? 0) + " · " + escapeHtml(t("insp_hist")) + " " + fmtTokens(ctx.history_tokens) + " · " + escapeHtml(t("insp_sum")) + " " + fmtTokens(ctx.summary_tokens) + " · " + escapeHtml(t("insp_notes")) + " " + fmtTokens(ctx.notes_tokens) + " · " + escapeHtml(t("insp_rag")) + " " + fmtTokens(ctx.rag_tokens) + "</div>"
@@ -308,6 +315,7 @@ function syncInspectorSidebar() {
   if (clrBtn) { clrBtn.addEventListener("click", runClearContext); }
   if (attVaultBtn) { attVaultBtn.addEventListener("click", () => { const sel = document.getElementById("inspector-vault-select"); attachVaultToActiveChat(sel ? sel.value : ""); }); }
   body.querySelectorAll("[data-detach-note]").forEach(b => b.addEventListener("click", () => detachChatNote(Number(b.dataset.detachNote))));
+  if (typeof bindInspSourceSwitcher === "function") { bindInspSourceSwitcher(body); }
   if (typeof refreshInspectorXray === "function") { refreshInspectorXray(); }
   if (typeof appendHarnessInspectorCard === "function") { appendHarnessInspectorCard(body); }
 }

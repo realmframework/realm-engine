@@ -111,6 +111,8 @@ function idePositionPopoverAt(pop, anchorEl, point) {
     const pad = 8, pw = pop.offsetWidth || 210, ph = pop.offsetHeight || 200;
     pop.style.left = Math.round(Math.max(pad, Math.min(window.innerWidth - pw - pad, point.x))) + "px";
     pop.style.top = Math.round(Math.max(pad, Math.min(window.innerHeight - ph - pad, point.y))) + "px";
+    pop.style.right = "auto";
+    pop.style.bottom = "auto";
   } else if (anchorEl && typeof positionPopoverNearTrigger === "function") {
     positionPopoverNearTrigger(pop, anchorEl, { side: "right", align: "top" });
   }

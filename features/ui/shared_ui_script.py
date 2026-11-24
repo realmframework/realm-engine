@@ -88,12 +88,14 @@ function positionPopoverNearTrigger(pop, trigger, opts) {
   const tr = trigger.getBoundingClientRect();
   const pr = pop.getBoundingClientRect();
   const pw = pr.width || 220, ph = pr.height || 160;
-  let left = opt.align === "right" ? (tr.right - pw) : (opt.side === "right" ? (tr.right + gap) : tr.left);
+  const box = opt.containerId ? document.getElementById(opt.containerId) : null;
+  const br = box ? box.getBoundingClientRect() : { left: 0, right: window.innerWidth };
+  let left = opt.align === "right" ? (box ? (br.right - pw - pad) : (tr.right - pw)) : (opt.side === "right" ? (tr.right + gap) : tr.left);
   let top = opt.side === "right" ? tr.top : (tr.bottom + gap);
   if (opt.side === "right" && opt.align === "bottom") { top = tr.bottom - ph; }
   if (top + ph > window.innerHeight - pad) { top = opt.side === "right" ? (window.innerHeight - ph - pad) : (tr.top - ph - gap); }
-  if (left + pw > window.innerWidth - pad) { left = window.innerWidth - pw - pad; }
-  pop.style.left = Math.max(pad, Math.round(left)) + "px";
+  if (left + pw > br.right - pad) { left = br.right - pw - pad; }
+  pop.style.left = Math.max(br.left + pad, Math.round(left)) + "px";
   pop.style.top = Math.max(pad, Math.round(top)) + "px";
   pop.style.right = "auto";
   pop.style.bottom = "auto";

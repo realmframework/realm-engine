@@ -195,7 +195,7 @@ function bindSpatialShellUX() {
     bindAnchoredPopover("rail-status-popover", "rail-status-btn", { side: "right", align: "bottom" });
     bindAnchoredPopover("wb-more-menu", "wb-more-btn", { align: "right" });
     bindAnchoredPopover("bottom-panel-more-menu", "bottom-panel-more-btn", { align: "right" });
-    bindAnchoredPopover("cp-options-popover", "cp-options-btn", { align: "right" });
+    bindAnchoredPopover("cp-options-popover", "cp-options-btn", { align: "right", containerId: "inspector-sidebar" });
   }
   const stPop = document.getElementById("rail-status-popover");
   if (stPop) { stPop.addEventListener("toggle", function () { updateTopbarContext(); }); }

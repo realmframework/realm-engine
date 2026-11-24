@@ -113,10 +113,28 @@ function stageUploadFiles(fileList) {
   clearRedactionPreview(); if (stagedFiles.length) { previewUploads(); }
 }
 let uploadToastTimeout;
+function positionToastSafely(toast) {
+  if (!toast) { return; }
+  const pane = document.getElementById("browser-modal"), stage = pane && !pane.hidden ? pane.querySelector(".bp-stage") : null;
+  const nativeVis = Boolean(typeof browserOverview !== "undefined" && browserOverview && browserOverview.native_mode && browserOverview.running && stage);
+  if (!nativeVis) { toast.style.left = ""; toast.style.top = ""; toast.style.maxWidth = ""; return; }
+  const r = stage.getBoundingClientRect();
+  if (r.width < 120 || r.height < 120) { toast.style.left = ""; toast.style.top = ""; toast.style.maxWidth = ""; return; }
+  if (r.left >= 320) {
+    toast.style.left = Math.round(r.left / 2) + "px";
+    toast.style.top = "3.5rem";
+    toast.style.maxWidth = Math.max(220, Math.round(r.left - 28)) + "px";
+  } else {
+    toast.style.left = "50%";
+    toast.style.top = "0.45rem";
+    toast.style.maxWidth = "min(28rem, calc(100vw - 2rem))";
+  }
+}
 function showToast(message, durationMs) {
   const toast = document.getElementById("upload-toast");
   clearTimeout(uploadToastTimeout);
   toast.textContent = message;
+  positionToastSafely(toast);
   toast.classList.remove("hidden");
   const live = document.getElementById("app-live-status");
   if (live) { live.textContent = message; }

@@ -66,20 +66,20 @@ def build_agent_bridge(
         if action == "fill_and_submit":
             if x > 0 or y > 0:
                 _fx("fill_and_submit", x, y, f"Clicking {tlabel}" if tlabel else "Focusing input")
-                time.sleep(0.28)
+                time.sleep(0.45)
                 session.run_interact(bc.BrowserInteractRequest(kind="click", x=x, y=y, initiator="user", capture=False))
-                time.sleep(0.14)
+                time.sleep(0.16)
             if text:
                 _fx("type", x, y, f"Typing “{text[:24]}”")
-                time.sleep(0.18)
+                time.sleep(0.26)
                 session.run_interact(bc.BrowserInteractRequest(kind="type", text=text[:1000], initiator="user", capture=False))
-                time.sleep(0.12)
+                time.sleep(0.14)
             session.run_interact(bc.BrowserInteractRequest(kind="key", key="Enter", initiator="user", capture=False))
             time.sleep(1.1)
             _fx("read", 0, 0, "Reading results…")
         elif action == "click":
             _fx("click", x, y, f"Clicking {tlabel}" if tlabel else "Clicking")
-            time.sleep(0.28)
+            time.sleep(0.45)
             session.run_interact(bc.BrowserInteractRequest(kind="click", x=x, y=y, initiator="user", capture=False))
             time.sleep(0.65)
         elif action == "type":

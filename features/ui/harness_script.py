@@ -86,6 +86,7 @@ function renderHarnessRuns() {
     return "<div class='cp-msg-user'>" + escapeHtml(run.goal) + "</div><div class='cp-msg-ai'>" + meta + planHtml + toolsHtml + apprHtml + verHtml + ansHtml + (run.error ? ("<div class='text-xs text-[#FCA5A5]'>" + escapeHtml(run.error) + "</div>") : "") + cpHtml + wtHtml + "</div>";
   }).join("");
   bindHarnessMessageActions(box);
+  if (typeof bindMarkdownLinks === "function") { bindMarkdownLinks(box, "", null); }
   box.scrollTop = box.scrollHeight;
 }
 
@@ -174,7 +175,7 @@ async function startHarnessRun(goalText) {
     });
     if (!res.ok) { const e = await safeJson(res); throw new Error((e && e.detail) || "Agent run failed."); }
     await readSseStream(res, function (ev, p) {
-      if (ev === "run_start") { run.runId = p.run_id || ""; harnessActiveRunId = run.runId; run.agentName = p.agent_name || run.agentName; }
+      if (ev === "run_start") { run.runId = p.run_id || ""; harnessActiveRunId = run.runId; run.agentName = p.agent_name || run.agentName; if (typeof inspMarkActivity === "function") { inspMarkActivity("copilot"); } }
       else if (ev === "plan_update" && Array.isArray(p.steps)) { run.plan = p.steps; }
       else if (ev === "approval_required") { run.approval = p; }
       else if (ev === "tool_start") { run.approval = null; const a = p.arguments || {}; run.tools.push({ id: p.call_id, name: p.name, summary: a.path || a.pattern || a.preset_id || a.task || "", pending: true, ok: true, output: "", diff: "" }); }
@@ -183,12 +184,13 @@ async function startHarnessRun(goalText) {
         const hit = run.tools.find(function (x) { return x.id === p.result.call_id; });
         if (hit) { hit.pending = false; hit.ok = Boolean(p.result.ok); hit.output = p.result.output || ""; hit.diff = p.result.diff || ""; }
         else { run.tools.push({ id: p.result.call_id, name: p.result.name, summary: "", pending: false, ok: Boolean(p.result.ok), output: p.result.output || "", diff: p.result.diff || "" }); }
+        if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); }
       }
       else if (ev === "verify_cycle") { run.verifies.push(p); }
       else if (ev === "checkpoint_saved" && p.checkpoint) { run.checkpoint = p.checkpoint; }
       else if (ev === "worktree_ready" && p.worktree) { run.worktree = p.worktree; }
       else if (ev === "token") { run.answer += String(p.delta || ""); }
-      else if (ev === "run_done") { run.running = false; if (!run.answer && p.answer) { run.answer = p.answer; } run.cacheRead = Number(p.cache_read_tokens || 0); }
+      else if (ev === "run_done") { run.running = false; if (!run.answer && p.answer) { run.answer = p.answer; } run.cacheRead = Number(p.cache_read_tokens || 0); if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); } }
       else if (ev === "run_error") { run.running = false; run.error = p.error || "Agent error."; }
       renderHarnessRuns();
     }, function () { return Boolean(harnessAbort && harnessAbort.signal.aborted); });

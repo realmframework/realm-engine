@@ -15,13 +15,10 @@ _BP_STOP = '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" f
 BROWSER_MODAL_HTML: str = (
     '<section id="browser-modal" hidden aria-labelledby="browser-modal-title" class="bp-split-shell">'
     '<header class="wb-zone-bar bp-top-bar">'
+    '<span id="browser-modal-title" class="visually-hidden" data-i18n="bp_title">Built-In Browser</span>'
     '<div class="wb-bar-left bp-tab-row">'
-    '<div class="bp-tab-chip">'
-    f'<span class="bp-tab-ico">{_BP_GLOBE}</span>'
-    '<span id="browser-modal-title" class="bp-tab-title" data-i18n="bp_new_tab">New Tab</span>'
-    '<span id="bp-live-dot" class="bp-live-dot" hidden aria-hidden="true"></span>'
-    "</div>"
-    '<button id="bp-new-tab-btn" type="button" aria-label="New browser tab" title="Start page" data-i18n-title="bp_new_tab" class="wb-icon-btn wb-tab-add-btn">+</button>'
+    '<div id="bp-tablist" role="tablist" aria-label="Browser tabs" class="bp-tab-strip"></div>'
+    '<button id="bp-new-tab-btn" type="button" aria-label="New browser tab" title="New Tab" data-i18n-title="bp_new_tab" class="wb-icon-btn wb-tab-add-btn">+</button>'
     "</div>"
     '<div class="wb-bar-actions">'
     f'<button id="bp-restore-chat-btn" type="button" hidden aria-label="Show Chat beside Browser" title="Show Chat beside Browser" data-i18n-aria-label="bp_split_chat" data-i18n-title="bp_split_chat" class="wb-icon-btn">{_BP_SPLIT}</button>'
@@ -76,7 +73,7 @@ BROWSER_MODAL_HTML: str = (
     '<span class="bp-launch-label" data-i18n="bp_hist_head">Recent Visits</span>'
     '<div id="bp-home-hist" class="bp-launch-list"></div>'
     "</div>"
-    '<p class="bp-launch-note" data-i18n="bp_iso_badge">Isolated Profile · Zero Personal Cookies · Ask Copilot or Chat to drive this browser</p>'
+    '<p class="bp-launch-note" data-i18n="bp_iso_badge">Dedicated REALM Profile · Keeps your site cookies separate from Safari/Chrome · Ask Copilot or Chat to drive this browser</p>'
     "</div>"
     "</div>"
     '<div id="bp-viewport-wrap" hidden tabindex="0" aria-label="Live browser viewport — click and type directly" class="bp-vp-wrap">'

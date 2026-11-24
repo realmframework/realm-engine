@@ -2,6 +2,7 @@
 
 from features.ui.agent_builder_script import AGENT_BUILDER_SCRIPT
 from features.ui.browser_script import BROWSER_SCRIPT
+from features.ui.browser_tabs_script import BROWSER_TABS_SCRIPT
 from features.ui.channels_script import CHANNELS_SCRIPT
 from features.ui.code_highlight_script import CODE_HIGHLIGHT_SCRIPT
 from features.ui.comfort_script import COMFORT_SCRIPT
@@ -9,6 +10,7 @@ from features.ui.command_script import COMMAND_SCRIPT
 from features.ui.copilot_controls_script import COPILOT_CONTROLS_SCRIPT
 from features.ui.copilot_extras_script import COPILOT_EXTRAS_SCRIPT
 from features.ui.copilot_script import COPILOT_SCRIPT
+from features.ui.diff_tab_script import DIFF_TAB_SCRIPT
 from features.ui.eco_sync_script import ECO_SYNC_SCRIPT
 from features.ui.editor_script import EDITOR_SCRIPT
 from features.ui.everyday_script import EVERYDAY_SCRIPT
@@ -26,6 +28,7 @@ from features.ui.health_calendar_script import HEALTH_CALENDAR_SCRIPT
 from features.ui.health_script import HEALTH_SCRIPT
 from features.ui.ide_actions_script import IDE_ACTIONS_SCRIPT
 from features.ui.impact_script import IMPACT_SCRIPT
+from features.ui.inspector_copilot_script import INSPECTOR_COPILOT_SCRIPT
 from features.ui.local_ai_script import LOCAL_AI_SCRIPT
 from features.ui.memory_script import MEMORY_SCRIPT
 from features.ui.mention_script import MENTION_SCRIPT
@@ -75,7 +78,9 @@ UX_BUNDLE_SCRIPT: str = (
     + FILE_EXPLORER_SCRIPT
     + CODE_HIGHLIGHT_SCRIPT
     + FILE_TAB_SCRIPT
+    + DIFF_TAB_SCRIPT
     + GIT_SIDEBAR_SCRIPT
+    + INSPECTOR_COPILOT_SCRIPT
     + IDE_ACTIONS_SCRIPT
     + TERMINAL_SCRIPT
     + UNSAVED_GUARD_SCRIPT
@@ -92,6 +97,7 @@ UX_BUNDLE_SCRIPT: str = (
     + REQ_SCRIPT
     + SEO_SCRIPT
     + PROG_SCRIPT
+    + BROWSER_TABS_SCRIPT
     + BROWSER_SCRIPT
     + CHANNELS_SCRIPT
     + SOCIAL_SCRIPT
@@ -127,6 +133,7 @@ function bindAllUXBundles() {
     typeof bindFileExplorerUX === "function" && bindFileExplorerUX,
     typeof bindFileTabUX === "function" && bindFileTabUX,
     typeof bindGitSidebarUX === "function" && bindGitSidebarUX,
+    typeof bindMdLinkContextMenu === "function" && bindMdLinkContextMenu,
     typeof bindIdeActionsUX === "function" && bindIdeActionsUX,
     typeof bindTerminalUX === "function" && bindTerminalUX,
     typeof bindUnsavedGuardUX === "function" && bindUnsavedGuardUX,

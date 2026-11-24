@@ -1,0 +1,102 @@
+"""Multi-tab strip, geometry-aware native WKWebView occlusion & tab API helpers for Built-In Browser."""
+
+BROWSER_TABS_SCRIPT: str = r"""
+const BP_TAB_GLOBE = "<svg aria-hidden='true' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.65'><circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18'/></svg>";
+
+function bpRectsOverlap(a, b) {
+  if (!a || !b || a.width <= 0 || a.height <= 0 || b.width <= 0 || b.height <= 0) { return false; }
+  return !(a.right <= b.left - 2 || a.left >= b.right + 2 || a.bottom <= b.top - 2 || a.top >= b.bottom + 2);
+}
+
+function isBrowserStageObscured(stageRect) {
+  if (document.body && document.body.classList.contains("is-resizing-panes")) { return true; }
+  if (document.querySelector("dialog[open]")) { return true; }
+  if (typeof isPopoverOpen !== "function") { return false; }
+  return Array.from(document.querySelectorAll("[popover]")).some(function (el) {
+    if (!isPopoverOpen(el)) { return false; }
+    return !stageRect || bpRectsOverlap(el.getBoundingClientRect(), stageRect);
+  });
+}
+
+function syncNativeBrowserBounds(force) {
+  if (!browserOverview || !browserOverview.native_mode) { return; }
+  const pane = document.getElementById("browser-modal"), stage = document.querySelector("#browser-modal .bp-stage");
+  const rect = stage ? stage.getBoundingClientRect() : null;
+  const scheme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
+  const show = Boolean(browserOverview.running && pane && !pane.hidden && rect && rect.width >= 120 && rect.height >= 120 && !isBrowserStageObscured(rect));
+  const x = rect ? Math.max(0, Math.round(rect.left)) : 0, y = rect ? Math.max(0, Math.round(rect.top)) : 0;
+  const w = rect ? Math.max(0, Math.round(rect.width)) : 0, h = rect ? Math.max(0, Math.round(rect.height)) : 0;
+  const key = (show ? "1:" : "0:") + x + "," + y + "," + w + "," + h + ":" + scheme;
+  if (!force && key === bpLastNativeKey) { return; }
+  bpLastNativeKey = key;
+  const toast = document.getElementById("upload-toast");
+  if (toast && !toast.classList.contains("hidden") && typeof positionToastSafely === "function") { positionToastSafely(toast); }
+  fetch("/api/browser/native-bounds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ visible: show, x: x, y: y, width: w, height: h, color_scheme: scheme }) }).catch(function () {});
+}
+
+function renderBpTabs(ov) {
+  const strip = document.getElementById("bp-tablist");
+  if (!strip || !ov) { return; }
+  const tabs = Array.isArray(ov.tabs) && ov.tabs.length ? ov.tabs : [{ id: ov.active_tab_id || "bt_1", url: ov.url || "", title: ov.title || "", running: Boolean(ov.running) }];
+  const actId = ov.active_tab_id || tabs[0].id;
+  strip.innerHTML = tabs.map(function (tb) {
+    const active = tb.id === actId;
+    const lbl = (tb.running && (tb.title || tb.url)) ? (tb.title || tb.url) : t("bp_new_tab");
+    const dot = tb.running ? "<span class='bp-live-dot' aria-hidden='true'></span>" : "";
+    const xBtn = (tabs.length > 1 || tb.running)
+      ? ("<span class='bp-tab-x' role='button' data-bp-tab-close='" + escapeHtml(tb.id) + "' aria-label='Close browser tab' title='Close tab'>✕</span>") : "";
+    return "<button type='button' role='tab' aria-selected='" + String(active) + "' data-bp-tab='" + escapeHtml(tb.id) + "' title='" + escapeHtml(tb.url || lbl) + "' class='bp-tab-chip" + (active ? " is-active" : "") + "'>"
+      + "<span class='bp-tab-ico'>" + BP_TAB_GLOBE + "</span><span class='bp-tab-title'>" + escapeHtml(lbl) + "</span>" + dot + xBtn + "</button>";
+  }).join("");
+  strip.querySelectorAll("[data-bp-tab]").forEach(function (btn) {
+    btn.addEventListener("click", function (e) {
+      const x = e.target.closest("[data-bp-tab-close]");
+      if (x) { e.stopPropagation(); browserCloseTab(x.getAttribute("data-bp-tab-close") || ""); return; }
+      const tid = btn.getAttribute("data-bp-tab") || "";
+      if (tid && tid !== (browserOverview && browserOverview.active_tab_id)) { browserSwitchTab(tid); }
+    });
+  });
+  const activeEl = strip.querySelector(".bp-tab-chip.is-active");
+  if (activeEl && activeEl.scrollIntoView) { activeEl.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+}
+
+window.realmNativeBrowserMeta = function (url, title, tabId) {
+  if (!browserOverview) { return; }
+  const tabs = Array.isArray(browserOverview.tabs) ? browserOverview.tabs : [];
+  const tid = tabId || browserOverview.active_tab_id || "";
+  const hit = tabs.find(function (tb) { return tb.id === tid; });
+  if (hit) { if (url) { hit.url = url; hit.running = true; } if (title) { hit.title = title; } }
+  if (!tid || tid === browserOverview.active_tab_id) {
+    if (url) { browserOverview.url = url; browserOverview.running = true; }
+    if (title) { browserOverview.title = title; }
+    const urlInp = document.getElementById("bp-url-inp");
+    if (urlInp && url && document.activeElement !== urlInp) { urlInp.value = url; }
+    const bmBtn = document.getElementById("bp-bm-btn"), bms = (browserOverview && browserOverview.bookmarks) || [];
+    if (bmBtn) { bmBtn.classList.toggle("is-saved", Boolean(url && bms.some(function (b) { return b.url === url; }))); }
+  }
+  renderBpTabs(browserOverview);
+};
+
+async function browserCreateTab(initialUrl) {
+  stopBrowserStream(false);
+  const url = initialUrl ? normalizeBrowserInput(initialUrl) : "";
+  const body = Object.assign({ url: url }, getBrowserStageMetrics());
+  const r = await fetch("/api/browser/tabs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const d = await safeJson(r);
+  if (!r.ok) { const msg = (d && d.detail) || "Could not open tab."; setBrowserStatus(msg); if (typeof showToast === "function") { showToast(msg, 3400); } return; }
+  renderBrowserHub(d);
+  if (!url) { const hi = document.getElementById("bp-home-url"); if (hi) { hi.value = ""; try { hi.focus({ preventScroll: true }); } catch (_e) {} } }
+}
+
+async function browserSwitchTab(tabId) {
+  stopBrowserStream(false);
+  const r = await fetch("/api/browser/tabs/" + encodeURIComponent(tabId) + "/activate", { method: "POST" }), d = await safeJson(r);
+  if (r.ok && d) { renderBrowserHub(d); }
+}
+
+async function browserCloseTab(tabId) {
+  stopBrowserStream(false);
+  const r = await fetch("/api/browser/tabs/" + encodeURIComponent(tabId), { method: "DELETE" }), d = await safeJson(r);
+  if (r.ok && d) { renderBrowserHub(d); }
+}
+"""

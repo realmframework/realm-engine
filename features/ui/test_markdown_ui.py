@@ -38,7 +38,14 @@ def test_healthz_works_in_both_local_and_public_modes(tmp_path: Path) -> None:
 
 def test_markdown_renderer_styles_and_scripts_ship_in_html() -> None:
     html = TestClient(ui_app.app).get("/").text
-    for expected in (".md-table-wrap", ".md-pre-wrap", ".md-quote", ".md-math", "bindMarkdownLinks", "resolveRelativeGuideId", "findGuideForMarkdownLink", 'id="rail-git-btn"', 'id="drawer-panel-git"', 'id="git-diff-modal"'):
+    for expected in (
+        ".md-table-wrap", ".md-pre-wrap", ".md-quote", ".md-math",
+        "bindMarkdownLinks", "resolveRelativeGuideId", "findGuideForMarkdownLink",
+        "openLinkInBuiltInBrowser", "openExternalBrowserUrl",
+        'id="md-link-hover-bar"', 'id="md-link-context-menu"',
+        'id="rail-git-btn"', 'id="drawer-panel-git"',
+        "openGitDiffTab", "gdComputeOps", "renderCopilotInspectorBody",
+    ):
         assert expected in html
 
 

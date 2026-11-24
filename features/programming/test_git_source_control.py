@@ -40,11 +40,12 @@ def test_git_source_control_stage_unstage_diff_discard_commit_and_guards(tmp_pat
     assert st["is_repo"] is True and st["branch"] == "main" and st["change_count"] == 2
     assert {c["path"] for c in st["unstaged"]} == {"README.md", "notes.js"} and st["staged"] == []
 
-    # Diff on modified & untracked files
+    # Diff on modified & untracked files (includes side-by-side before/after text)
     d_mod = client.get("/api/programming/git/diff", params={"path": "README.md"}).json()
-    assert "+Line 2" in d_mod["diff"]
+    assert "+Line 2" in d_mod["diff"] and d_mod["left_text"] == "# App\n" and "Line 2" in d_mod["right_text"]
+    assert d_mod["right_label"] == "Working Tree"
     d_new = client.get("/api/programming/git/diff", params={"path": "notes.js"}).json()
-    assert "+const x = 1;" in d_new["diff"]
+    assert "+const x = 1;" in d_new["diff"] and d_new["left_text"] == "" and "const x = 1;" in d_new["right_text"]
 
     # Stage single file, verify staged/unstaged split, commit ONLY staged file
     st2 = client.post("/api/programming/git/stage", json={"path": "README.md"}).json()["git"]
@@ -59,8 +60,12 @@ def test_git_source_control_stage_unstage_diff_discard_commit_and_guards(tmp_pat
     assert c_res.status_code == 200 and c_res.json()["git"]["change_count"] == 1
     assert c_res.json()["git"]["commits"][0]["subject"] == "docs: add line 2"
 
-    # Commit hash diff & discard untracked file
+    # Commit files list, per-file side-by-side commit diff & discard untracked file
     sha = c_res.json()["commit"]["hash"]
+    c_files = client.get(f"/api/programming/git/commit/{sha}/files").json()
+    assert c_files["files"] == [{"status": "M", "path": "README.md"}]
+    c_file_diff = client.get("/api/programming/git/diff", params={"commit": sha, "path": "README.md"}).json()
+    assert c_file_diff["left_text"] == "# App\n" and "Line 2" in c_file_diff["right_text"] and c_file_diff["parent_hash"]
     c_diff = client.get("/api/programming/git/diff", params={"commit": sha}).json()
     assert "+Line 2" in c_diff["diff"]
     disc = client.post("/api/programming/git/discard", json={"path": "notes.js"})

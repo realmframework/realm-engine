@@ -43,6 +43,14 @@ class BrowserNavigateRequest(StrictModel):
     color_scheme: BrowserColorScheme | None = None
 
 
+class BrowserTabCreateRequest(StrictModel):
+    url: str = Field(default="", max_length=500)
+    viewport_w: int = Field(default=0, ge=0, le=3840)
+    viewport_h: int = Field(default=0, ge=0, le=2400)
+    dpr: float = Field(default=0.0, ge=0.0, le=3.0)
+    color_scheme: BrowserColorScheme | None = None
+
+
 class BrowserResizeRequest(StrictModel):
     viewport_w: int = Field(..., ge=280, le=3840)
     viewport_h: int = Field(..., ge=240, le=2400)

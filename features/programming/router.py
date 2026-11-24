@@ -44,7 +44,11 @@ def build_router(get_root: Callable[[], Path], get_area: Callable[[], str], get_
 
     @router.get("/api/programming/git/diff")
     def get_git_diff(path: str = "", staged: bool = False, commit: str = "") -> object:
-        return _guard(lambda: service.git_diff(get_cwd(), path, staged=staged, commit=commit))
+        return _guard(lambda: service.git_diff_view(get_cwd(), path, staged=staged, commit=commit))
+
+    @router.get("/api/programming/git/commit/{commit_hash}/files")
+    def get_git_commit_files(commit_hash: str) -> object:
+        return _guard(lambda: service.git_commit_files(get_cwd(), commit_hash))
 
     @router.post("/api/programming/git/stage")
     def post_git_stage(payload: pc.GitPathRequest) -> object:

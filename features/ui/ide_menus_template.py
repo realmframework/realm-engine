@@ -39,13 +39,17 @@ IDE_MENUS_HTML: str = (
     '<button id="np-cancel-btn" type="button" data-i18n="cancel" class="rounded-xl border border-white/15 px-4 py-2 text-sm">Cancel</button>'
     '<button id="np-submit-btn" type="submit" class="rounded-xl bg-[#4BB8E8] text-[#04060F] px-4 py-2 text-sm font-semibold">Confirm</button>'
     "</div></form></dialog>"
-    '<dialog id="git-diff-modal" closedby="any" aria-labelledby="git-diff-title" class="m-auto w-[calc(100%_-_2rem)] max-w-3xl rounded-2xl bg-[#0B1020] text-[#EEF2F8] border border-white/15 p-5 shadow-2xl">'
-    '<div class="flex items-center justify-between gap-3 pb-3 border-b border-white/10">'
-    '<div class="min-w-0 flex items-center gap-2"><span class="text-xs font-mono text-[#4BB8E8]">DIFF</span><h2 id="git-diff-title" class="text-sm font-mono font-semibold truncate">Changes</h2></div>'
-    '<div class="flex items-center gap-2 shrink-0"><button id="git-diff-open-btn" type="button" hidden class="wb-btn wb-btn-sm">Open File</button><button id="git-diff-close-btn" type="button" aria-label="Close diff viewer" class="wb-icon-btn">✕</button></div>'
+    '<div id="md-link-context-menu" popover="auto" class="rail-popover" aria-label="Link actions"><div focusgroup="menu nomemory" class="bp-menu-group">'
+    '<button id="mlm-open-builtin" type="button" data-mlm-act="builtin" class="shell-pop-item"><span>Open in Built-in Browser</span></button>'
+    '<button id="mlm-open-external" type="button" data-mlm-act="external" class="shell-pop-item"><span>Open in External Browser</span></button>'
+    '<button id="mlm-open-tab" type="button" hidden data-mlm-act="tab" class="shell-pop-item"><span>Open in New Tab</span></button>'
+    '<div class="ft-pop-sep"></div>'
+    '<button id="mlm-copy-link" type="button" data-mlm-act="copy" class="shell-pop-item"><span>Copy Link</span></button>'
+    "</div></div>"
+    '<div id="md-link-hover-bar" hidden class="md-link-hover-bar" aria-hidden="true">'
+    '<span id="md-link-hover-url" class="md-link-hover-url"></span>'
+    '<span id="md-link-hover-hint" class="md-link-hover-hint"></span>'
     "</div>"
-    '<pre id="git-diff-body" role="region" aria-label="Unified Git diff" tabindex="0" class="git-diff-pre"><code id="git-diff-code"></code></pre>'
-    "</dialog>"
     '<div id="cf-sel-pill" hidden role="toolbar" aria-label="Selection Copilot actions" class="cf-sel-pill">'
     '<button id="cf-sel-ask-btn" type="button" class="cf-sel-btn">✦ <span data-i18n="cp_sel_ask">Ask Copilot</span></button>'
     '<button id="cf-sel-edit-btn" type="button" class="cf-sel-btn cf-sel-btn-primary">✦ <span data-i18n="cp_sel_edit">Edit Selection</span></button>'

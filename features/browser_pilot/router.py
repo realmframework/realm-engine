@@ -80,6 +80,24 @@ def build_router(
         except (ValueError, RuntimeError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    @router.post("/tabs")
+    def post_create_tab(payload: bc.BrowserTabCreateRequest | None = None) -> dict[str, object]:
+        try:
+            req = payload or bc.BrowserTabCreateRequest()
+            return service.create_tab(get_root(), get_area(), req, strict_local_only=is_local_only())
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.post("/tabs/{tab_id}/activate")
+    def post_activate_tab(tab_id: str) -> dict[str, object]:
+        return service.activate_tab(get_root(), get_area(), tab_id, strict_local_only=is_local_only())
+
+    @router.delete("/tabs/{tab_id}")
+    def delete_tab(tab_id: str) -> dict[str, object]:
+        return service.close_tab(get_root(), get_area(), tab_id, strict_local_only=is_local_only())
+
     @router.post("/close")
     def post_close() -> dict[str, object]:
         service.close_session()

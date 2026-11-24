@@ -1,9 +1,10 @@
-"""VS Code-style Auto-Detected Source Control (Git Tree, Stage/Unstage, Commit, Sync & Diff Viewer)."""
+"""VS Code-style Auto-Detected Source Control (Git Tree, Commit Files, Stage/Unstage, Commit & Sync)."""
 
 GIT_SIDEBAR_SCRIPT: str = r"""
 let gitSidebarState = null;
 let gitSidebarBusy = false;
-let gitDiffCurrentPath = "";
+const gitExpandedCommits = new Set();
+const gitCommitFilesCache = new Map();
 
 function setGitStatusText(msg, isErr) {
   const el = document.getElementById("git-status-msg");
@@ -25,39 +26,7 @@ function openGitPathInTab(relPath) {
   if (!relPath || typeof findGuideForMarkdownLink !== "function" || typeof openFileInCenterTab !== "function") { return; }
   const hit = findGuideForMarkdownLink(typeof allGuides !== "undefined" ? allGuides : [], "", relPath);
   if (hit) { openFileInCenterTab(hit.doc_id, { pin: true }); }
-  else { openGitDiffModal(relPath, false, ""); }
-}
-
-function formatDiffLinesHtml(rawDiff) {
-  const txt = String(rawDiff || "").trim();
-  if (!txt) { return "<span class='gd-meta'>No diff output available for this item.</span>"; }
-  return txt.split("\n").map(function (ln) {
-    const esc = escapeHtml(ln);
-    if (ln.startsWith("+++") || ln.startsWith("---")) { return "<span class='gd-hdr'>" + esc + "</span>"; }
-    if (ln.startsWith("@@")) { return "<span class='gd-hunk'>" + esc + "</span>"; }
-    if (ln.startsWith("+")) { return "<span class='gd-add'>" + esc + "</span>"; }
-    if (ln.startsWith("-")) { return "<span class='gd-del'>" + esc + "</span>"; }
-    return "<span>" + esc + "</span>";
-  }).join("\n");
-}
-
-async function openGitDiffModal(relPath, staged, commitHash) {
-  const dlg = document.getElementById("git-diff-modal"), ttl = document.getElementById("git-diff-title");
-  const code = document.getElementById("git-diff-code"), openBtn = document.getElementById("git-diff-open-btn");
-  if (!dlg || !code) { return; }
-  gitDiffCurrentPath = commitHash ? "" : (relPath || "");
-  if (ttl) { ttl.textContent = commitHash ? ("Commit " + commitHash) : ((staged ? "[Staged] " : "") + relPath); }
-  if (openBtn) { openBtn.hidden = !gitDiffCurrentPath; }
-  code.innerHTML = "<span class='gd-meta'>Loading diff…</span>";
-  if (!dlg.open) { dlg.showModal(); }
-  try {
-    const qs = commitHash
-      ? ("commit=" + encodeURIComponent(commitHash))
-      : ("path=" + encodeURIComponent(relPath) + "&staged=" + (staged ? "true" : "false"));
-    const r = await fetch("/api/programming/git/diff?" + qs), d = await safeJson(r);
-    if (!r.ok) { code.innerHTML = "<span class='gd-del'>" + escapeHtml((d && d.detail) || "Failed to load diff.") + "</span>"; return; }
-    code.innerHTML = formatDiffLinesHtml(d.diff || "");
-  } catch (_e) { code.innerHTML = "<span class='gd-del'>Failed to load diff.</span>"; }
+  else if (typeof openGitDiffTab === "function") { openGitDiffTab({ path: relPath, staged: false, commit: "" }); }
 }
 
 function renderGitFileRows(container, items, isStaged) {
@@ -70,24 +39,26 @@ function renderGitFileRows(container, items, isStaged) {
     const badge = gitStatusBadgeMeta(it.status);
     const parts = String(it.path || "").split("/"), name = parts.pop() || it.path, dir = parts.join("/");
     const actBtns = isStaged
-      ? ("<button type='button' data-git-diff='" + escapeHtml(it.path) + "' data-git-staged='1' title='View diff' aria-label='View diff' class='git-row-act'>±</button>"
+      ? ("<button type='button' data-git-open-file='" + escapeHtml(it.path) + "' title='Open file' aria-label='Open file' class='git-row-act'>↗</button>"
         + "<button type='button' data-git-unstage='" + escapeHtml(it.path) + "' title='Unstage file' aria-label='Unstage file' class='git-row-act'>−</button>")
-      : ("<button type='button' data-git-diff='" + escapeHtml(it.path) + "' data-git-staged='0' title='View diff' aria-label='View diff' class='git-row-act'>±</button>"
+      : ("<button type='button' data-git-open-file='" + escapeHtml(it.path) + "' title='Open file' aria-label='Open file' class='git-row-act'>↗</button>"
         + "<button type='button' data-git-discard='" + escapeHtml(it.path) + "' title='Discard changes' aria-label='Discard changes' class='git-row-act is-danger'>↩</button>"
         + "<button type='button' data-git-stage='" + escapeHtml(it.path) + "' title='Stage file' aria-label='Stage file' class='git-row-act'>+</button>");
     return "<div class='git-row'>"
-      + "<button type='button' data-git-open='" + escapeHtml(it.path) + "' class='git-row-main' title='" + escapeHtml(it.path) + "'>"
+      + "<button type='button' data-git-diff='" + escapeHtml(it.path) + "' data-git-staged='" + (isStaged ? "1" : "0") + "' class='git-row-main' title='Open diff: " + escapeHtml(it.path) + "'>"
       + "<span class='git-row-name'>" + escapeHtml(name) + "</span>"
       + (dir ? ("<span class='git-row-dir'>" + escapeHtml(dir) + "</span>") : "")
       + "</button>"
       + "<div class='git-row-acts'>" + actBtns + "</div>"
       + "<span class='git-badge " + badge.cls + "' title='" + badge.title + "'>" + badge.label + "</span></div>";
   }).join("");
-  container.querySelectorAll("[data-git-open]").forEach(function (b) {
-    b.addEventListener("click", function () { openGitPathInTab(b.getAttribute("data-git-open") || ""); });
-  });
   container.querySelectorAll("[data-git-diff]").forEach(function (b) {
-    b.addEventListener("click", function (e) { e.stopPropagation(); openGitDiffModal(b.getAttribute("data-git-diff") || "", b.getAttribute("data-git-staged") === "1", ""); });
+    b.addEventListener("click", function () {
+      if (typeof openGitDiffTab === "function") { openGitDiffTab({ path: b.getAttribute("data-git-diff") || "", staged: b.getAttribute("data-git-staged") === "1", commit: "" }); }
+    });
+  });
+  container.querySelectorAll("[data-git-open-file]").forEach(function (b) {
+    b.addEventListener("click", function (e) { e.stopPropagation(); openGitPathInTab(b.getAttribute("data-git-open-file") || ""); });
   });
   container.querySelectorAll("[data-git-stage]").forEach(function (b) {
     b.addEventListener("click", function (e) { e.stopPropagation(); runGitPathAction("stage", b.getAttribute("data-git-stage") || "", false); });
@@ -108,11 +79,72 @@ function renderGitFileRows(container, items, isStaged) {
   });
 }
 
+async function toggleGitCommitFiles(hash) {
+  if (!hash) { return; }
+  if (gitExpandedCommits.has(hash)) {
+    gitExpandedCommits.delete(hash);
+    if (gitSidebarState) { renderGitCommitsList(gitSidebarState); }
+    return;
+  }
+  gitExpandedCommits.add(hash);
+  if (gitSidebarState) { renderGitCommitsList(gitSidebarState); }
+  if (!gitCommitFilesCache.has(hash)) {
+    try {
+      const r = await fetch("/api/programming/git/commit/" + encodeURIComponent(hash) + "/files"), d = await safeJson(r);
+      gitCommitFilesCache.set(hash, r.ok && d && Array.isArray(d.files) ? d.files : []);
+    } catch (_e) { gitCommitFilesCache.set(hash, []); }
+    if (gitSidebarState) { renderGitCommitsList(gitSidebarState); }
+  }
+}
+
+function renderGitCommitsList(git) {
+  const commits = Array.isArray(git.commits) ? git.commits : [];
+  const cmCnt = document.getElementById("git-commits-cnt"), cmList = document.getElementById("git-commits-list");
+  if (cmCnt) { cmCnt.textContent = String(commits.length); }
+  if (!cmList) { return; }
+  cmList.innerHTML = commits.length ? commits.map(function (c, idx) {
+    const expanded = gitExpandedCommits.has(c.hash);
+    const refTag = c.refs ? ("<span class='git-ref-tag'>" + escapeHtml(c.refs.split(",")[0].replace("HEAD -> ", "").trim()) + "</span>") : "";
+    let filesHtml = "";
+    if (expanded) {
+      const fl = gitCommitFilesCache.get(c.hash);
+      if (fl === undefined) {
+        filesHtml = "<div class='git-commit-files'><div class='git-empty'>Loading files…</div></div>";
+      } else if (!fl.length) {
+        filesHtml = "<div class='git-commit-files'><div class='git-empty'>No files recorded.</div></div>";
+      } else {
+        filesHtml = "<div class='git-commit-files'>" + fl.map(function (f) {
+          const b = gitStatusBadgeMeta(f.status);
+          const fn = String(f.path || "").split("/").pop() || f.path;
+          return "<button type='button' class='git-cf-row' data-git-cf-hash='" + escapeHtml(c.hash) + "' data-git-cf-path='" + escapeHtml(f.path) + "' title='" + escapeHtml(f.path) + "'>"
+            + "<span class='git-cf-name'>" + escapeHtml(fn) + "</span>"
+            + "<span class='git-badge " + b.cls + "' title='" + b.title + "'>" + b.label + "</span></button>";
+        }).join("") + "</div>";
+      }
+    }
+    return "<div class='git-commit-group'>"
+      + "<button type='button' data-git-commit='" + escapeHtml(c.hash) + "' aria-expanded='" + String(expanded) + "' class='git-commit-row" + (expanded ? " is-expanded" : "") + "' title='" + escapeHtml(c.hash + " · " + c.subject) + "'>"
+      + "<span class='git-rail-col' aria-hidden='true'><span class='git-dot" + (idx === 0 ? " is-head" : "") + "'></span>" + (idx < commits.length - 1 ? "<span class='git-stem'></span>" : "") + "</span>"
+      + "<span class='git-commit-body'><span class='git-commit-subj'>" + escapeHtml(c.subject) + "</span>"
+      + "<span class='git-commit-meta'><span class='git-commit-hash'>" + escapeHtml(c.hash) + "</span>" + refTag + "<span>" + escapeHtml(c.date) + "</span></span></span></button>"
+      + filesHtml + "</div>";
+  }).join("") : "<div class='git-empty'>No commits yet.</div>";
+  cmList.querySelectorAll("[data-git-commit]").forEach(function (b) {
+    b.addEventListener("click", function () { toggleGitCommitFiles(b.getAttribute("data-git-commit") || ""); });
+  });
+  cmList.querySelectorAll("[data-git-cf-path]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (typeof openGitDiffTab === "function") {
+        openGitDiffTab({ commit: b.getAttribute("data-git-cf-hash") || "", path: b.getAttribute("data-git-cf-path") || "", staged: false });
+      }
+    });
+  });
+}
+
 function renderGitSidebar(git) {
   gitSidebarState = git || null;
   const isRepo = Boolean(git && git.is_repo);
-  const railBtn = document.getElementById("rail-git-btn"), mobBtn = document.getElementById("mobile-rail-git-btn");
-  const cntBadge = document.getElementById("rail-git-count");
+  const railBtn = document.getElementById("rail-git-btn"), mobBtn = document.getElementById("mobile-rail-git-btn"), cntBadge = document.getElementById("rail-git-count");
   if (railBtn) { railBtn.hidden = !isRepo; }
   if (mobBtn) { mobBtn.hidden = !isRepo; }
   const totalChanges = isRepo ? Number(git.change_count || 0) : 0;
@@ -128,8 +160,7 @@ function renderGitSidebar(git) {
     const parts = [];
     if (ahead > 0) { parts.push("↑" + ahead); }
     if (behind > 0) { parts.push("↓" + behind); }
-    syncB.textContent = parts.join(" ");
-    syncB.hidden = !parts.length;
+    syncB.textContent = parts.join(" "); syncB.hidden = !parts.length;
   }
   if (syncAct) {
     syncAct.textContent = ahead > 0 ? ("Push ↑" + ahead) : (behind > 0 ? ("Pull ↓" + behind) : "Sync");
@@ -144,20 +175,7 @@ function renderGitSidebar(git) {
   renderGitFileRows(document.getElementById("git-changes-list"), unstaged, false);
   const cBtn = document.getElementById("git-commit-btn");
   if (cBtn) { cBtn.textContent = staged.length ? ("Commit (" + staged.length + ")") : "Commit"; }
-  const commits = Array.isArray(git.commits) ? git.commits : [], cmCnt = document.getElementById("git-commits-cnt"), cmList = document.getElementById("git-commits-list");
-  if (cmCnt) { cmCnt.textContent = String(commits.length); }
-  if (cmList) {
-    cmList.innerHTML = commits.length ? commits.map(function (c, idx) {
-      const refTag = c.refs ? ("<span class='git-ref-tag'>" + escapeHtml(c.refs.split(",")[0].replace("HEAD -> ", "").trim()) + "</span>") : "";
-      return "<button type='button' data-git-commit='" + escapeHtml(c.hash) + "' class='git-commit-row' title='" + escapeHtml(c.hash + " · " + c.subject) + "'>"
-        + "<span class='git-rail-col' aria-hidden='true'><span class='git-dot" + (idx === 0 ? " is-head" : "") + "'></span>" + (idx < commits.length - 1 ? "<span class='git-stem'></span>" : "") + "</span>"
-        + "<span class='git-commit-body'><span class='git-commit-subj'>" + escapeHtml(c.subject) + "</span>"
-        + "<span class='git-commit-meta'><span class='git-commit-hash'>" + escapeHtml(c.hash) + "</span>" + refTag + "<span>" + escapeHtml(c.date) + "</span></span></span></button>";
-    }).join("") : "<div class='git-empty'>No commits yet.</div>";
-    cmList.querySelectorAll("[data-git-commit]").forEach(function (b) {
-      b.addEventListener("click", function () { openGitDiffModal("", false, b.getAttribute("data-git-commit") || ""); });
-    });
-  }
+  renderGitCommitsList(git);
 }
 
 async function refreshGitSidebar(showFeedback) {
@@ -165,6 +183,7 @@ async function refreshGitSidebar(showFeedback) {
   try {
     const r = await fetch("/api/programming/git"), d = await safeJson(r);
     if (r.ok && d && d.git) {
+      gitCommitFilesCache.clear();
       renderGitSidebar(d.git);
       if (showFeedback) { setGitStatusText(""); }
     }
@@ -220,6 +239,7 @@ async function submitGitSidebarCommit() {
     const d = await safeJson(r);
     if (!r.ok) { setGitStatusText((d && d.detail) || "Commit failed.", true); return; }
     if (inp) { inp.value = ""; }
+    gitCommitFilesCache.clear();
     if (d && d.git) { renderGitSidebar(d.git); }
     if (d && d.overview && typeof renderProgrammingHub === "function") { renderProgrammingHub(d.overview); }
     const sha = (d && d.commit && d.commit.hash) || "";
@@ -243,9 +263,6 @@ function bindGitSidebarUX() {
   const stAll = document.getElementById("git-stage-all-btn"), unAll = document.getElementById("git-unstage-all-btn");
   if (stAll) { stAll.addEventListener("click", function () { runGitPathAction("stage", "", true); }); }
   if (unAll) { unAll.addEventListener("click", function () { runGitPathAction("unstage", "", true); }); }
-  const diffDlg = document.getElementById("git-diff-modal"), diffClose = document.getElementById("git-diff-close-btn"), diffOpen = document.getElementById("git-diff-open-btn");
-  if (diffClose && diffDlg) { diffClose.addEventListener("click", function () { diffDlg.close(); }); }
-  if (diffOpen && diffDlg) { diffOpen.addEventListener("click", function () { const p = gitDiffCurrentPath; diffDlg.close(); if (p) { openGitPathInTab(p); } }); }
   refreshGitSidebar(false);
 }
 """

@@ -20,7 +20,6 @@ _FORCE_QUIT = False
 _TRAY_INSTALLED = False
 _TRAY_REFS: list[object] = []
 
-
 def is_minimize_to_tray_enabled(data_dir: Path) -> bool:
     """Read minimize_to_tray dynamically from workspace.json without restarting the app."""
     cfg_path = data_dir / "workspace.json"
@@ -31,7 +30,6 @@ def is_minimize_to_tray_enabled(data_dir: Path) -> bool:
         return bool(raw.get("minimize_to_tray", False)) if isinstance(raw, dict) else False
     except (OSError, ValueError):
         return False
-
 
 def sync_launch_at_login(enabled: bool, *, data_dir: Path | None = None, exec_cmd: list[str] | None = None, home: Path | None = None) -> dict[str, object]:
     return desktop_autostart.sync_launch_at_login(enabled, is_frozen_app=is_frozen(), data_dir=data_dir, exec_cmd=exec_cmd, home=home)
@@ -59,13 +57,18 @@ def handle_window_closing(win: Any, data_dir: Path, on_quit: Callable[[], None] 
 
 
 def build_window_js_api(win_holder: list[Any]) -> object:
-    """Expose lock-free set_unsaved(dirty) bridge toggling native confirm_close safely."""
+    """Expose lock-free desktop bridges for unsaved close prompt and external browser links."""
     def set_unsaved(dirty: bool) -> None:
         if win_holder:
             win_holder[0].confirm_close = bool(dirty)
-
-    return type("_RealmDesktopApi", (), {"set_unsaved": staticmethod(set_unsaved)})()
-
+    def open_external_url(url: str) -> bool:
+        clean = str(url or "").strip()
+        if not clean.startswith(("http://", "https://")):
+            return False
+        with suppress(Exception):
+            return bool(webbrowser.open(clean, new=2))
+        return False
+    return type("_RealmDesktopApi", (), {"set_unsaved": staticmethod(set_unsaved), "open_external_url": staticmethod(open_external_url)})()
 
 def bind_window_lifecycle(win: Any, data_dir: Path, on_quit: Callable[[], None] | None, url: str = "") -> None:
     """Attach non-blocking closing/closed callbacks to a pywebview window."""
@@ -75,7 +78,6 @@ def bind_window_lifecycle(win: Any, data_dir: Path, on_quit: Callable[[], None] 
         win.events.closing += lambda: handle_window_closing(win, data_dir, on_quit, url=url)
     if hasattr(win.events, "closed"):
         win.events.closed += on_quit
-
 
 def start_macos_menu_bar(win: Any, on_quit: Callable[[], None], url: str, *, on_main_thread: bool = False) -> bool:
     """Attach an idempotent monochrome macOS Menu Bar item safely on the Cocoa main thread."""

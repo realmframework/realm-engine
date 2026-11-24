@@ -7,6 +7,7 @@ from features.ui.command_template import (
     COMMAND_STYLES_CSS,
     SLASH_MENU_HTML,
 )
+from features.ui.diff_styles import DIFF_STYLES_CSS
 from features.ui.editor_template import EDITOR_MODALS_HTML, EDITOR_STYLES_CSS
 from features.ui.experience_template import AREA_TEMPLATE_SELECT
 from features.ui.finance_template import FINANCE_MODAL_HTML
@@ -200,6 +201,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + WORK_BOARD_STYLES_CSS
     + SPLIT_STYLES_CSS
     + IDE_STYLES_CSS
+    + DIFF_STYLES_CSS
     + TERMINAL_STYLES_CSS
     + MODULES_STYLES_CSS
     + MEMORY_STYLES_CSS

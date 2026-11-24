@@ -1,4 +1,4 @@
-"""Client controller for Split-Pane Built-In Browser: Native 120Hz macOS WKWebView & CDP Fallback."""
+"""Client controller for Multi-Tab Split-Pane Built-In Browser: Native 120Hz macOS WKWebView & CDP."""
 
 BROWSER_SCRIPT: str = r"""
 let browserOverview = null, bpPendingApproval = null;
@@ -16,34 +16,6 @@ function getBrowserStageMetrics() {
   const dpr = Math.min(2, Math.max(1, Number(window.devicePixelRatio || 1)));
   return { viewport_w: w, viewport_h: h, dpr: dpr, color_scheme: document.documentElement.dataset.theme === "light" ? "light" : "dark" };
 }
-function isBrowserStageObscured() {
-  if (document.body && document.body.classList.contains("is-resizing-panes")) { return true; }
-  if (document.querySelector("dialog[open]")) { return true; }
-  return typeof isPopoverOpen === "function" && Array.from(document.querySelectorAll("[popover]")).some(function (el) { return isPopoverOpen(el); });
-}
-function syncNativeBrowserBounds(force) {
-  if (!browserOverview || !browserOverview.native_mode) { return; }
-  const pane = document.getElementById("browser-modal"), stage = document.querySelector("#browser-modal .bp-stage");
-  const rect = stage ? stage.getBoundingClientRect() : null;
-  const scheme = document.documentElement.dataset.theme === "light" ? "light" : "dark";
-  const show = Boolean(browserOverview.running && pane && !pane.hidden && rect && rect.width >= 120 && rect.height >= 120 && !isBrowserStageObscured());
-  const x = rect ? Math.max(0, Math.round(rect.left)) : 0, y = rect ? Math.max(0, Math.round(rect.top)) : 0;
-  const w = rect ? Math.max(0, Math.round(rect.width)) : 0, h = rect ? Math.max(0, Math.round(rect.height)) : 0;
-  const key = (show ? "1:" : "0:") + x + "," + y + "," + w + "," + h + ":" + scheme;
-  if (!force && key === bpLastNativeKey) { return; }
-  bpLastNativeKey = key;
-  fetch("/api/browser/native-bounds", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ visible: show, x: x, y: y, width: w, height: h, color_scheme: scheme }) }).catch(function () {});
-}
-window.realmNativeBrowserMeta = function (url, title) {
-  if (!browserOverview) { return; }
-  if (url) { browserOverview.url = url; browserOverview.running = true; }
-  if (title) { browserOverview.title = title; }
-  const urlInp = document.getElementById("bp-url-inp"), ttlEl = document.getElementById("browser-modal-title");
-  if (urlInp && url && document.activeElement !== urlInp) { urlInp.value = url; }
-  if (ttlEl && (title || url)) { ttlEl.textContent = title || url; }
-  const bmBtn = document.getElementById("bp-bm-btn"), bms = (browserOverview && browserOverview.bookmarks) || [];
-  if (bmBtn) { bmBtn.classList.toggle("is-saved", Boolean(url && bms.some(function (b) { return b.url === url; }))); }
-};
 function stopBrowserStream(retry) {
   bpStreamOpen = false;
   if (bpStreamRetryTimer) { clearTimeout(bpStreamRetryTimer); bpStreamRetryTimer = null; }
@@ -56,8 +28,7 @@ function stopBrowserStream(retry) {
 }
 function bpPaintFrame(msg) {
   const img = document.getElementById("bp-viewport-img"), vp = document.getElementById("bp-viewport-wrap"), emp = document.getElementById("bp-empty-state");
-  if (vp) { vp.hidden = false; }
-  if (emp) { emp.hidden = true; }
+  if (vp) { vp.hidden = false; } if (emp) { emp.hidden = true; }
   if (img) { img.hidden = false; img.src = "data:image/jpeg;base64," + msg.data; }
   if (browserOverview && msg.w && msg.h) { browserOverview.viewport_w = Math.round(msg.w); browserOverview.viewport_h = Math.round(msg.h); }
 }
@@ -102,9 +73,7 @@ function syncSplitBrowserPaneVisibility(isBrowser) {
   const show = Boolean(isBrowser);
   const sh = document.getElementById("split-chat-header"), sf = document.getElementById("center-split-frame");
   const bm = document.getElementById("browser-modal"), rb = document.getElementById("rail-browser-btn"), rc = document.getElementById("bp-restore-chat-btn");
-  if (sh) { sh.hidden = show; }
-  if (sf) { sf.hidden = show; }
-  if (bm) { bm.hidden = !show; }
+  if (sh) { sh.hidden = show; } if (sf) { sf.hidden = show; } if (bm) { bm.hidden = !show; }
   if (rb) { rb.classList.toggle("is-active", show); }
   if (rc && typeof wbLayout !== "undefined") { rc.hidden = !(show && wbLayout.splitSolo); }
   if (!show) { stopBrowserStream(false); syncNativeBrowserBounds(true); }
@@ -127,10 +96,7 @@ function normalizeBrowserInput(raw) {
   if (!/\s/.test(s) && s.includes(".")) { return "https://" + s; }
   return "https://duckduckgo.com/?q=" + encodeURIComponent(s);
 }
-function closeBpBookmarksPop() {
-  const pop = document.getElementById("bp-bm-popover");
-  if (pop && typeof hidePopoverSafe === "function") { hidePopoverSafe(pop); }
-}
+function closeBpBookmarksPop() { const pop = document.getElementById("bp-bm-popover"); if (pop && typeof hidePopoverSafe === "function") { hidePopoverSafe(pop); } }
 function renderBpLaunchList(wrapId, listId, items) {
   const wrap = document.getElementById(wrapId), el = document.getElementById(listId);
   if (!wrap || !el) { return; }
@@ -139,8 +105,7 @@ function renderBpLaunchList(wrapId, listId, items) {
   el.innerHTML = rows.map(function (it) {
     const label = it.title || it.url || "", host = (it.url || "").replace(/^https?:\/\//i, "").split("/")[0];
     return "<button type='button' class='bp-launch-row' data-bp-go='" + escapeHtml(it.url) + "' title='" + escapeHtml(it.url) + "'>"
-      + "<svg aria-hidden='true' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.6'><circle cx='12' cy='12' r='9'/><path d='M3 12h18'/></svg>"
-      + "<span>" + escapeHtml(label) + "</span><small>" + escapeHtml(host) + "</small></button>";
+      + BP_TAB_GLOBE + "<span>" + escapeHtml(label) + "</span><small>" + escapeHtml(host) + "</small></button>";
   }).join("");
   el.querySelectorAll("[data-bp-go]").forEach(function (btn) { btn.addEventListener("click", function () { browserNavigate(btn.getAttribute("data-bp-go") || ""); }); });
 }
@@ -148,10 +113,7 @@ function renderBrowserHub(ov) {
   if (!ov) { return; }
   browserOverview = ov;
   const isNative = Boolean(ov.native_mode);
-  const dot = document.getElementById("bp-live-dot");
-  if (dot) { dot.hidden = !ov.running; }
-  const ttlEl = document.getElementById("browser-modal-title");
-  if (ttlEl) { ttlEl.textContent = (ov.running && (ov.title || ov.url)) ? (ov.title || ov.url) : t("bp_new_tab"); }
+  renderBpTabs(ov);
   const lock = document.getElementById("bp-lock-banner"); if (lock) { lock.hidden = !ov.strict_local_only; }
   const urlInp = document.getElementById("bp-url-inp"); if (urlInp && document.activeElement !== urlInp) { urlInp.value = ov.running ? (ov.url || "") : ""; }
   const hasShot = Boolean(!isNative && ov.running && ov.screenshot_b64);
@@ -203,7 +165,7 @@ async function browserNavigate(rawUrl) {
   bpLastSizeKey = m.viewport_w + "x" + m.viewport_h + "@" + m.dpr + ":" + m.color_scheme;
   const r = await fetch("/api/browser/navigate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ url: url }, m)) });
   const d = await safeJson(r);
-  if (!r.ok) { setBrowserStatus((d && d.detail) || "Navigation blocked."); return; }
+  if (!r.ok) { const msg = (d && d.detail) || "Navigation blocked."; setBrowserStatus(msg); if (typeof showToast === "function") { showToast(msg, 3400); } return; }
   renderBrowserHub(d); setBrowserStatus(t("bp_loaded") + " " + (d.title || d.url || ""));
   const vp = document.getElementById("bp-viewport-wrap"); if (vp && !vp.hidden) { try { vp.focus({ preventScroll: true }); } catch (_e) {} }
 }
@@ -213,10 +175,7 @@ async function browserInteract(payload) {
   const body = Object.assign({ agent_id: aid, approved: false, initiator: "user", capture: !bpStreamOpen }, payload);
   const r = await fetch("/api/browser/interact", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const d = await safeJson(r);
-  if (d && d.needs_approval) {
-    showBpApproval(t("bp_app_t3"), (d.gate && d.gate.reason) || "", function () { browserInteract(Object.assign({}, payload, { approved: true })); });
-    setBrowserStatus(t("bp_app_t3")); return;
-  }
+  if (d && d.needs_approval) { showBpApproval(t("bp_app_t3"), (d.gate && d.gate.reason) || "", function () { browserInteract(Object.assign({}, payload, { approved: true })); }); setBrowserStatus(t("bp_app_t3")); return; }
   if (!r.ok) { setBrowserStatus((d && d.detail) || "Action failed."); return; }
   if (d && d.overview) { renderBrowserHub(d.overview); }
 }
@@ -228,10 +187,7 @@ async function bpFlushWheel() {
   if (Math.abs(dx) < 1 && Math.abs(dy) < 1) { return; }
   bpWheelInFlight = true;
   try { await browserInteract({ kind: "scroll", x: bpWheelPt.x, y: bpWheelPt.y, delta_x: dx, delta_y: dy }); }
-  finally {
-    bpWheelInFlight = false;
-    if ((Math.abs(bpWheelAccX) >= 1 || Math.abs(bpWheelAccY) >= 1) && !bpWheelRaf) { bpWheelRaf = requestAnimationFrame(bpFlushWheel); }
-  }
+  finally { bpWheelInFlight = false; if ((Math.abs(bpWheelAccX) >= 1 || Math.abs(bpWheelAccY) >= 1) && !bpWheelRaf) { bpWheelRaf = requestAnimationFrame(bpFlushWheel); } }
 }
 async function browserNavStep(action) {
   hideBpApproval(); setBrowserStatus(t("bp_loading"));
@@ -247,7 +203,7 @@ function closeBrowserPane() {
   stopBrowserStream(false);
   if (typeof closeSplitChat === "function") { closeSplitChat(); } else { syncSplitBrowserPaneVisibility(false); }
 }
-async function openBrowserHub(initialUrl) {
+async function openBrowserHub(initialUrl, opts) {
   if (typeof isModuleEnabled === "function" && !isModuleEnabled("browser_pilot")) {
     if (typeof openModulesHub === "function") { openModulesHub(); }
     return;
@@ -261,8 +217,11 @@ async function openBrowserHub(initialUrl) {
     if (typeof applyWorkbenchGrid === "function") { applyWorkbenchGrid(); }
   }
   await loadBrowserOverview();
-  if (initialUrl) { await browserNavigate(initialUrl); }
-  else if (browserOverview && browserOverview.running) { await syncBrowserViewportSize(false); }
+  if (initialUrl) {
+    const norm = normalizeBrowserInput(initialUrl);
+    if (opts && opts.newTab && browserOverview && browserOverview.running && browserOverview.url !== norm) { await browserCreateTab(norm); }
+    else { await browserNavigate(norm); }
+  } else if (browserOverview && browserOverview.running) { await syncBrowserViewportSize(false); }
   else { const fi = document.getElementById("bp-home-url"); if (fi) { try { fi.focus({ preventScroll: true }); } catch (_e) {} } }
 }
 function bpEventCoords(img, ev) {
@@ -275,21 +234,21 @@ function bindBrowserUX() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
   if (typeof bindAnchoredPopover === "function") { bindAnchoredPopover("bp-bm-popover", "bp-bm-menu-btn", { align: "right" }); }
   window.REALM_MODULE_COMMANDS = window.REALM_MODULE_COMMANDS || [];
-  window.REALM_MODULE_COMMANDS.push(function () { return { group: "cmd_grp_actions", id: "act-browser", mod: "browser_pilot", label: t("bp_title"), sub: "Split-Pane Isolated Browser", kbd: "", run: function () { openBrowserHub(""); } }; });
+  window.REALM_MODULE_COMMANDS.push(function () { return { group: "cmd_grp_actions", id: "act-browser", mod: "browser_pilot", label: t("bp_title"), sub: "Split-Pane Built-In Browser", kbd: "", run: function () { openBrowserHub(""); } }; });
   const railBtn = document.getElementById("rail-browser-btn");
   if (railBtn) { railBtn.addEventListener("click", function () { if (typeof wbLayout !== "undefined" && wbLayout.splitOpen && wbLayout.splitMode === "browser") { closeBrowserPane(); } else { openBrowserHub(""); } }); }
   const closeB = document.getElementById("close-browser-modal"); if (closeB) { closeB.addEventListener("click", closeBrowserPane); }
   const restoreB = document.getElementById("bp-restore-chat-btn");
   if (restoreB) { restoreB.addEventListener("click", function () { if (typeof wbLayout !== "undefined") { wbLayout.splitSolo = false; syncSplitBrowserPaneVisibility(true); if (typeof applyWorkbenchGrid === "function") { applyWorkbenchGrid(); } } }); }
   const newTabB = document.getElementById("bp-new-tab-btn");
-  if (newTabB) { newTabB.addEventListener("click", async function () { stopBrowserStream(false); const r = await fetch("/api/browser/close", { method: "POST" }), d = await safeJson(r); if (r.ok && d) { renderBrowserHub(d); } const hi = document.getElementById("bp-home-url"); if (hi) { hi.value = ""; hi.focus(); } }); }
+  if (newTabB) { newTabB.addEventListener("click", function () { browserCreateTab(""); }); }
   const navForm = document.getElementById("bp-nav-form"), homeForm = document.getElementById("bp-home-form");
   if (navForm) { navForm.addEventListener("submit", function (e) { e.preventDefault(); browserNavigate((document.getElementById("bp-url-inp") || {}).value || ""); }); }
   if (homeForm) { homeForm.addEventListener("submit", function (e) { e.preventDefault(); const hi = document.getElementById("bp-home-url"); if (hi && hi.value.trim()) { browserNavigate(hi.value); } }); }
   document.querySelectorAll("[data-bp-quick]").forEach(function (b) { b.addEventListener("click", function () { browserNavigate(b.getAttribute("data-bp-quick") || ""); }); });
   [["bp-back-btn", "back"], ["bp-fwd-btn", "forward"], ["bp-reload-btn", "reload"]].forEach(function (p) { const b = document.getElementById(p[0]); if (b) { b.addEventListener("click", function () { browserNavStep(p[1]); }); } });
   const stopB = document.getElementById("bp-stop-btn");
-  if (stopB) { stopB.addEventListener("click", async function () { stopBrowserStream(false); const r = await fetch("/api/browser/close", { method: "POST" }), d = await safeJson(r); if (r.ok && d) { renderBrowserHub(d); setBrowserStatus(t("bp_stopped")); } }); }
+  if (stopB) { stopB.addEventListener("click", async function () { if (browserOverview && browserOverview.active_tab_id) { await browserCloseTab(browserOverview.active_tab_id); setBrowserStatus(t("bp_stopped")); } }); }
   const scUp = document.getElementById("bp-scroll-up"), scDn = document.getElementById("bp-scroll-down");
   if (scUp) { scUp.addEventListener("click", function () { browserInteract({ kind: "scroll", delta_y: -480 }); }); }
   if (scDn) { scDn.addEventListener("click", function () { browserInteract({ kind: "scroll", delta_y: 480 }); }); }
@@ -316,10 +275,7 @@ function bindBrowserUX() {
     vp.addEventListener("keydown", function (ev) {
       if (!browserOverview || !browserOverview.running || browserOverview.native_mode || ev.metaKey || ev.ctrlKey || ev.altKey) { return; }
       if (BP_SPECIAL_KEYS.has(ev.key)) { ev.preventDefault(); browserInteract({ kind: "key", key: ev.key }); }
-      else if (ev.key.length === 1) {
-        ev.preventDefault(); bpTypeBuf += ev.key; clearTimeout(bpTypeTimer);
-        bpTypeTimer = setTimeout(function () { const txt = bpTypeBuf; bpTypeBuf = ""; if (txt) { browserInteract({ kind: "type", text: txt }); } }, 45);
-      }
+      else if (ev.key.length === 1) { ev.preventDefault(); bpTypeBuf += ev.key; clearTimeout(bpTypeTimer); bpTypeTimer = setTimeout(function () { const txt = bpTypeBuf; bpTypeBuf = ""; if (txt) { browserInteract({ kind: "type", text: txt }); } }, 45); }
     });
     vp.addEventListener("paste", function (ev) {
       if (!browserOverview || !browserOverview.running || browserOverview.native_mode) { return; }
@@ -338,7 +294,7 @@ function bindBrowserUX() {
     obs.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     if (document.body) { obs.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["open", "class"] }); }
   }
-  document.addEventListener("toggle", function () { syncNativeBrowserBounds(false); }, true);
+  document.addEventListener("toggle", function () { requestAnimationFrame(function () { syncNativeBrowserBounds(false); }); }, true);
   window.addEventListener("resize", function () { syncNativeBrowserBounds(false); });
   const bmBtn = document.getElementById("bp-bm-btn"), clipB = document.getElementById("bp-clip-btn"), seoB = document.getElementById("bp-seo-btn");
   if (bmBtn) { bmBtn.addEventListener("click", async function () { const u = ((document.getElementById("bp-url-inp") || {}).value || (browserOverview && browserOverview.url) || "").trim(); if (!u) { return; } const r = await fetch("/api/browser/bookmarks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: ((browserOverview && browserOverview.title) || u).slice(0, 150), url: normalizeBrowserInput(u) }) }), d = await safeJson(r); if (r.ok && d) { renderBrowserHub(d); setBrowserStatus(t("bp_bm_saved")); } else { setBrowserStatus((d && d.detail) || "Failed."); } }); }

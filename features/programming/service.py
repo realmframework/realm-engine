@@ -9,7 +9,7 @@ from core import autonomy
 from core import json_store as js
 from core import programming_contracts as pc
 from core import req_contracts as rc
-from features.programming import decisions, git_ops, runner
+from features.programming import decisions, git_diff, git_ops, runner
 
 
 def prog_store_path(root: Path, area: str) -> Path:
@@ -85,32 +85,23 @@ def commit_changes(root: Path, area: str, cwd: Path, req: pc.GitCommitRequest) -
 
 def git_status(cwd: Path) -> dict[str, object]:
     return {"cwd": str(cwd), "git": git_ops.git_overview(cwd)}
-
-
-def git_diff(cwd: Path, path: str = "", *, staged: bool = False, commit: str = "") -> dict[str, str]:
-    return {"path": path, "commit": commit, "diff": git_ops.git_file_diff(cwd, path, staged=staged, commit_hash=commit)}
-
-
+def git_diff_view(cwd: Path, path: str = "", *, staged: bool = False, commit: str = "") -> dict[str, object]:
+    return git_diff.git_file_compare(cwd, path, staged=staged, commit_hash=commit)
+def git_commit_files(cwd: Path, commit: str) -> dict[str, object]:
+    return {"commit": commit, "files": git_diff.git_commit_files(cwd, commit)}
 def git_stage(cwd: Path, req: pc.GitPathRequest) -> dict[str, object]:
     git_ops.stage_paths(cwd, req.path, stage_all=req.all)
     return git_status(cwd)
-
-
 def git_unstage(cwd: Path, req: pc.GitPathRequest) -> dict[str, object]:
     git_ops.unstage_paths(cwd, req.path, unstage_all=req.all)
     return git_status(cwd)
-
-
 def git_discard(cwd: Path, req: pc.GitPathRequest) -> dict[str, object]:
     git_ops.discard_path(cwd, req.path)
     return git_status(cwd)
-
-
 def git_sync(cwd: Path, req: pc.GitSyncRequest, *, strict_local_only: bool = False) -> dict[str, object]:
     if strict_local_only:
         raise PermissionError("Git remote fetch/pull/push is blocked while Local-Only Lock is ON.")
-    res = git_ops.sync_remote(cwd, req.action)
-    return {**res, **git_status(cwd)}
+    return {**git_ops.sync_remote(cwd, req.action), **git_status(cwd)}
 
 
 def record_decision(root: Path, area: str, cwd: Path, req: pc.DecisionCreateRequest) -> dict[str, object]:

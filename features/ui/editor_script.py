@@ -188,6 +188,7 @@ async function openGuideMarkdownEditor(guide, previousTag) {
       if (isPreview) {
         const bodyOnly = ta.value.replace(/^---\n[\s\S]*?\n---\n*/, "");
         pv.innerHTML = formatMarkdown(bodyOnly);
+        if (typeof bindMarkdownLinks === "function") { bindMarkdownLinks(pv, guide.doc_id, previousTag); }
       }
       document.getElementById("ed-tab-write").className = "px-3 py-1 rounded-lg text-xs font-medium " + (!isPreview ? "bg-[#4BB8E8] text-[#04060F]" : "text-[#A0B0C8] hover:text-[#EEF2F8]");
       document.getElementById("ed-tab-preview").className = "px-3 py-1 rounded-lg text-xs font-medium " + (isPreview ? "bg-[#4BB8E8] text-[#04060F]" : "text-[#A0B0C8] hover:text-[#EEF2F8]");

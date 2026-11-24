@@ -84,7 +84,7 @@ MEMORY_STYLES_CSS: str = r"""<style id="realm-memory-styles">
 #cp-options-btn { position: relative; }
 #cp-options-btn.is-tools-on { color: var(--accent); background: color-mix(in oklab, var(--accent) 13%, transparent); }
 #cp-options-btn.is-tools-on::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 999px; background: var(--accent); }
-.cp-opts-popover { min-width: 17.5rem; max-width: min(20rem, calc(100vw - 2rem)); padding: 0.55rem; }
+.cp-opts-popover { min-width: 15.5rem; width: 16.5rem; max-width: min(17.5rem, calc(100vw - 2rem)); padding: 0.55rem; }
 .cp-opt-row { display: flex; align-items: center; justify-content: space-between; gap: 0.65rem; padding: 0.5rem 0.5rem; border-radius: 0.6rem; cursor: pointer; transition: background-color 0.12s ease; }
 .cp-opt-row:hover { background: var(--hover-tint); }
 .cp-opt-row strong { display: block; font-size: calc(0.81rem * var(--ui-scale, 1)); font-weight: 600; color: var(--text); }

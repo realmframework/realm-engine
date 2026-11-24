@@ -12,7 +12,6 @@ function cpActiveFileTab() {
   const tb = centerChatTabs.find(function (item) { return item.id === activeCenterTabId; });
   return tb && tb.kind === "file" ? tb : null;
 }
-
 function cpCurrentViewKind() {
   if (cpActiveFileTab()) { return "file"; }
   if (typeof wbViewOpen !== "undefined" && wbViewOpen) { return "work"; }
@@ -46,7 +45,6 @@ function cpGetThread() {
   if (!cpThreads.has(key)) { cpThreads.set(key, []); }
   return cpThreads.get(key);
 }
-
 function cpContextLabel() {
   const f = cpActiveFileTab();
   if (f) { return f.filename || f.title || "Document"; }
@@ -171,6 +169,7 @@ function renderCopilotThread() {
   box.querySelectorAll("[data-cp-open-doc]").forEach(function (b) {
     b.addEventListener("click", function () { if (typeof openFileInCenterTab === "function") { openFileInCenterTab(b.getAttribute("data-cp-open-doc") || ""); } });
   });
+  if (typeof bindMarkdownLinks === "function") { const ft = cpActiveFileTab(); bindMarkdownLinks(box, ft ? ft.docId : "", null); }
   box.scrollTop = box.scrollHeight;
 }
 
@@ -280,9 +279,10 @@ async function cpSendPrompt(rawText) {
   const thread = cpGetThread();
   thread.push({ role: "user", content: text });
   const cfg = typeof cpResolveRequestConfig === "function" ? cpResolveRequestConfig() : { agentId: "saga", agentName: "Saga", agentClass: "", provider: "ollama", model: null, formatId: null, formatName: "" };
-  const aiMsg = { role: "assistant", content: "", streaming: true, actions: [], error: "", meta: { agent_name: cfg.agentName, agent_class: cfg.agentClass || "", model: cfg.model || "", format_name: cfg.formatName || "" } };
+  const aiMsg = { role: "assistant", content: "", thinking: "", tools: [], telemetry: null, streaming: true, actions: [], error: "", meta: { agent_name: cfg.agentName, agent_class: cfg.agentClass || "", model: cfg.model || "", format_name: cfg.formatName || "" } };
   thread.push(aiMsg);
   renderCopilotThread(); cpSetBusy(true);
+  if (typeof inspMarkActivity === "function") { inspMarkActivity("copilot"); }
   const ctrl = new AbortController(); cpController = ctrl;
   const payloadMsgs = thread.slice(0, -1).filter(function (m) { return m.content && (m.role === "user" || m.role === "assistant"); }).slice(-16).map(function (m) { return { role: m.role, content: m.content }; });
   try {
@@ -295,12 +295,13 @@ async function cpSendPrompt(rawText) {
     });
     if (!res.ok) { const e = await safeJson(res); throw new Error((e && e.detail) || "Copilot unavailable."); }
     await readSseStream(res, function (ev, d) {
-      if (ev === "meta" && d) { aiMsg.meta = d; renderCopilotThread(); }
-      else if (ev === "browser_sync" && d && typeof syncAgentBrowserPane === "function") { syncAgentBrowserPane(d); }
-      else if (ev === "thinking" && d && d.delta) { aiMsg.statusNote = String(d.delta).trim().split("\n").pop() || t("cp_thinking"); renderCopilotThread(); }
+      if (ev === "meta" && d) { aiMsg.meta = d; renderCopilotThread(); if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); } }
+      else if (ev === "browser_sync" && d) { aiMsg.tools.push((d.action || "browser") + (d.url ? (" · " + d.url) : "")); if (typeof syncAgentBrowserPane === "function") { syncAgentBrowserPane(d); } if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); } }
+      else if (ev === "thinking" && d && d.delta) { aiMsg.thinking += String(d.delta); aiMsg.statusNote = String(d.delta).trim().split("\n").pop() || t("cp_thinking"); renderCopilotThread(); if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); } }
       else if (ev === "token" && d && d.delta) { aiMsg.content += String(d.delta); renderCopilotThread(); }
       else if (ev === "done" && d) {
         if (d.meta) { aiMsg.meta = d.meta; }
+        if (d.telemetry) { aiMsg.telemetry = d.telemetry; }
         if (typeof d.reply === "string") { aiMsg.content = d.reply; }
         aiMsg.actions = Array.isArray(d.actions) ? d.actions.map(function (a) { return Object.assign({}, a, { status: "pending" }); }) : [];
       } else if (ev === "error") { throw new Error((d && d.detail) || "Copilot error."); }
@@ -312,6 +313,7 @@ async function cpSendPrompt(rawText) {
     if (cpController === ctrl) { cpController = null; }
     if (typeof cpSavePersistedThreads === "function") { cpSavePersistedThreads(); }
     cpSetBusy(false); renderCopilotThread();
+    if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); }
   }
 }
 

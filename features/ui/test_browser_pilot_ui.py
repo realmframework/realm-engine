@@ -33,10 +33,14 @@ def test_local_ui_renders_browser_pilot_and_module_toggle(tmp_path: Path, monkey
         'id="rail-browser-btn"',
         'data-mod-gate="browser_pilot"',
         'id="browser-modal"',
+        'id="bp-tablist"',
         'id="bp-viewport-img"',
         'id="bp-clip-btn"',
         'id="bp-seo-btn"',
         "openBrowserHub",
+        "renderBpTabs",
+        "bpRectsOverlap",
+        "positionToastSafely",
         "I18N_BROWSER",
     ):
         assert marker in html

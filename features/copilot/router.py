@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import time
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import cast
@@ -86,6 +87,8 @@ def build_router(
 
         async def _gen() -> AsyncIterator[str]:
             raw_buf, emitted_len, in_action = "", 0, False
+            started, thinking_chars, tool_steps = time.monotonic(), 0, 0
+            prompt_chars = sum(len(str(m.get("content") or "")) for m in prompt_msgs)
             try:
                 await asyncio.to_thread(model_routing.maybe_unload_previous_ollama, eff_prov, eff_model or "")
                 yield _sse("meta", run_meta)
@@ -102,8 +105,10 @@ def build_router(
                         yield _sse("error", {"detail": str(ev.get("detail") or "Copilot provider error")})
                         return
                     if ev_type == "browser_sync":
+                        tool_steps += 1
                         yield _sse("browser_sync", {k: v for k, v in ev.items() if k != "type"})
                     elif ev_type == "thinking" and ev.get("delta"):
+                        thinking_chars += len(str(ev["delta"]))
                         yield _sse("thinking", {"delta": str(ev["delta"])})
                     elif ev_type == "token" and ev.get("delta"):
                         raw_buf += str(ev["delta"])
@@ -128,7 +133,12 @@ def build_router(
                     tier = autonomy_rules.copilot_action_tier(act.kind)
                     gate = autonomy.evaluate_action(aut_state, tier, agent_id=agent.id)
                     actions.append(act.model_copy(update={"action_tier": tier, "needs_approval": bool(gate["needs_approval"]), "autonomy_reason": str(gate["reason"])[:240]}))
-                yield _sse("done", {"reply": reply, "actions": [a.model_dump() for a in actions], "meta": run_meta})
+                telemetry = {
+                    "model": str(run_meta.get("model") or ""), "provider": eff_prov, "agent_name": agent.name,
+                    "prompt_tokens": max(1, prompt_chars // 4), "completion_tokens": max(1, (len(raw_buf) + thinking_chars) // 4),
+                    "duration_ms": int((time.monotonic() - started) * 1000), "browser_steps": tool_steps,
+                }
+                yield _sse("done", {"reply": reply, "actions": [a.model_dump() for a in actions], "meta": run_meta, "telemetry": telemetry})
             except Exception as exc:
                 yield _sse("error", {"detail": str(exc) or "Copilot request failed"})
 

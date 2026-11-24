@@ -1,5 +1,4 @@
 """In-process native desktop WebView browser provider registry & DOM agent-action JS builders."""
-
 from __future__ import annotations
 
 import json
@@ -51,8 +50,7 @@ def build_dom_interact_js(kind: str, x: int = 0, y: int = 0, text: str = "", key
             "if(el.isContentEditable){document.execCommand('insertText',false,txt);return true;}return false;}})()"
         )
     js_key = json.dumps(str(key or "Enter")[:32])
-    code_map = {"Enter": 13, "Escape": 27, "Tab": 9, "Backspace": 8, "ArrowDown": 40, "ArrowUp": 38}
-    kc = code_map.get(str(key or "Enter"), 0)
+    kc = {"Enter": 13, "Escape": 27, "Tab": 9, "Backspace": 8, "ArrowDown": 40, "ArrowUp": 38}.get(str(key or "Enter"), 0)
     return (
         f"(function(){{var k={js_key},kc={kc},el=document.activeElement||document.body;"
         "var ev=new KeyboardEvent('keydown',{key:k,code:k,keyCode:kc,which:kc,bubbles:true,cancelable:true});"
@@ -68,53 +66,42 @@ def register_provider(provider: dict[str, Callable[..., Any]] | None) -> None:
     global _PROVIDER
     with _LOCK:
         _PROVIDER = provider
-
-
-def is_available() -> bool:
-    with _LOCK:
-        return _PROVIDER is not None
-
-
 def _get() -> dict[str, Callable[..., Any]] | None:
     with _LOCK:
         return _PROVIDER
-
-
+def is_available() -> bool:
+    return _get() is not None
 def is_running() -> bool:
     p = _get()
     return bool(p and p["is_running"]())
-
-
 def snapshot() -> dict[str, object]:
     p = _get()
     if p is None:
-        return {"running": False, "native": False, "browser_name": "", "viewport_w": 960, "viewport_h": 820, "url": "", "title": "", "screenshot_b64": ""}
+        return {"running": False, "native": False, "browser_name": "", "viewport_w": 960, "viewport_h": 820, "url": "", "title": "", "screenshot_b64": "", "active_tab_id": "", "tabs": []}
     return dict(p["snapshot"]())
-
-
 def set_bounds(visible: bool, x: float, y: float, width: float, height: float, color_scheme: str = "dark") -> bool:
-    p = _get()
-    if p is None:
+    if (p := _get()) is None:
         return False
     p["set_bounds"](bool(visible), float(x), float(y), float(width), float(height), str(color_scheme or "dark"))
     return True
-
-
 def navigate(url: str) -> tuple[str, str]:
-    p = _get()
-    if p is None:
+    if (p := _get()) is None:
         raise RuntimeError("Native browser provider is not attached.")
     u, t = p["navigate"](url)
     return str(u), str(t)
-
-
+def new_tab(url: str = "") -> None:
+    if (p := _get()) is not None and "new_tab" in p:
+        p["new_tab"](url)
+def switch_tab(tab_id: str) -> None:
+    if (p := _get()) is not None and "switch_tab" in p:
+        p["switch_tab"](tab_id)
+def close_tab(tab_id: str) -> None:
+    if (p := _get()) is not None and "close_tab" in p:
+        p["close_tab"](tab_id)
 def nav_step(action: str) -> None:
-    p = _get()
-    if p is None:
+    if (p := _get()) is None:
         raise RuntimeError("Native browser provider is not attached.")
     p["nav_step"](action)
-
-
 def interact(kind: str, x: int = 0, y: int = 0, text: str = "", key: str = "Enter", delta_x: int = 0, delta_y: int = 0) -> None:
     if (p := _get()) is None:
         raise RuntimeError("Native browser provider is not attached.")

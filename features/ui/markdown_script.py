@@ -180,28 +180,135 @@ function formatMarkdown(raw, stripFooter, baseHeading) {
   }
   return out.join("");
 }
+let mdLinkMenuTarget = null, mdLinkMenuOpenedAt = 0;
+function showMdLinkHover(urlText, hintText) {
+  const bar = document.getElementById("md-link-hover-bar"), uEl = document.getElementById("md-link-hover-url"), hEl = document.getElementById("md-link-hover-hint");
+  if (!bar || !uEl) { return; }
+  uEl.textContent = String(urlText || "");
+  if (hEl) { hEl.textContent = hintText ? ("· " + hintText) : ""; }
+  bar.hidden = !urlText;
+}
+function hideMdLinkHover() {
+  const bar = document.getElementById("md-link-hover-bar");
+  if (bar) { bar.hidden = true; }
+}
+function openExternalBrowserUrl(url) {
+  const clean = String(url || "").trim();
+  if (!/^https?:\/\//i.test(clean)) { return; }
+  if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.open_external_url === "function") {
+    try { window.pywebview.api.open_external_url(clean); return; } catch (_e) {}
+  }
+  window.open(clean, "_blank", "noopener,noreferrer");
+}
+function openLinkInBuiltInBrowser(url) {
+  const clean = String(url || "").trim();
+  if (!/^https?:\/\//i.test(clean)) { return; }
+  const canBuiltin = typeof openBrowserHub === "function" && (typeof IS_EMBED === "undefined" || !IS_EMBED) && (typeof isModuleEnabled !== "function" || isModuleEnabled("browser_pilot"));
+  if (!canBuiltin) { openExternalBrowserUrl(clean); return; }
+  if (typeof localOnly === "function" && localOnly()) {
+    if (typeof showToast === "function") { showToast("Local-Only Lock is ON — use ⌘+Click or right-click to open in External Browser.", 3800); }
+    return;
+  }
+  openBrowserHub(clean, { newTab: true });
+}
+function openMdLinkContextMenu(info, point) {
+  const pop = document.getElementById("md-link-context-menu");
+  if (!pop || !info) { return; }
+  if (Date.now() - mdLinkMenuOpenedAt < 120) { return; }
+  mdLinkMenuOpenedAt = Date.now();
+  mdLinkMenuTarget = info;
+  const isExt = info.kind === "external";
+  const bIn = document.getElementById("mlm-open-builtin"), bExt = document.getElementById("mlm-open-external"), bTab = document.getElementById("mlm-open-tab");
+  if (bIn) { bIn.hidden = !isExt; }
+  if (bExt) { bExt.hidden = !isExt; }
+  if (bTab) { bTab.hidden = isExt; }
+  hideMdLinkHover();
+  if (typeof idePositionPopoverAt === "function") { idePositionPopoverAt(pop, null, point); }
+  const firstBtn = pop.querySelector("button:not([hidden]):not([disabled])");
+  if (firstBtn && firstBtn.focus) { try { firstBtn.focus({ preventScroll: true }); } catch (_e) {} }
+}
+function bindMdLinkMenuTrigger(el, info) {
+  el.addEventListener("contextmenu", function (event) {
+    event.preventDefault(); event.stopPropagation();
+    const pt = (event.clientX || event.clientY) ? { x: event.clientX, y: event.clientY } : (function () { const r = el.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.bottom + 4) }; })();
+    setTimeout(function () { openMdLinkContextMenu(info, pt); }, 0);
+  });
+  el.addEventListener("pointerup", function (event) {
+    if (event.button === 2) {
+      event.preventDefault(); event.stopPropagation();
+      openMdLinkContextMenu(info, { x: event.clientX, y: event.clientY });
+    }
+  });
+}
+function bindMdLinkContextMenu() {
+  const pop = document.getElementById("md-link-context-menu");
+  if (!pop || pop.dataset.mdMenuBound) { return; }
+  pop.dataset.mdMenuBound = "1";
+  pop.querySelectorAll("[data-mlm-act]").forEach(function (btn) {
+    btn.addEventListener("click", async function () {
+      const act = btn.getAttribute("data-mlm-act") || "", info = mdLinkMenuTarget;
+      if (typeof safeHidePopover === "function") { safeHidePopover(pop); }
+      if (!info) { return; }
+      if (act === "builtin" && info.url) { openLinkInBuiltInBrowser(info.url); }
+      else if (act === "external" && info.url) { openExternalBrowserUrl(info.url); }
+      else if (act === "tab" && info.openInternal) { info.openInternal(); }
+      else if (act === "copy") {
+        const txt = info.url || info.display || "";
+        const ok = typeof copyTextSafe === "function" ? await copyTextSafe(txt) : false;
+        if (ok && typeof showToast === "function") { showToast("Copied: " + txt, 2200); }
+      }
+    });
+  });
+}
 function bindMarkdownLinks(root, currentDocId, previousTag) {
   if (!root) { return; }
-  root.querySelectorAll("[data-md-doc]").forEach(function (button) {
-    button.addEventListener("click", async function (event) {
-      event.preventDefault(); event.stopPropagation();
-      const version = areaVersion, rawHref = button.getAttribute("data-md-doc") || "";
-      try {
-        const list = allGuides.length ? allGuides : await loadGuidesCatalog(null);
-        if (version !== areaVersion) { return; }
-        const target = findGuideForMarkdownLink(list, currentDocId, rawHref);
-        if (target) {
-          if (typeof openFileInCenterTab === "function" && (typeof IS_EMBED === "undefined" || !IS_EMBED)) {
-            if (typeof closeAllCanvasSurfaces === "function") { closeAllCanvasSurfaces(); }
-            await openFileInCenterTab(target.doc_id, { pin: true });
-          } else {
-            await renderGuideReader(target, previousTag);
-          }
+  const openInternalHref = async function (rawHref) {
+    const version = areaVersion;
+    try {
+      const list = allGuides.length ? allGuides : await loadGuidesCatalog(null);
+      if (version !== areaVersion) { return; }
+      const target = findGuideForMarkdownLink(list, currentDocId, rawHref);
+      if (target) {
+        if (typeof openFileInCenterTab === "function" && (typeof IS_EMBED === "undefined" || !IS_EMBED)) {
+          if (typeof closeAllCanvasSurfaces === "function") { closeAllCanvasSurfaces(); }
+          await openFileInCenterTab(target.doc_id, { pin: true });
         } else {
-          showToast(t("toast_doc_not_found", { id: rawHref }));
+          await renderGuideReader(target, previousTag);
         }
-      } catch (_e) { showToast(t("toast_doc_open_err")); }
+      } else { showToast(t("toast_doc_not_found", { id: rawHref })); }
+    } catch (_e) { showToast(t("toast_doc_open_err")); }
+  };
+  root.querySelectorAll("[data-md-doc]").forEach(function (button) {
+    if (button.dataset.mdBound) { return; }
+    button.dataset.mdBound = "1";
+    const rawHref = button.getAttribute("data-md-doc") || "";
+    const resolved = resolveRelativeWorkspacePath(currentDocId, rawHref) || rawHref;
+    const onShow = function () { showMdLinkHover(resolved, "Open in tab"); };
+    button.addEventListener("mouseenter", onShow);
+    button.addEventListener("focus", onShow);
+    button.addEventListener("mouseleave", hideMdLinkHover);
+    button.addEventListener("blur", hideMdLinkHover);
+    button.addEventListener("click", function (event) { event.preventDefault(); event.stopPropagation(); hideMdLinkHover(); openInternalHref(rawHref); });
+    bindMdLinkMenuTrigger(button, { kind: "guide", display: resolved, openInternal: function () { openInternalHref(rawHref); } });
+  });
+  root.querySelectorAll("a.md-link[href]").forEach(function (anchor) {
+    if (anchor.dataset.mdBound) { return; }
+    anchor.dataset.mdBound = "1";
+    const href = anchor.getAttribute("href") || "";
+    if (!/^https?:\/\//i.test(href)) { return; }
+    const isMac = /mac/i.test(navigator.platform || navigator.userAgent || "");
+    const modHint = (isMac ? "⌘" : "Ctrl") + "+Click external";
+    const onShow = function () { showMdLinkHover(href, "Built-in Browser · " + modHint); };
+    anchor.addEventListener("mouseenter", onShow);
+    anchor.addEventListener("focus", onShow);
+    anchor.addEventListener("mouseleave", hideMdLinkHover);
+    anchor.addEventListener("blur", hideMdLinkHover);
+    anchor.addEventListener("click", function (event) {
+      event.preventDefault(); event.stopPropagation(); hideMdLinkHover();
+      if (event.metaKey || event.ctrlKey) { openExternalBrowserUrl(href); }
+      else { openLinkInBuiltInBrowser(href); }
     });
+    bindMdLinkMenuTrigger(anchor, { kind: "external", url: href, display: href });
   });
 }
 """

@@ -102,7 +102,7 @@ const I18N_SHELL = {
     bp_close_aria: "Close panel",
     rs_resize_aria: "Resize right sidebar",
     insp_tokens_short: "Tokens",
-    insp_empty_hint: "Start or open a chat to inspect live token usage, sources, and reasoning."
+    insp_empty_hint: "Start a Main Chat or Copilot turn to inspect live token usage, sources, and reasoning."
   },
   de: {
     sh_toggle_drawer: "Linke Seitenleiste umschalten",
@@ -204,7 +204,7 @@ const I18N_SHELL = {
     bp_close_aria: "Panel schließen",
     rs_resize_aria: "Größe der rechten Seitenleiste anpassen",
     insp_tokens_short: "Tokens",
-    insp_empty_hint: "Starte oder öffne einen Chat, um Live-Tokens, Quellen und Denkschritte zu prüfen."
+    insp_empty_hint: "Starte einen Haupt-Chat oder Copilot-Lauf, um Live-Tokens, Quellen und Denkschritte zu prüfen."
   },
   es: {
     sh_toggle_drawer: "Alternar barra lateral izquierda",
@@ -306,7 +306,7 @@ const I18N_SHELL = {
     bp_close_aria: "Cerrar panel",
     rs_resize_aria: "Ajustar tamaño de la barra derecha",
     insp_tokens_short: "Tokens",
-    insp_empty_hint: "Inicia o abre un chat para inspeccionar tokens, fuentes y razonamiento."
+    insp_empty_hint: "Inicia un chat principal o una consulta de Copilot para inspeccionar tokens, fuentes y razonamiento."
   }
 };
 for (const _lang of ["en", "de", "es"]) { Object.assign(I18N[_lang], I18N_SHELL[_lang]); }
