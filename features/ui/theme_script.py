@@ -84,6 +84,7 @@ function applyThemeTokens(mode, accent, glow, persistLocal) {
   }
   syncThemeControlsUI(safeMode, safeAccent, safeGlow);
   if (typeof refreshAmbientPalette === "function") { refreshAmbientPalette(); }
+  if (typeof applyThemeToAllTerminals === "function") { requestAnimationFrame(applyThemeToAllTerminals); }
   if (typeof broadcastToEmbedFrames === "function") {
     broadcastToEmbedFrames({ type: "realm:sync-theme", mode: safeMode, accent: safeAccent, glow: safeGlow, syncAgentPalette: typeof syncAgentPalette !== "undefined" ? syncAgentPalette : true });
   }
@@ -334,6 +335,7 @@ function bindAppearanceControls() {
     applyTextOnAccentFallback(mode, accent);
     syncThemeControlsUI(mode, accent, glow);
     if (typeof refreshAmbientPalette === "function") { refreshAmbientPalette(); }
+  if (typeof applyThemeToAllTerminals === "function") { requestAnimationFrame(applyThemeToAllTerminals); }
   });
   window.addEventListener("storage", function (e) {
     if (e.key === "color-scheme" || e.key === "realm_theme_accent" || e.key === "realm_theme_glow") {

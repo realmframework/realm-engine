@@ -38,12 +38,13 @@ def test_sidebar_owns_workspace_popover_and_history_without_topics_or_audit(area
 def test_full_canvas_ux_clean_agents_basic_bottom_tools_and_graph_hud(area_client: TestClient) -> None:
     html = area_client.get("/").text
     for expected in (
-        'id="bp-tab-scratchpad"',
-        'id="bp-tab-output"',
         'id="bp-tab-terminal"',
         'id="bp-tab-library"',
-        'id="bottom-scratchpad-pane"',
-        'id="bottom-output-pane"',
+        'id="bp-term-actions"',
+        'id="term-stage"',
+        "/static/xterm.js",
+        "/static/xterm-addon-fit.js",
+        "/static/xterm.css",
         'id="cp-options-btn"',
         'id="cp-workspace-tools-toggle"',
         "gh-scope-group",
@@ -53,4 +54,6 @@ def test_full_canvas_ux_clean_agents_basic_bottom_tools_and_graph_hud(area_clien
     ):
         assert expected in html, f"Missing expected marker: {expected}"
     assert 'id="cp-mode-chat"' not in html and 'id="cp-mode-agent"' not in html
+    assert 'id="bp-tab-scratchpad"' not in html and 'id="bp-tab-output"' not in html
+    assert 'id="term-input"' not in html
     assert 'escapeHtml(a.name + cls)' not in html

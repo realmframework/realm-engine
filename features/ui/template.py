@@ -188,6 +188,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 </style>
 <link rel="stylesheet" href="/static/ui.css" />
+<link rel="stylesheet" href="/static/xterm.css" />
 """
     + THEME_BRIDGE_CSS
     + FORM_STYLES_CSS
@@ -339,7 +340,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + SOCIAL_MODAL_HTML
     + FINANCE_MODAL_HTML
     + IDE_MENUS_HTML
-    + "\n"
+    + '\n<script src="/static/xterm.js"></script><script src="/static/xterm-addon-fit.js"></script>\n'
     + CLIENT_SCRIPT
     + "\n</body>\n</html>\n"
 )
