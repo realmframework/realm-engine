@@ -50,7 +50,7 @@ const I18N = {
     ob_s1_head: "Your Private, Local-First Knowledge Engine", ob_s1_sub: "Choose your language and see what REALM Engine can do for you.",
     ob_f1_t: "Private Vault, Code & OCR", ob_f1_d: "Drop 45+ formats — PDFs (even scanned), Word, Excel, code, receipt photos, or audio memos — or link folders in place.",
     ob_f2_t: "Built-In Local AI, Voice & Cloud", ob_f2_d: "Run 100% offline with Built-in Private AI, Ollama & local Whisper voice — or unlock custom/cloud APIs anytime.",
-    ob_f3_t: "Modular Studios & Privacy Shield", ob_f3_d: "Start lean, enable up to 13 optional studios (Work OS, Social, Finance, Health, Web Pilot), Person Card & GDPR redaction.",
+    ob_f3_t: "Modular Studios & Privacy Shield", ob_f3_d: "Start lean, enable up to 12 optional studios (Work OS, Social, Finance, Health, Web Pilot), Person Card & GDPR redaction.",
     ob_s2_head: "Make This Workspace Yours", ob_s2_sub: "Name your workspace, upload your own logo, and preview a color theme live behind this window.",
     ob_s3_head: "Choose How AI Runs", ob_s3_sub: "Run 100% offline with Built-in Private AI or Ollama, connect custom/cloud APIs, or start with instant search only.",
     ob_s4_head: "You're All Set!", ob_s4_sub: "You can customize anything anytime in Settings. Ready to explore your workspace?",
@@ -87,7 +87,7 @@ const I18N = {
     ob_s1_head: "Deine private, lokale Wissens-Engine", ob_s1_sub: "Wähle deine Sprache und entdecke, was du mit REALM Engine machen kannst.",
     ob_f1_t: "Privater Tresor, Code & OCR", ob_f1_d: "45+ Formate ablegen — PDFs (auch Scans), Word, Excel, Code, Belegfotos oder Sprachnotizen — oder Ordner direkt verknüpfen.",
     ob_f2_t: "Integrierte lokale KI, Stimme & Cloud", ob_f2_d: "100 % offline mit integrierter privater KI, Ollama & lokalem Whisper — oder jederzeit eigene/Cloud-APIs freischalten.",
-    ob_f3_t: "Modulare Studios & Datenschutz", ob_f3_d: "Starte schlank, schalte bis zu 13 Studios zu (Work OS, Social, Finanzen, Gesundheit, Web-Pilot), Personen-Karte & DSGVO-Schutz.",
+    ob_f3_t: "Modulare Studios & Datenschutz", ob_f3_d: "Starte schlank, schalte bis zu 12 Studios zu (Work OS, Social, Finanzen, Gesundheit, Web-Pilot), Personen-Karte & DSGVO-Schutz.",
     ob_s2_head: "Gestalte deinen Arbeitsbereich", ob_s2_sub: "Vergib einen Namen, lade dein eigenes Logo hoch und teste ein Farbthema live im Hintergrund.",
     ob_s3_head: "Wähle deine KI-Option", ob_s3_sub: "100 % offline mit integrierter privater KI oder Ollama, eigene/Cloud-APIs verbinden oder direkt mit reiner Suche starten.",
     ob_s4_head: "Alles bereit!", ob_s4_sub: "Du kannst alles jederzeit in den Einstellungen anpassen. Bereit loszulegen?",
@@ -124,7 +124,7 @@ const I18N = {
     ob_s1_head: "Tu motor de conocimiento privado y local", ob_s1_sub: "Elige tu idioma y descubre todo lo que puedes personalizar en REALM Engine.",
     ob_f1_t: "Bóveda privada, código y OCR", ob_f1_d: "Arrastra 45+ formatos — PDFs (incluso escaneados), Word, Excel, código, fotos de recibos o notas de audio — o vincula carpetas.",
     ob_f2_t: "IA local integrada, voz y nube", ob_f2_d: "100 % offline con IA privada integrada, Ollama y voz Whisper local — o desbloquea APIs propias/nube cuando quieras.",
-    ob_f3_t: "Estudios modulares y escudo RGPD", ob_f3_d: "Empieza ligero, activa hasta 13 estudios opcionales (Work OS, Social, Finanzas, Salud, Piloto Web), Tarjeta Personal y RGPD.",
+    ob_f3_t: "Estudios modulares y escudo RGPD", ob_f3_d: "Empieza ligero, activa hasta 12 estudios opcionales (Work OS, Social, Finanzas, Salud, Piloto Web), Tarjeta Personal y RGPD.",
     ob_s2_head: "Hazlo tuyo", ob_s2_sub: "Ponle nombre a tu espacio, sube tu propio logo y prueba un tema de color en vivo detrás de esta ventana.",
     ob_s3_head: "Elige cómo usar la IA", ob_s3_sub: "100 % offline con IA privada integrada u Ollama, conecta APIs personalizadas/nube o empieza solo con búsqueda rápida.",
     ob_s4_head: "¡Todo listo!", ob_s4_sub: "Siempre puedes cambiar cualquier detalle en Ajustes. ¿Listo para explorar?",
@@ -176,7 +176,7 @@ const STARTER_TERMS = {
   de: {
     "Welcome to REALM Knowledge Engine": "Willkommen bei REALM Engine",
     "How Knowledge Areas & 45+ Formats Work": "Wie Wissensbereiche & 45+ Formate funktionieren",
-    "13 Optional Studios & Starter Packs": "13 optionale Studios & Starter-Pakete",
+    "12 Optional Studios & Starter Packs": "12 optionale Studios & Starter-Pakete",
     "Agents, Person Card & Scheduled Routines": "Agenten, Personen-Karte & geplante Routinen",
     "Hybrid Retrieval, Offline Voice & Privacy": "Hybride Suche, Offline-Stimme & Datenschutz",
     "CLI, MCP, Mobile Companion & Public API": "CLI, MCP, Mobil-Begleiter & Öffentliche API"
@@ -184,7 +184,7 @@ const STARTER_TERMS = {
   es: {
     "Welcome to REALM Knowledge Engine": "Bienvenido a REALM Engine",
     "How Knowledge Areas & 45+ Formats Work": "Cómo funcionan los espacios y 45+ formatos",
-    "13 Optional Studios & Starter Packs": "13 estudios opcionales y paquetes iniciales",
+    "12 Optional Studios & Starter Packs": "12 estudios opcionales y paquetes iniciales",
     "Agents, Person Card & Scheduled Routines": "Agentes, Tarjeta Personal y rutinas programadas",
     "Hybrid Retrieval, Offline Voice & Privacy": "Búsqueda híbrida, voz offline y privacidad",
     "CLI, MCP, Mobile Companion & Public API": "CLI, MCP, Compañero Móvil y API pública"

@@ -135,4 +135,16 @@ def close_all_sessions() -> None:
         close_session(sid)
 
 
+def close_all_sessions_async() -> None:
+    """Wake all SSE readers immediately and terminate PTYs off the main UI thread."""
+    with _LOCK:
+        entries = list(_SESSIONS.values())
+    for entry in entries:
+        with entry["cond"]:
+            entry["closed"] = True
+            entry["cond"].notify_all()
+    if entries:
+        threading.Thread(target=close_all_sessions, name="realm-term-cleanup", daemon=True).start()
+
+
 atexit.register(close_all_sessions)

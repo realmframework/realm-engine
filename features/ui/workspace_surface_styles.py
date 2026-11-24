@@ -94,6 +94,7 @@ dialog.is-canvas-page[open] > .mem-foot, dialog.is-canvas-page[open] > .mod-foot
 #guide-modal.is-canvas-page[open] > *, #study-modal.is-canvas-page[open] > *,
 #briefing-modal.is-canvas-page[open] > *, #cross-examine-modal.is-canvas-page[open] > *,
 #gap-analysis-modal.is-canvas-page[open] > * { max-inline-size: 66rem; width: 100%; margin-inline: auto; }
+#guide-modal.is-canvas-page #guide-modal-body { max-block-size: none; }
 .canvas-head-back {
   display: inline-flex; align-items: center; gap: 0.32rem; padding: 0.28rem 0.58rem; border-radius: 0.55rem;
   border: 1px solid var(--border-subtle); background: transparent; color: var(--text-muted);

@@ -27,7 +27,7 @@ def test_public_mode_never_exposes_social_or_pilot_endpoints(tmp_path: Path, mon
 
 def test_social_studio_registry_backup_and_local_ui_markers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert "social_studio" in module_registry.READY_MODULE_IDS and "finance_studio" in module_registry.READY_MODULE_IDS
-    assert len(module_registry.READY_MODULE_IDS) == 13
+    assert len(module_registry.READY_MODULE_IDS) == 12
     assert "social_studio.json" in file_types.REALM_INTERNAL_ROOT_FILES
     assert "finance.json" in file_types.REALM_INTERNAL_ROOT_FILES
     assert "social_studio.json" in backup_meta.AREA_SIDECAR_NAMES

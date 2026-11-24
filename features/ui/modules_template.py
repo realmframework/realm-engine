@@ -6,7 +6,7 @@ MODULES_MODAL_HTML: str = (
     '<header class="mod-head">'
     '<div class="mod-head-left">'
     '<h2 id="modules-modal-title" data-i18n="mod_hub_title" class="text-lg font-semibold text-[#EEF2F8]">Modules Hub</h2>'
-    '<span id="mod-active-pill" class="mod-pill">0 / 13</span>'
+    '<span id="mod-active-pill" class="mod-pill">0 / 12</span>'
     "</div>"
     '<div class="mod-head-actions">'
     '<button id="mod-preset-core-btn" type="button" data-i18n="mod_preset_core" class="wb-btn wb-btn-sm">Disable All</button>'

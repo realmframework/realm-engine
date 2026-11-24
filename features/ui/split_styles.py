@@ -16,7 +16,7 @@ SPLIT_STYLES_CSS: str = r"""<style id="realm-split-styles">
   #prompt-container { padding: 0.48rem 0.6rem !important; gap: 0.35rem !important; }
   #prompt-container > div:last-child { gap: 0.2rem !important; padding-left: 0 !important; }
   #prompt-upload-btn, #mic-btn, #prompt-submit-btn { width: 2rem !important; height: 2rem !important; }
-  #model { max-width: 6.25rem !important; font-size: 0.78rem !important; padding-left: 0.35rem !important; padding-right: 1.4rem !important; background-position: right 0.35rem center !important; }
+  #model { max-width: 8.5rem !important; font-size: 0.78rem !important; padding-left: 0.35rem !important; padding-right: 1.4rem !important; background-position: right 0.35rem center !important; }
   #query { min-width: 7.5rem; font-size: 0.875rem !important; }
   #seed-chips { padding-left: 0.25rem !important; margin-top: 0.9rem !important; }
   .seed-chip { font-size: 0.8125rem !important; }
@@ -120,6 +120,10 @@ html.is-embed #workbench-grid { height: 100vh !important; height: 100dvh !import
 html.is-embed #workbench-center-col { grid-template-rows: minmax(0, 1fr) !important; }
 html.is-embed #center-editor-row { grid-template-columns: minmax(0, 1fr) !important; }
 html.is-embed .wb-view { padding: 0.85rem clamp(0.8rem, 2vw, 1.45rem) 2rem !important; }
+html.is-embed #workspace-shell { padding-block: 0 !important; justify-content: flex-start !important; }
+html.is-embed #active-stream { padding-top: 0.35rem !important; gap: 0.75rem !important; }
+html.is-embed #active-stream > #chat-stream:empty, html.is-embed #active-stream > #tutor:empty { display: none !important; }
+html.is-embed #library-view > div:first-child { padding-top: 0.5rem !important; }
 @media (max-width: 959px) {
   #center-split-btn, #layout-bottom-btn, #wb-center-controls { display: none !important; }
   #center-tabbar { padding-right: calc(0.65rem + 36px) !important; }

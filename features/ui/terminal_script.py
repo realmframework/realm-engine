@@ -7,21 +7,26 @@ const termInstances = new Map();
 let termResizeTimer = null;
 let termSyncTheme = safeStorageGet("realm_term_theme_sync") !== "0";
 
-function termReadCssVar(el, name, fallback) {
-  if (!el || !window.getComputedStyle) { return fallback; }
-  const val = window.getComputedStyle(el).getPropertyValue(name).trim();
-  return val || fallback;
-}
-
-function termResolveColor(colorStr, fallback) {
+function termResolveCssVar(pane, cssVar, fallback, keepAlpha) {
+  if (!pane || !window.getComputedStyle) { return fallback; }
+  let probe = pane._termColorProbe;
+  if (!probe || !probe.isConnected) {
+    probe = document.createElement("span");
+    probe.setAttribute("aria-hidden", "true");
+    probe.style.cssText = "position:absolute;width:0;height:0;opacity:0;pointer-events:none;visibility:hidden";
+    pane.appendChild(probe);
+    pane._termColorProbe = probe;
+  }
+  probe.style.color = "";
+  probe.style.color = "var(" + cssVar + ")";
+  const computed = window.getComputedStyle(probe).color;
+  if (!computed) { return fallback; }
+  if (keepAlpha) { return computed; }
   try {
-    const c = document.createElement("canvas");
-    c.width = 1; c.height = 1;
+    const c = document.createElement("canvas"); c.width = 1; c.height = 1;
     const ctx = c.getContext("2d");
     if (!ctx) { return fallback; }
-    ctx.fillStyle = fallback;
-    ctx.fillStyle = colorStr;
-    ctx.fillRect(0, 0, 1, 1);
+    ctx.fillStyle = fallback; ctx.fillStyle = computed; ctx.fillRect(0, 0, 1, 1);
     const d = ctx.getImageData(0, 0, 1, 1).data;
     return "#" + [d[0], d[1], d[2]].map(function (n) { return n.toString(16).padStart(2, "0"); }).join("");
   } catch (_e) { return fallback; }
@@ -32,19 +37,18 @@ function termBuildXtermTheme() {
   const isDark = document.documentElement.matches(":has(> head > meta[name='color-scheme'][content='dark'])")
     || (!document.documentElement.matches(":has(> head > meta[name='color-scheme'][content='light'])")
       && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  const bgDef = isDark ? "#0D1117" : "#FAFAFB";
-  const fgDef = isDark ? "#E6EDF3" : "#1F2328";
-  const bg = termResolveColor(termReadCssVar(pane, "--term-bg-solid", bgDef), bgDef);
-  const fg = termResolveColor(termReadCssVar(pane, "--term-text", fgDef), fgDef);
-  const cur = termResolveColor(termReadCssVar(pane, "--term-prompt", fg), fg);
-  const sel = termReadCssVar(pane, "--term-selection", isDark ? "rgba(88,166,255,0.28)" : "rgba(9,105,218,0.22)");
-  const red = termResolveColor(termReadCssVar(pane, "--term-red", "#F87171"), "#F87171");
-  const green = termResolveColor(termReadCssVar(pane, "--term-green", "#4ADE80"), "#4ADE80");
-  const yellow = termResolveColor(termReadCssVar(pane, "--term-yellow", "#FBBF24"), "#FBBF24");
-  const blue = termResolveColor(termReadCssVar(pane, "--term-blue", "#60A5FA"), "#60A5FA");
-  const magenta = termResolveColor(termReadCssVar(pane, "--term-magenta", "#C084FC"), "#C084FC");
-  const cyan = termResolveColor(termReadCssVar(pane, "--term-cyan", "#38BDF8"), "#38BDF8");
-  const muted = termResolveColor(termReadCssVar(pane, "--term-subtle", "#8B949E"), "#8B949E");
+  const bgDef = isDark ? "#0D1117" : "#FAFAFB", fgDef = isDark ? "#E6EDF3" : "#1F2328";
+  const bg = termResolveCssVar(pane, "--term-bg-solid", bgDef, false);
+  const fg = termResolveCssVar(pane, "--term-text", fgDef, false);
+  const cur = termResolveCssVar(pane, "--term-prompt", fg, false);
+  const sel = termResolveCssVar(pane, "--term-selection", isDark ? "rgba(88,166,255,0.28)" : "rgba(9,105,218,0.22)", true);
+  const red = termResolveCssVar(pane, "--term-red", "#F87171", false);
+  const green = termResolveCssVar(pane, "--term-green", "#4ADE80", false);
+  const yellow = termResolveCssVar(pane, "--term-yellow", "#FBBF24", false);
+  const blue = termResolveCssVar(pane, "--term-blue", "#60A5FA", false);
+  const magenta = termResolveCssVar(pane, "--term-magenta", "#C084FC", false);
+  const cyan = termResolveCssVar(pane, "--term-cyan", "#38BDF8", false);
+  const muted = termResolveCssVar(pane, "--term-subtle", "#8B949E", false);
   return {
     background: bg, foreground: fg, cursor: cur, cursorAccent: bg, selectionBackground: sel,
     black: isDark ? "#161B22" : "#24292F", brightBlack: muted,
@@ -102,6 +106,8 @@ function renderTerminalTabs() {
     sel.title = active && active.cwd ? active.cwd : "Terminal session";
   }
   if (closeBtn) { closeBtn.disabled = termSessions.length === 0; }
+  const emptyEl = document.getElementById("term-empty");
+  if (emptyEl) { emptyEl.hidden = termSessions.length > 0; }
 }
 
 function enqueueTerminalInput(sid, data) {
@@ -126,14 +132,19 @@ function enqueueTerminalInput(sid, data) {
 }
 
 function fitActiveTerminal(notifyBackend) {
-  const inst = termInstances.get(termActiveId);
-  if (!inst || !inst.fit || !inst.term || inst.slot.hidden) { return; }
+  const stage = document.getElementById("term-stage"), inst = termInstances.get(termActiveId);
+  if (!stage || !inst || !inst.fit || !inst.term || inst.slot.hidden) { return; }
+  if (stage.offsetWidth < 120 || stage.offsetHeight < 48) { return; }
   try {
-    inst.fit.fit();
-    if (notifyBackend !== false && inst.term.cols >= 20 && inst.term.rows >= 4) {
+    const dims = typeof inst.fit.proposeDimensions === "function" ? inst.fit.proposeDimensions() : null;
+    if (!dims || dims.cols < 20 || dims.rows < 4) { return; }
+    if (dims.cols === inst.lastCols && dims.rows === inst.lastRows) { return; }
+    inst.term.resize(dims.cols, dims.rows);
+    inst.lastCols = dims.cols; inst.lastRows = dims.rows;
+    if (notifyBackend !== false) {
       fetch("/api/terminal/sessions/" + encodeURIComponent(termActiveId) + "/resize", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cols: inst.term.cols, rows: inst.term.rows }),
+        body: JSON.stringify({ cols: dims.cols, rows: dims.rows }),
       }).catch(function () {});
     }
   } catch (_e) {}
@@ -157,7 +168,7 @@ function ensureXtermInstance(sid) {
   if (fit) { term.loadAddon(fit); }
   term.open(slot);
   term.attachCustomKeyEventHandler(function (ev) {
-    if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "c" && term.hasSelection()) {
+    if (ev.type === "keydown" && (ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "c" && term.hasSelection()) {
       if (navigator.clipboard) { navigator.clipboard.writeText(term.getSelection()).catch(function () {}); }
       return false;
     }
@@ -165,7 +176,7 @@ function ensureXtermInstance(sid) {
     if (ev.metaKey && ev.key.toLowerCase() === "k" && ev.type === "keydown") { term.clear(); return false; }
     return true;
   });
-  const inst = { sid: sid, slot: slot, term: term, fit: fit, ctrl: null, lastSeq: 0, pending: "", sending: false };
+  const inst = { sid: sid, slot: slot, term: term, fit: fit, ctrl: null, lastSeq: 0, lastCols: 0, lastRows: 0, pending: "", sending: false };
   term.onData(function (data) { enqueueTerminalInput(sid, data); });
   termInstances.set(sid, inst);
   return inst;
@@ -303,37 +314,22 @@ function bindTerminalUX() {
   if (thChk) { thChk.addEventListener("change", function () { setTerminalThemeSync(Boolean(thChk.checked), true); }); }
   if (sel) { sel.addEventListener("change", function () { if (sel.value) { selectTerminalSession(sel.value); } }); }
   if (newBtn) { newBtn.addEventListener("click", createTerminalSession); }
+  const empNew = document.getElementById("term-empty-new-btn");
+  if (empNew) { empNew.addEventListener("click", createTerminalSession); }
   if (closeBtn) { closeBtn.addEventListener("click", function () { if (termActiveId) { closeTerminalSession(termActiveId); } }); }
-  if (clrBtn) {
-    clrBtn.addEventListener("click", function () {
-      const inst = termInstances.get(termActiveId);
-      if (inst && inst.term) { inst.term.clear(); enqueueTerminalInput(termActiveId, "\x0c"); inst.term.focus(); }
-    });
-  }
+  if (clrBtn) { clrBtn.addEventListener("click", function () { const i = termInstances.get(termActiveId); if (i && i.term) { i.term.clear(); enqueueTerminalInput(termActiveId, "\x0c"); i.term.focus(); } }); }
   if (cpBtn) { cpBtn.addEventListener("click", sendTerminalOutputToCopilot); }
   if (stage) {
-    stage.addEventListener("click", function () {
-      const inst = termInstances.get(termActiveId);
-      if (inst && inst.term) { inst.term.focus(); }
-    });
+    stage.addEventListener("click", function () { const i = termInstances.get(termActiveId); if (i && i.term) { i.term.focus(); } });
     if (typeof ResizeObserver !== "undefined") {
-      new ResizeObserver(function () {
-        clearTimeout(termResizeTimer);
-        termResizeTimer = setTimeout(function () { fitActiveTerminal(true); }, 90);
-      }).observe(stage);
+      new ResizeObserver(function () { clearTimeout(termResizeTimer); termResizeTimer = setTimeout(function () { fitActiveTerminal(true); }, 90); }).observe(stage);
     }
   }
   const modBtn = document.getElementById("bp-manage-modules-btn");
-  if (modBtn) {
-    modBtn.addEventListener("click", function () {
-      if (typeof closeShellPopovers === "function") { closeShellPopovers(); }
-      if (typeof openModulesHub === "function") { openModulesHub(); }
-    });
-  }
+  if (modBtn) { modBtn.addEventListener("click", function () { if (typeof closeShellPopovers === "function") { closeShellPopovers(); } if (typeof openModulesHub === "function") { openModulesHub(); } }); }
   document.addEventListener("keydown", function (e) {
     if (e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "`" || e.code === "Backquote") && !document.querySelector("dialog[open]")) {
-      e.preventDefault();
-      if (typeof toggleBottomPanel === "function") { toggleBottomPanel("terminal"); }
+      e.preventDefault(); if (typeof toggleBottomPanel === "function") { toggleBottomPanel("terminal"); }
     }
   });
 }

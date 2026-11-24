@@ -3,12 +3,12 @@
 MODULES_SCRIPT: str = r"""
 let modulesCatalog = [];
 let modulesCore = [];
-let modulesReadyIds = ["work_os", "workflows", "developer", "learning_craft", "ai_engineering", "health_vitality", "requirements_eng", "seo_aeo_geo", "programming", "browser_pilot", "channels_bridge", "social_studio", "finance_studio"];
+let modulesReadyIds = ["work_os", "workflows", "learning_craft", "ai_engineering", "health_vitality", "requirements_eng", "seo_aeo_geo", "programming", "browser_pilot", "channels_bridge", "social_studio", "finance_studio"];
 const ROLE_PACK_MAP = {
   core: [],
   everyday: ["work_os", "learning_craft", "health_vitality", "channels_bridge"],
   creator: ["work_os", "social_studio", "finance_studio", "seo_aeo_geo", "browser_pilot", "workflows"],
-  builder: ["work_os", "developer", "programming", "requirements_eng", "ai_engineering", "workflows"],
+  builder: ["work_os", "programming", "requirements_eng", "ai_engineering", "workflows"],
 };
 let enabledModuleIds = new Set();
 let moduleBindings = {};

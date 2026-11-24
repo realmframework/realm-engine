@@ -9,7 +9,7 @@ BROWSER_MODAL_HTML: str = (
     '<span class="mod-pill" data-i18n="bp_role_pill">Isolated Local Browser</span>'
     '<span id="bp-engine-pill" class="mod-badge mod-badge-cls">Chrome CDP</span>'
     "</div>"
-    '<button id="close-browser-modal" type="button" autofocus aria-label="Close Built-In Browser" data-i18n-aria-label="bp_close_aria" '
+    '<button id="close-browser-modal" type="button" autofocus aria-label="Close Built-In Browser" data-i18n-aria-label="brp_close_aria" '
     'class="h-8 w-8 rounded-full text-[#738196] hover:text-[#EEF2F8] hover:bg-white/[0.06] flex items-center justify-center text-sm shrink-0">✕</button>'
     "</header>"
     '<div class="mem-body">'

@@ -68,3 +68,15 @@ def test_terminal_session_cap_and_signal_validation(tmp_path: Path) -> None:
         assert bad.status_code == 422 and json.loads(bad.text)
     finally:
         service.close_all_sessions()
+
+
+def test_close_all_sessions_async_wakes_and_cleans_up(tmp_path: Path) -> None:
+    info = service.create_session(tmp_path, label="AsyncClose", cols=80, rows=20)
+    entry = service.get_session_entry(info.id)
+    assert entry is not None and entry["closed"] is False
+    service.close_all_sessions_async()
+    assert entry["closed"] is True
+    deadline = time.monotonic() + 3.0
+    while time.monotonic() < deadline and service.list_sessions():
+        time.sleep(0.05)
+    assert service.list_sessions() == []

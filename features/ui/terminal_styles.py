@@ -40,6 +40,8 @@ TERMINAL_STYLES_CSS: str = r"""<style id="realm-terminal-styles">
 .bp-bar-sep { inline-size: 1px; block-size: 1rem; background: var(--border-subtle); margin-inline: 0.2rem; flex-shrink: 0; }
 .term-pane { flex: 1 1 auto; min-height: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden; background: var(--term-bg-solid); color: var(--term-text); }
 .term-stage { position: relative; flex: 1 1 auto; min-height: 0; width: 100%; height: 100%; padding: 0.35rem 0.65rem 0.4rem; overflow: hidden; background: var(--term-bg-solid); }
+.term-empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.65rem; }
+.term-empty[hidden] { display: none !important; }
 .term-slot { width: 100%; height: 100%; display: block; }
 .term-slot[hidden] { display: none !important; }
 .term-stage .xterm { height: 100%; }

@@ -38,7 +38,7 @@ REALM_CLASSES: tuple[RealmClassSpec, ...] = (
         default_tier="tier_3",
         best_for=["Programming & DevOps", "Test & Verification Gates", "Workflows & Automation", "Publishing Approved Drafts"],
         strengths=["Settled Execution", "Verification & Invariants", "Change + Record"],
-        recommended_modules=["programming", "developer", "workflows"],
+        recommended_modules=["programming", "workflows"],
         default_role="Execution & Operations Warrior",
         default_tagline="Turns settled Player decisions into verified facts and clean change records.",
         default_palette="plague", default_temperature=0.1,

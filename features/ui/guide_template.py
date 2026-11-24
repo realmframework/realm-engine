@@ -5,9 +5,11 @@ GUIDE_STYLES_CSS: str = r"""<style>
 #guide-modal[open] { display: flex; flex-direction: column; }
 #guide-modal:modal { overscroll-behavior: contain; }
 #guide-modal::backdrop { overflow: hidden; overscroll-behavior: contain; }
-#guide-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; scroll-snap-type: inline proximity; }
+#guide-tabs { display: flex; align-items: center; gap: 0.35rem; flex-wrap: nowrap; overflow-x: auto; border-bottom: 1px solid var(--border-subtle); scrollbar-width: none; scroll-snap-type: inline proximity; }
 #guide-tabs::-webkit-scrollbar { display: none; }
-#guide-tabs [role="tab"] { position: relative; flex: none; scroll-snap-align: start; }
+#guide-tabs [role="tab"] { position: relative; flex: none; scroll-snap-align: start; padding: 0.55rem 0.85rem; border: 0; border-radius: 0.5rem 0.5rem 0 0; background: transparent; color: var(--text-muted); font-size: calc(0.88rem * var(--ui-scale, 1)); font-weight: 500; cursor: pointer; white-space: nowrap; transition: color 0.14s ease, background-color 0.14s ease; }
+#guide-tabs [role="tab"]:hover { color: var(--text); background: var(--hover-tint); }
+#guide-tabs [role="tab"][aria-selected="true"] { color: var(--accent); font-weight: 600; }
 #guide-tabs [role="tab"][aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0.45rem 0; border-block-end: 2px solid currentColor; }
 #guide-modal-body { flex: 1 1 auto; min-block-size: 14rem; max-block-size: 56vh; overflow-y: auto; overscroll-behavior: contain; display: block; padding-inline-end: 0.25rem; }
 .guide-panel { padding: 0; border: 0; margin: 0; background: transparent; }
@@ -26,7 +28,7 @@ GUIDE_MODAL_HTML: str = r"""<dialog id="guide-modal" closedby="any" aria-labelle
   <div class="flex items-center justify-between gap-3 shrink-0">
     <div>
       <h2 id="guide-modal-title" data-i18n="guide_title" class="text-lg font-semibold text-[#EEF2F8]">Quick Guide</h2>
-      <p data-i18n="guide_sub" class="text-sm text-[#A0B0C8] mt-0.5">Everything you can do across Chat, Library, 13 Opt-In Studios, Automation, and Privacy.</p>
+      <p data-i18n="guide_sub" class="text-sm text-[#A0B0C8] mt-0.5">Everything you can do across Chat, Library, Terminal, 12 Opt-In Studios, and Privacy.</p>
     </div>
     <button id="close-guide-modal" type="button" autofocus aria-label="Close guide" data-i18n-aria-label="aria_close_dialog" class="h-8 w-8 rounded-full text-[#738196] hover:text-[#EEF2F8] hover:bg-white/[0.06] flex items-center justify-center text-sm shrink-0">✕</button>
   </div>
@@ -53,8 +55,8 @@ GUIDE_MODAL_HTML: str = r"""<dialog id="guide-modal" closedby="any" aria-labelle
         <p data-i18n="guide_mention_d" class="guide-note">Type @ anywhere (for example @erika, @cleric, or @warrior) to bring another specialist into the same thread. Pin a preferred local or cloud model per agent in Agents.</p>
       </div>
       <div class="guide-card">
-        <h3 data-i18n="guide_copilot_t" class="guide-card-title">Right Sidebar Copilot — Chat &amp; Agent Mode</h3>
-        <p data-i18n="guide_copilot_d" class="guide-note">Click the top-right sidebar button to open Copilot beside any document, code file, board, or workflow. Stay in Chat mode for #file chips &amp; diffs, or switch to Agent mode for bounded multi-step edits, Auto-Verify, Lifecycle Hooks, Turn Rewind &amp; Git Worktrees.</p>
+        <h3 data-i18n="guide_copilot_t" class="guide-card-title">Right Sidebar Copilot</h3>
+        <p data-i18n="guide_copilot_d" class="guide-note">Click the top-right sidebar button to open Copilot beside any document, code file, board, or workflow. Attach files with #file, review inline diffs, or open Copilot options (sliders icon) for Workspace File Tools, Auto-Verify, Lifecycle Hooks, Turn Rewind &amp; Git Worktrees.</p>
       </div>
       <div class="guide-card">
         <h3 data-i18n="guide_chat_t" class="guide-card-title">Attachments, Offline Voice &amp; Answer Actions</h3>
@@ -77,8 +79,8 @@ GUIDE_MODAL_HTML: str = r"""<dialog id="guide-modal" closedby="any" aria-labelle
     </div></section>
     <section id="guide-panel-studios" role="tabpanel" aria-labelledby="guide-tab-studios" hidden="until-found" class="guide-panel"><div class="guide-stack">
       <div class="guide-card">
-        <h3 data-i18n="guide_mod_t" class="guide-card-title">13 Optional Studios &amp; Starter Packs</h3>
-        <p data-i18n="guide_mod_d" class="guide-note">Open Modules Hub to apply 1-click Role Packs (Everyday &amp; Study, Solo Creator, Builder &amp; Dev) or pick individual studios: Work OS (with external .ics calendar feeds), Workflows, Terminal, Study, AI Forge (Skills/MCP/A2A), Health, Requirements, SEO/AEO/GEO, Programming, Built-In Web Pilot, Messaging Channels, Social Studio, and Solo Finance. Turning a studio off hides it without deleting data.</p>
+        <h3 data-i18n="guide_mod_t" class="guide-card-title">12 Optional Studios &amp; Starter Packs</h3>
+        <p data-i18n="guide_mod_d" class="guide-note">Open Modules Hub to apply 1-click Starter Packs (Everyday &amp; Study, Solo Creator, Builder &amp; Dev) or pick individual studios: Work OS (with external .ics feeds), Workflows, Study, AI Forge, Health, Requirements, SEO/AEO/GEO, Programming, Built-In Browser, Messaging Channels, Social Studio, and Solo Finance. Turning a studio off hides it without deleting data.</p>
       </div>
       <div class="guide-card">
         <h3 data-i18n="guide_auto_t" class="guide-card-title">Person Card, Living Memory &amp; Calendar Routines</h3>
@@ -86,7 +88,7 @@ GUIDE_MODAL_HTML: str = r"""<dialog id="guide-modal" closedby="any" aria-labelle
       </div>
       <div class="guide-card">
         <h3 data-i18n="guide_mob_t" class="guide-card-title">Menu Bar Presence &amp; Private Mobile Companion</h3>
-        <p data-i18n="guide_mob_d" class="guide-note">In Settings → Workspace, keep REALM running quietly in your Menu Bar / System Tray so routines &amp; webhooks stay alive, or opt into the Private Mobile Companion PWA (/companion) to pair your phone over home Wi-Fi or Tailscale via a local QR code.</p>
+        <p data-i18n="guide_mob_d" class="guide-note">In Settings → Desktop &amp; Shortcuts, keep REALM running quietly in your Menu Bar / System Tray so routines &amp; webhooks stay alive, or open Settings → Companion &amp; Backup to pair your phone over home Wi-Fi or Tailscale via a local QR code.</p>
       </div>
     </div></section>
     <section id="guide-panel-privacy" role="tabpanel" aria-labelledby="guide-tab-privacy" hidden="until-found" class="guide-panel"><div class="guide-stack">
@@ -96,7 +98,7 @@ GUIDE_MODAL_HTML: str = r"""<dialog id="guide-modal" closedby="any" aria-labelle
       </div>
       <div class="guide-card">
         <h3 data-i18n="guide_keys_t" class="guide-card-title">Useful Shortcuts (Optional)</h3>
-        <p data-i18n="guide_keys_toggle_note" class="guide-note">Every feature has a clickable button. Prefer zero shortcut collisions? Turn off Global Keyboard Shortcuts in Settings → Workspace (Copy, Paste &amp; Esc always stay active).</p>
+        <p data-i18n="guide_keys_toggle_note" class="guide-note">Every feature has a clickable button. Prefer zero shortcut collisions? Turn off Global Keyboard Shortcuts in Settings → Desktop &amp; Shortcuts (Copy, Paste &amp; Esc always stay active).</p>
         <div class="guide-row"><code id="guide-kbd-search" class="guide-kbd">⌘K</code><span data-i18n="guide_k_search">Search documents, chats, modules &amp; actions</span></div>
         <div class="guide-row"><code id="guide-kbd-files" class="guide-kbd">⌘P</code><span data-i18n="guide_k_files">Quick open any Markdown or code file</span></div>
         <div class="guide-row"><code id="guide-kbd-copilot" class="guide-kbd">⌘J</code><span data-i18n="guide_k_copilot">Toggle Right Sidebar Copilot</span></div>

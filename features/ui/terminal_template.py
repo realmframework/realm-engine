@@ -19,6 +19,10 @@ TERMINAL_BAR_ACTIONS_HTML: str = (
 
 TERMINAL_PANE_HTML: str = (
     '<div id="bottom-terminal-pane" hidden class="term-pane" role="region" aria-label="Integrated Terminal" data-i18n-aria-label="term_tab">'
-    '<div id="term-stage" class="term-stage"></div>'
+    '<div id="term-stage" class="term-stage">'
+    '<div id="term-empty" hidden class="term-empty">'
+    '<span class="text-xs text-[#A0B0C8]">No active terminal session.</span>'
+    '<button id="term-empty-new-btn" type="button" class="wb-btn wb-btn-sm wb-btn-primary" data-i18n="term_new">+ New terminal</button>'
+    "</div></div>"
     "</div>"
 )

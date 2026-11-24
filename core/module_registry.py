@@ -9,6 +9,7 @@ CORE_CAPABILITIES: tuple[CoreCapability, ...] = (
     CoreCapability(id="files", name="Files & Code Editor", summary="Workspace file explorer, Markdown & code editing, and ⌘P Quick Open."),
     CoreCapability(id="library", name="Knowledge Library & Graph", summary="Local Hybrid RAG search, linked folders, and 2D Knowledge Graph."),
     CoreCapability(id="copilot", name="Right Sidebar Copilot", summary="Context-aware assistant beside open files with diffs and 1-click Undo."),
+    CoreCapability(id="terminal", name="Integrated Terminal", summary="Built-in local shell in the bottom panel with multi-session tabs and Send-to-Copilot."),
     CoreCapability(id="privacy", name="Local AI & Privacy Shield", summary="Built-in local models, strict local-only lock, GDPR audit, and ZIP backups."),
 )
 
@@ -26,13 +27,6 @@ MODULE_CATALOG: tuple[ModuleManifest, ...] = (
         description="Chain RAG retrieval, specialist agents, document saves, and actions into repeatable local pipelines.",
         status="ready", recommended_class="warrior", rail_sections=["workflows"], bottom_tools=["workflows"],
         capabilities=["Visual Node Studio", "Multi-Agent Pipelines", "Scheduled Ticks"],
-    ),
-    ModuleManifest(
-        id="developer", name="Developer & Integrated Terminal", category="engineering",
-        tagline="Built-in interactive shell (Ctrl+`), ANSI colors & Send-to-Copilot.",
-        description="Run local commands, scripts, and tests in your active workspace and send output straight to Copilot.",
-        status="ready", recommended_class="warrior", bottom_tools=["terminal"],
-        capabilities=["Interactive PTY Shell", "Multi-Session Tabs", "Theme Sync & Neutral Mode", "Send Output to Copilot"],
     ),
     ModuleManifest(
         id="learning_craft", name="Study & Presentations", category="learning",
@@ -73,17 +67,17 @@ MODULE_CATALOG: tuple[ModuleManifest, ...] = (
     ),
     ModuleManifest(
         id="programming", name="Programming Studio", category="engineering",
-        tagline="Git diff/status, test-runner presets, REALM DECISIONS/ (ADRs) & Spec-to-Code.",
-        description="Deep coding workspace pairing Warrior execution with Mage intelligence, REALM v2.0 Autonomy Tiers & append-only DECISIONS/.",
+        tagline="Git diff & status, test-runner presets, Architecture Decisions & Spec-to-Code.",
+        description="Deep coding workspace pairing execution checks with Architecture Decisions (DECISIONS/) and Spec-to-Code.",
         status="ready", recommended_class="warrior", rail_sections=["programming"],
-        capabilities=["Git Status & Diff", "Test Runner Presets", "REALM DECISIONS/ (ADRs)", "Spec-to-Code Handoff"],
+        capabilities=["Git Status & Diff", "Test Runner Presets", "Architecture Decisions", "Spec-to-Code Handoff"],
     ),
     ModuleManifest(
         id="browser_pilot", name="Built-In Browser & Web Pilot", category="automation",
-        tagline="Isolated CDP browser pane with live viewport, DOM clipping & SEO/AEO/GEO handoff.",
-        description="Zero-bloat interactive browser driving local Chrome/Edge in an isolated profile with REALM Autonomy Tiers & Reach safety.",
+        tagline="Isolated local browser with live preview, 1-click page clipping & SEO audits.",
+        description="Interactive local Chrome/Edge browser in an isolated profile with approval checks and safe page clipping.",
         status="ready", recommended_class="hunter", rail_sections=["browser"],
-        capabilities=["Isolated Browser Profile", "Live Viewport Pane", "1-Click Clip to Codex", "SPA Audit to SEO Studio"],
+        capabilities=["Isolated Browser Profile", "Live Preview Pane", "1-Click Page Clipping", "Audit in SEO Studio"],
     ),
     ModuleManifest(
         id="channels_bridge", name="Messaging Channels Bridge", category="automation",

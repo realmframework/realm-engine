@@ -94,6 +94,8 @@ def run_native_desktop(port: int = DEFAULT_PORT, title: str = "REALM Engine", sm
     def _on_closing() -> None:
         server.should_exit = True
         desktop_support.clear_active_url(runtime.data_root())
+        if "features.terminal.service" in sys.modules:
+            sys.modules["features.terminal.service"].close_all_sessions_async()
     _ACTIVE_CLOSING = _on_closing
     try:
         wait_for_health(url, worker)

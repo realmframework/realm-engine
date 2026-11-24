@@ -70,9 +70,8 @@ function turnAuthorClassBadgeHtml(turn) {
 
 function renderSidebarAgentBadge(badge, ag, name) {
   if (!badge) { return; }
-  const ic = ag && ag.realm_class ? realmClassIconHtml(ag.realm_class) : "";
-  badge.innerHTML = ic ? ("<span class='inline-flex items-center gap-1'>" + ic + "<span>" + escapeHtml(name) + "</span></span>") : escapeHtml(name);
-  badge.title = ag && ag.realm_class ? (name + " · " + realmClassTooltip(ag.realm_class)) : name;
+  badge.textContent = name;
+  badge.title = name;
 }
 
 function openAgentAutonomy(agentId) {

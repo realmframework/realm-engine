@@ -46,7 +46,7 @@ def test_legacy_upgrade_auto_enables_used_modules_without_data_loss(tmp_path: Pa
     client = _client(tmp_path)
     body = client.get("/api/modules").json()
     assert set(body["enabled_ids"]) == {"work_os", "workflows"}
-    assert "developer" not in body["enabled_ids"]
+    assert "programming" not in body["enabled_ids"]
     assert "learning_craft" not in body["enabled_ids"]
 
 
@@ -89,16 +89,16 @@ def test_validation_blocks_unknown_coming_soon_and_invalid_agent_ids(tmp_path: P
 
 def test_preset_bulk_apply_preserves_bindings_and_recovers_corrupt_json(tmp_path: Path) -> None:
     client = _client(tmp_path)
-    assert client.patch("/api/modules/developer", json={"bound_agent_id": "plague"}).status_code == 200
+    assert client.patch("/api/modules/programming", json={"bound_agent_id": "plague"}).status_code == 200
 
     all_res = client.post("/api/modules/preset", json={"enabled_ids": list(READY_MODULE_IDS)})
     assert all_res.status_code == 200
     assert set(all_res.json()["enabled_ids"]) == set(READY_MODULE_IDS)
-    assert {m["id"]: m for m in all_res.json()["modules"]}["developer"]["bound_agent_id"] == "plague"
+    assert {m["id"]: m for m in all_res.json()["modules"]}["programming"]["bound_agent_id"] == "plague"
 
     core_res = client.post("/api/modules/preset", json={"enabled_ids": []})
     assert core_res.status_code == 200 and core_res.json()["enabled_ids"] == []
-    assert {m["id"]: m for m in core_res.json()["modules"]}["developer"]["bound_agent_id"] == "plague"
+    assert {m["id"]: m for m in core_res.json()["modules"]}["programming"]["bound_agent_id"] == "plague"
 
     # Corrupt modules.json recovers safely to Lean Core without crashing
     (tmp_path / "modules.json").write_text("{corrupt-json", encoding="utf-8")

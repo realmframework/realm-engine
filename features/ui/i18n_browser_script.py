@@ -5,7 +5,7 @@ const I18N_BROWSER = {
   en: {
     bp_title: "Built-In Browser",
     bp_role_pill: "Isolated Local Browser",
-    bp_close_aria: "Close Built-In Browser",
+    brp_close_aria: "Close Built-In Browser",
     bp_no_bin: "No Chrome/Edge detected",
     bp_lock_msg: "Local-Only Lock is ON — external browsing is blocked. Turn off Local-Only Lock in Settings to launch the isolated browser.",
     bp_url_ph: "https://realmframework.org",
@@ -38,7 +38,7 @@ const I18N_BROWSER = {
   de: {
     bp_title: "Integrierter Browser",
     bp_role_pill: "Isolierter Lokaler Browser",
-    bp_close_aria: "Integrierten Browser schließen",
+    brp_close_aria: "Integrierten Browser schließen",
     bp_no_bin: "Kein Chrome/Edge erkannt",
     bp_lock_msg: "Lokal-Sperre ist AN — externes Surfen ist blockiert. Deaktiviere die Lokal-Sperre in den Einstellungen, um den isolierten Browser zu starten.",
     bp_url_ph: "https://realmframework.org",
@@ -71,7 +71,7 @@ const I18N_BROWSER = {
   es: {
     bp_title: "Navegador Integrado",
     bp_role_pill: "Navegador Local Aislado",
-    bp_close_aria: "Cerrar Navegador Integrado",
+    brp_close_aria: "Cerrar Navegador Integrado",
     bp_no_bin: "No se detectó Chrome/Edge",
     bp_lock_msg: "El Bloqueo Local está ACTIVO — la navegación externa está bloqueada. Desactívalo en Ajustes para abrir el navegador aislado.",
     bp_url_ph: "https://realmframework.org",

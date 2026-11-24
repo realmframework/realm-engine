@@ -20,6 +20,8 @@ body.drawer-collapsed { --shell-left: var(--rail-w); }
 .rail-btn:hover { background: var(--hover-tint); color: var(--text); }
 .rail-btn[aria-current="page"], .rail-btn.is-active { background: color-mix(in oklab, var(--accent) 14%, transparent); color: var(--accent); }
 .rail-btn[aria-current="page"]::before { content: ""; position: absolute; inset-inline-start: -7px; inset-block: 7px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
+body.has-canvas-page #activity-rail [data-rail-section][aria-current="page"] { background: transparent !important; color: var(--text-muted) !important; box-shadow: none !important; }
+body.has-canvas-page #activity-rail [data-rail-section][aria-current="page"]::before { opacity: 0; }
 .rail-badge-dot { position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 999px; background: var(--accent); border: 1.5px solid var(--surface-raised); }
 .rail-badge-dot[hidden] { display: none !important; }
 .rail-divider { width: 22px; height: 1px; background: var(--border-subtle); margin: 0.12rem 0; flex-shrink: 0; }

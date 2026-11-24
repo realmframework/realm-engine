@@ -32,6 +32,7 @@ function syncCanvasRailHighlight() {
     if (b) { b.classList.remove("is-active"); }
   });
   const openPage = document.querySelector("dialog.is-canvas-page[open]");
+  document.body.classList.toggle("has-canvas-page", Boolean(openPage));
   if (!openPage) { return; }
   const railId = CANVAS_SURFACE_RAIL_MAP[openPage.id];
   if (railId) {
