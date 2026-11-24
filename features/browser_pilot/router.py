@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from core import ai_stream
+from core import ai_stream, native_browser
 from core import browser_contracts as bc
 from core.contracts import WorkspaceConfig
 from features.browser_pilot import bridge, pilot, service, stream
@@ -55,6 +55,11 @@ def build_router(
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except (ValueError, RuntimeError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.post("/native-bounds")
+    def post_native_bounds(payload: bc.BrowserNativeBoundsRequest) -> dict[str, bool]:
+        ok = native_browser.set_bounds(payload.visible, payload.x, payload.y, payload.width, payload.height, payload.color_scheme)
+        return {"native": ok}
 
     @router.post("/interact")
     def post_interact(payload: bc.BrowserInteractRequest) -> object:

@@ -1,4 +1,4 @@
-"""Antigravity/VS Code-style edge-to-edge Split-Pane Built-In Browser & Web Pilot."""
+"""Clean Antigravity/VS Code-style edge-to-edge Split-Pane Built-In Browser (driven by Copilot & Main Chat)."""
 
 _BP_GLOBE = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>'
 _BP_BACK = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>'
@@ -6,7 +6,6 @@ _BP_FWD = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fi
 _BP_RELOAD = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>'
 _BP_SEARCH = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
 _BP_STAR = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>'
-_BP_PILOT = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9Z"/><path d="M19 16l.7 1.8L21.5 18.5l-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7Z"/></svg>'
 _BP_BMLIST = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21l-7-4-7 4V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>'
 _BP_CLIP = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15h6"/></svg>'
 _BP_SEO = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8.5 11.2l1.7 1.7 3.3-3.5"/></svg>'
@@ -20,13 +19,12 @@ BROWSER_MODAL_HTML: str = (
     '<div class="bp-tab-chip">'
     f'<span class="bp-tab-ico">{_BP_GLOBE}</span>'
     '<span id="browser-modal-title" class="bp-tab-title" data-i18n="bp_new_tab">New Tab</span>'
-    '<span id="bp-engine-pill" class="bp-engine-tag" title="Isolated local browser">Chrome CDP</span>'
+    '<span id="bp-engine-pill" class="bp-engine-tag" title="Isolated local browser">Browser</span>'
     "</div>"
     '<button id="bp-new-tab-btn" type="button" aria-label="New browser tab" title="Start page" data-i18n-title="bp_new_tab" class="wb-icon-btn wb-tab-add-btn">+</button>'
     "</div>"
     '<div class="wb-bar-actions">'
     f'<button id="bp-restore-chat-btn" type="button" hidden aria-label="Show Chat beside Browser" title="Show Chat beside Browser" data-i18n-aria-label="bp_split_chat" data-i18n-title="bp_split_chat" class="wb-icon-btn">{_BP_SPLIT}</button>'
-    f'<button id="bp-pilot-toggle-btn" type="button" aria-pressed="false" aria-label="Web Pilot Agent" title="Web Pilot Agent" data-i18n-aria-label="bp_pilot_btn" data-i18n-title="bp_pilot_btn" class="wb-icon-btn">{_BP_PILOT}</button>'
     f'<button id="bp-bm-menu-btn" type="button" popovertarget="bp-bm-popover" aria-expanded="false" aria-label="Bookmarks and History" title="Bookmarks & History" data-i18n-aria-label="bp_bms_head" data-i18n-title="bp_bms_head" class="wb-icon-btn">{_BP_BMLIST}</button>'
     f'<button id="bp-clip-btn" type="button" aria-label="Clip page to Workspace" title="Clip page to Workspace" data-i18n-aria-label="bp_clip" data-i18n-title="bp_clip" class="wb-icon-btn">{_BP_CLIP}</button>'
     f'<button id="bp-seo-btn" type="button" aria-label="Audit in SEO Studio" title="Audit in SEO Studio" data-i18n-aria-label="bp_seo" data-i18n-title="bp_seo" class="wb-icon-btn">{_BP_SEO}</button>'
@@ -58,19 +56,6 @@ BROWSER_MODAL_HTML: str = (
     '<div class="bp-approval-acts"><button id="bp-app-cancel" type="button" data-i18n="cancel" class="wb-btn wb-btn-sm">Cancel</button>'
     '<button id="bp-app-confirm" type="button" data-i18n="pr_app_confirm" class="bp-primary-btn">Approve Once</button></div>'
     "</div>"
-    '<div id="bp-pilot-drawer" hidden class="bp-pilot-drawer">'
-    '<form id="bp-pilot-form" class="bp-pilot-row">'
-    f'<span class="bp-pilot-ico">{_BP_PILOT}</span>'
-    '<input id="bp-goal-inp" type="text" maxlength="1000" aria-label="Autonomous Web Pilot goal" data-i18n-placeholder="bp_goal_ph" placeholder="Describe what the agent should check on this site (Tier 3 pauses before clicks)…" class="bp-pilot-inp"/>'
-    '<button id="bp-pilot-run-btn" type="submit" data-i18n="bp_pilot_run" class="bp-primary-btn">Run Pilot</button>'
-    '<button id="bp-pilot-stop-btn" type="button" hidden data-i18n="bp_pilot_stop" class="wb-btn wb-btn-sm">Stop</button>'
-    "</form>"
-    '<div id="bp-pilot-card" hidden class="bp-pilot-trace">'
-    '<div class="bp-trace-head"><span data-i18n="bp_pilot_trace">Web Pilot Trace</span><span id="bp-pilot-state" class="ch-badge"></span></div>'
-    '<div id="bp-pilot-steps" class="bp-trace-steps"></div>'
-    '<p id="bp-pilot-summary" hidden class="bp-trace-sum"></p>'
-    "</div>"
-    "</div>"
     '<div class="bp-stage">'
     '<div id="bp-empty-state" class="bp-launchpad">'
     '<div class="bp-launch-inner">'
@@ -91,7 +76,7 @@ BROWSER_MODAL_HTML: str = (
     '<span class="bp-launch-label" data-i18n="bp_hist_head">Recent Visits</span>'
     '<div id="bp-home-hist" class="bp-launch-list"></div>'
     "</div>"
-    '<p class="bp-launch-note" data-i18n="bp_iso_badge">Isolated Profile · Zero Personal Cookies · Tier 3 Gated</p>'
+    '<p class="bp-launch-note" data-i18n="bp_iso_badge">Isolated Profile · Zero Personal Cookies · Ask Copilot or Chat to drive this browser</p>'
     "</div>"
     "</div>"
     '<div id="bp-viewport-wrap" hidden tabindex="0" aria-label="Live browser viewport — click and type directly" class="bp-vp-wrap">'

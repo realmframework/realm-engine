@@ -74,3 +74,33 @@ def test_run_browser_tool_loop_executes_read_fill_submit_and_emits_browser_sync(
     assert any(ev.get("type") == "browser_sync" and ev.get("action") == "fill_and_submit" for ev in events)
     tokens = "".join(str(ev.get("delta") or "") for ev in events if ev.get("type") == "token")
     assert "Paris" in tokens
+
+
+def test_native_browser_registry_and_dom_interact_js_builders() -> None:
+    from core import native_browser as nb
+
+    assert nb.is_available() is False
+    bounds_seen: list[tuple[object, ...]] = []
+    nb.register_provider({
+        "is_running": lambda: True,
+        "snapshot": lambda: {"running": True, "native": True, "browser_name": "WebKit Native", "viewport_w": 720, "viewport_h": 820, "url": "https://example.com", "title": "Example", "screenshot_b64": ""},
+        "set_bounds": lambda *a: bounds_seen.append(a),
+        "navigate": lambda u: (u, "Example"),
+        "nav_step": lambda _a: None,
+        "refresh_meta": lambda: ("https://example.com", "Example"),
+        "interact": lambda *_a: None,
+        "extract_rendered_dom": lambda: {"url": "https://example.com", "title": "Example", "raw_html": "<html></html>"},
+        "extract_interactive_elements": lambda: {"url": "https://example.com", "title": "Example", "text": "Hi", "targets": []},
+        "close": lambda: None,
+    })
+    try:
+        assert nb.is_available() is True and nb.is_running() is True
+        assert nb.snapshot()["native"] is True
+        assert nb.set_bounds(True, 500, 90, 720, 820, "dark") is True
+        assert bounds_seen == [(True, 500.0, 90.0, 720.0, 820.0, "dark")]
+        assert "requestSubmit" in nb.build_dom_interact_js("key", key="Enter")
+        assert "HTMLInputElement" in nb.build_dom_interact_js("type", text="capital of france")
+        assert "elementFromPoint" in nb.build_dom_interact_js("click", x=400, y=300)
+    finally:
+        nb.register_provider(None)
+    assert nb.is_available() is False

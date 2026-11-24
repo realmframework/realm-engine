@@ -64,6 +64,7 @@ def get_overview(root: Path, area: str, *, strict_local_only: bool = False) -> d
     return {
         "area": safe_area, "strict_local_only": strict_local_only,
         "available_browser": str(snap["browser_name"]) or (det[0] if det else ""),
+        "native_mode": bool(snap.get("native", False)),
         "running": bool(snap["running"]), "viewport_w": vw, "viewport_h": vh,
         "url": snap["url"], "title": snap["title"], "screenshot_b64": snap["screenshot_b64"],
         "bookmarks": [b.model_dump() for b in st.bookmarks],

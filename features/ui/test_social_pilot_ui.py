@@ -45,8 +45,6 @@ def test_social_studio_registry_backup_and_local_ui_markers(tmp_path: Path, monk
         'id="soc-atomize-form"',
         'id="soc-exp-pdf-btn"',
         'id="soc-exp-reel-btn"',
-        'id="bp-pilot-form"',
-        'id="bp-goal-inp"',
         'id="fg-mcp-creator-presets"',
         'id="rail-finance-btn"',
         'data-mod-gate="finance_studio"',
@@ -55,10 +53,12 @@ def test_social_studio_registry_backup_and_local_ui_markers(tmp_path: Path, monk
         'id="stt-engine-badge"',
         "openSocialStudio",
         "openFinanceStudio",
-        "runBrowserPilotLoop",
+        "syncAgentBrowserPane",
+        "syncNativeBrowserBounds",
         "renderForgeCreatorMcpPresets",
     ):
         assert marker in html
+    assert 'id="bp-pilot-form"' not in html and 'id="bp-pilot-toggle-btn"' not in html
 
     mod = client.patch("/api/modules/social_studio", json={"enabled": True})
     assert mod.status_code == 200 and "social_studio" in mod.json()["enabled_ids"]

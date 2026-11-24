@@ -62,7 +62,6 @@ def test_split_pane_browser_and_modules_studios_vs_labs(tmp_path: Path, monkeypa
     assert '<dialog id="browser-modal"' not in html
     for marker in (
         'id="bp-home-form"',
-        'id="bp-pilot-drawer"',
         'id="bp-bm-popover"',
         'id="bp-restore-chat-btn"',
         'id="mod-ready-grid"',
@@ -70,6 +69,7 @@ def test_split_pane_browser_and_modules_studios_vs_labs(tmp_path: Path, monkeypa
         'id="mod-labs-sec"',
     ):
         assert marker in html
+    assert 'id="bp-pilot-drawer"' not in html and 'id="bp-pilot-toggle-btn"' not in html
 
     mods_res = client.get("/api/modules")
     assert mods_res.status_code == 200

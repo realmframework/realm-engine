@@ -142,3 +142,5 @@ def test_user_direct_interact_bypasses_agent_tier3_and_resize_updates_viewport(t
     resized = client.post("/api/browser/resize", json={"viewport_w": 580, "viewport_h": 860, "dpr": 2.0, "color_scheme": "dark"})
     assert resized.status_code == 200 and resized.json()["viewport_w"] == 580 and resized.json()["viewport_h"] == 860
     assert "user:click:False" in calls and "resize:580x860@2.0:dark" in calls
+    nb_res = client.post("/api/browser/native-bounds", json={"visible": True, "x": 100.0, "y": 80.0, "width": 600.0, "height": 500.0, "color_scheme": "dark"})
+    assert nb_res.status_code == 200 and nb_res.json()["native"] is False

@@ -78,6 +78,7 @@ function applyWorkbenchGrid() {
       : '<svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg>';
   }
   if (typeof syncGlobalControlsWidth === "function") { syncGlobalControlsWidth(); }
+  if (typeof syncNativeBrowserBounds === "function") { requestAnimationFrame(function () { syncNativeBrowserBounds(false); }); }
 }
 function ensureEmbedFrame(frameId, url, onReadyMsg) {
   const fr = document.getElementById(frameId); if (!fr) { return; }

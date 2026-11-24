@@ -16,6 +16,7 @@ import uvicorn
 from core import companion, desktop_support, desktop_tray, runtime, secrets
 from core.desktop_menu import build_app_menus, schedule_macos_menu_order
 from core.logging_config import get_logger, log_file_path
+from core.native_browser_macos import attach_native_browser
 from core.subprocess_utils import hydrate_macos_path
 from core.version import APP_VERSION
 
@@ -66,14 +67,14 @@ def open_native_window(url: str, title: str = "REALM Engine") -> None:
     try:
         webview: Any = importlib.import_module("webview")
         webview.settings["ALLOW_DOWNLOADS"], webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True, True
-        storage = runtime.data_root() / ".webview"
+        storage, win_holder = runtime.data_root() / ".webview", []
         storage.mkdir(parents=True, exist_ok=True)
-        win_holder: list[Any] = []
         win = webview.create_window(title, url, width=1360, height=880, min_size=(960, 640), background_color=WINDOW_BG, text_select=True, zoomable=True, js_api=desktop_tray.build_window_js_api(win_holder))
         win_holder.append(win)
         desktop_tray.bind_window_lifecycle(win, runtime.data_root(), _ACTIVE_CLOSING, url=url)
         def _on_gui_ready() -> None:
             schedule_macos_menu_order(win)
+            attach_native_browser(win, runtime.data_root())
             if _ACTIVE_CLOSING is not None and desktop_tray.is_minimize_to_tray_enabled(runtime.data_root()):
                 desktop_tray.start_macos_menu_bar(win, _ACTIVE_CLOSING, url)
         webview.start(_on_gui_ready, private_mode=False, storage_path=str(storage), menu=build_app_menus(win_holder, runtime.data_root()), gui="edgechromium" if sys.platform == "win32" else None)
@@ -113,8 +114,7 @@ def main(argv: list[str] | None = None) -> None:
     cleaned = [arg for arg in (sys.argv[1:] if argv is None else argv) if not arg.startswith("-psn_")]
     if cleaned and cleaned[0] in {"ask", "mcp"}:
         secrets.load_dotenv_files()
-        from core.cli_commands import dispatch_cli_subcommand
-        dispatch_cli_subcommand(cleaned, runtime.data_root)
+        importlib.import_module("core.cli_commands").dispatch_cli_subcommand(cleaned, runtime.data_root)
         return
     parser = argparse.ArgumentParser(description="REALM Engine Desktop App")
     parser.add_argument("--version", action="version", version=f"REALM Engine {APP_VERSION}")

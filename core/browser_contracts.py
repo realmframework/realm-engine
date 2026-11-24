@@ -50,6 +50,15 @@ class BrowserResizeRequest(StrictModel):
     color_scheme: BrowserColorScheme | None = None
 
 
+class BrowserNativeBoundsRequest(StrictModel):
+    visible: bool = False
+    x: float = Field(default=0.0, ge=0.0, le=8000.0)
+    y: float = Field(default=0.0, ge=0.0, le=8000.0)
+    width: float = Field(default=0.0, ge=0.0, le=8000.0)
+    height: float = Field(default=0.0, ge=0.0, le=8000.0)
+    color_scheme: BrowserColorScheme = "dark"
+
+
 class BrowserInteractRequest(StrictModel):
     kind: BrowserInteractKind
     x: int = Field(default=0, ge=0, le=4000)
