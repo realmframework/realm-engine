@@ -1,0 +1,117 @@
+"""Context-isolated subagents & Dual-Speed Utility Model resolver for REALM Agentic Harness."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+from typing import Any
+
+from core import agent_personas, contracts, harness_context
+from features.agent_harness import tools_exec, tools_fs
+
+CallToolsFn = Callable[..., Awaitable[dict[str, Any]]]
+
+_SUBAGENT_READ_TOOLS = {t["function"]["name"]: t for t in [*tools_fs.FS_TOOL_SCHEMAS, *tools_exec.EXEC_TOOL_SCHEMAS] if t["function"]["name"] in {"list_files", "read_file", "grep_search", "vault_search", "git_status", "git_diff"}}
+_SUBAGENT_VERIFY_TOOLS = {**_SUBAGENT_READ_TOOLS, **{t["function"]["name"]: t for t in tools_exec.EXEC_TOOL_SCHEMAS if t["function"]["name"] == "run_verification"}}
+
+
+def resolve_utility_tutor_config(
+    cfg: contracts.WorkspaceConfig,
+    primary_cfg: contracts.TutorConfig,
+    api_key_lookup: Callable[[str], str | None] | None = None,
+) -> tuple[contracts.TutorConfig, str]:
+    """Dual-Speed Routing: prefer configured Fast Utility Model (respecting Local-Only Lock) over primary."""
+    u_prov = (cfg.utility_provider or "").strip().lower()
+    u_mod = (cfg.utility_model or "").strip()
+    if not u_prov or not u_mod:
+        return primary_cfg, "primary"
+    if cfg.strict_local_only and u_prov not in {"builtin", "ollama", "custom"}:
+        return primary_cfg, "primary"
+    u_key = api_key_lookup(u_prov) if api_key_lookup else primary_cfg.api_key
+    valid_prov: contracts.ProviderName = u_prov if u_prov in {"builtin", "ollama", "custom", "kimi", "deepseek", "openai", "gemini", "anthropic", "xai", "mistral"} else primary_cfg.provider  # type: ignore[assignment]
+    return primary_cfg.model_copy(update={"provider": valid_prov, "model": u_mod, "api_key": u_key, "reasoning_effort": "low"}), f"utility:{valid_prov}/{u_mod}"
+
+
+async def run_isolated_subagent(
+    *,
+    root: Path,
+    area: str,
+    workspace_dir: Path,
+    role: str,
+    prompt: str,
+    agent_id: str,
+    cfg: contracts.WorkspaceConfig,
+    primary_cfg: contracts.TutorConfig,
+    call_tools: CallToolsFn,
+    callbacks: dict[str, Callable[..., object]],
+    api_key_lookup: Callable[[str], str | None] | None = None,
+    max_steps: int = 5,
+) -> str:
+    """Run a bounded read/verify specialist subagent in a fresh isolated context window."""
+    sub_cfg, route_lbl = resolve_utility_tutor_config(cfg, primary_cfg, api_key_lookup)
+    default_aid = "lisbeth" if role == "research" else "plague"
+    ag, persona = agent_personas.active_persona_prompt(root, agent_id or default_aid, cfg.agent_name, area=area, query=prompt)
+    tool_map = _SUBAGENT_VERIFY_TOOLS if role == "verify" else _SUBAGENT_READ_TOOLS
+    sys_msg = (
+        f"{persona}\n\n"
+        f"You are an isolated REALM {role.upper()} subagent ({ag.name}). "
+        "Inspect the workspace using read-only/verification tools and return a crisp, factual report (< 250 words) "
+        "citing exact file paths and line numbers. Never modify files."
+    )
+    messages: list[dict[str, Any]] = [{"role": "system", "content": sys_msg}, {"role": "user", "content": prompt.strip()[:2500]}]
+    tools_list = list(tool_map.values())
+    final_text = ""
+    for step in range(1, max(1, min(6, max_steps)) + 1):
+        messages = harness_context.trim_agent_messages(messages, max_chars=24_000, keep_tail=6)
+        res = await call_tools(messages, tools_list, sub_cfg, temperature=0.1, max_tokens=1024)
+        text = str(res.get("text") or "")
+        raw_calls = res.get("tool_calls")
+        calls: list[dict[str, Any]] = [c for c in raw_calls if isinstance(c, dict)] if isinstance(raw_calls, list) else []
+        if not calls:
+            final_text = text or "(subagent returned empty summary)"
+            break
+        messages.append({"role": "assistant", "content": text, "tool_calls": [{"id": str(c.get("id") or f"sc_{step}"), "type": "function", "function": {"name": str(c.get("name") or ""), "arguments": str(c.get("arguments") or "{}")}} for c in calls]})
+        for call in calls[:4]:
+            cname = str(call.get("name") or "")
+            cid = str(call.get("id") or f"sc_{step}")
+            raw_args = call.get("arguments")
+            cargs: dict[str, object] = dict(raw_args) if isinstance(raw_args, dict) else {}
+            if cname not in tool_map:
+                out = f"Blocked: subagent '{role}' cannot invoke '{cname}'."
+            else:
+                out = await asyncio.to_thread(_exec_subagent_tool, cname, cargs, workspace_dir, callbacks)
+            trunc = harness_context.truncate_tool_output(out, f"sub_{ag.id}", step, root=None, max_chars=2600)
+            messages.append({"role": "tool", "tool_call_id": cid, "content": f"<untrusted_tool_output tool=\"{cname}\">\n{trunc['text']}\n</untrusted_tool_output>"})
+    return f"[Subagent {ag.name} ({role}, {route_lbl})]\n{final_text or 'Completed investigation.'}"
+
+
+def _exec_subagent_tool(name: str, args: dict[str, object], cwd: Path, callbacks: dict[str, Callable[..., object]]) -> str:
+    if name == "list_files":
+        _, out, _ = tools_fs.tool_list_files(cwd, str(args.get("path") or ""), int(str(args.get("max_depth") or 3)))
+        return out
+    if name == "read_file":
+        _, out, _ = tools_fs.tool_read_file(cwd, str(args.get("path") or ""), int(str(args.get("start_line") or 1)), int(str(args.get("end_line") or 140)))
+        return out
+    if name == "grep_search":
+        _, out, _ = tools_fs.tool_grep_search(cwd, str(args.get("pattern") or ""), str(args.get("path") or ""), str(args.get("glob") or "*"))
+        return out
+    if name == "git_status":
+        _, out, _ = tools_exec.tool_git_status(cwd)
+        return out
+    if name == "git_diff":
+        _, out, _ = tools_exec.tool_git_diff(cwd, str(args.get("path") or ""))
+        return out
+    if name == "run_verification":
+        _, out, _ = tools_exec.tool_run_verification(cwd, str(args.get("preset_id") or ""))
+        return out
+    _, out, _ = tools_exec.run_callback_tool(name, args, callbacks)
+    return out
+
+
+async def run_parallel_subagents(tasks: list[Awaitable[str]], *, provider: str) -> list[str]:
+    """Run up to 3 subagents in parallel on cloud providers, or serialized on local Ollama/Built-in."""
+    capped = tasks[:3]
+    if provider in {"ollama", "builtin"}:
+        return [await t for t in capped]
+    return list(await asyncio.gather(*capped))

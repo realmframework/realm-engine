@@ -13,6 +13,7 @@ from features.tutor_agent import (
     prompt_builder,
     providers,
     streaming,
+    tool_calling,
 )
 
 
@@ -119,3 +120,10 @@ def test_builtin_provider_streams_reasoning_tokens_with_zero_cloud_budget(monkey
 
 async def _run_collect(cfg: TutorConfig) -> list[dict[str, object]]:
     return [ev async for ev in streaming.stream_messages_events([{"role": "user", "content": "hi"}], cfg)]
+
+
+def test_tool_calling_fallback_parser_and_anthropic_format() -> None:
+    cleaned, calls = tool_calling.parse_fallback_tool_calls('Checking <tool_call>{"name":"read_file","arguments":{"path":"a.py"}}</tool_call>')
+    assert cleaned == "Checking" and len(calls) == 1 and calls[0]["name"] == "read_file"
+    ant_tools = tool_calling._to_anthropic_tools([{"type": "function", "function": {"name": "read_file", "description": "Read", "parameters": {"type": "object"}}}])
+    assert ant_tools[0]["cache_control"] == {"type": "ephemeral"}
