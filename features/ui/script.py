@@ -111,6 +111,7 @@ function setViewMode(active, hideDock) {
   return withViewTransition(applyLayout, active ? stream : queryEl).finally(function () { if (typeof updateTopbarContext === "function") { updateTopbarContext(); } });
 }
 async function toggleDictation() {
+  if (typeof toggleVoiceCapture === "function") { return toggleVoiceCapture("main"); }
   if (activeRecognition) { activeRecognition.stop(); activeRecognition = null; return; }
   const policyVersion = areaVersion;
   try {

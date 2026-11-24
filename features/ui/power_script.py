@@ -12,6 +12,10 @@ function resetXrayOverrides() {
 function setVoiceLoopEnabled(on) {
   voiceLoopEnabled = Boolean(on);
   clearTimeout(voiceLoopRestartTimer);
+  if (!voiceLoopEnabled) {
+    if (typeof stopVoiceCapture === "function") { stopVoiceCapture(true); }
+    if (typeof stopActiveAudio === "function") { stopActiveAudio(); }
+  }
   const toggle = document.getElementById("voice-loop-toggle"), badge = document.getElementById("voice-loop-badge");
   if (toggle) { toggle.checked = voiceLoopEnabled; }
   if (badge) {
@@ -23,14 +27,18 @@ function setVoiceLoopEnabled(on) {
 }
 
 function handleVoiceLoopAfterAnswer() {
-  if (!voiceLoopEnabled || !isVoiceEnabled() || !currentTurns.length) { return; }
+  if (!voiceLoopEnabled || !currentTurns.length) { return; }
   const idx = currentTurns.length - 1;
   const turn = currentTurns[idx];
   if (!turn || !turn.tutor || !turn.tutor.answer || turn.stopped) { return; }
-  toggleSpeakTurn(idx);
+  if (isVoiceEnabled()) { toggleSpeakTurn(idx); return; }
+  if (typeof speakVoiceReply === "function") {
+    speakVoiceReply(turn.tutor.answer, function () { if (typeof scheduleVoiceLoopResume === "function") { scheduleVoiceLoopResume("main"); } });
+  }
 }
 
 function handleVoiceLoopAfterSpeechEnd() {
+  if (typeof scheduleVoiceLoopResume === "function") { scheduleVoiceLoopResume("main"); return; }
   if (!voiceLoopEnabled || document.querySelector("dialog[open]") || activeController) { return; }
   clearTimeout(voiceLoopRestartTimer);
   voiceLoopRestartTimer = setTimeout(function () {

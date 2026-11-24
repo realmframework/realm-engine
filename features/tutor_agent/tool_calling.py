@@ -114,6 +114,15 @@ async def call_model_with_tools(messages: list[dict[str, Any]], tools: list[dict
             timeout = _prov.OLLAMA_TIMEOUT_SECONDS if config.provider == _prov.BUILTIN_PROVIDER else _prov.REQUEST_TIMEOUT_SECONDS
         async with httpx.AsyncClient(timeout=timeout, trust_env=not is_loopback_url(url), follow_redirects=False) as client:
             resp = await client.post(url, json=body, headers=headers)
+            for attempt in range(3):
+                delay = _tp.retry_delay_for_status(resp, attempt)
+                if delay is None:
+                    break
+                steps = max(1, int(delay / 0.25))
+                for _ in range(steps):
+                    check_cancelled()
+                    await asyncio.sleep(delay / steps)
+                resp = await client.post(url, json=body, headers=headers)
         if resp.status_code >= 400:
             _budget.reconcile_budget(config.provider, est_tokens, cost, 0, 0.0, refund_request=True)
             raise ValueError(f"AI provider returned HTTP {resp.status_code} during agent step{_tp.extract_provider_error_detail(resp)}.")

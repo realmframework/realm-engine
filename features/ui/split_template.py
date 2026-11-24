@@ -5,6 +5,7 @@ from features.ui.icons import (
     ICON_CHEVRON_UP,
     ICON_COPILOT,
     ICON_INSPECTOR_LUPE,
+    ICON_MIC,
     ICON_MORE,
     ICON_SIDEBAR_LEFT,
     ICON_SLIDERS,
@@ -102,12 +103,20 @@ RIGHT_SIDEBAR_HTML: str = (
     '<select id="cp-agent-select" aria-label="Copilot agent" data-i18n-aria-label="cp_agent_aria" class="wb-compact-select cp-agent-select"></select></div>'
     '<div class="cp-head-actions">'
     '<button id="hr-rewind-last-btn" type="button" hidden data-i18n="hr_rewind_btn" class="wb-btn wb-btn-sm">↺ Rewind</button>'
+    '<button id="cp-tier-badge" type="button" popovertarget="cp-options-popover" aria-label="Copilot Autonomy Tier" title="Active Autonomy Tier — click to switch" class="cp-tier-pill">T1–2</button>'
     f'<button id="cp-options-btn" type="button" popovertarget="cp-options-popover" aria-expanded="false" aria-label="Copilot options" title="Copilot options" data-i18n-aria-label="cp_opts_aria" data-i18n-title="cp_opts_aria" class="wb-icon-btn">{ICON_SLIDERS}</button>'
     '<button id="cp-clear-btn" type="button" data-i18n="cp_new" class="wb-btn wb-btn-sm">New</button>'
     "</div>"
     "</div>"
     '<div id="cp-options-popover" popover="auto" class="rail-popover cp-opts-popover" aria-label="Copilot options">'
     '<div class="drawer-heading" style="padding:0.15rem 0.45rem 0.45rem" data-i18n="cp_opts_head">COPILOT OPTIONS</div>'
+    '<label class="cp-opt-col"><span><strong>Autonomy Tier</strong><small>Controls whether Copilot auto-applies reversible actions (with Undo) or asks first</small></span>'
+    '<select id="cp-tier-select" aria-label="Copilot Autonomy Tier" class="cp-tier-select">'
+    '<option value="review_all">Review All (Always Ask)</option>'
+    '<option value="tier_1_only">Tier 1 Auto (Reversible + Undo)</option>'
+    '<option value="tier_1_2" selected>Tier 1–2 Standard (Auto + Undo)</option>'
+    '<option value="tier_1_3_patched">Tier 1–3 Patched (Full Local)</option>'
+    "</select></label>"
     '<label class="cp-opt-row"><span><strong data-i18n="cp_tools_lbl">Workspace File Tools</strong><small data-i18n="cp_tools_desc">Read &amp; edit files, run checks &amp; save undo points</small></span><input id="cp-workspace-tools-toggle" type="checkbox" switch role="switch"/></label>'
     '<label id="hr-verify-wrap" hidden class="cp-opt-row"><span><strong data-i18n="hr_auto_verify">Auto-Verify</strong><small data-i18n="cp_verify_desc">Run checks automatically after edits</small></span><input id="hr-auto-verify" type="checkbox" switch role="switch" checked/></label>'
     '<label id="hr-worktree-wrap" hidden class="cp-opt-row"><span><strong data-i18n="hr_worktree">Git Worktree</strong><small data-i18n="cp_wt_desc">Stage edits in an isolated branch first</small></span><input id="hr-worktree-toggle" type="checkbox" switch role="switch"/></label>'
@@ -119,7 +128,8 @@ RIGHT_SIDEBAR_HTML: str = (
     '<div id="cp-chips" class="cp-chips" aria-label="Attached Copilot context"></div>'
     '<form id="cp-form" class="cp-dock">'
     '<div class="cp-dock-row">'
-    '<textarea id="cp-input" rows="1" aria-label="Ask Copilot" placeholder="Ask, #file to attach, or describe an edit…" data-i18n-placeholder="cp_ph" class="cp-input"></textarea>'
+    '<textarea id="cp-input" rows="1" aria-label="Ask Copilot" placeholder="Ask, #file, or edit…" data-i18n-placeholder="cp_ph" class="cp-input"></textarea>'
+    f'<button id="cp-mic-btn" type="button" aria-pressed="false" aria-label="Speak to Copilot" title="Speak to Copilot (auto-sends)" class="cp-mic-btn">{ICON_MIC}</button>'
     '<button id="cp-send-btn" type="submit" aria-label="Send to Copilot" class="cp-send">↑</button>'
     "</div>"
     '<div class="cp-meta-bar">'

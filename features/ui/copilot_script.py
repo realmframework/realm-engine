@@ -148,15 +148,22 @@ function renderCopilotThread() {
     return;
   }
   box.innerHTML = msgs.map(function (m, mIdx) {
-    if (m.role === "user") { return "<div class='cp-msg-user'>" + escapeHtml(m.content) + "</div>"; }
+    if (m.role === "user") {
+      const uCopy = typeof cpCopyBtnHtml === "function" ? cpCopyBtnHtml("u:" + mIdx, "cp-user-copy") : "";
+      return "<div class='cp-msg-user-wrap'>" + uCopy + "<div class='cp-msg-user'>" + escapeHtml(m.content) + "</div></div>";
+    }
     const body = m.streaming && !m.content
       ? "<span class='text-xs font-mono text-[#738196]'>" + escapeHtml(m.statusNote || t("cp_thinking")) + "</span>"
       : (m.content ? ("<div class='md-body" + (m.streaming ? " is-streaming" : "") + " flex flex-col gap-2'>" + formatMarkdown(m.content, Boolean(m.streaming), 4) + "</div>") : "");
     const cards = Array.isArray(m.actions) && m.actions.length
       ? m.actions.map(function (a, aIdx) { return cpRenderActionCard(a, mIdx, aIdx); }).join("") : "";
     const metaHtml = typeof cpMsgMetaHtml === "function" ? cpMsgMetaHtml(m.meta) : "";
-    return "<div class='cp-msg-ai'>" + metaHtml + body + (m.error ? ("<div class='text-xs text-[#FCA5A5]'>" + escapeHtml(m.error) + "</div>") : "") + cards + "</div>";
+    const aiCopy = (!m.streaming && m.content && typeof cpCopyBtnHtml === "function") ? ("<div class='cp-msg-actions'>" + cpCopyBtnHtml("a:" + mIdx, "") + "</div>") : "";
+    return "<div class='cp-msg-ai'>" + metaHtml + body + (m.error ? ("<div class='text-xs text-[#FCA5A5]'>" + escapeHtml(m.error) + "</div>") : "") + cards + aiCopy + "</div>";
   }).join("");
+  if (typeof cpBindCopyButtons === "function") {
+    cpBindCopyButtons(box, function (key) { const idx = Number(key.split(":")[1]); return (msgs[idx] && msgs[idx].content) || ""; });
+  }
   box.querySelectorAll("[data-cp-apply]").forEach(function (b) {
     b.addEventListener("click", function () { const [mi, ai] = (b.getAttribute("data-cp-apply") || "").split(":").map(Number); cpApplyAction(mi, ai); });
   });
@@ -186,28 +193,6 @@ function cpSetBusy(busy) {
   btn.classList.toggle("is-stop", cpStreaming);
   btn.textContent = cpStreaming ? "■" : "↑";
   btn.setAttribute("aria-label", cpStreaming ? t("stop_generating") : t("submit_query"));
-}
-
-async function cpJsonReq(url, method, body, useArea) {
-  const fn = useArea ? areaFetch : fetch;
-  const res = await fn(url, { method: method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = await safeJson(res);
-  if (!res.ok) { throw new Error((data && data.detail) || "Action failed."); }
-  return data;
-}
-
-async function cpSyncDocUi(docId, nextText, data) {
-  const tab = typeof centerChatTabs !== "undefined" ? centerChatTabs.find(function (tb) { return tb.kind === "file" && tb.docId === docId; }) : null;
-  if (tab) { tab.rawContent = nextText; tab.dirty = false; if (activeCenterTabId === tab.id && typeof renderCenterFileTab === "function") { renderCenterFileTab(tab); } }
-  if (typeof applyWorkspacePayload === "function") { applyWorkspacePayload(data); }
-  if (typeof loadGuidesCatalog === "function") { await loadGuidesCatalog(null); }
-  if (typeof renderCenterChatTabs === "function") { renderCenterChatTabs(); }
-}
-
-async function cpSyncWorkUi() {
-  if (typeof loadWorkBoardSummary === "function") { await loadWorkBoardSummary(true); }
-  if (typeof wbViewOpen !== "undefined" && wbViewOpen && typeof renderWorkBoardAll === "function") { renderWorkBoardAll(); }
-  if (typeof broadcastToEmbedFrames === "function") { broadcastToEmbedFrames({ type: "realm:sync-area" }); }
 }
 
 async function cpApplyAction(mIdx, aIdx) {
@@ -314,6 +299,14 @@ async function cpSendPrompt(rawText) {
     if (typeof cpSavePersistedThreads === "function") { cpSavePersistedThreads(); }
     cpSetBusy(false); renderCopilotThread();
     if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); }
+    const mIdx = thread.indexOf(aiMsg);
+    if (mIdx >= 0 && Array.isArray(aiMsg.actions)) {
+      for (let aIdx = 0; aIdx < aiMsg.actions.length; aIdx++) {
+        const act = aiMsg.actions[aIdx];
+        if (act && act.status === "pending" && act.needs_approval === false) { await cpApplyAction(mIdx, aIdx); }
+      }
+    }
+    if (!aiMsg.error && aiMsg.content && typeof handleCopilotVoiceLoopAfterAnswer === "function") { handleCopilotVoiceLoopAfterAnswer(aiMsg.content); }
   }
 }
 

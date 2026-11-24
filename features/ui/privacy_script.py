@@ -18,8 +18,11 @@ function applyLocalPolicy() {
   for (const option of speech.options) { option.disabled = locked && cloudSpeech(option.value); }
   if (locked && cloudSpeech(speech.value)) { speech.value = "disabled"; stopActiveAudio(); }
   const localSttOk = Boolean(window.realmLocalSttAvailable);
+  const micTip = localSttOk ? t("stt_mic_local") : (locked ? t("stt_mic_locked") : t("stt_mic_browser"));
   micBtn.disabled = locked && !localSttOk;
-  micBtn.title = localSttOk ? t("stt_mic_local") : (locked ? t("stt_mic_locked") : t("stt_mic_browser"));
+  micBtn.title = micTip;
+  const cpMic = document.getElementById("cp-mic-btn");
+  if (cpMic) { cpMic.disabled = locked && !localSttOk; cpMic.title = localSttOk ? t("cp_mic_tip") : micTip; }
   document.getElementById("governance-lock-state").textContent = locked ? t("priv_lock_on") : t("priv_lock_off");
   const cloudBtn = document.getElementById("toggle-cloud-access-btn"), cloudBanner = document.getElementById("cloud-access-banner");
   if (cloudBtn) { cloudBtn.textContent = locked ? t("allow_cloud") : t("lock_local"); }

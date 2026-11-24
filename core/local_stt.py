@@ -1,18 +1,25 @@
-"""Zero-bloat offline Speech-to-Text (whisper-cpp / mlx_whisper / whisper CLI) with shell=False safety."""
+"""Zero-bloat offline Speech-to-Text (whisper-cpp / mlx_whisper / Apple Speech / whisper CLI)."""
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+from core import macos_speech
 from core.runtime import data_root
 from core.subprocess_utils import hidden_popen_kwargs, run_utf8
 
 _STT_TIMEOUT = 60
 _AUDIO_EXTS = frozenset({".wav", ".mp3", ".m4a", ".mp4", ".ogg", ".webm", ".flac"})
+_APPLE_NATIVE_EXTS = frozenset({".wav", ".mp3", ".m4a", ".mp4", ".flac"})
+
+
+def _whisper_model_name() -> str:
+    return os.environ.get("REALM_WHISPER_MODEL", "").strip() or "base"
 
 
 def _find_whisper_cpp_model(base: Path) -> Path | None:
@@ -39,7 +46,7 @@ def _install_hint() -> str:
 
 
 def detect_local_stt(base: Path | None = None) -> dict[str, object]:
-    """Detect available local offline Whisper engine without bundling heavy binaries."""
+    """Detect the fastest available local offline Speech-to-Text engine."""
     root = base or data_root()
     wcpp = shutil.which("whisper-cli") or shutil.which("whisper-cpp")
     wmodel = _find_whisper_cpp_model(root) if wcpp else None
@@ -47,8 +54,10 @@ def detect_local_stt(base: Path | None = None) -> dict[str, object]:
         return {"available": True, "engine": "whisper-cpp", "binary": wcpp, "model_path": str(wmodel), "install_hint": _install_hint()}
     if mlx := shutil.which("mlx_whisper"):
         return {"available": True, "engine": "mlx-whisper", "binary": mlx, "model_path": "", "install_hint": _install_hint()}
+    if macos_speech.is_available():
+        return {"available": True, "engine": "apple-speech", "binary": "Speech.framework", "model_path": "on-device", "install_hint": _install_hint()}
     if cli := shutil.which("whisper"):
-        return {"available": True, "engine": "whisper-cli", "binary": cli, "model_path": "", "install_hint": _install_hint()}
+        return {"available": True, "engine": "whisper-cli", "binary": cli, "model_path": _whisper_model_name(), "install_hint": _install_hint()}
     return {"available": False, "engine": "none", "binary": "", "model_path": "", "install_hint": _install_hint()}
 
 
@@ -62,6 +71,15 @@ def _to_wav_if_needed(src: Path, dst_wav: Path) -> Path:
     return dst_wav if proc.returncode == 0 and dst_wav.is_file() else src
 
 
+def _run_whisper_cli(binary: str, src: Path, tdir: Path, lang: str) -> str:
+    cmd = [binary, str(src), "--model", _whisper_model_name(), "--fp16", "False", "--output_format", "txt", "--output_dir", str(tdir)]
+    if lang in {"en", "de", "es"}:
+        cmd += ["--language", lang]
+    run_utf8(cmd, timeout=_STT_TIMEOUT, check=False)
+    txt_p = tdir / f"{src.stem}.txt"
+    return txt_p.read_text(encoding="utf-8", errors="replace").strip() if txt_p.is_file() else ""
+
+
 def transcribe_audio_bytes(
     audio_bytes: bytes,
     *,
@@ -69,7 +87,7 @@ def transcribe_audio_bytes(
     language: str = "",
     base: Path | None = None,
 ) -> tuple[str, str]:
-    """Transcribe audio bytes locally via the best detected offline Whisper engine."""
+    """Transcribe audio bytes locally via the fastest detected offline engine."""
     if not audio_bytes:
         return "", "none"
     info = detect_local_stt(base)
@@ -84,6 +102,14 @@ def transcribe_audio_bytes(
             tdir = Path(td)
             src = tdir / f"input{safe_ext}"
             src.write_bytes(audio_bytes)
+            if engine == "apple-speech":
+                target = src if safe_ext in _APPLE_NATIVE_EXTS else _to_wav_if_needed(src, tdir / "input_16k.wav")
+                txt = macos_speech.transcribe_file(target, language=lang or "en")
+                if txt:
+                    return txt, "apple-speech"
+                if cli := shutil.which("whisper"):
+                    return _run_whisper_cli(cli, src, tdir, lang), "whisper-cli"
+                return "", "apple-speech"
             if engine == "whisper-cpp":
                 wav = _to_wav_if_needed(src, tdir / "input_16k.wav")
                 out_prefix = tdir / "out"
@@ -100,11 +126,6 @@ def transcribe_audio_bytes(
                 run_utf8(cmd, timeout=_STT_TIMEOUT, check=False)
                 txt_p = tdir / f"{src.stem}.txt"
                 return (txt_p.read_text(encoding="utf-8", errors="replace").strip() if txt_p.is_file() else ""), engine
-            cmd = [binary, str(src), "--output_format", "txt", "--output_dir", str(tdir)]
-            if lang in {"en", "de", "es"}:
-                cmd += ["--language", lang]
-            run_utf8(cmd, timeout=_STT_TIMEOUT, check=False)
-            txt_p = tdir / f"{src.stem}.txt"
-            return (txt_p.read_text(encoding="utf-8", errors="replace").strip() if txt_p.is_file() else ""), engine
+            return _run_whisper_cli(binary, src, tdir, lang), engine
     except (OSError, subprocess.SubprocessError):
         return "", engine

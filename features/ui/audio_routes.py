@@ -9,7 +9,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from starlette.datastructures import UploadFile
 
-from core import local_stt
+from core import local_stt, local_tts
 from core.contracts import WorkspaceConfig
 from core.runtime import is_loopback_url, ollama_base_url
 from core.secrets import get_api_key
@@ -32,7 +32,6 @@ KNOWN_VOICES: dict[str, list[str]] = {
 ELEVENLABS_VOICE_IDS: dict[str, str] = {"Rachel": "21m00Tcm4TlvDq8ikWAM", "Adam": "pNInz6obpgDQGcFmaJgB", "Josh": "TxGEqnHWrfWFTfGW9XjX", "Bella": "EXAVITQu4vr4xnSDxMaL"}
 DEFAULT_PHONON_CATALOG: list[dict[str, object]] = [{"model": "phonon:latest", "provider": "ollama", "voices": KNOWN_VOICES["en"]}, {"model": "phonon:40m-de", "provider": "ollama", "voices": KNOWN_VOICES["de"]}]
 CLOUD_TTS_CATALOG: list[dict[str, object]] = [{"model": "openai:tts-1", "provider": "openai", "voices": ["alloy", "nova", "echo"]}, {"model": "elevenlabs:tts", "provider": "elevenlabs", "voices": list(ELEVENLABS_VOICE_IDS.keys())}, {"model": "disabled", "provider": "disabled", "voices": ["none"]}]
-
 def _local_req(method: str, url: str, timeout: float, payload: dict[str, object] | None = None) -> httpx.Response:
     if method == "GET" and httpx.get is not _ORIG_GET:
         return httpx.get(url, timeout=timeout)
@@ -65,7 +64,6 @@ def _discover_model_voices(model_name: str) -> tuple[bool, list[str]]:
     except (httpx.HTTPError, ValueError, KeyError, TypeError):
         pass
     return is_speech, _fallback_voices(model_name)
-
 def _discover_tts_models() -> tuple[list[dict[str, object]], bool]:
     discovered, speech_hints = [], ("phonon", "kokoro", "piper", "tts", "speech", "voice")
     try:
@@ -81,7 +79,6 @@ def _discover_tts_models() -> tuple[list[dict[str, object]], bool]:
     except (httpx.HTTPError, ValueError, KeyError, TypeError):
         pass
     return (discovered or list(DEFAULT_PHONON_CATALOG)), len(discovered) > 0
-
 @router.get("/api/audio/status")
 def api_audio_status() -> dict[str, object]:
     stt_info, (local_models, phonon_installed) = local_stt.detect_local_stt(), _discover_tts_models()
@@ -90,7 +87,7 @@ def api_audio_status() -> dict[str, object]:
         "whisper_available": whisper_ok, "whisper_cli": whisper_ok, "stt_info": stt_info,
         "phonon_available": phonon_installed, "tts_models": [*local_models, *CLOUD_TTS_CATALOG],
         "stt_engine": str(stt_info["engine"]) if whisper_ok else ("unavailable" if privacy_config().strict_local_only else "web_speech"),
-        "tts_engine": "phonon" if phonon_installed else ("unavailable" if privacy_config().strict_local_only else "cloud"),
+        "tts_engine": "phonon" if phonon_installed else ("system" if local_tts.is_available() else ("unavailable" if privacy_config().strict_local_only else "cloud")),
     }
 
 @router.post("/api/audio/speak")
@@ -98,6 +95,11 @@ def api_audio_speak(payload: dict[str, object], x_api_key: str | None = Header(d
     raw_text, model = str(payload.get("text") or "").strip(), str(payload.get("model") or "phonon:latest").strip() or "phonon:latest"
     if not raw_text:
         raise HTTPException(status_code=400, detail="Text is required for speech synthesis")
+    if model == "system":
+        wav = local_tts.synthesize_wav(_truncate_speech_text(raw_text, max_chars=1200), language=str(payload.get("language") or "en"))
+        if not wav:
+            raise HTTPException(status_code=503, detail="System speech synthesizer is unavailable.")
+        return Response(content=wav, media_type="audio/wav")
     require_local(privacy_config(), "openai" if model.startswith("openai") else "elevenlabs" if model.startswith("elevenlabs") else "ollama", model)
     if model == "disabled":
         raise HTTPException(status_code=400, detail="Voice output is disabled")
@@ -126,7 +128,6 @@ def api_audio_speak(payload: dict[str, object], x_api_key: str | None = Header(d
         return Response(content=res.content, media_type="audio/mpeg" if model.startswith("elevenlabs") else "audio/wav")
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=503, detail="Speech endpoint is currently unavailable.") from exc
-
 @router.post("/api/audio/transcribe")
 async def api_audio_transcribe(request: Request) -> dict[str, object]:
     form = await request.form() if "multipart/form-data" in request.headers.get("content-type", "") else None
@@ -135,11 +136,9 @@ async def api_audio_transcribe(request: Request) -> dict[str, object]:
         upload = (form.get("file") or form.get("audio")) if form else None
         if form and isinstance(form.get("language"), str):
             lang = str(form.get("language") or "")
+        audio_bytes = await upload.read() if isinstance(upload, UploadFile) else await request.body()
         if isinstance(upload, UploadFile):
             fname = upload.filename or "input.wav"
-            audio_bytes = await upload.read()
-        else:
-            audio_bytes = await request.body()
     finally:
         if form is not None:
             await form.close()

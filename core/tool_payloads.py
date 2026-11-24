@@ -83,3 +83,19 @@ def extract_provider_error_detail(resp: httpx.Response) -> str:
         return f" ({clean})" if clean else ""
     except Exception:
         return ""
+
+
+def retry_delay_for_status(resp: httpx.Response, attempt: int) -> float | None:
+    """Return bounded retry delay (seconds) for transient HTTP 429/503 responses, else None."""
+    if resp.status_code not in {429, 503}:
+        return None
+    raw_hdr = (resp.headers.get("retry-after") or "").strip()
+    if raw_hdr:
+        try:
+            return min(15.0, max(1.2, float(raw_hdr) + 0.4))
+        except ValueError:
+            pass
+    hint = extract_provider_error_detail(resp) or (resp.text[:300] if isinstance(resp.text, str) else "")
+    if (m := re.search(r"after\s+(\d+(?:\.\d+)?)\s*s", hint, re.IGNORECASE)) is not None:
+        return min(15.0, max(1.2, float(m.group(1)) + 0.5))
+    return min(15.0, 2.2 * (attempt + 1))

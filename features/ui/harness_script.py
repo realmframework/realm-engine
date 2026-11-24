@@ -83,9 +83,14 @@ function renderHarnessRuns() {
       : (run.running ? ("<div class='flex items-center justify-between gap-2 text-xs font-mono text-[#738196]'><span>" + escapeHtml(t("hr_running")) + "</span><button type='button' data-hr-cancel='" + escapeHtml(run.runId) + "' class='wb-btn wb-btn-sm'>" + escapeHtml(t("hr_stop")) + "</button></div>") : "");
     const cacheTag = run.cacheRead > 0 ? ("<span class='ch-badge ch-badge-ok'>" + escapeHtml(t("hr_cache_hit", { n: fmtTokens(run.cacheRead) })) + "</span>") : "";
     const meta = run.agentName ? ("<div class='cp-msg-meta flex items-center gap-1.5 flex-wrap'><span>" + escapeHtml(run.agentName) + "</span>" + cacheTag + "</div>") : "";
-    return "<div class='cp-msg-user'>" + escapeHtml(run.goal) + "</div><div class='cp-msg-ai'>" + meta + planHtml + toolsHtml + apprHtml + verHtml + ansHtml + (run.error ? ("<div class='text-xs text-[#FCA5A5]'>" + escapeHtml(run.error) + "</div>") : "") + cpHtml + wtHtml + "</div>";
+    const uCopy = typeof cpCopyBtnHtml === "function" ? cpCopyBtnHtml("hu:" + rIdx, "cp-user-copy") : "";
+    const aCopy = (!run.running && run.answer && typeof cpCopyBtnHtml === "function") ? ("<div class='cp-msg-actions'>" + cpCopyBtnHtml("ha:" + rIdx, "") + "</div>") : "";
+    return "<div class='cp-msg-user-wrap'>" + uCopy + "<div class='cp-msg-user'>" + escapeHtml(run.goal) + "</div></div><div class='cp-msg-ai'>" + meta + planHtml + toolsHtml + apprHtml + verHtml + ansHtml + (run.error ? ("<div class='text-xs text-[#FCA5A5]'>" + escapeHtml(run.error) + "</div>") : "") + cpHtml + wtHtml + aCopy + "</div>";
   }).join("");
   bindHarnessMessageActions(box);
+  if (typeof cpBindCopyButtons === "function") {
+    cpBindCopyButtons(box, function (key) { const p = key.split(":"), r = harnessRuns[Number(p[1])]; return !r ? "" : (p[0] === "hu" ? r.goal : r.answer); });
+  }
   if (typeof bindMarkdownLinks === "function") { bindMarkdownLinks(box, "", null); }
   box.scrollTop = box.scrollHeight;
 }
@@ -198,6 +203,7 @@ async function startHarnessRun(goalText) {
     renderHarnessRuns();
     if (typeof loadHarnessStatus === "function") { loadHarnessStatus(); }
     if (typeof loadWorkspaceFilesTree === "function") { loadWorkspaceFilesTree(); }
+    if (!run.error && run.answer && typeof handleCopilotVoiceLoopAfterAnswer === "function") { handleCopilotVoiceLoopAfterAnswer(run.answer); }
   } catch (err) {
     run.running = false;
     if (!err || err.name !== "AbortError") { run.error = (err && err.message) || "Agent run failed."; }

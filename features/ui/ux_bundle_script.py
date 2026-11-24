@@ -48,6 +48,7 @@ from features.ui.tab_drag_script import TAB_DRAG_SCRIPT
 from features.ui.terminal_script import TERMINAL_SCRIPT
 from features.ui.trust_pack_script import TRUST_PACK_SCRIPT
 from features.ui.unsaved_guard_script import UNSAVED_GUARD_SCRIPT
+from features.ui.voice_control_script import VOICE_CONTROL_SCRIPT
 from features.ui.work_board_script import WORK_BOARD_SCRIPT
 from features.ui.workbench_tabs_script import WORKBENCH_TABS_SCRIPT
 from features.ui.workflow_canvas_script import WORKFLOW_CANVAS_SCRIPT
@@ -104,6 +105,7 @@ UX_BUNDLE_SCRIPT: str = (
     + FINANCE_SCRIPT
     + TRUST_PACK_SCRIPT
     + EVERYDAY_SCRIPT
+    + VOICE_CONTROL_SCRIPT
     + PERSON_CARD_SCRIPT
     + ROUTINES_SCRIPT
     + REALM_CLASSES_SCRIPT
@@ -156,6 +158,7 @@ function bindAllUXBundles() {
     typeof bindFinanceStudioUX === "function" && bindFinanceStudioUX,
     typeof bindTrustPackUX === "function" && bindTrustPackUX,
     typeof bindEverydayUX === "function" && bindEverydayUX,
+    typeof bindVoiceControlUX === "function" && bindVoiceControlUX,
     typeof bindPersonCardUX === "function" && bindPersonCardUX,
     typeof bindRoutinesUX === "function" && bindRoutinesUX,
     typeof bindRealmClassesUX === "function" && bindRealmClassesUX,

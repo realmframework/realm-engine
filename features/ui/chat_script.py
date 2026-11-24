@@ -246,7 +246,8 @@ function renderChatStream() {
       return "<article id='turn-" + tIdx + "-chunk-" + idx + "' data-chunk-title='" + escapeHtml(item.chunk.title || "") + "' tabindex='-1' class='group w-full p-5 rounded-xl bg-[#0B1020] shadow-[inset_0_0_0_1px_rgba(238,242,248,0.08)] hover:shadow-[inset_0_0_0_1px_rgba(238,242,248,0.16)] transition-all duration-300 flex flex-col gap-3 outline-none'><div class='flex items-baseline justify-between gap-3'><div class='flex items-center gap-2.5 min-w-0'>" + badgeChip + "<h2 class='text-base font-medium text-[#EEF2F8] truncate'>" + titleLink + "</h2></div><span data-specialist-only class='text-[#738196] font-mono text-xs shrink-0'>score: " + Number(item.score).toFixed(2) + "</span></div>" + (tagLabel ? "<div class='text-xs font-mono text-[#4BB8E8]/80 tracking-wide'>// " + tagLabel + "</div>" : "") + "<div class='md-prose text-[#C8D4E6] text-base leading-relaxed flex flex-col gap-2.5'>" + formatMarkdown(item.chunk.content) + "</div>" + footerLink + "</article>";
     }).join("");
     const drawerContent = (turn.ask_tutor ? (ragBadge + citeStrip) : "") + cardsHtml;
-    return "<article id='turn-" + tIdx + "' tabindex='-1' class='flex flex-col gap-5 w-full outline-none border-b border-[rgba(238,242,248,0.06)] pb-8 last:border-b-0'><div class='chat-user-msg self-end max-w-[85%] rounded-2xl bg-[#0B1020] border border-[rgba(238,242,248,0.12)] px-5 py-3 text-[#EEF2F8] text-base leading-relaxed'>" + escapeHtml(turn.query) + "</div>" + (turn.ask_tutor ? renderTurnTutorHtml(turn, tIdx) : "") + rawHeader + (count > 0 ? "<div id='turn-" + tIdx + "-results' class='" + (isCollapsed ? "hidden " : "flex ") + "flex-col gap-3 pt-1'>" + drawerContent + "</div>" : "") + "</article>";
+    const userCopyBtn = "<button type='button' data-copy-user='" + tIdx + "' class='turn-icon-btn chat-user-copy' title='" + escapeHtml(t("copy_btn")) + "' aria-label='" + escapeHtml(t("copy_btn")) + "'>" + COPY_SVG + "</button>";
+    return "<article id='turn-" + tIdx + "' tabindex='-1' class='flex flex-col gap-5 w-full outline-none border-b border-[rgba(238,242,248,0.06)] pb-8 last:border-b-0'><div class='chat-user-row'>" + userCopyBtn + "<div class='chat-user-msg max-w-[85%] rounded-2xl bg-[#0B1020] border border-[rgba(238,242,248,0.12)] px-5 py-3 text-[#EEF2F8] text-base leading-relaxed'>" + escapeHtml(turn.query) + "</div></div>" + (turn.ask_tutor ? renderTurnTutorHtml(turn, tIdx) : "") + rawHeader + (count > 0 ? "<div id='turn-" + tIdx + "-results' class='" + (isCollapsed ? "hidden " : "flex ") + "flex-col gap-3 pt-1'>" + drawerContent + "</div>" : "") + "</article>";
   }).join("");
   bindChatActions(streamEl); bindMarkdownLinks(streamEl, "", selectedTag);
   if (typeof highlightSearchTerms === "function") {
@@ -259,6 +260,14 @@ function renderChatStream() {
   const closeMore = function (btn) { const d = btn.closest("details"); if (d) { d.open = false; } };
   streamEl.querySelectorAll("[data-stop-query]").forEach(function (btn) { btn.addEventListener("click", function () { stopActiveRequest(); }); });
   streamEl.querySelectorAll("[data-copy-turn]").forEach(function (btn) { btn.addEventListener("click", function () { copyTurnAnswer(Number(btn.getAttribute("data-copy-turn") || 0), btn); }); });
+  streamEl.querySelectorAll("[data-copy-user]").forEach(function (btn) {
+    btn.addEventListener("click", async function () {
+      const trn = currentTurns[Number(btn.getAttribute("data-copy-user") || 0)];
+      if (!trn || !trn.query) { return; }
+      const ok = await copyTextSafe(trn.query);
+      if (ok) { const orig = btn.innerHTML; btn.innerHTML = CHECK_SVG; btn.classList.add("is-copied"); setTimeout(function () { if (btn.isConnected) { btn.innerHTML = orig; btn.classList.remove("is-copied"); } }, 1500); }
+    });
+  });
   streamEl.querySelectorAll("[data-format-turn]").forEach(function (btn) { btn.addEventListener("click", function () { closeMore(btn); if (typeof openFormatStudio === "function") { openFormatStudio("browse"); } }); });
   streamEl.querySelectorAll("[data-review-turn]").forEach(function (btn) { btn.addEventListener("click", function () { closeMore(btn); if (typeof openCrossExamineModal === "function") { openCrossExamineModal(Number(btn.getAttribute("data-review-turn") || 0)); } }); });
   streamEl.querySelectorAll("[data-extract-turn]").forEach(function (btn) { btn.addEventListener("click", function () { closeMore(btn); const idx = Number(btn.getAttribute("data-extract-turn") || 0), trn = currentTurns[idx]; if (trn && trn.tutor && typeof extractTasksToBoard === "function") { extractTasksToBoard({ chat_id: currentChatId || "", turn_index: idx, text: trn.tutor.answer || "" }); } }); });
