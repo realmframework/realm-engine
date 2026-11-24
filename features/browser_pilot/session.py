@@ -25,6 +25,7 @@ def is_alive() -> bool:
 
 def close_session() -> None:
     with _LOCK:
+        cdp_ws.close_cached_sockets()
         launcher.terminate_browser(_SESSION.get("proc"))
         _SESSION.update({"proc": None, "port": 0, "ws_url": "", "url": "", "title": "", "screenshot_b64": ""})
 
@@ -115,7 +116,6 @@ def run_navigate(root: Path, safe_url: str, *, viewport_w: int = 0, viewport_h: 
 
 def run_interact(req: bc.BrowserInteractRequest) -> None:
     from features.browser_pilot import stream
-
     with _LOCK:
         if not is_alive():
             raise ValueError("No active browser session — navigate to a URL first.")

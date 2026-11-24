@@ -67,5 +67,5 @@ def test_ui_includes_open_folder_tab_drag_desktop_menu_and_browser_stream(tmp_pa
     monkeypatch.setattr(ui_app.workspace, "REPO_ROOT", tmp_path)
     client = TestClient(ui_app._build_local_app())
     html = client.get("/").text
-    for marker in ('id="add-folder-ws-btn"', "window.realmDesktopMenu", "bindTabStripReorder", 'EventSource("/api/browser/stream")', "/api/browser/resize", "ResizeObserver"):
+    for marker in ('id="add-folder-ws-btn"', "window.realmDesktopMenu", "bindTabStripReorder", 'EventSource("/api/browser/stream")', "/api/browser/resize", "ResizeObserver", "bpFlushWheel", "bpWheelInFlight", "delta_x", 'decoding="async"', "contain: layout style paint"):
         assert marker in html

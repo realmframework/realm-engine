@@ -95,7 +95,7 @@ BROWSER_MODAL_HTML: str = (
     "</div>"
     "</div>"
     '<div id="bp-viewport-wrap" hidden tabindex="0" aria-label="Live browser viewport — click and type directly" class="bp-vp-wrap">'
-    '<img id="bp-viewport-img" hidden draggable="false" alt="Isolated built-in browser live viewport"/>'
+    '<img id="bp-viewport-img" hidden decoding="async" draggable="false" alt="Isolated built-in browser live viewport"/>'
     "</div>"
     "</div>"
     '<footer id="bp-page-dock" class="bp-page-dock">'

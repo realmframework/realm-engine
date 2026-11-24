@@ -53,7 +53,7 @@ def build_interact_cmds(req: bc.BrowserInteractRequest, vw: int, vh: int) -> lis
     """Translate a BrowserInteractRequest into low-latency CDP input events."""
     if req.kind == "scroll":
         sx, sy = (req.x if 0 < req.x < vw else vw // 2), (req.y if 0 < req.y < vh else vh // 2)
-        return [("Input.dispatchMouseEvent", {"type": "mouseWheel", "x": sx, "y": sy, "deltaX": 0, "deltaY": req.delta_y})]
+        return [("Input.dispatchMouseEvent", {"type": "mouseWheel", "x": sx, "y": sy, "deltaX": req.delta_x, "deltaY": req.delta_y})]
     if req.kind in {"click", "dblclick"}:
         cnt = 2 if req.kind == "dblclick" else 1
         return [
@@ -94,13 +94,14 @@ def extract_interactive_elements() -> dict[str, object]:
 
 
 async def sse_screencast(request: Request) -> AsyncIterator[str]:
-    """Stream live CDP screencast JPEG frames & navigation metadata over SSE."""
+    """Stream live CDP screencast JPEG frames & navigation metadata over SSE with 0-frame backlog."""
     ws_url, _, _, _ = session.active_stream_target()
     if not ws_url:
         yield f"data: {json.dumps({'type': 'idle'})}\n\n"
         return
+    yield ": connected\n\n"
     loop, stop = asyncio.get_running_loop(), threading.Event()
-    queue: asyncio.Queue[dict[str, object] | None] = asyncio.Queue(maxsize=4)
+    queue: asyncio.Queue[dict[str, object] | None] = asyncio.Queue(maxsize=1)
 
     def _enqueue(item: dict[str, object] | None) -> None:
         if queue.full() and item is not None:
@@ -115,7 +116,7 @@ async def sse_screencast(request: Request) -> AsyncIterator[str]:
 
     def _worker() -> None:
         try:
-            for ev in cdp_ws.cdp_screencast_iter(ws_url, 3840, 2400, stop):
+            for ev in cdp_ws.cdp_screencast_iter(ws_url, 1920, 1440, stop):
                 if stop.is_set():
                     break
                 if ev.get("type") == "meta_dirty":

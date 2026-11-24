@@ -56,6 +56,7 @@ class BrowserInteractRequest(StrictModel):
     y: int = Field(default=0, ge=0, le=4000)
     text: str = Field(default="", max_length=1000)
     key: str = Field(default="", max_length=40)
+    delta_x: int = Field(default=0, ge=-4000, le=4000)
     delta_y: int = Field(default=420, ge=-4000, le=4000)
     approved: bool = False
     agent_id: str = Field(default="", max_length=64)

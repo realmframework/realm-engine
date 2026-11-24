@@ -76,3 +76,28 @@ def test_pilot_tier1_scroll_done_and_policy_block(tmp_path: Path, monkeypatch: p
     (tmp_path / "policy.json").write_text(json.dumps({"disabled_modules": ["browser_pilot"]}), encoding="utf-8")
     r3 = c_done.post("/api/browser/pilot/step", json={"goal": "Read footer"})
     assert r3.status_code == 403 and "policy" in r3.json()["detail"].lower()
+
+
+def test_stream_scroll_deltas_immediate_connected_flush_and_socket_pool_close(monkeypatch: pytest.MonkeyPatch) -> None:
+    import asyncio
+
+    from core import browser_contracts as bc
+    from features.browser_pilot import cdp_ws, stream
+
+    cmds = stream.build_interact_cmds(bc.BrowserInteractRequest(kind="scroll", x=120, y=240, delta_x=-48, delta_y=160), 800, 600)
+    assert cmds == [("Input.dispatchMouseEvent", {"type": "mouseWheel", "x": 120, "y": 240, "deltaX": -48, "deltaY": 160})]
+
+    monkeypatch.setattr(bp_session, "active_stream_target", lambda: ("ws://127.0.0.1:9222/devtools/page/1", 800, 600, 2.0))
+    monkeypatch.setattr(cdp_ws, "cdp_screencast_iter", lambda *_a: iter(()))
+
+    class _FakeReq:
+        async def is_disconnected(self) -> bool:
+            return True
+
+    async def _first_chunk() -> str:
+        gen = stream.sse_screencast(_FakeReq())  # type: ignore[arg-type]
+        return await anext(gen)
+
+    assert asyncio.run(_first_chunk()) == ": connected\n\n"
+    cdp_ws.close_cached_sockets()
+    assert cdp_ws._POOL == {}
