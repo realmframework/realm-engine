@@ -98,7 +98,7 @@ def call_provider(messages: list[dict[str, str]], config: TutorConfig, temperatu
             _check_status(response)
             return _extract_anthropic_text(response.json())
         limit_key = "max_completion_tokens" if config.provider == "openai" and model.lower().startswith(_OPENAI_REASONING_PREFIXES) else "max_tokens"
-        body: dict[str, object] = {"model": model, limit_key: 1024, "messages": messages, "response_format": {"type": "json_object"}}
+        body: dict[str, object] = {"model": model, limit_key: 1536 if config.provider == BUILTIN_PROVIDER else 1024, "messages": messages, "response_format": {"type": "json_object"}}
         if config.provider == BUILTIN_PROVIDER:
             body["cache_prompt"] = True
         if supports_temperature(config.provider, model):

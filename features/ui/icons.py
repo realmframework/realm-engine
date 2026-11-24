@@ -57,6 +57,7 @@ ICON_FOCUS: str = _svg(15, '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="1
 ICON_IMPACT: str = _svg(15, '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9.5 2.5h5"/>', "1.5")
 ICON_CHEVRON_UP: str = _svg(15, '<path d="m18 15-6-6-6 6"/>', "1.7")
 ICON_MIC: str = _svg(16, '<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3m-3 0h6"/>', "1.5", "w-4 h-4 shrink-0")
+ICON_WAVEFORM: str = _svg(16, '<path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/>', "1.75", "w-4 h-4 shrink-0")
 ICON_GLOBE: str = _svg(16, '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>', "1.5", "w-4 h-4 shrink-0")
 ICON_SLIDERS: str = _svg(15, '<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.2"/><circle cx="15" cy="17" r="2.2"/>', "1.6")
 ICON_BACK: str = _svg(15, '<path d="M19 12H5m6-6-6 6 6 6"/>', "1.7")

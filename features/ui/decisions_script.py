@@ -31,6 +31,7 @@ function syncDecisionSettingsUI() {
     btn.addEventListener("click", function () {
       const pid = btn.getAttribute("data-dec-prov") || "ollama";
       decSelectedProv = pid;
+      decTypesafeReplace = false;
       const mIn = document.getElementById("dec-model-input");
       if (mIn) {
         const hit = provs.find(function (x) { return x.id === pid; });
@@ -42,8 +43,10 @@ function syncDecisionSettingsUI() {
   const tsBox = document.getElementById("dec-typesafe-key-box");
   if (tsBox) {
     tsBox.hidden = decSelectedProv !== "typesafe";
-    const tsInfo = typeof appKeyStatus === "object" && appKeyStatus ? appKeyStatus.typesafe : null;
-    const tsSaved = Boolean(tsInfo && tsInfo.configured);
+    const hasKeyMap = typeof appKeyStatus === "object" && appKeyStatus && Object.prototype.hasOwnProperty.call(appKeyStatus, "typesafe");
+    const tsInfo = hasKeyMap ? appKeyStatus.typesafe : null;
+    const tsProv = provs.find(function (x) { return x.id === "typesafe"; });
+    const tsSaved = hasKeyMap ? Boolean(tsInfo && tsInfo.configured) : Boolean(tsProv && tsProv.configured);
     const conn = document.getElementById("dec-typesafe-connected"), entry = document.getElementById("dec-typesafe-entry"), mask = document.getElementById("dec-typesafe-mask");
     if (conn) { conn.hidden = !(tsSaved && !decTypesafeReplace); }
     if (entry) { entry.hidden = tsSaved && !decTypesafeReplace; }

@@ -2,46 +2,17 @@
 
 LIVE_VOICE_SCRIPT: str = r"""
 let liveVoiceOpen = false, liveVoiceTarget = "main", liveVoiceMuted = false, liveVoiceState = "idle";
-const LIVE_WAVE_SVG = "<svg aria-hidden='true' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2.1' stroke-linecap='round'><path d='M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4'/></svg>";
 
 function syncVoiceWaveButtons() {
-  const mainBtn = document.getElementById("prompt-submit-btn");
-  if (mainBtn && !activeController) {
-    const hasInput = Boolean((queryEl && queryEl.value.trim()) || selectedTag || (typeof activeSlashRecipe !== "undefined" && activeSlashRecipe));
-    if (hasInput) {
-      mainBtn.dataset.voiceWave = "0";
-      mainBtn.type = "submit";
-      mainBtn.textContent = "↑";
-      mainBtn.setAttribute("aria-label", t("submit_query"));
-      mainBtn.title = t("submit_query");
-      mainBtn.className = "w-9 h-9 rounded-full bg-[#4BB8E8] text-[#04060F] hover:brightness-110 active:scale-95 flex items-center justify-center text-base font-semibold shrink-0 transition";
-    } else {
-      mainBtn.dataset.voiceWave = "1";
-      mainBtn.type = "button";
-      mainBtn.innerHTML = LIVE_WAVE_SVG;
-      mainBtn.setAttribute("aria-label", "Start Live Voice Conversation");
-      mainBtn.title = "Start Live Voice Conversation";
-      mainBtn.className = "is-voice-wave-btn w-9 h-9 rounded-full active:scale-95 flex items-center justify-center shrink-0 transition";
-    }
+  const mainWave = document.getElementById("live-voice-btn");
+  if (mainWave) {
+    const active = Boolean(liveVoiceOpen && liveVoiceTarget === "main");
+    mainWave.setAttribute("aria-pressed", String(active));
   }
-  const cpBtn = document.getElementById("cp-send-btn"), cpInp = document.getElementById("cp-input");
-  if (cpBtn && !(typeof cpStreaming !== "undefined" && cpStreaming)) {
-    const hasCp = Boolean(cpInp && cpInp.value.trim());
-    if (hasCp) {
-      cpBtn.dataset.voiceWave = "0";
-      cpBtn.type = "submit";
-      cpBtn.classList.remove("is-voice-wave-btn");
-      cpBtn.textContent = "↑";
-      cpBtn.setAttribute("aria-label", t("submit_query"));
-      cpBtn.title = t("submit_query");
-    } else {
-      cpBtn.dataset.voiceWave = "1";
-      cpBtn.type = "button";
-      cpBtn.classList.add("is-voice-wave-btn");
-      cpBtn.innerHTML = LIVE_WAVE_SVG;
-      cpBtn.setAttribute("aria-label", "Live Voice with Copilot");
-      cpBtn.title = "Live Voice with Copilot";
-    }
+  const cpWave = document.getElementById("cp-live-voice-btn");
+  if (cpWave) {
+    const active = Boolean(liveVoiceOpen && liveVoiceTarget === "copilot");
+    cpWave.setAttribute("aria-pressed", String(active));
   }
 }
 
@@ -79,6 +50,7 @@ function openLiveVoiceSession(target) {
   if (muteBtn) { muteBtn.classList.remove("is-muted"); muteBtn.setAttribute("aria-pressed", "false"); }
   setLiveVoiceState("listening", "Speak naturally — I will listen, reply aloud, and stay ready.");
   if (!modal.open) { modal.showModal(); }
+  syncVoiceWaveButtons();
   if (typeof toggleVoiceCapture === "function") { toggleVoiceCapture(liveVoiceTarget); }
 }
 
@@ -94,24 +66,18 @@ function closeLiveVoiceSession() {
 
 function bindLiveVoiceUX() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
-  const mainBtn = document.getElementById("prompt-submit-btn"), cpBtn = document.getElementById("cp-send-btn"), cpInp = document.getElementById("cp-input");
-  if (queryEl) { queryEl.addEventListener("input", syncVoiceWaveButtons); }
-  if (cpInp) { cpInp.addEventListener("input", syncVoiceWaveButtons); }
-  if (mainBtn) {
-    mainBtn.addEventListener("click", function (e) {
-      if (mainBtn.dataset.voiceWave === "1" && !activeController) {
-        e.preventDefault(); e.stopImmediatePropagation();
-        openLiveVoiceSession("main");
-      }
-    }, true);
+  const mainWave = document.getElementById("live-voice-btn"), cpWave = document.getElementById("cp-live-voice-btn");
+  if (mainWave) {
+    mainWave.addEventListener("click", function () {
+      if (liveVoiceOpen && liveVoiceTarget === "main") { closeLiveVoiceSession(); }
+      else { openLiveVoiceSession("main"); }
+    });
   }
-  if (cpBtn) {
-    cpBtn.addEventListener("click", function (e) {
-      if (cpBtn.dataset.voiceWave === "1" && !(typeof cpStreaming !== "undefined" && cpStreaming)) {
-        e.preventDefault(); e.stopImmediatePropagation();
-        openLiveVoiceSession("copilot");
-      }
-    }, true);
+  if (cpWave) {
+    cpWave.addEventListener("click", function () {
+      if (liveVoiceOpen && liveVoiceTarget === "copilot") { closeLiveVoiceSession(); }
+      else { openLiveVoiceSession("copilot"); }
+    });
   }
   const modal = document.getElementById("live-voice-modal");
   const muteBtn = document.getElementById("lv-mute-btn"), intBtn = document.getElementById("lv-interrupt-btn"), endBtn = document.getElementById("lv-end-btn"), setOpenBtn = document.getElementById("lv-open-settings-btn");

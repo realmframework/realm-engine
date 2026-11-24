@@ -19,7 +19,7 @@ from features.ui.form_styles import FORM_STYLES_CSS
 from features.ui.guide_template import GUIDE_MODAL_HTML, GUIDE_STYLES_CSS
 from features.ui.health_styles import HEALTH_STYLES_CSS
 from features.ui.health_template import HEALTH_MODAL_HTML
-from features.ui.icons import ICON_GLOBE, ICON_MIC
+from features.ui.icons import ICON_GLOBE, ICON_MIC, ICON_WAVEFORM
 from features.ui.ide_menus_template import IDE_MENUS_HTML
 from features.ui.ide_styles import IDE_STYLES_CSS
 from features.ui.impact_focus_styles import IMPACT_FOCUS_STYLES_CSS
@@ -279,9 +279,8 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + ICON_GLOBE
     + """</button>
                 <div class="relative flex items-center"><select id="model" aria-label="Model" data-i18n-aria-label="aria_model" class="appearance-none bg-transparent text-[#A0B0C8] hover:text-[#EEF2F8] text-sm font-medium pl-2.5 pr-6 py-1.5 rounded-full hover:bg-white/[0.04] outline-none transition-colors cursor-pointer"></select></div>
-                <button id="mic-btn" type="button" aria-pressed="false" aria-label="Voice dictation" title="Voice dictation" data-i18n-aria-label="aria_voice_dictation" data-i18n-title="aria_voice_dictation" class="w-9 h-9 rounded-full text-[#A0B0C8] hover:text-[#EEF2F8] hover:bg-[#EEF2F8]/10 flex items-center justify-center shrink-0 transition">"""
-    + ICON_MIC
-    + """</button>
+                <button id="mic-btn" type="button" aria-pressed="false" aria-label="Voice dictation" title="Voice dictation" data-i18n-aria-label="aria_voice_dictation" data-i18n-title="aria_voice_dictation" class="w-9 h-9 rounded-full text-[#A0B0C8] hover:text-[#EEF2F8] hover:bg-[#EEF2F8]/10 flex items-center justify-center shrink-0 transition">""" + ICON_MIC + """</button>
+                <button id="live-voice-btn" type="button" aria-pressed="false" aria-label="Start Live Voice Conversation" title="Live Voice Conversation" class="live-voice-btn w-9 h-9 rounded-full text-[#A0B0C8] hover:text-[#EEF2F8] hover:bg-[#EEF2F8]/10 flex items-center justify-center shrink-0 transition">""" + ICON_WAVEFORM + """</button>
                 <button id="prompt-submit-btn" type="submit" aria-label="Submit query" title="Submit query" data-i18n-aria-label="submit_query" data-i18n-title="submit_query" class="w-9 h-9 rounded-full bg-[#4BB8E8] text-[#04060F] hover:brightness-110 active:scale-95 flex items-center justify-center text-base font-semibold shrink-0 transition">↑</button>
               </div>
             </div>

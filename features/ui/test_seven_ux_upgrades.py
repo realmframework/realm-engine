@@ -46,9 +46,10 @@ def test_seven_ux_upgrades_contracts_and_api(tmp_path: Path, monkeypatch: pytest
         # 5. TTS audio model & voice persistence
         assert "preferred_tts_model" in html and "preferred_tts_voice" in html
 
-        # 6. OpenAI-style Live Voice waveform mode & overlay dialog
-        for marker in ('id="live-voice-modal"', 'id="lv-orb"', "LIVE_WAVE_SVG", "syncVoiceWaveButtons", "openLiveVoiceSession"):
-            assert marker in html, f"Missing live voice marker: {marker}"
+        # 6. Dedicated subtle Live Voice waveform button alongside permanent Send arrow & overlay dialog
+        for marker in ('id="live-voice-modal"', 'id="lv-orb"', 'id="live-voice-btn"', 'id="cp-live-voice-btn"', "syncVoiceWaveButtons", "openLiveVoiceSession", "#decision-models-panel [hidden]"):
+            assert marker in html, f"Missing live voice / hidden CSS marker: {marker}"
+        assert "is-voice-wave-btn" not in html
 
         # 7. Automatic Check-In moved into Settings (NOT inside Memory modal), and My Profile is default tab
         assert 'id="mem-hb-enabled"' in settings and 'id="mem-hb-enabled"' not in memory

@@ -120,7 +120,7 @@ def build_router(config: Callable[[], contracts.WorkspaceConfig], index: Callabl
                     if inline_thoughts := [m.group(1).strip() for m in _THINK_RE.finditer(raw_answer) if m.group(1).strip()]:
                         thought.append(("\n\n" if thought else "") + "\n\n".join(inline_thoughts))
                         raw_answer = _THINK_RE.sub("", raw_answer).strip()
-                    response = contracts.TutorResponse(answer=raw_answer or "No answer was generated.", cited_titles=_cited(results), knowledge_gap_detected=not use_browser and not is_free and not results and not notes, recommended_topics=[])
+                    response = contracts.TutorResponse(answer=raw_answer or ("The model reached its thinking limit before writing a final reply. Try again or switch to a faster model." if thought else "No answer was generated."), cited_titles=_cited(results), knowledge_gap_detected=not use_browser and not is_free and not results and not notes, recommended_topics=[])
                 cancellation.check_cancelled()
                 meta = {**meta, "provider": eff_prov, "model": str(meta.get("model") or eff_model), "pinned_agent_model": is_pinned, **({"notice": model_notice} if model_notice else {})}
                 turn = contracts.ChatTurn(query=payload.query, tag=payload.tag, ask_tutor=payload.ask_tutor, tutor=response, results=results, created_at=chat_store.utc_now_iso(), top_k=query.top_k, retrieval_mode=query.retrieval_mode, rrf_k=query.rrf_k, temperature=payload.temperature, subfolder=payload.subfolder, doc_id=payload.doc_id, thinking="".join(thought).strip(), telemetry=meta, format_name=fmt.name if fmt else "", agent_id=agent.id, agent_name=agent.name)

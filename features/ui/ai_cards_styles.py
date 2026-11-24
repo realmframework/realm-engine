@@ -77,6 +77,11 @@ AI_CARDS_STYLES_CSS: str = r"""<style id="realm-ai-cards-styles">
 .lv-btn.is-muted { color: #FCA5A5; border-color: rgba(239, 68, 68, 0.45); background: rgba(239, 68, 68, 0.12); }
 .lv-btn.is-end { background: #EF4444; border-color: #EF4444; color: #FFFFFF; }
 .lv-btn.is-end:hover { filter: brightness(1.1); transform: scale(1.04); }
-.is-voice-wave-btn { background: var(--text) !important; color: var(--background) !important; }
-.is-voice-wave-btn:hover { filter: brightness(0.92); }
+/* Guarantee HTML [hidden] always beats Tailwind .flex/.grid utilities inside Settings & Decision panels */
+#decision-models-panel [hidden], #provider-detail-card [hidden], #settings-modal [hidden] { display: none !important; }
+.live-voice-btn[aria-pressed="true"] {
+  color: var(--accent) !important;
+  background: color-mix(in oklab, var(--accent) 16%, transparent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 55%, transparent);
+}
 </style>"""

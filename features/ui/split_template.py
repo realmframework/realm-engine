@@ -10,6 +10,7 @@ from features.ui.icons import (
     ICON_SIDEBAR_LEFT,
     ICON_SLIDERS,
     ICON_SPLIT_EDITOR,
+    ICON_WAVEFORM,
 )
 from features.ui.terminal_template import TERMINAL_BAR_ACTIONS_HTML, TERMINAL_PANE_HTML
 
@@ -130,6 +131,7 @@ RIGHT_SIDEBAR_HTML: str = (
     '<div class="cp-dock-row">'
     '<textarea id="cp-input" rows="1" aria-label="Ask Copilot" placeholder="Ask, #file, or edit…" data-i18n-placeholder="cp_ph" class="cp-input"></textarea>'
     f'<button id="cp-mic-btn" type="button" aria-pressed="false" aria-label="Speak to Copilot" title="Speak to Copilot (auto-sends)" class="cp-mic-btn">{ICON_MIC}</button>'
+    f'<button id="cp-live-voice-btn" type="button" aria-pressed="false" aria-label="Live Voice with Copilot" title="Live Voice with Copilot" class="cp-mic-btn live-voice-btn">{ICON_WAVEFORM}</button>'
     '<button id="cp-send-btn" type="submit" aria-label="Send to Copilot" class="cp-send">↑</button>'
     "</div>"
     '<div class="cp-meta-bar">'
@@ -144,6 +146,4 @@ RIGHT_SIDEBAR_HTML: str = (
     "</aside>"
 )
 
-CENTER_FILE_VIEW_HTML: str = (
-    '<section id="center-file-view" hidden class="center-file-view" aria-label="File view"></section>'
-)
+CENTER_FILE_VIEW_HTML: str = '<section id="center-file-view" hidden class="center-file-view" aria-label="File view"></section>'

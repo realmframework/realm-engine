@@ -17,7 +17,7 @@ SPLIT_STYLES_CSS: str = r"""<style id="realm-split-styles">
   #hero-greeting-text { font-size: clamp(1.35rem, 6.2cqi, 2rem) !important; margin-bottom: 1.15rem !important; }
   #prompt-container { padding: 0.48rem 0.6rem !important; gap: 0.35rem !important; }
   #prompt-container > div:last-child { gap: 0.2rem !important; padding-left: 0 !important; }
-  #prompt-upload-btn, #mic-btn, #prompt-submit-btn { width: 2rem !important; height: 2rem !important; }
+  #prompt-upload-btn, #mic-btn, #live-voice-btn, #prompt-submit-btn { width: 2rem !important; height: 2rem !important; }
   #model { max-width: 8.5rem !important; font-size: 0.78rem !important; padding-left: 0.35rem !important; padding-right: 1.4rem !important; background-position: right 0.35rem center !important; }
   #query { min-width: 7.5rem; font-size: 0.875rem !important; }
   #seed-chips { padding-left: 0.25rem !important; margin-top: 0.9rem !important; }

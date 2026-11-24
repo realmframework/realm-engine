@@ -133,7 +133,7 @@ def test_sidecar_lifecycle_gpu_fallback_and_policy_routing(tmp_path: Path, monke
         monkeypatch.setattr(local_ai_sidecar.subprocess, "Popen", fake_popen)
         url, token, mid = local_ai_sidecar.ensure_sidecar_running("compact-qwen35-4b", root=tmp_path)
         assert url == f"http://127.0.0.1:{port}/v1/chat/completions" and len(token) >= 16 and mid == "compact-qwen35-4b"
-        assert len(calls) == 2 and "--device" in calls[1] and "none" in calls[1] and "auto" in calls[1]
+        assert len(calls) == 2 and "--device" in calls[1] and "none" in calls[1] and "auto" in calls[1] and "--reasoning-budget" in calls[1]
         assert context_meter.model_context_window("builtin", "compact-qwen35-4b") == 4096
         assert local_ai_sidecar.shutdown_sidecar() is True
     finally:

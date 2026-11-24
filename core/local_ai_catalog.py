@@ -143,7 +143,7 @@ def build_llama_server_args(binary: str, model: str, port: int, token: str, ctx:
         "--n-gpu-layers", "0" if use_cpu else "99",
     ]
     if reasoning:
-        args.extend(["--reasoning-format", "auto"])
+        args.extend(["--reasoning-format", "auto", "--reasoning-budget", "384", "--reasoning-budget-message", "Now give a clear, direct answer."])
     if use_cpu:
         args.extend(["--device", "none"])
     return args
