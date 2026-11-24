@@ -129,7 +129,7 @@ run_smoke_test
 echo "    Smoke test passed (server, /healthz, /, /static/ui.css, WebView backend, starter vault)"
 
 if [[ "$AUTO_SIGN" -eq 1 && -z "$SIGN_IDENTITY" ]]; then
-  SIGN_IDENTITY="$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -n 1 || true)"
+  SIGN_IDENTITY="$(security find-identity -v -p codesigning | sed -nE 's/^[[:space:]]*[0-9]+\)[[:space:]]+([0-9A-Fa-f]{40})[[:space:]]+"Developer ID Application: [^"]+".*/\1/p' | head -n 1 || true)"
   if [[ -z "$SIGN_IDENTITY" ]]; then
     if [[ "$REQUIRE_SIGNED" -eq 1 ]]; then
       echo "Error: --require-signed was specified, but no 'Developer ID Application' certificate was found in Keychain." >&2
@@ -142,6 +142,17 @@ fi
 if [[ "$REQUIRE_SIGNED" -eq 1 && -z "$SIGN_IDENTITY" ]]; then
   echo "Error: --require-signed requires --sign or --auto-sign with an installed Developer ID Application certificate." >&2
   exit 1
+fi
+
+NOTARY_ARGS=()
+if [[ -n "$NOTARIZE_PROFILE" ]]; then
+  NOTARY_ARGS=(--keychain-profile "$NOTARIZE_PROFILE")
+elif [[ -n "$NOTARY_KEY" || -n "$NOTARY_KEY_ID" || -n "$NOTARY_ISSUER" ]]; then
+  if [[ -z "$NOTARY_KEY" || -z "$NOTARY_KEY_ID" || -z "$NOTARY_ISSUER" ]]; then
+    echo "Error: --notary-key, --notary-key-id, and --notary-issuer must all be set together." >&2
+    exit 1
+  fi
+  NOTARY_ARGS=(--key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
 fi
 
 if [[ -n "$SIGN_IDENTITY" ]]; then
@@ -159,6 +170,21 @@ if [[ -n "$SIGN_IDENTITY" ]]; then
   echo "==> Re-running smoke test under Hardened Runtime"
   run_smoke_test
   echo "    Post-sign Hardened Runtime smoke test passed"
+fi
+
+if [[ ${#NOTARY_ARGS[@]} -gt 0 ]]; then
+  if [[ -z "$SIGN_IDENTITY" ]]; then
+    echo "Error: Notarization requires --sign or --auto-sign with a Developer ID Application certificate." >&2
+    exit 1
+  fi
+  APP_NOTARY_ZIP="$(mktemp "${TMPDIR:-/tmp}/realm-app-notary.XXXXXX").zip"
+  rm -f "$APP_NOTARY_ZIP"
+  echo "==> Notarizing & stapling inner .app bundle for offline Gatekeeper verification"
+  ditto -c -k --keepParent "$APP_BUNDLE" "$APP_NOTARY_ZIP"
+  xcrun notarytool submit "$APP_NOTARY_ZIP" "${NOTARY_ARGS[@]}" --wait
+  rm -f "$APP_NOTARY_ZIP"
+  xcrun stapler staple "$APP_BUNDLE"
+  xcrun stapler validate "$APP_BUNDLE"
 fi
 
 if [[ "$SKIP_DMG" -eq 1 ]]; then
@@ -183,22 +209,7 @@ else
     codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG_PATH"
   fi
 
-  NOTARY_ARGS=()
-  if [[ -n "$NOTARIZE_PROFILE" ]]; then
-    NOTARY_ARGS=(--keychain-profile "$NOTARIZE_PROFILE")
-  elif [[ -n "$NOTARY_KEY" || -n "$NOTARY_KEY_ID" || -n "$NOTARY_ISSUER" ]]; then
-    if [[ -z "$NOTARY_KEY" || -z "$NOTARY_KEY_ID" || -z "$NOTARY_ISSUER" ]]; then
-      echo "Error: --notary-key, --notary-key-id, and --notary-issuer must all be set together." >&2
-      exit 1
-    fi
-    NOTARY_ARGS=(--key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
-  fi
-
   if [[ ${#NOTARY_ARGS[@]} -gt 0 ]]; then
-    if [[ -z "$SIGN_IDENTITY" ]]; then
-      echo "Error: Notarization requires --sign or --auto-sign with a Developer ID Application certificate." >&2
-      exit 1
-    fi
     echo "==> Submitting DMG to Apple Notary Service"
     xcrun notarytool submit "$DMG_PATH" "${NOTARY_ARGS[@]}" --wait
     echo "==> Stapling & validating notarization ticket on DMG"

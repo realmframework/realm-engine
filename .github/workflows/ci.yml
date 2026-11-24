@@ -65,7 +65,7 @@ jobs:
 
       - name: Audit locked dependencies for known CVEs (pip-audit)
         run: |
-          uv export --frozen --no-dev --no-hashes -o /tmp/realm-prod-reqs.txt
+          uv export --frozen --no-dev --group desktop --no-hashes -o /tmp/realm-prod-reqs.txt
           uvx pip-audit -r /tmp/realm-prod-reqs.txt --desc on
 
       - name: Verify Docker image build
@@ -78,7 +78,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, windows-latest]
+        os: [macos-15, macos-15-intel, windows-latest]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

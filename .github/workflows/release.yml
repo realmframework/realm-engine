@@ -225,7 +225,7 @@ jobs:
         env:
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
-          uv export --frozen --no-dev --no-hashes -o /tmp/realm-release-reqs.txt
+          uv export --frozen --no-dev --group desktop --no-hashes -o /tmp/realm-release-reqs.txt
           uvx cyclonedx-py requirements /tmp/realm-release-reqs.txt --of JSON -o "release-assets/REALM-Engine-${VERSION}-sbom.cdx.json"
 
       - name: Generate SHA256SUMS.txt
