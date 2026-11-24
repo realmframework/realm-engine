@@ -80,3 +80,40 @@ def test_spa_clip_fallback_and_bold_agent_cursor(tmp_path: Path, monkeypatch: py
 
     js = browser_fx.build_agent_overlay_js("click", 240, 180, "Clicking Search")
     assert "__ra_trail" in js and "__ra_pulse" in js and 'width="36"' in js
+
+
+def test_native_browser_never_calls_webkit_datastore_off_main_thread(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """attach_native_browser runs on pywebview's background thread and must defer WKWebsiteDataStore to main thread."""
+    import sys
+
+    from core import native_browser, native_browser_macos
+
+    called_eagerly = False
+
+    def _boom(*_a: object, **_kw: object) -> object:
+        nonlocal called_eagerly
+        called_eagerly = True
+        raise AssertionError("WKWebsiteDataStore must not be touched off the Cocoa main thread!")
+
+    class _FakeNSObject:
+        @classmethod
+        def alloc(cls) -> _FakeNSObject:
+            return cls()
+
+        def init(self) -> _FakeNSObject:
+            return self
+
+    fake_mods: dict[str, Any] = {
+        "AppKit": type("_AK", (), {})(),
+        "Foundation": type("_FD", (), {"NSObject": _FakeNSObject})(),
+        "WebKit": type("_WK", (), {})(),
+        "PyObjCTools.AppHelper": type("_AH", (), {"callAfter": staticmethod(lambda fn: None)})(),
+    }
+    monkeypatch.setattr(sys, "platform", "darwin")
+    monkeypatch.setattr(native_browser_macos.importlib, "import_module", lambda name: fake_mods[name])
+    monkeypatch.setattr(native_browser_macos, "persistent_data_store", _boom)
+    try:
+        assert native_browser_macos.attach_native_browser(object(), tmp_path) is True
+        assert called_eagerly is False
+    finally:
+        native_browser.register_provider(None)

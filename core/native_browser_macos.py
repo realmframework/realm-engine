@@ -30,10 +30,8 @@ def attach_native_browser(win: Any, data_dir: Path) -> bool:
         appkit, foundation, webkit, app_helper = (importlib.import_module(m) for m in ("AppKit", "Foundation", "WebKit", "PyObjCTools.AppHelper"))
     except ImportError:
         return False
-    data_store = persistent_data_store(webkit, foundation, data_dir)
-    _REFS.append(data_store)
     st: dict[str, Any] = {
-        "seq": 1, "active_id": "bt_1",
+        "seq": 1, "active_id": "bt_1", "data_store": None,
         "tabs": [{"id": "bt_1", "wv": None, "url": "", "title": "", "running": False}],
         "visible": False, "x": 0.0, "y": 0.0, "w": 800.0, "h": 760.0, "scheme": "dark",
     }
@@ -57,7 +55,10 @@ def attach_native_browser(win: Any, data_dir: Path) -> bool:
         ns_win = getattr(win, "native", None)
         if (parent := ns_win.contentView() if ns_win is not None else None) is None:
             return None
-        wv = create_child_webview(appkit, webkit, parent, data_store, delegate)
+        if st["data_store"] is None:
+            st["data_store"] = persistent_data_store(webkit, foundation, data_dir)
+            _REFS.append(st["data_store"])
+        wv = create_child_webview(appkit, webkit, parent, st["data_store"], delegate)
         tb["wv"] = wv
         _REFS.append(wv)
         return wv
