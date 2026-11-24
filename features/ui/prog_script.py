@@ -78,7 +78,7 @@ function renderAutonomyPanel(aut) {
     const prevVal = scopeEl.value || "workspace";
     const agents = (typeof agentTeam !== "undefined" && Array.isArray(agentTeam)) ? agentTeam : [];
     scopeEl.innerHTML = "<option value='workspace'>" + escapeHtml(t("pr_scope_ws")) + "</option>"
-      + agents.map(function (a) { return "<option value='agent:" + escapeHtml(a.id) + "'>" + escapeHtml(a.name + (a.realm_class ? (" (" + a.realm_class + ")") : "")) + "</option>"; }).join("");
+      + agents.map(function (a) { return "<option value='agent:" + escapeHtml(a.id) + "'>" + escapeHtml(a.name) + "</option>"; }).join("");
     scopeEl.value = Array.from(scopeEl.options).some(function (o) { return o.value === prevVal; }) ? prevVal : "workspace";
   }
   const activeCeil = currentScopeCeiling();

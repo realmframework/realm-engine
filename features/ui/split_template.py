@@ -1,11 +1,13 @@
 """True-DRY Single-Bar 4-Zone Workbench Markup: Unified Chat Tabs, Split Chat, Bottom Tools & Engine Inspector."""
 
+from features.ui.bottom_tools_template import BASIC_BOTTOM_PANES_HTML
 from features.ui.icons import (
     ICON_CHEVRON_UP,
     ICON_COPILOT,
     ICON_INSPECTOR_LUPE,
     ICON_MORE,
     ICON_SIDEBAR_LEFT,
+    ICON_SLIDERS,
     ICON_SPLIT_EDITOR,
 )
 from features.ui.terminal_template import TERMINAL_PANE_HTML
@@ -52,7 +54,9 @@ BOTTOM_PANEL_HTML: str = (
     '<section id="bottom-panel" hidden aria-label="Work tools panel" data-i18n-aria-label="bp_panel_aria">'
     '<header class="wb-zone-bar">'
     '<div id="bottom-panel-tablist" role="tablist" aria-label="Bottom panel tools" data-i18n-aria-label="bp_tools_aria" class="wb-tab-strip">'
-    '<button type="button" role="tab" id="bp-tab-terminal" data-bp-tool="terminal" aria-selected="true" class="wb-zone-tab"><span data-i18n="term_tab">Terminal</span></button>'
+    '<button type="button" role="tab" id="bp-tab-scratchpad" data-bp-tool="scratchpad" aria-selected="true" class="wb-zone-tab"><span data-i18n="bp_notes_tab">Quick Notes</span></button>'
+    '<button type="button" role="tab" id="bp-tab-output" data-bp-tool="output" aria-selected="false" class="wb-zone-tab"><span data-i18n="bp_output_tab">Output</span></button>'
+    '<button type="button" role="tab" id="bp-tab-terminal" data-bp-tool="terminal" aria-selected="false" class="wb-zone-tab"><span data-i18n="term_tab">Terminal</span></button>'
     '<button type="button" role="tab" id="bp-tab-work" data-bp-tool="work" aria-selected="false" class="wb-zone-tab"><span data-i18n="work_board_nav">Board &amp; Calendar</span></button>'
     '<button type="button" role="tab" id="bp-tab-focus" data-bp-tool="focus" aria-selected="false" class="wb-zone-tab"><span data-i18n="focus_nav">Focus &amp; Goals</span></button>'
     '<button type="button" role="tab" id="bp-tab-impact" data-bp-tool="impact" aria-selected="false" class="wb-zone-tab"><span data-i18n="impact_nav">Time &amp; Impact</span></button>'
@@ -63,18 +67,22 @@ BOTTOM_PANEL_HTML: str = (
     f'<button id="bottom-panel-more-btn" type="button" popovertarget="bottom-panel-more-menu" aria-expanded="false" aria-label="Show or hide bottom panel tools" title="Show or hide tools" data-i18n-aria-label="bp_manage_tools" data-i18n-title="bp_manage_tools" class="wb-icon-btn">{ICON_MORE}</button>'
     '<div id="bottom-panel-more-menu" popover="auto" class="rail-popover" aria-label="Bottom panel tools">'
     '<div focusgroup="menu nomemory" class="bp-menu-group" aria-label="Toggle visible tools">'
+    '<button type="button" role="menuitemcheckbox" aria-checked="true" data-bp-vis="scratchpad" class="shell-pop-item bp-check-item"><span data-i18n="bp_notes_tab">Quick Notes</span></button>'
+    '<button type="button" role="menuitemcheckbox" aria-checked="true" data-bp-vis="output" class="shell-pop-item bp-check-item"><span data-i18n="bp_output_tab">Output</span></button>'
     '<button type="button" role="menuitemcheckbox" aria-checked="true" data-bp-vis="terminal" class="shell-pop-item bp-check-item"><span data-i18n="term_tab">Terminal</span></button>'
     '<button type="button" role="menuitemcheckbox" aria-checked="true" data-bp-vis="work" class="shell-pop-item bp-check-item"><span data-i18n="work_board_nav">Board &amp; Calendar</span></button>'
     '<button type="button" role="menuitemcheckbox" aria-checked="true" data-bp-vis="focus" class="shell-pop-item bp-check-item"><span data-i18n="focus_nav">Focus &amp; Goals</span></button>'
     '<button type="button" role="menuitemcheckbox" aria-checked="true" data-bp-vis="impact" class="shell-pop-item bp-check-item"><span data-i18n="impact_nav">Time &amp; Impact</span></button>'
     '<button type="button" role="menuitemcheckbox" aria-checked="true" data-bp-vis="workflows" class="shell-pop-item bp-check-item"><span data-i18n="workflows_nav">Workflows</span></button>'
     '<button type="button" role="menuitemcheckbox" aria-checked="true" data-bp-vis="library" class="shell-pop-item bp-check-item"><span data-i18n="library">Library</span></button>'
+    '<div class="shell-pop-sep"><button id="bp-manage-modules-btn" type="button" class="shell-pop-item"><span data-i18n="mod_manage_btn">Manage Modules</span></button></div>'
     "</div>"
     "</div>"
     f'<button id="bottom-panel-max-btn" type="button" aria-pressed="false" aria-label="Maximize panel size" title="Maximize panel size" data-i18n-aria-label="bp_max_aria" data-i18n-title="bp_max_aria" class="wb-icon-btn">{ICON_CHEVRON_UP}</button>'
     '<button id="bottom-panel-close-btn" type="button" aria-label="Close panel" title="Close panel" data-i18n-aria-label="bp_close_aria" data-i18n-title="bp_close_aria" class="wb-icon-btn">✕</button>'
     "</div>"
     "</header>"
+    + BASIC_BOTTOM_PANES_HTML
     + TERMINAL_PANE_HTML
     + '<iframe id="bottom-panel-frame" class="wb-embed-frame" title="Work tools panel"></iframe>'
     "</section>"
@@ -93,17 +101,18 @@ RIGHT_SIDEBAR_HTML: str = (
     '<div id="right-panel-copilot" role="tabpanel" aria-labelledby="right-tab-copilot" class="right-copilot-pane">'
     '<div class="cp-head">'
     '<select id="cp-agent-select" aria-label="Copilot agent" data-i18n-aria-label="cp_agent_aria" class="wb-compact-select cp-agent-select"></select>'
-    '<div role="group" aria-label="Copilot mode" class="cp-mode-grp">'
-    '<button id="cp-mode-chat" type="button" aria-pressed="true" data-i18n="hr_mode_chat" class="cp-mode-btn">Chat</button>'
-    '<button id="cp-mode-agent" type="button" aria-pressed="false" data-i18n="hr_mode_agent" class="cp-mode-btn">Agent</button>'
-    "</div>"
+    '<div class="cp-head-actions">'
+    '<button id="hr-rewind-last-btn" type="button" hidden data-i18n="hr_rewind_btn" class="wb-btn wb-btn-sm">↺ Rewind</button>'
+    f'<button id="cp-options-btn" type="button" popovertarget="cp-options-popover" aria-expanded="false" aria-label="Copilot options" title="Copilot options" data-i18n-aria-label="cp_opts_aria" data-i18n-title="cp_opts_aria" class="wb-icon-btn">{ICON_SLIDERS}</button>'
     '<button id="cp-clear-btn" type="button" data-i18n="cp_new" class="wb-btn wb-btn-sm">New</button>'
     "</div>"
-    '<div id="cp-agent-bar" hidden class="cp-agent-bar">'
-    '<label class="hr-mini-chk"><input id="hr-auto-verify" type="checkbox" checked/><span data-i18n="hr_auto_verify">Auto-Verify</span></label>'
-    '<label id="hr-worktree-wrap" hidden class="hr-mini-chk"><input id="hr-worktree-toggle" type="checkbox"/><span data-i18n="hr_worktree">Git Worktree</span></label>'
-    '<button id="hr-hooks-btn" type="button" data-i18n="hr_hooks_btn" class="wb-btn wb-btn-sm">Hooks</button>'
-    '<button id="hr-rewind-last-btn" type="button" hidden data-i18n="hr_rewind_btn" class="wb-btn wb-btn-sm">↺ Rewind</button>'
+    "</div>"
+    '<div id="cp-options-popover" popover="auto" class="rail-popover cp-opts-popover" aria-label="Copilot options">'
+    '<div class="drawer-heading" style="padding:0.15rem 0.45rem 0.45rem" data-i18n="cp_opts_head">COPILOT OPTIONS</div>'
+    '<label class="cp-opt-row"><span><strong data-i18n="cp_tools_lbl">Workspace File Tools</strong><small data-i18n="cp_tools_desc">Read &amp; edit files, run checks &amp; save undo points</small></span><input id="cp-workspace-tools-toggle" type="checkbox" switch role="switch"/></label>'
+    '<label id="hr-verify-wrap" hidden class="cp-opt-row"><span><strong data-i18n="hr_auto_verify">Auto-Verify</strong><small data-i18n="cp_verify_desc">Run checks automatically after edits</small></span><input id="hr-auto-verify" type="checkbox" switch role="switch" checked/></label>'
+    '<label id="hr-worktree-wrap" hidden class="cp-opt-row"><span><strong data-i18n="hr_worktree">Git Worktree</strong><small data-i18n="cp_wt_desc">Stage edits in an isolated branch first</small></span><input id="hr-worktree-toggle" type="checkbox" switch role="switch"/></label>'
+    '<div class="shell-pop-sep"><button id="hr-hooks-btn" type="button" class="shell-pop-item"><span data-i18n="hr_hooks_tab">Lifecycle Hooks</span></button></div>'
     "</div>"
     '<div id="cp-messages" class="cp-messages" aria-live="polite"></div>'
     '<div class="cp-compose-wrap">'

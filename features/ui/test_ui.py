@@ -29,7 +29,7 @@ def test_markdown_citations_chunks_header_and_rag_modal_in_ui() -> None:
         'id="mic-btn"', "data-speak-turn", "mode: hybrid · top-k: 5 · temp: 0.2", "upload-dropzone",
         "Reciprocal Rank Fusion (RRF)", 'id="rail-library-btn"', "<span>Settings</span>",
         "Privacy &amp; GDPR Audit", "More ideas", 'id="settings-tabs"',
-        '<dialog id="settings-modal" closedby="any"', "showModal()", "startViewTransition", "scrollIntoViewAsync", "<search ",
+        '<dialog id="settings-modal"', "showModal()", "startViewTransition", "scrollIntoViewAsync", "<search ",
     ):
         assert expected in response.text
     for forbidden in ("📚", "🎛", "🛡️", "🔒", "✨", "Workspace &amp; Keys", 'id="ask-toggle"', "upload-tags-input", "speechSynthesis", "Grub the Ogre", chr(0x1F4C1)):

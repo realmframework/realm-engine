@@ -13,7 +13,7 @@ MODULES_STYLES_CSS: str = r"""<style id="realm-modules-styles">
 .mod-sec-sub { font-size: calc(0.78rem * var(--ui-scale, 1)); color: var(--text-muted); }
 .mod-packs-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.15rem; }
 .mod-packs-lbl { font-size: calc(0.76rem * var(--ui-scale, 1)); color: var(--text-subtle); margin-right: 0.25rem; }
-.mod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(21.5rem, 1fr)); gap: 0.9rem; }
+.mod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(19.5rem, 1fr)); gap: 1rem; }
 .mod-card { display: flex; flex-direction: column; gap: 0.65rem; padding: 1.05rem 1.15rem; border-radius: 0.92rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 86%, transparent); transition: border-color 0.14s ease, background-color 0.14s ease; }
 .mod-card.is-enabled { border-color: color-mix(in oklab, var(--accent) 44%, transparent); background: color-mix(in oklab, var(--background) 80%, var(--accent) 6%); }
 .mod-card.is-planned { opacity: 0.78; }

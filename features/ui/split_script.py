@@ -1,11 +1,11 @@
 """True-DRY VS Code 4-Zone Workbench controller: Split Chat, Bottom Work Tools & Docked Right Sidebar."""
 
 SPLIT_SCRIPT: str = r"""
-const BP_TOOLS = ["terminal", "work", "focus", "impact", "workflows", "library"];
+const BP_TOOLS = ["scratchpad", "output", "terminal", "work", "focus", "impact", "workflows", "library"];
 const wbLayout = {
   splitOpen: false, splitRatio: 50,
-  bottomOpen: false, bottomMax: false, bottomTool: "terminal", editorHeightPct: 58,
-  bottomVisible: { terminal: true, work: true, focus: true, impact: true, workflows: true, library: true },
+  bottomOpen: false, bottomMax: false, bottomTool: "scratchpad", editorHeightPct: 58,
+  bottomVisible: { scratchpad: true, output: true, terminal: true, work: true, focus: true, impact: true, workflows: true, library: true },
   rightOpen: false, rightTab: "copilot", rightWidthPx: 348,
   splitAgentId: "lisbeth",
   splitTabs: [{ id: "sp_0", chatId: "", title: "" }],
@@ -20,7 +20,7 @@ function loadBottomToolPrefs() {
     if (parsed && typeof parsed === "object") {
       let anyOn = false;
       BP_TOOLS.forEach(function (k) { wbLayout.bottomVisible[k] = parsed[k] !== false; if (wbLayout.bottomVisible[k]) { anyOn = true; } });
-      if (!anyOn) { wbLayout.bottomVisible.work = true; }
+      if (!anyOn) { wbLayout.bottomVisible.scratchpad = true; wbLayout.bottomVisible.output = true; wbLayout.bottomVisible.terminal = true; }
     }
   } catch (_e) {}
 }
@@ -174,19 +174,16 @@ function openSplitChat(opts) {
 
 function closeSplitChat() { wbLayout.splitOpen = false; applyWorkbenchGrid(); }
 function openChatInSplit(chatId) { openSplitChat({ chatId: chatId || "" }); }
-
 function handleSplitFrameChatState(msg) {
   const cur = wbLayout.splitTabs.find(function (tb) { return tb.id === wbLayout.activeSplitTabId; });
   if (cur) {
     if (msg.chatId !== undefined) { cur.chatId = msg.chatId || ""; }
-    if (msg.title) { cur.title = msg.title; }
-    else if (!cur.chatId) { cur.title = ""; }
+    if (msg.title) { cur.title = msg.title; } else if (!cur.chatId) { cur.title = ""; }
     renderSplitChatTabs();
   }
   if (msg.agentId) { wbLayout.splitAgentId = msg.agentId; syncSplitSelectors(); }
   if (msg.refreshChats && typeof loadRecentChats === "function") { loadRecentChats(); }
 }
-
 function sendTaskToSplitChat(task) {
   if (!task) { return; }
   if (IS_EMBED) { notifyParentFrame({ type: "realm:parent-action", action: "ask-task", task: task }); return; }
@@ -197,10 +194,13 @@ function sendTaskToSplitChat(task) {
 function bpToolAllowed(tool) { return typeof isBottomToolEnabled !== "function" || isBottomToolEnabled(tool); }
 function bpFirstAllowedTool() {
   return BP_TOOLS.find(function (k) { return bpToolAllowed(k) && wbLayout.bottomVisible[k] !== false; })
-    || BP_TOOLS.find(bpToolAllowed) || "library";
+    || BP_TOOLS.find(bpToolAllowed) || "scratchpad";
 }
 function renderBottomPanelTabs() {
-  if (!bpToolAllowed(wbLayout.bottomTool)) { wbLayout.bottomTool = bpFirstAllowedTool(); }
+  if (!bpToolAllowed(wbLayout.bottomTool) || wbLayout.bottomVisible[wbLayout.bottomTool] === false) {
+    wbLayout.bottomTool = bpFirstAllowedTool();
+  }
+  wbLayout.bottomVisible[wbLayout.bottomTool] = true;
   BP_TOOLS.forEach(function (tool) {
     const tab = document.querySelector("[data-bp-tool='" + tool + "']");
     const chk = document.querySelector("[data-bp-vis='" + tool + "']");
@@ -220,11 +220,7 @@ function syncBottomPanelModules() {
   if (!bpToolAllowed("terminal") && typeof stopTerminalStream === "function") { stopTerminalStream(); }
 }
 function syncBottomPanelContent() {
-  const tp = document.getElementById("bottom-terminal-pane"), fr = document.getElementById("bottom-panel-frame"), isTerm = wbLayout.bottomTool === "terminal" && bpToolAllowed("terminal");
-  if (tp) { tp.hidden = !isTerm; }
-  if (fr) { fr.hidden = isTerm; }
-  if (isTerm) { if (typeof ensureTerminalReady === "function") { ensureTerminalReady(); } }
-  else { ensureEmbedFrame("bottom-panel-frame", "/?embed=1&role=bottom-panel&view=" + encodeURIComponent(wbLayout.bottomTool), { type: "realm:open-view", view: wbLayout.bottomTool }); }
+  if (typeof renderActiveBottomPane === "function") { renderActiveBottomPane(wbLayout.bottomTool); }
 }
 function setBottomTool(tool) {
   if (!BP_TOOLS.includes(tool) || !bpToolAllowed(tool)) { return; }
@@ -253,6 +249,8 @@ function resetSplitOnAreaChange() {
   wbLayout.activeSplitTabId = wbLayout.splitTabs[0].id;
   renderSplitChatTabs();
   if (typeof renderWorkspaceFilesTree === "function") { renderWorkspaceFilesTree(); }
+  if (typeof syncBottomScratchpad === "function") { syncBottomScratchpad(); }
+  if (typeof renderBottomOutput === "function") { renderBottomOutput(); }
   if (typeof loadMemoryOverview === "function") { loadMemoryOverview(); }
   if (wbLayout.rightOpen && wbLayout.rightTab === "copilot" && typeof syncCopilotContextUI === "function") { syncCopilotContextUI(); }
   if (typeof broadcastToEmbedFrames === "function") { broadcastToEmbedFrames({ type: "realm:sync-area" }); }

@@ -129,10 +129,10 @@ function buildGraphShellHtml(graphScope, areas, docTotal, linkTotal) {
   const buttons = [["active", t("graph_active_area")], ["universe", t("graph_universe")]].map(function (s) {
     const on = graphScope === s[0];
     return `<button type='button' data-graph-scope='${s[0]}' aria-pressed='${on}'
-      class='flex-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${on ? "bg-[#4BB8E8] text-[#04060F]" : "text-[#A0B0C8] hover:text-[#EEF2F8]"}'>${modeCopy(s[0] === "active" ? t("graph_this_ws") : t("graph_all_ws"), s[1])}</button>`;
+      class='gh-scope-btn ${on ? "bg-[#4BB8E8] text-[#04060F]" : "text-[#A0B0C8] hover:text-[#EEF2F8]"}'>${modeCopy(s[0] === "active" ? t("graph_this_ws") : t("graph_all_ws"), s[1])}</button>`;
   }).join("");
   const legend = areas.map(function (a) {
-    return "<span class='flex items-center gap-1.5'><span aria-hidden='true' class='w-2 h-2 rounded-full' style='background:"
+    return "<span class='gh-legend-item'><span aria-hidden='true' class='w-2 h-2 rounded-full shrink-0' style='background:"
       + a.color + ";box-shadow:0 0 6px " + a.color + "'></span><span>" + escapeHtml(a.display_name || areaLabel(a.name)) + "</span></span>";
   }).join("");
   const tuneSvg = "<svg aria-hidden='true' class='w-4 h-4' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.6' stroke-linecap='round'><path d='M4 7h16M4 17h16'/><circle cx='9' cy='7' r='2.2' fill='currentColor'/><circle cx='15' cy='17' r='2.2' fill='currentColor'/></svg>";
@@ -144,18 +144,18 @@ function buildGraphShellHtml(graphScope, areas, docTotal, linkTotal) {
     <div class='absolute top-4 right-4 z-20 flex flex-col items-end gap-2'>
       <div class='flex items-center gap-2'>
         <span class='graph-hud hidden sm:inline-flex items-center rounded-full px-3 py-1.5 text-xs font-mono text-[#A0B0C8] select-none'>${escapeHtml(t("graph_guides_links", { docs: docTotal, links: linkTotal }))}</span>
-        <button id='graph-controls-toggle' type='button' aria-expanded='false' aria-controls='graph-controls-panel' aria-label='${escapeHtml(t("graph_controls"))}' title='${escapeHtml(t("graph_controls"))} (/)'
+        <button id='graph-controls-toggle' type='button' aria-expanded='false' aria-controls='graph-controls-panel' aria-label='${escapeHtml(t("graph_controls"))}' title='${escapeHtml(t("graph_controls"))}'
           class='graph-hud relative h-9 w-9 rounded-full flex items-center justify-center text-[#A0B0C8] hover:text-[#EEF2F8] transition'>${tuneSvg}<span id='graph-filter-dot' hidden class='absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#4BB8E8]'></span></button>
       </div>
-      <div id='graph-controls-panel' hidden class='graph-hud w-72 max-w-[calc(100vw-2rem)] rounded-2xl p-3.5 flex flex-col gap-3'>
-        <div class='flex items-center justify-between'><span class='text-xs font-mono uppercase tracking-wider text-[#738196]'>${escapeHtml(t("graph_controls"))}</span><span class='text-xs font-mono text-[#738196]'>${escapeHtml(t("graph_guides_n", { docs: docTotal }))}</span></div>
-        <div role='group' aria-label='Graph knowledge area scope' class='flex bg-[#04060F] p-1 rounded-xl border border-white/10 gap-1'>${buttons}</div>
+      <div id='graph-controls-panel' hidden class='graph-hud gh-controls-panel rounded-2xl p-4 flex flex-col gap-3'>
+        <div class='flex items-center justify-between gap-2'><span class='text-xs font-mono uppercase tracking-wider text-[#738196]'>${escapeHtml(t("graph_controls"))}</span><span class='text-xs font-mono text-[#738196]'>${escapeHtml(t("graph_guides_n", { docs: docTotal }))}</span></div>
+        <div role='group' aria-label='Graph knowledge area scope' class='gh-scope-group bg-[#04060F] p-1 rounded-xl border border-white/10'>${buttons}</div>
         <input id='graph-filter-input' aria-label='Filter graph guides and topics' type='search' placeholder='${escapeHtml(t("graph_filter_ph"))}'
-          class='w-full rounded-xl bg-[#04060F] border border-white/10 focus:border-[#4BB8E8] px-3 py-1.5 text-sm text-[#EEF2F8] outline-none'/>
-        <div class='flex items-center justify-between gap-2'>
+          class='w-full rounded-xl bg-[#04060F] border border-white/10 focus:border-[#4BB8E8] px-3 py-2 text-sm text-[#EEF2F8] outline-none'/>
+        <div class='flex items-center justify-between gap-3'>
           <span class='text-xs text-[#A0B0C8]'>${escapeHtml(t("graph_node_labels"))}</span>
           <button id='graph-labels-btn' type='button'
-            class='px-2.5 py-1 rounded-lg bg-[#04060F] border border-white/10 hover:border-[#4BB8E8] text-xs font-medium text-[#EEF2F8] transition'>${escapeHtml(t("graph_lbl_smart"))}</button>
+            class='px-3 py-1.5 rounded-lg bg-[#04060F] border border-white/10 hover:border-[#4BB8E8] text-xs font-medium text-[#EEF2F8] transition shrink-0'>${escapeHtml(t("graph_lbl_smart"))}</button>
         </div>
         <details class='border-t border-white/10 pt-2.5'><summary class='text-xs cursor-pointer text-[#A0B0C8] hover:text-[#EEF2F8]'>${escapeHtml(t("graph_browse_guides", { docs: docTotal }))}</summary>
           <div id='graph-guide-list' class='max-h-48 overflow-y-auto flex flex-col mt-1.5'></div></details>
@@ -163,9 +163,10 @@ function buildGraphShellHtml(graphScope, areas, docTotal, linkTotal) {
     </div>
     <canvas id='knowledge-graph-canvas' aria-label='Knowledge graph. Open Graph Controls to browse guides with keyboard.'
       class='w-full h-full block touch-none'></canvas>
-    <div id='graph-inspector-line' aria-live='polite' class='graph-hud absolute bottom-4 left-4 right-44 sm:right-auto sm:max-w-xl z-10 rounded-full px-3.5 py-1.5 flex items-center gap-2.5 text-xs text-[#A0B0C8] min-h-[2rem]'>
-      <div class='flex flex-wrap items-center gap-3'>${legend}</div>
-      <span class='hidden md:inline font-mono text-xs text-[#738196]'>${escapeHtml(t("graph_hint_bar"))}</span>
+    <div id='graph-inspector-line' aria-live='polite' class='graph-hud gh-legend-bar absolute bottom-4 left-4 z-10 text-xs text-[#A0B0C8]'>
+      <div class='gh-legend-items'>${legend}</div>
+      <span aria-hidden='true' class='gh-legend-sep'></span>
+      <span class='gh-legend-hint'>${escapeHtml(t("graph_hint_bar"))}</span>
     </div>
     <div class='graph-hud absolute bottom-4 right-4 z-10 rounded-full p-1 inline-flex items-center gap-0.5'>
       <button id='graph-zoom-out' type='button' aria-label='Zoom out' class='h-7 w-7 rounded-full flex items-center justify-center text-sm text-[#A0B0C8] hover:text-[#EEF2F8] hover:bg-white/5'>−</button>

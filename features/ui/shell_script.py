@@ -4,7 +4,7 @@ SHELL_SCRIPT: str = r"""
 let activeRailSection = "chat";
 
 function closeShellPopovers() {
-  ["rail-status-popover", "wb-more-menu", "bottom-panel-more-menu"].forEach(function (id) {
+  ["rail-status-popover", "wb-more-menu", "bottom-panel-more-menu", "cp-options-popover"].forEach(function (id) {
     const el = document.getElementById(id);
     if (el && el.matches && el.matches(":popover-open") && el.hidePopover) { try { el.hidePopover(); } catch (_e) {} }
   });
@@ -48,8 +48,7 @@ function renderDrawerDynamicLists() {
     agList.innerHTML = agentTeam.map(function (ag) {
       const act = typeof activeAgentId !== "undefined" && activeAgentId === ag.id;
       const col = typeof paletteColorsFor === "function" ? paletteColorsFor(ag.palette).accent : "#4BB8E8";
-      const clsBadge = ag.realm_class && typeof realmClassBadgeHtml === "function" ? realmClassBadgeHtml(ag.realm_class, true) : ("<span class='drawer-badge'>" + escapeHtml((ag.role || "").split(" ")[0]) + "</span>");
-      return "<button type='button' data-drawer-agent='" + escapeHtml(ag.id) + "' class='drawer-item" + (act ? " is-active" : "") + "'><span class='drawer-item-lead'><span class='w-2 h-2 rounded-full shrink-0' style='background:" + escapeHtml(col) + "'></span><span>" + escapeHtml(ag.name) + "</span></span>" + clsBadge + "</button>";
+      return "<button type='button' data-drawer-agent='" + escapeHtml(ag.id) + "' class='drawer-item" + (act ? " is-active" : "") + "' title='" + escapeHtml(ag.tagline || ag.role || ag.name) + "'><span class='drawer-item-lead'><span class='w-2 h-2 rounded-full shrink-0' style='background:" + escapeHtml(col) + "'></span><span>" + escapeHtml(ag.name) + "</span></span></button>";
     }).join("");
     agList.querySelectorAll("[data-drawer-agent]").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -170,6 +169,7 @@ function bindSpatialShellUX() {
     bindAnchoredPopover("rail-status-popover", "rail-status-btn", { side: "right", align: "bottom" });
     bindAnchoredPopover("wb-more-menu", "wb-more-btn", { align: "right" });
     bindAnchoredPopover("bottom-panel-more-menu", "bottom-panel-more-btn", { align: "right" });
+    bindAnchoredPopover("cp-options-popover", "cp-options-btn", { align: "right" });
   }
   const stPop = document.getElementById("rail-status-popover");
   if (stPop) { stPop.addEventListener("toggle", function () { updateTopbarContext(); }); }

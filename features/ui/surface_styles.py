@@ -80,7 +80,7 @@ progress.focus-ring { filter: drop-shadow(0 0 18px color-mix(in oklab, var(--acc
 .cp-dock { flex: none; display: flex; flex-direction: column; gap: 0.4rem; padding: 0.52rem 0.65rem 0.62rem; border-top: 1px solid var(--border-subtle); background: var(--surface-glass-strong); }
 .cp-dock-row { display: flex; align-items: flex-end; gap: 0.4rem; }
 .cp-meta-bar { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
-.cp-meta-select { flex: 1 1 0; min-width: 0; height: 1.72rem; border-radius: 0.5rem; border: 1px solid var(--border-subtle); background-color: var(--surface-glass); color: var(--text-muted); font-size: calc(0.72rem * var(--ui-scale, 1)); padding: 0 0.5rem; outline: none; cursor: pointer; text-overflow: ellipsis; }
+.cp-meta-select { flex: 1 1 0; min-width: 0; height: 1.85rem; line-height: 1.85rem; border-radius: 0.5rem; border: 1px solid var(--border-subtle); background-color: var(--surface-glass); color: var(--text-muted); font-size: calc(0.72rem * var(--ui-scale, 1)); padding: 0 1.65rem 0 0.5rem !important; outline: none; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; appearance: none !important; -webkit-appearance: none !important; }
 .cp-meta-select:hover:not(:disabled) { border-color: color-mix(in oklab, var(--accent) 44%, var(--border)); color: var(--text); }
 .cp-meta-select:focus-visible { border-color: var(--accent); color: var(--text); }
 .cp-meta-select:disabled { opacity: 0.85; cursor: default; color: var(--accent); border-color: color-mix(in oklab, var(--accent) 32%, transparent); }

@@ -177,7 +177,7 @@ function renderForgeA2A(ov) {
   if (fromEl && toEl && cards.length) {
     const prevF = fromEl.value || cards[0].id, prevT = toEl.value || (cards[1] ? cards[1].id : cards[0].id);
     const opts = cards.map(function (c) {
-      return "<option value='" + escapeHtml(c.id) + "'>" + escapeHtml(c.name) + (c.realm_class ? " (" + escapeHtml(c.realm_class) + ")" : "") + "</option>";
+      return "<option value='" + escapeHtml(c.id) + "'>" + escapeHtml(c.name) + "</option>";
     }).join("");
     fromEl.innerHTML = opts; toEl.innerHTML = opts;
     fromEl.value = prevF; toEl.value = prevT === prevF && cards[1] ? cards[1].id : prevT;

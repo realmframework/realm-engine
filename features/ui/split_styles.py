@@ -41,7 +41,7 @@ SPLIT_STYLES_CSS: str = r"""<style id="realm-split-styles">
 .wb-tab-x:hover { background: var(--hover-tint); color: var(--text); }
 .wb-bar-actions { display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0; }
 .wb-zone-bar .wb-icon-btn { width: 2rem; height: 2rem; border-radius: 0.52rem; }
-.wb-compact-select { max-width: 8.5rem; height: 1.8rem; padding: 0 1.65rem 0 0.55rem; border-radius: 0.5rem; border: 1px solid var(--border-subtle); background-color: var(--surface-raised); color: var(--text); font-size: calc(0.78rem * var(--ui-scale, 1)); font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-compact-select { max-width: 9.5rem; height: 1.85rem; padding: 0 1.65rem 0 0.6rem !important; border-radius: 0.5rem; border: 1px solid var(--border-subtle); background-color: var(--surface-raised); color: var(--text); font-size: calc(0.78rem * var(--ui-scale, 1)); font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; appearance: none !important; -webkit-appearance: none !important; }
 #workbench-grid:not(.has-right) #center-editor-row:not(.has-split) #center-tabbar,
 #workbench-grid:not(.has-right) #center-editor-row.has-split #center-split-pane > .wb-zone-bar,
 #workbench-grid:not(.has-right) #workbench-center-col.is-bottom-max #bottom-panel > .wb-zone-bar { padding-right: calc(var(--center-ctrl-w, 32px) + 0.65rem + 40px); }

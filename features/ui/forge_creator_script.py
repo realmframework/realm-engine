@@ -218,7 +218,7 @@ function renderPackInventory(inv) {
   };
   fill("fg-pk-mods", inv.ready_modules, function (m) { return m.id; }, function (m) { return m.name; }, false);
   fill("fg-pk-skills", inv.skills, function (s) { return s.slug; }, function (s) { return s.name; }, true);
-  fill("fg-pk-agents", inv.agents, function (a) { return a.id; }, function (a) { return a.name + (a.realm_class ? " (" + a.realm_class + ")" : ""); }, false);
+  fill("fg-pk-agents", inv.agents, function (a) { return a.id; }, function (a) { return a.name; }, false);
   fill("fg-pk-wfs", inv.workflows, function (w) { return w.id; }, function (w) { return w.name; }, true);
 }
 

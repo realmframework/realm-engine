@@ -14,7 +14,7 @@ let enabledModuleIds = new Set();
 let moduleBindings = {};
 let modulesLoaded = false;
 
-const BP_TOOL_TO_MODULE = { terminal: "developer", work: "work_os", focus: "work_os", impact: "work_os", workflows: "workflows", library: "" };
+const BP_TOOL_TO_MODULE = { scratchpad: "", output: "", terminal: "", work: "work_os", focus: "work_os", impact: "work_os", workflows: "workflows", library: "" };
 
 function initModulesFromCache() {
   try {

@@ -28,9 +28,9 @@ def test_harness_ui_markers_and_routes_local(tmp_path: Path, monkeypatch: pytest
     client = _local_client(tmp_path, monkeypatch)
     html = client.get("/").text
     for marker in (
-        'id="cp-mode-chat"',
-        'id="cp-mode-agent"',
-        'id="cp-agent-bar"',
+        'id="cp-options-btn"',
+        'id="cp-options-popover"',
+        'id="cp-workspace-tools-toggle"',
         'id="hr-auto-verify"',
         'id="hr-worktree-toggle"',
         'id="hr-hooks-btn"',
@@ -43,6 +43,7 @@ def test_harness_ui_markers_and_routes_local(tmp_path: Path, monkeypatch: pytest
         "I18N_HARNESS",
     ):
         assert marker in html, f"Missing UI marker: {marker}"
+    assert 'id="cp-mode-chat"' not in html and 'id="cp-mode-agent"' not in html
 
     st = client.get("/api/harness/status")
     assert st.status_code == 200

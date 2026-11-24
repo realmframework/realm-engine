@@ -62,12 +62,16 @@ MEMORY_STYLES_CSS: str = r"""<style id="realm-memory-styles">
 #finance-modal .mem-tab[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0.55rem 0; border-block-end: 2px solid currentColor; }
 .fin-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0.65rem; }
 .fin-kpi { padding: 0.72rem 0.9rem; border-radius: 0.82rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 84%, transparent); display: flex; flex-direction: column; gap: 0.18rem; }
-#cmp-pair-panel[hidden], #stt-install-row[hidden], #cp-agent-bar[hidden], #hr-worktree-wrap[hidden], #hr-rewind-last-btn[hidden] { display: none !important; }
-.cp-mode-grp { display: inline-flex; padding: 0.14rem; border-radius: 0.6rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 85%, transparent); gap: 0.12rem; flex-shrink: 0; }
-.cp-mode-btn { border: 0; background: transparent; color: var(--text-muted); font-size: calc(0.71rem * var(--ui-scale, 1)); font-weight: 600; padding: 0.18rem 0.52rem; border-radius: 0.45rem; cursor: pointer; transition: background-color 0.12s ease, color 0.12s ease; }
-.cp-mode-btn[aria-pressed="true"] { background: var(--accent); color: #04060F; }
-.cp-agent-bar { display: flex; align-items: center; gap: 0.55rem; flex-wrap: wrap; padding: 0.42rem 0.72rem; border-bottom: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 70%, transparent); font-size: calc(0.73rem * var(--ui-scale, 1)); }
-.hr-mini-chk { display: inline-flex; align-items: center; gap: 0.3rem; color: var(--text-muted); cursor: pointer; user-select: none; }
+#cmp-pair-panel[hidden], #stt-install-row[hidden], #hr-verify-wrap[hidden], #hr-worktree-wrap[hidden], #hr-rewind-last-btn[hidden] { display: none !important; }
+.cp-head-actions { display: inline-flex; align-items: center; gap: 0.3rem; flex-shrink: 0; }
+#cp-options-btn { position: relative; }
+#cp-options-btn.is-tools-on { color: var(--accent); background: color-mix(in oklab, var(--accent) 13%, transparent); }
+#cp-options-btn.is-tools-on::after { content: ""; position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 999px; background: var(--accent); }
+.cp-opts-popover { min-width: 17.5rem; max-width: min(20rem, calc(100vw - 2rem)); padding: 0.55rem; }
+.cp-opt-row { display: flex; align-items: center; justify-content: space-between; gap: 0.65rem; padding: 0.5rem 0.5rem; border-radius: 0.6rem; cursor: pointer; transition: background-color 0.12s ease; }
+.cp-opt-row:hover { background: var(--hover-tint); }
+.cp-opt-row strong { display: block; font-size: calc(0.81rem * var(--ui-scale, 1)); font-weight: 600; color: var(--text); }
+.cp-opt-row small { display: block; font-size: calc(0.71rem * var(--ui-scale, 1)); color: var(--text-muted); line-height: 1.35; margin-top: 0.1rem; }
 .hr-card { border-radius: 0.8rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 85%, transparent); padding: 0.62rem 0.78rem; display: flex; flex-direction: column; gap: 0.42rem; font-size: calc(0.76rem * var(--ui-scale, 1)); }
 .hr-approval-card { border-color: color-mix(in oklab, #F59E0B 55%, transparent); background: color-mix(in oklab, #F59E0B 10%, var(--background)); }
 .hr-tool-row { border-radius: 0.62rem; border: 1px solid var(--border-subtle); padding: 0.36rem 0.56rem; background: color-mix(in oklab, var(--surface-raised) 70%, transparent); }

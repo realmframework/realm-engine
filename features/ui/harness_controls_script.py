@@ -33,7 +33,8 @@ async function loadHarnessStatus() {
     if (!d) { return null; }
     harnessStatus = d;
     const wtWrap = document.getElementById("hr-worktree-wrap");
-    if (wtWrap) { wtWrap.hidden = !Boolean(d.is_git_repo); }
+    const toolsOn = typeof cpHarnessMode !== "undefined" && cpHarnessMode === "agent";
+    if (wtWrap) { wtWrap.hidden = !toolsOn || !Boolean(d.is_git_repo); }
     const rwBtn = document.getElementById("hr-rewind-last-btn");
     const cps = Array.isArray(d.checkpoints) ? d.checkpoints : [];
     if (rwBtn) {

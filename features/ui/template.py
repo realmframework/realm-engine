@@ -66,6 +66,7 @@ from features.ui.workflow_studio_template import (
     WORKFLOWS_VIEW_HTML,
 )
 from features.ui.workflow_template import WORKFLOW_MODALS_HTML, WORKFLOW_STYLES_CSS
+from features.ui.workspace_surface_styles import WORKSPACE_SURFACE_STYLES_CSS
 
 HTML_PAGE: str = (
     """<!DOCTYPE html>
@@ -133,17 +134,12 @@ select { appearance: none; -webkit-appearance: none; padding-right: 2.25rem !imp
 [data-specialist-only] { display: none !important; }
 #settings-modal [data-everyday-only] { display: none !important; }
 #settings-modal [data-specialist-only] { display: revert !important; }
-#settings-modal[open] { display: flex; flex-direction: column; block-size: min(44rem, 85vh); block-size: min(44rem, 85dvh); }
-.settings-body { --scrollbar-thumb: #738196; --scrollbar-track: #0B1020; overflow-y: auto; flex: 1 1 auto; min-block-size: 0; padding-inline-end: 0.875rem; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
+.settings-body { --scrollbar-thumb: #738196; --scrollbar-track: transparent; overflow-y: auto; flex: 1 1 auto; min-block-size: 0; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
 .settings-body::-webkit-scrollbar { display: block; width: 6px; }
 .settings-body::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 999px; }
 .settings-body::-webkit-scrollbar-track { background: transparent; }
 .settings-panel[hidden], [role="tabpanel"][hidden] { display: none !important; }
-.settings-tabs { display: flex; flex: none; gap: 1.25rem; overflow-x: auto; border-block-end: 1px solid var(--border-subtle); scrollbar-width: thin; }
-.settings-tabs button { position: relative; flex: none; white-space: nowrap; padding: .75rem .125rem; color: var(--text-muted); font-size: calc(.9375rem * var(--ui-scale, 1)); }
-.settings-tabs button[aria-selected="true"] { color: var(--accent); }
-.settings-tabs button[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 0; border-block-end: 2px solid currentColor; }
-.settings-tabs button:focus-visible, .workspace-menu button:focus-visible, #workspace-switcher-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.workspace-menu button:focus-visible, #workspace-switcher-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .workspace-menu nav { max-block-size: min(55vh, 24rem); overflow-y: auto; }
 .workspace-menu { position: fixed; inset: auto; margin: 0; inline-size: min(22rem, calc(100vw - 2rem)); max-block-size: var(--workspace-menu-height, 70vh); overflow-y: auto; }
 .library-topics { display: flex; gap: .5rem; overflow-x: auto; padding-block: .25rem .75rem; margin-block-end: 1rem; scrollbar-width: thin; }
@@ -218,6 +214,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + WORKFLOW_STUDIO_STYLES_CSS
     + SHELL_STYLES_CSS
     + SURFACE_STYLES_CSS
+    + WORKSPACE_SURFACE_STYLES_CSS
     + """
 </head>
 <body class="bg-[#04060F] font-sans text-base text-[#EEF2F8] antialiased">

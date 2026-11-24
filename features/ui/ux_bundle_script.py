@@ -1,6 +1,7 @@
 """Aggregator bundling modular UX scripts so script.py stays well below its line ceiling."""
 
 from features.ui.agent_builder_script import AGENT_BUILDER_SCRIPT
+from features.ui.bottom_tools_script import BOTTOM_TOOLS_SCRIPT
 from features.ui.browser_script import BROWSER_SCRIPT
 from features.ui.channels_script import CHANNELS_SCRIPT
 from features.ui.comfort_script import COMFORT_SCRIPT
@@ -47,6 +48,7 @@ from features.ui.workbench_tabs_script import WORKBENCH_TABS_SCRIPT
 from features.ui.workflow_canvas_script import WORKFLOW_CANVAS_SCRIPT
 from features.ui.workflow_run_script import WORKFLOW_RUN_SCRIPT
 from features.ui.workflow_script import WORKFLOW_SCRIPT
+from features.ui.workspace_surface_script import WORKSPACE_SURFACE_SCRIPT
 
 UX_BUNDLE_SCRIPT: str = (
     COMFORT_SCRIPT
@@ -71,6 +73,7 @@ UX_BUNDLE_SCRIPT: str = (
     + FILE_TAB_SCRIPT
     + IDE_ACTIONS_SCRIPT
     + TERMINAL_SCRIPT
+    + BOTTOM_TOOLS_SCRIPT
     + UNSAVED_GUARD_SCRIPT
     + COPILOT_CONTROLS_SCRIPT
     + COPILOT_EXTRAS_SCRIPT
@@ -96,6 +99,7 @@ UX_BUNDLE_SCRIPT: str = (
     + REALM_CLASSES_SCRIPT
     + HARNESS_CONTROLS_SCRIPT
     + HARNESS_SCRIPT
+    + WORKSPACE_SURFACE_SCRIPT
     + r"""
 function bindAllUXBundles() {
   for (const fn of [
@@ -120,6 +124,7 @@ function bindAllUXBundles() {
     typeof bindFileTabUX === "function" && bindFileTabUX,
     typeof bindIdeActionsUX === "function" && bindIdeActionsUX,
     typeof bindTerminalUX === "function" && bindTerminalUX,
+    typeof bindBottomToolsUX === "function" && bindBottomToolsUX,
     typeof bindUnsavedGuardUX === "function" && bindUnsavedGuardUX,
     typeof bindCopilotControlsUX === "function" && bindCopilotControlsUX,
     typeof bindCopilotExtrasUX === "function" && bindCopilotExtrasUX,
@@ -145,6 +150,7 @@ function bindAllUXBundles() {
     typeof bindRealmClassesUX === "function" && bindRealmClassesUX,
     typeof bindHarnessControlsUX === "function" && bindHarnessControlsUX,
     typeof bindHarnessUX === "function" && bindHarnessUX,
+    typeof bindWorkspaceSurfacesUX === "function" && bindWorkspaceSurfacesUX,
   ]) {
     if (fn) { try { fn(); } catch (err) { console.error("UX bundle init failed:", err); } }
   }

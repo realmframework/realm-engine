@@ -8,13 +8,16 @@ let harnessAbort = null;
 
 function setCopilotMode(mode) {
   cpHarnessMode = mode === "agent" ? "agent" : "chat";
-  const bChat = document.getElementById("cp-mode-chat"), bAg = document.getElementById("cp-mode-agent");
-  const bar = document.getElementById("cp-agent-bar"), inp = document.getElementById("cp-input");
-  if (bChat) { bChat.setAttribute("aria-pressed", String(cpHarnessMode === "chat")); }
-  if (bAg) { bAg.setAttribute("aria-pressed", String(cpHarnessMode === "agent")); }
-  if (bar) { bar.hidden = cpHarnessMode !== "agent"; }
-  if (inp) { inp.placeholder = cpHarnessMode === "agent" ? t("hr_agent_ph") : t("cp_ph"); }
-  if (cpHarnessMode === "agent") {
+  const on = cpHarnessMode === "agent";
+  const tog = document.getElementById("cp-workspace-tools-toggle");
+  const verWrap = document.getElementById("hr-verify-wrap"), wtWrap = document.getElementById("hr-worktree-wrap");
+  const optBtn = document.getElementById("cp-options-btn"), inp = document.getElementById("cp-input");
+  if (tog) { tog.checked = on; }
+  if (verWrap) { verWrap.hidden = !on; }
+  if (wtWrap) { wtWrap.hidden = !on || !(typeof harnessStatus !== "undefined" && harnessStatus && harnessStatus.is_git_repo); }
+  if (optBtn) { optBtn.classList.toggle("is-tools-on", on); }
+  if (inp) { inp.placeholder = on ? t("hr_agent_ph") : t("cp_ph"); }
+  if (on) {
     if (typeof loadHarnessStatus === "function") { loadHarnessStatus(); }
     renderHarnessRuns();
   } else if (typeof renderCopilotThread === "function") {
@@ -202,9 +205,8 @@ async function startHarnessRun(goalText) {
 
 function bindHarnessUX() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
-  const bChat = document.getElementById("cp-mode-chat"), bAg = document.getElementById("cp-mode-agent");
-  if (bChat) { bChat.addEventListener("click", function () { setCopilotMode("chat"); }); }
-  if (bAg) { bAg.addEventListener("click", function () { setCopilotMode("agent"); }); }
+  const toolsTog = document.getElementById("cp-workspace-tools-toggle");
+  if (toolsTog) { toolsTog.addEventListener("change", function () { setCopilotMode(toolsTog.checked ? "agent" : "chat"); }); }
   const cpForm = document.getElementById("cp-form"), cpInp = document.getElementById("cp-input"), cpClr = document.getElementById("cp-clear-btn");
   if (cpForm) {
     cpForm.addEventListener("submit", function (e) {

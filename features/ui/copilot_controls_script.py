@@ -93,7 +93,7 @@ function cpResolveRequestConfig() {
 }
 
 function cpMsgMetaHtml(meta) {
-  const parts = meta ? [meta.agent_name, meta.agent_class, meta.model, meta.format_name].filter(Boolean) : [];
+  const parts = meta ? [meta.agent_name, meta.model, meta.format_name].filter(Boolean) : [];
   return parts.length ? ("<div class='cp-msg-meta'>" + escapeHtml(parts.join(" · ")) + "</div>") : "";
 }
 
