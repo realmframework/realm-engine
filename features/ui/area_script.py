@@ -21,7 +21,7 @@ function renderNoWorkspaceState(container, isSection) {
         return "<button type='button' data-area='" + escapeHtml(a.name) + "' class='inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0B1020] border border-white/15 hover:border-[#4BB8E8] text-xs font-medium text-[#EEF2F8] transition'><span aria-hidden='true' class='w-2 h-2 rounded-full shrink-0' style='background:" + escapeHtml(a.color) + "'></span><span>" + escapeHtml(areaTitle(a)) + "</span><span class='font-mono opacity-60'>" + a.doc_count + "</span></button>";
       }).join("") + "</div>"
     : "";
-  const actions = "<div class='flex flex-wrap items-center justify-center gap-2.5 pt-2'><button type='button' data-new-area class='px-4 py-2 rounded-xl bg-[#4BB8E8] text-[#04060F] text-xs font-semibold hover:brightness-110 transition'>" + escapeHtml(t("new_area_btn")) + "</button><button type='button' data-empty-link-vault class='px-4 py-2 rounded-xl bg-[#0B1020] border border-white/15 hover:border-[#4BB8E8] text-xs text-[#EEF2F8] transition'>" + escapeHtml(t("open_vault")) + "</button></div>";
+  const actions = "<div class='flex flex-wrap items-center justify-center gap-2.5 pt-2'><button type='button' data-empty-link-vault class='px-4 py-2 rounded-xl bg-[#4BB8E8] text-[#04060F] text-xs font-semibold hover:brightness-110 transition'>" + escapeHtml(t("open_vault")) + "</button><button type='button' data-new-area class='px-4 py-2 rounded-xl bg-[#0B1020] border border-white/15 hover:border-[#4BB8E8] text-xs text-[#EEF2F8] transition'>" + escapeHtml(t("new_area_btn")) + "</button></div>";
   const inner = "<div class='w-full h-full min-h-[55vh] flex flex-col items-center justify-center gap-3.5 px-6 text-center'><h2 id='catalog-heading' class='text-xl font-medium text-[#EEF2F8]'>" + heading + "</h2><p class='text-sm text-[#A0B0C8] max-w-md'>" + desc + "</p>" + pills + actions + "</div>";
   container.innerHTML = isSection ? ("<section id='library-view'>" + inner + "</section>") : inner;
   bindAreaButtons(container);
@@ -199,7 +199,8 @@ async function deleteKnowledgeArea(name) {
     areaStatus(t(area.linked ? "st_unlinked_ws" : "st_deleted_ws", { title: title }));
   } catch (error) { areaStatus(error.message); }
 }
-async function linkExistingFolder() {
+async function linkExistingFolder(mode) {
+  const linkMode = mode === "add" ? "add" : "open";
   if (areaSwitching) { return; }
   closeWorkspaceMenu();
   if (typeof settingsModal !== "undefined" && settingsModal && settingsModal.open) { settingsModal.close(); }
@@ -207,7 +208,7 @@ async function linkExistingFolder() {
   areaSwitching = true; renderKnowledgeAreas(); areaStatus(t("st_picking_folder"));
   if (typeof showToast === "function") { showToast(t("toast_link_picking"), 90000); }
   try {
-    const res = await areaFetch("/api/workspace/link-folder", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) }, previous);
+    const res = await areaFetch("/api/workspace/link-folder", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mode: linkMode }) }, previous);
     const data = await safeJson(res);
     if (!res.ok) { throw new Error(data.detail || t("st_link_err")); }
     if (data.cancelled || version !== areaVersion) {
@@ -223,7 +224,8 @@ async function linkExistingFolder() {
     const label = areaTitle(data.linked_area || activeKnowledgeArea);
     areaStatus(t("st_linked_ws", { label: label }));
     if (typeof showToast === "function") { showToast(t("toast_linked_folder", { label: label, n: data.doc_count || 0 })); }
-    await restoreWorkspaceView(view);
+    if (view === "chat" && typeof setActiveRailSection === "function") { setActiveRailSection("files", true); }
+    else { await restoreWorkspaceView(view); }
   } catch (error) { areaStatus(error.message || t("st_link_err")); }
   finally { areaSwitching = false; renderKnowledgeAreas(); }
 }
@@ -244,8 +246,10 @@ if (clearAreasBtn) {
 }
 for (const linkId of ["link-vault-btn", "settings-link-vault-btn"]) {
   const el = document.getElementById(linkId);
-  if (el) { el.addEventListener("click", linkExistingFolder); }
+  if (el) { el.addEventListener("click", function () { linkExistingFolder("open"); }); }
 }
+const addFolderWsBtn = document.getElementById("add-folder-ws-btn");
+if (addFolderWsBtn) { addFolderWsBtn.addEventListener("click", function () { linkExistingFolder("add"); }); }
 async function initializeWorkspace() {
   try {
     if (typeof freeChatMode !== "undefined" && safeStorageGet("realm_free_chat") === "1") { freeChatMode = true; }

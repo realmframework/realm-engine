@@ -55,8 +55,9 @@ BROWSER_STYLES_CSS: str = r"""<style id="realm-browser-styles">
 .bp-launch-row span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bp-launch-row small { flex-shrink: 0; font-size: calc(0.72rem * var(--ui-scale, 1)); color: var(--text-subtle); }
 .bp-launch-note { margin: 0.35rem 0 0; padding: 0 0.55rem; font-size: calc(0.73rem * var(--ui-scale, 1)); color: var(--text-subtle); }
-.bp-vp-wrap { flex: 1 1 auto; min-height: 0; width: 100%; overflow: auto; overscroll-behavior: contain; display: flex; align-items: flex-start; justify-content: center; background: #0d1117; }
-#bp-viewport-img { width: 100%; height: auto; display: block; cursor: pointer; user-select: none; }
+.bp-vp-wrap { flex: 1 1 auto; min-height: 0; width: 100%; height: 100%; overflow: hidden; display: block; outline: none; background: var(--background); }
+.bp-vp-wrap:focus-visible { box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--accent) 55%, transparent); }
+#bp-viewport-img { width: 100%; height: 100%; object-fit: contain; object-position: top center; display: block; cursor: default; -webkit-user-select: none; user-select: none; }
 .bp-page-dock { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; min-height: 2.25rem; padding: 0.28rem 0.65rem; border-top: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--surface-raised) 82%, var(--background)); }
 .bp-dock-ctrl { display: flex; align-items: center; gap: 0.28rem; flex-shrink: 0; }
 .bp-type-form { display: flex; align-items: center; gap: 0.28rem; }

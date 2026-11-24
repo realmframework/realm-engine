@@ -56,7 +56,7 @@ secrets.load_dotenv_files()
 WORKSPACE_CONFIG, INDEX, _INDEX_KEY = workspace.load_workspace_config(), [], None
 
 def _load_area(target: Path) -> list[contracts.KnowledgeChunk]:
-    return ui_deps.ui_routers.load_area_chunks(target, workspace.REPO_ROOT, auto_embed=AUTO_EMBED, ingest_dir=ingest_directory, hydrate_embeddings=embedder.hydrate_embeddings, default_embed_model=embedder.DEFAULT_EMBED_MODEL)
+    return ui_deps.ui_routers.load_area_chunks(target, workspace.REPO_ROOT, auto_embed=AUTO_EMBED, ingest_dir=ingest_directory, hydrate_embeddings=embedder.hydrate_embeddings, default_embed_model=embedder.DEFAULT_EMBED_MODEL, on_hydrated=lambda: _invalidate_index({}))
 def _reindex(target_dir: Path) -> list[contracts.KnowledgeChunk]:
     global INDEX, _INDEX_KEY
     INDEX = ui_deps.selection.merge(WORKSPACE_CONFIG, workspace.REPO_ROOT, _load_area) if len(WORKSPACE_CONFIG.active_dirs) > 1 else ui_deps.selection.filter_chunks(_load_area(target_dir), WORKSPACE_CONFIG.knowledge_dir, WORKSPACE_CONFIG)

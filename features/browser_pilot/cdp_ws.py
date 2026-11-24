@@ -1,4 +1,4 @@
-"""Zero-dependency pure-stdlib RFC 6455 WebSocket client restricted strictly to loopback CDP."""
+"""Zero-dependency pure-stdlib RFC 6455 WebSocket client & live screencast for loopback CDP."""
 
 from __future__ import annotations
 
@@ -7,6 +7,9 @@ import json
 import os
 import socket
 import struct
+import threading
+from collections.abc import Iterator
+from contextlib import suppress
 from urllib.parse import urlparse
 
 
@@ -62,8 +65,7 @@ def _read_message(sock: socket.socket) -> str:
                 return b"".join(fragments).decode("utf-8", errors="replace")
 
 
-def cdp_send_batch(ws_url: str, commands: list[tuple[str, dict[str, object]]], timeout: float = 12.0) -> list[dict[str, object]]:
-    """Send sequential CDP JSON-RPC commands over a loopback WebSocket connection."""
+def _open_cdp_socket(ws_url: str, timeout: float) -> socket.socket:
     parsed = urlparse(ws_url)
     if parsed.scheme != "ws" or parsed.hostname not in {"127.0.0.1", "localhost"} or not parsed.port:
         raise ValueError("CDP WebSocket must target loopback ws://127.0.0.1:<port>.")
@@ -74,9 +76,8 @@ def cdp_send_batch(ws_url: str, commands: list[tuple[str, dict[str, object]]], t
         f"Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {key}\r\n"
         "Sec-WebSocket-Version: 13\r\n\r\n"
     ).encode("ascii")
-
-    results: list[dict[str, object]] = []
-    with socket.create_connection((parsed.hostname, parsed.port), timeout=timeout) as sock:
+    sock = socket.create_connection((parsed.hostname, parsed.port), timeout=timeout)
+    try:
         sock.settimeout(timeout)
         sock.sendall(req)
         hdr = bytearray()
@@ -87,7 +88,16 @@ def cdp_send_batch(ws_url: str, commands: list[tuple[str, dict[str, object]]], t
             hdr.extend(chunk)
         if not hdr.startswith(b"HTTP/1.1 101"):
             raise ConnectionError("Browser rejected CDP WebSocket upgrade.")
+        return sock
+    except Exception:
+        sock.close()
+        raise
 
+
+def cdp_send_batch(ws_url: str, commands: list[tuple[str, dict[str, object]]], timeout: float = 12.0) -> list[dict[str, object]]:
+    """Send sequential CDP JSON-RPC commands over a loopback WebSocket connection."""
+    results: list[dict[str, object]] = []
+    with _open_cdp_socket(ws_url, timeout=timeout) as sock:
         for idx, (method, params) in enumerate(commands, start=1):
             _send_frame(sock, json.dumps({"id": idx, "method": method, "params": params}).encode("utf-8"))
             while True:
@@ -100,3 +110,40 @@ def cdp_send_batch(ws_url: str, commands: list[tuple[str, dict[str, object]]], t
                     results.append(res if isinstance(res, dict) else {})
                     break
     return results
+
+
+def cdp_screencast_iter(ws_url: str, max_w: int, max_h: int, stop_event: threading.Event) -> Iterator[dict[str, object]]:
+    """Stream live Chrome CDP screencast frames & navigation updates until ``stop_event`` is set."""
+    seq = 1
+    with _open_cdp_socket(ws_url, timeout=6.0) as sock:
+        sock.settimeout(0.45)
+        for method, params in (
+            ("Page.enable", {}),
+            ("Page.startScreencast", {"format": "jpeg", "quality": 82, "maxWidth": max(320, min(3840, max_w)), "maxHeight": max(240, min(2400, max_h)), "everyNthFrame": 1}),
+        ):
+            _send_frame(sock, json.dumps({"id": seq, "method": method, "params": params}).encode("utf-8"))
+            seq += 1
+        try:
+            while not stop_event.is_set():
+                try:
+                    raw = _read_message(sock)
+                except TimeoutError:
+                    continue
+                except (ConnectionError, OSError):
+                    break
+                msg = json.loads(raw)
+                method = msg.get("method")
+                if method == "Page.screencastFrame" and isinstance(params := msg.get("params"), dict):
+                    sid = params.get("sessionId")
+                    if sid is not None:
+                        seq += 1
+                        with suppress(OSError):
+                            _send_frame(sock, json.dumps({"id": seq, "method": "Page.screencastFrameAck", "params": {"sessionId": sid}}).encode("utf-8"))
+                    raw_meta = params.get("metadata")
+                    meta: dict[str, object] = raw_meta if isinstance(raw_meta, dict) else {}
+                    yield {"type": "frame", "data": str(params.get("data") or ""), "w": meta.get("deviceWidth"), "h": meta.get("deviceHeight")}
+                elif method in {"Page.frameNavigated", "Page.navigatedWithinDocument", "Page.loadEventFired"}:
+                    yield {"type": "meta_dirty"}
+        finally:
+            with suppress(OSError):
+                _send_frame(sock, json.dumps({"id": seq + 1, "method": "Page.stopScreencast", "params": {}}).encode("utf-8"))

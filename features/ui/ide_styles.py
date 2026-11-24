@@ -46,5 +46,10 @@ IDE_STYLES_CSS: str = r"""<style id="realm-ide-styles">
 .ft-dirty-dot { width: 0.44rem; height: 0.44rem; border-radius: 999px; background: var(--accent); flex-shrink: 0; }
 .cf-statusbar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.26rem 1rem; border-top: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--surface-raised) 72%, transparent); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: calc(0.71rem * var(--ui-scale, 1)); color: var(--text-subtle); }
 .cf-statusbar-grp { display: inline-flex; align-items: center; gap: 0.8rem; min-width: 0; }
-@media (prefers-reduced-motion: reduce) { .wb-tab-spin { animation: none; opacity: 0.85; } }
+.wb-zone-tab { -webkit-user-select: none; user-select: none; }
+.wb-zone-tab.is-dragging { position: relative; z-index: 20; opacity: 0.88; background: color-mix(in oklab, var(--surface-raised) 94%, var(--accent) 6%); box-shadow: 0 6px 18px color-mix(in oklab, var(--background) 55%, transparent); pointer-events: none; }
+html.is-tab-dragging, html.is-tab-dragging * { cursor: grabbing !important; }
+.wb-tab-strip[data-drop]::after { content: ""; position: fixed; left: var(--drop-x, 0px); top: var(--drop-y, 0px); height: var(--drop-h, 24px); width: 2.5px; margin-left: -1.25px; border-radius: 999px; background: var(--accent); box-shadow: 0 0 8px color-mix(in oklab, var(--accent) 65%, transparent); pointer-events: none; z-index: 80; }
+@media (forced-colors: active) { .wb-tab-strip[data-drop]::after { background: Highlight; box-shadow: none; } }
+@media (prefers-reduced-motion: reduce) { .wb-tab-spin { animation: none; opacity: 0.85; } .wb-zone-tab.is-dragging { box-shadow: none; } }
 </style>"""

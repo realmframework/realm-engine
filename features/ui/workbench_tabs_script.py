@@ -75,6 +75,7 @@ function renderChatTabStrip(listId, tabs, activeId, attrPrefix, onActivate, onCl
   }).join("");
   list.querySelectorAll("[data-" + attrPrefix + "-tab]").forEach(function (btn) {
     btn.addEventListener("click", function (e) {
+      if (typeof wbTabJustDraggedAt !== "undefined" && Date.now() - wbTabJustDraggedAt < 250) { return; }
       const x = e.target.closest("[data-" + attrPrefix + "-close]");
       if (x) { e.stopPropagation(); onClose(x.getAttribute("data-" + attrPrefix + "-close")); return; }
       onActivate(btn.getAttribute("data-" + attrPrefix + "-tab"));
@@ -93,6 +94,9 @@ function renderChatTabStrip(listId, tabs, activeId, attrPrefix, onActivate, onCl
   });
   if (typeof bindRovingTablist === "function") {
     bindRovingTablist("#" + listId + " [role='tab']", function (btn) { onActivate(btn.getAttribute("data-" + attrPrefix + "-tab")); });
+  }
+  if (typeof bindTabStripReorder === "function") {
+    bindTabStripReorder(list, tabs, attrPrefix, function () { renderChatTabStrip(listId, tabs, selId, attrPrefix, onActivate, onClose); });
   }
   const activeEl = list.querySelector("[aria-selected='true']");
   if (activeEl && activeEl.scrollIntoView) { activeEl.scrollIntoView({ block: "nearest", inline: "nearest" }); }

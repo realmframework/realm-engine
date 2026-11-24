@@ -8,7 +8,9 @@ from pydantic import Field
 
 from core.contracts import StrictModel
 
-BrowserInteractKind = Literal["click", "type", "key", "scroll"]
+BrowserInteractKind = Literal["click", "dblclick", "type", "key", "scroll"]
+BrowserInteractInitiator = Literal["user", "agent"]
+BrowserColorScheme = Literal["dark", "light"]
 BrowserNavAction = Literal["back", "forward", "reload"]
 BrowserPilotActionKind = Literal["navigate", "scroll", "click", "type", "key", "clip", "done"]
 BrowserPilotStepStatus = Literal["completed", "needs_approval", "skipped", "failed"]
@@ -35,6 +37,17 @@ class BrowserPilotState(StrictModel):
 
 class BrowserNavigateRequest(StrictModel):
     url: str = Field(..., min_length=4, max_length=500)
+    viewport_w: int = Field(default=0, ge=0, le=3840)
+    viewport_h: int = Field(default=0, ge=0, le=2400)
+    dpr: float = Field(default=0.0, ge=0.0, le=3.0)
+    color_scheme: BrowserColorScheme | None = None
+
+
+class BrowserResizeRequest(StrictModel):
+    viewport_w: int = Field(..., ge=280, le=3840)
+    viewport_h: int = Field(..., ge=240, le=2400)
+    dpr: float = Field(default=1.0, ge=1.0, le=3.0)
+    color_scheme: BrowserColorScheme | None = None
 
 
 class BrowserInteractRequest(StrictModel):
@@ -46,6 +59,8 @@ class BrowserInteractRequest(StrictModel):
     delta_y: int = Field(default=420, ge=-4000, le=4000)
     approved: bool = False
     agent_id: str = Field(default="", max_length=64)
+    initiator: BrowserInteractInitiator = "agent"
+    capture: bool = True
 
 
 class BrowserClipRequest(StrictModel):

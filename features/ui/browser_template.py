@@ -94,8 +94,8 @@ BROWSER_MODAL_HTML: str = (
     '<p class="bp-launch-note" data-i18n="bp_iso_badge">Isolated Profile · Zero Personal Cookies · Tier 3 Gated</p>'
     "</div>"
     "</div>"
-    '<div id="bp-viewport-wrap" hidden class="bp-vp-wrap">'
-    '<img id="bp-viewport-img" hidden alt="Isolated built-in browser live viewport"/>'
+    '<div id="bp-viewport-wrap" hidden tabindex="0" aria-label="Live browser viewport — click and type directly" class="bp-vp-wrap">'
+    '<img id="bp-viewport-img" hidden draggable="false" alt="Isolated built-in browser live viewport"/>'
     "</div>"
     "</div>"
     '<footer id="bp-page-dock" class="bp-page-dock">'

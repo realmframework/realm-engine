@@ -39,6 +39,7 @@ from features.ui.shell_script import SHELL_SCRIPT
 from features.ui.social_script import SOCIAL_SCRIPT
 from features.ui.split_script import SPLIT_SCRIPT
 from features.ui.study_script import STUDY_SCRIPT
+from features.ui.tab_drag_script import TAB_DRAG_SCRIPT
 from features.ui.terminal_script import TERMINAL_SCRIPT
 from features.ui.trust_pack_script import TRUST_PACK_SCRIPT
 from features.ui.unsaved_guard_script import UNSAVED_GUARD_SCRIPT
@@ -67,6 +68,7 @@ UX_BUNDLE_SCRIPT: str = (
     + WORKFLOW_CANVAS_SCRIPT
     + WORKFLOW_RUN_SCRIPT
     + SHELL_SCRIPT
+    + TAB_DRAG_SCRIPT
     + WORKBENCH_TABS_SCRIPT
     + FILE_EXPLORER_SCRIPT
     + FILE_TAB_SCRIPT

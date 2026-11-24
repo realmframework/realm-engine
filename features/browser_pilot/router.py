@@ -1,17 +1,17 @@
-"""Local-only FastAPI router for Built-In Browser & Web Pilot (Hunter + Isolated CDP)."""
+"""Local-only FastAPI router for Built-In Browser, live CDP SSE screencast & Web Pilot."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse, StreamingResponse
 
 from core import ai_stream
 from core import browser_contracts as bc
 from core.contracts import WorkspaceConfig
-from features.browser_pilot import pilot, service
+from features.browser_pilot import pilot, service, stream
 
 
 def build_router(
@@ -30,10 +30,25 @@ def build_router(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    @router.get("/stream")
+    async def stream_viewport(request: Request) -> StreamingResponse:
+        if is_local_only():
+            raise HTTPException(status_code=403, detail="Built-In Browser is blocked while Local-Only Lock is ON.")
+        return StreamingResponse(stream.sse_screencast(request), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
     @router.post("/navigate")
     def post_navigate(payload: bc.BrowserNavigateRequest) -> dict[str, object]:
         try:
-            return service.navigate(get_root(), get_area(), payload.url, strict_local_only=is_local_only())
+            return service.navigate(get_root(), get_area(), payload.url, strict_local_only=is_local_only(), viewport_w=payload.viewport_w, viewport_h=payload.viewport_h, dpr=payload.dpr, color_scheme=payload.color_scheme)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        except (ValueError, RuntimeError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    @router.post("/resize")
+    def post_resize(payload: bc.BrowserResizeRequest) -> dict[str, object]:
+        try:
+            return service.resize(get_root(), get_area(), payload, strict_local_only=is_local_only())
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except (ValueError, RuntimeError) as exc:
@@ -43,9 +58,7 @@ def build_router(
     def post_interact(payload: bc.BrowserInteractRequest) -> object:
         try:
             res = service.interact(get_root(), get_area(), payload, strict_local_only=is_local_only())
-            if res.get("needs_approval"):
-                return JSONResponse(status_code=202, content=res)
-            return res
+            return JSONResponse(status_code=202, content=res) if res.get("needs_approval") else res
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except (ValueError, RuntimeError) as exc:
@@ -101,10 +114,7 @@ def build_router(
     async def post_pilot_step(payload: bc.BrowserPilotStepRequest) -> object:
         cfg = get_config() if get_config is not None else WorkspaceConfig(knowledge_dir=get_area(), strict_local_only=is_local_only())
         try:
-            res = await pilot.execute_pilot_step(
-                get_root(), get_area(), cfg, payload,
-                stream_messages=stream_messages, strict_local_only=is_local_only(),
-            )
+            res = await pilot.execute_pilot_step(get_root(), get_area(), cfg, payload, stream_messages=stream_messages, strict_local_only=is_local_only())
             return JSONResponse(status_code=202, content=res) if res.get("needs_approval") else res
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc

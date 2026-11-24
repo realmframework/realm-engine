@@ -127,3 +127,18 @@ def test_navigate_realm_tier3_interact_clip_dom_bookmarks_and_symlink_guard(tmp_
     bp.parent.mkdir(parents=True, exist_ok=True)
     bp.symlink_to(outside)
     assert _client(vault).get("/api/browser").status_code == 400
+
+
+def test_user_direct_interact_bypasses_agent_tier3_and_resize_updates_viewport(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[str] = []
+    monkeypatch.setattr(session, "run_interact", lambda req: calls.append(f"{req.initiator}:{req.kind}:{req.capture}"))
+    monkeypatch.setattr(session, "run_resize", lambda w, h, dpr=1.0, scheme=None: calls.append(f"resize:{w}x{h}@{dpr}:{scheme}"))
+    monkeypatch.setattr(session, "snapshot", lambda: {"running": True, "browser_name": "Chrome", "viewport_w": 580, "viewport_h": 860, "url": "https://example.com", "title": "Example", "screenshot_b64": "AA=="})
+    client = _client(tmp_path, local_only=False)
+    agent_gate = client.post("/api/browser/interact", json={"kind": "click", "x": 10, "y": 20, "initiator": "agent"})
+    assert agent_gate.status_code == 202 and agent_gate.json()["needs_approval"] is True
+    user_ok = client.post("/api/browser/interact", json={"kind": "click", "x": 10, "y": 20, "initiator": "user", "capture": False})
+    assert user_ok.status_code == 200 and user_ok.json()["needs_approval"] is False and user_ok.json()["overview"] is None
+    resized = client.post("/api/browser/resize", json={"viewport_w": 580, "viewport_h": 860, "dpr": 2.0, "color_scheme": "dark"})
+    assert resized.status_code == 200 and resized.json()["viewport_w"] == 580 and resized.json()["viewport_h"] == 860
+    assert "user:click:False" in calls and "resize:580x860@2.0:dark" in calls

@@ -1,5 +1,6 @@
 """Aggregate UI-local FastAPI routers so app.py stays concise as the composition root."""
 
+import threading
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
@@ -32,22 +33,43 @@ from features.ui import (
     workspace_templates,
 )
 
+_BG_EMBED_LOCK, _BG_EMBED_ACTIVE, _INLINE_EMBED_LIMIT = threading.Lock(), set(), 8
 
-def load_area_chunks(
-    target: Path,
-    repo_root: Path,
-    *,
-    auto_embed: bool,
-    ingest_dir: Callable[..., list[contracts.KnowledgeChunk]],
-    hydrate_embeddings: Callable[..., list[contracts.KnowledgeChunk]],
-    default_embed_model: str,
-) -> list[contracts.KnowledgeChunk]:
+def _schedule_background_embed(cache: Path, chunks: list[contracts.KnowledgeChunk], hydrate_embeddings: Callable[..., list[contracts.KnowledgeChunk]], default_embed_model: str, on_hydrated: Callable[[], None] | None) -> None:
+    key = str(cache.resolve())
+    with _BG_EMBED_LOCK:
+        if key in _BG_EMBED_ACTIVE:
+            return
+        _BG_EMBED_ACTIVE.add(key)
+
+    def _run() -> None:
+        try:
+            hydrated = hydrate_embeddings(chunks, chunks, embed_missing=True, cached_model=default_embed_model)
+            if any(c.embedding for c in hydrated):
+                save_chunks(hydrated, cache, embedding_model=default_embed_model, embedding_provider="ollama")
+                if on_hydrated is not None:
+                    on_hydrated()
+        except Exception:
+            pass
+        finally:
+            with _BG_EMBED_LOCK:
+                _BG_EMBED_ACTIVE.discard(key)
+
+    threading.Thread(target=_run, name="realm-bg-embed", daemon=True).start()
+
+def load_area_chunks(target: Path, repo_root: Path, *, auto_embed: bool, ingest_dir: Callable[..., list[contracts.KnowledgeChunk]], hydrate_embeddings: Callable[..., list[contracts.KnowledgeChunk]], default_embed_model: str, on_hydrated: Callable[[], None] | None = None) -> list[contracts.KnowledgeChunk]:
     cache = cache_index_for_dir(target, repo_root)
     if cache.is_symlink():
         raise HTTPException(status_code=400, detail="Area index cannot be a symbolic link")
     cached, meta = load_chunks_meta(cache) if cache.is_file() else ([], {})
-    chunks = hydrate_embeddings(ingest_dir(target, read_only=target.resolve().parent != repo_root.resolve()), cached, embed_missing=auto_embed, cached_model=str(meta.get("embedding_model") or ""))
+    cached_model = str(meta.get("embedding_model") or "")
+    parsed = ingest_dir(target, read_only=target.resolve().parent != repo_root.resolve())
+    reused = hydrate_embeddings(parsed, cached, embed_missing=False, cached_model=cached_model)
+    missing_n = sum(1 for c in reused if not c.embedding and c.content.strip())
+    chunks = hydrate_embeddings(parsed, cached, embed_missing=True, cached_model=cached_model) if (auto_embed and 0 < missing_n <= _INLINE_EMBED_LIMIT) else reused
     save_chunks(chunks, cache, embedding_model=default_embed_model, embedding_provider="ollama")
+    if auto_embed and missing_n > _INLINE_EMBED_LIMIT:
+        _schedule_background_embed(cache, chunks, hydrate_embeddings, default_embed_model, on_hydrated)
     return chunks
 
 

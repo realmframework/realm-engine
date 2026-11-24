@@ -1,4 +1,4 @@
-"""Isolated CDP browser session lifecycle, input dispatch, screenshot & DOM extraction."""
+"""Isolated CDP browser session lifecycle, dynamic Retina viewport & direct input dispatch."""
 
 from __future__ import annotations
 
@@ -14,16 +14,25 @@ from core import browser_contracts as bc
 from features.browser_pilot import cdp_ws, launcher
 
 _LOCK = threading.RLock()
-_SESSION: dict[str, Any] = {"proc": None, "port": 0, "ws_url": "", "browser_name": "", "url": "", "title": "", "screenshot_b64": ""}
+_SESSION: dict[str, Any] = {
+    "proc": None, "port": 0, "ws_url": "", "browser_name": "", "url": "", "title": "",
+    "screenshot_b64": "", "viewport_w": 960, "viewport_h": 820, "dpr": 1.0, "color_scheme": "dark",
+}
+
 def is_alive() -> bool:
     proc: subprocess.Popen[bytes] | None = _SESSION.get("proc")
     return proc is not None and proc.poll() is None and bool(_SESSION.get("ws_url"))
+
 def close_session() -> None:
     with _LOCK:
         launcher.terminate_browser(_SESSION.get("proc"))
         _SESSION.update({"proc": None, "port": 0, "ws_url": "", "url": "", "title": "", "screenshot_b64": ""})
+
 atexit.register(close_session)
 
+def _apply_window_and_metrics(ws_url: str) -> None:
+    from features.browser_pilot import stream
+    stream.apply_window_and_metrics(ws_url, int(_SESSION["viewport_w"]), int(_SESSION["viewport_h"]), float(_SESSION["dpr"]), str(_SESSION["color_scheme"] or "dark"))
 
 def _ensure_session(root: Path) -> str:
     if is_alive():
@@ -31,65 +40,90 @@ def _ensure_session(root: Path) -> str:
     close_session()
     proc, port, ws_url, bname = launcher.launch_isolated_browser(root)
     _SESSION.update({"proc": proc, "port": port, "ws_url": ws_url, "browser_name": bname})
-    cdp_ws.cdp_send_batch(ws_url, [
-        ("Page.enable", {}),
-        ("Emulation.setDeviceMetricsOverride", {"width": launcher.VIEWPORT_W, "height": launcher.VIEWPORT_H, "deviceScaleFactor": 1, "mobile": False}),
-    ])
+    cdp_ws.cdp_send_batch(ws_url, [("Page.enable", {})])
+    _apply_window_and_metrics(ws_url)
     return ws_url
 
-
-def _capture_state(ws_url: str) -> None:
-    res = cdp_ws.cdp_send_batch(ws_url, [
-        ("Runtime.evaluate", {"expression": "JSON.stringify({url: location.href, title: document.title})", "returnByValue": True}),
-        ("Page.captureScreenshot", {"format": "jpeg", "quality": 82}),
-    ])
-    inner = res[0].get("result")
+def _parse_meta(res_item: dict[str, object]) -> None:
+    inner = res_item.get("result")
     val = inner.get("value", "") if isinstance(inner, dict) else ""
     if isinstance(val, str) and val.startswith("{"):
         meta = json.loads(val)
         _SESSION["url"], _SESSION["title"] = str(meta.get("url") or ""), str(meta.get("title") or "")
-    _SESSION["screenshot_b64"] = str(res[1].get("data") or "")
 
+def _capture_state(ws_url: str) -> None:
+    res = cdp_ws.cdp_send_batch(ws_url, [("Runtime.evaluate", {"expression": "JSON.stringify({url: location.href, title: document.title})", "returnByValue": True}), ("Page.captureScreenshot", {"format": "jpeg", "quality": 84})])
+    _parse_meta(res[0])
+    _SESSION["screenshot_b64"] = str(res[1].get("data") or "")
 
 def snapshot() -> dict[str, object]:
     with _LOCK:
         alive = is_alive()
-        return {
-            "running": alive, "browser_name": str(_SESSION["browser_name"]),
-            "url": str(_SESSION["url"]) if alive else "", "title": str(_SESSION["title"]) if alive else "",
-            "screenshot_b64": str(_SESSION["screenshot_b64"]) if alive else "",
-        }
+        return {"running": alive, "browser_name": str(_SESSION["browser_name"]), "viewport_w": int(_SESSION["viewport_w"]), "viewport_h": int(_SESSION["viewport_h"]), "url": str(_SESSION["url"]) if alive else "", "title": str(_SESSION["title"]) if alive else "", "screenshot_b64": str(_SESSION["screenshot_b64"]) if alive else ""}
 
-
-def run_navigate(root: Path, safe_url: str) -> tuple[str, str]:
+def active_stream_target() -> tuple[str, int, int, float]:
     with _LOCK:
+        return (str(_SESSION["ws_url"]), int(_SESSION["viewport_w"]), int(_SESSION["viewport_h"]), float(_SESSION["dpr"])) if is_alive() else ("", 0, 0, 1.0)
+
+def active_page_meta() -> tuple[str, str, str]:
+    with _LOCK:
+        return (str(_SESSION["ws_url"]), str(_SESSION["url"]), str(_SESSION["title"])) if is_alive() else ("", "", "")
+
+def refresh_meta() -> tuple[str, str]:
+    with _LOCK:
+        if not is_alive():
+            return "", ""
+        res = cdp_ws.cdp_send_batch(str(_SESSION["ws_url"]), [("Runtime.evaluate", {"expression": "JSON.stringify({url: location.href, title: document.title})", "returnByValue": True})])
+        _parse_meta(res[0])
+        return str(_SESSION["url"]), str(_SESSION["title"])
+
+def _update_viewport(w: int, h: int, dpr: float, scheme: str | None) -> bool:
+    changed = False
+    if w >= 280 and w != int(_SESSION["viewport_w"]):
+        _SESSION["viewport_w"], changed = w, True
+    if h >= 240 and h != int(_SESSION["viewport_h"]):
+        _SESSION["viewport_h"], changed = h, True
+    if dpr >= 1.0 and round(dpr, 2) != round(float(_SESSION["dpr"]), 2):
+        _SESSION["dpr"], changed = min(2.0, round(dpr, 2)), True
+    if scheme in {"dark", "light"} and scheme != _SESSION["color_scheme"]:
+        _SESSION["color_scheme"], changed = scheme, True
+    return changed
+
+def run_resize(w: int, h: int, dpr: float = 1.0, scheme: str | None = None) -> None:
+    with _LOCK:
+        changed = _update_viewport(w, h, dpr, scheme)
+        if is_alive() and changed:
+            ws_url = str(_SESSION["ws_url"])
+            _apply_window_and_metrics(ws_url)
+            time.sleep(0.1)
+            _capture_state(ws_url)
+
+def run_navigate(root: Path, safe_url: str, *, viewport_w: int = 0, viewport_h: int = 0, dpr: float = 0.0, color_scheme: str | None = None) -> tuple[str, str]:
+    with _LOCK:
+        changed, was_alive = _update_viewport(viewport_w, viewport_h, dpr, color_scheme), is_alive()
         ws_url = _ensure_session(root)
+        if was_alive and changed:
+            _apply_window_and_metrics(ws_url)
         cdp_ws.cdp_send_batch(ws_url, [("Page.navigate", {"url": safe_url})])
-        time.sleep(1.1)
+        for _ in range(5):
+            time.sleep(0.22)
+            res = cdp_ws.cdp_send_batch(ws_url, [("Runtime.evaluate", {"expression": "document.readyState", "returnByValue": True})])[0]
+            if isinstance(r := res.get("result"), dict) and r.get("value") in {"interactive", "complete"}:
+                break
         _capture_state(ws_url)
         return str(_SESSION["url"] or safe_url), str(_SESSION["title"] or safe_url)
 
-
 def run_interact(req: bc.BrowserInteractRequest) -> None:
+    from features.browser_pilot import stream
+
     with _LOCK:
         if not is_alive():
             raise ValueError("No active browser session — navigate to a URL first.")
         ws_url = str(_SESSION["ws_url"])
-        if req.kind == "scroll":
-            cdp_ws.cdp_send_batch(ws_url, [("Input.dispatchMouseEvent", {"type": "mouseWheel", "x": 640, "y": 400, "deltaX": 0, "deltaY": req.delta_y})])
-        elif req.kind == "click":
-            cdp_ws.cdp_send_batch(ws_url, [
-                ("Input.dispatchMouseEvent", {"type": "mousePressed", "x": req.x, "y": req.y, "button": "left", "clickCount": 1}),
-                ("Input.dispatchMouseEvent", {"type": "mouseReleased", "x": req.x, "y": req.y, "button": "left", "clickCount": 1}),
-            ])
-        elif req.kind == "type":
-            cdp_ws.cdp_send_batch(ws_url, [("Input.insertText", {"text": req.text})])
-        elif req.kind == "key":
-            k = req.key.strip() or "Enter"
-            cdp_ws.cdp_send_batch(ws_url, [("Input.dispatchKeyEvent", {"type": "keyDown", "key": k}), ("Input.dispatchKeyEvent", {"type": "keyUp", "key": k})])
-        time.sleep(0.45)
-        _capture_state(ws_url)
-
+        cdp_ws.cdp_send_batch(ws_url, stream.build_interact_cmds(req, int(_SESSION["viewport_w"]), int(_SESSION["viewport_h"])))
+        if req.capture:
+            time.sleep(0.28)
+            _capture_state(ws_url)
 
 def run_nav_step(action: bc.BrowserNavAction) -> None:
     with _LOCK:
@@ -104,45 +138,13 @@ def run_nav_step(action: bc.BrowserNavAction) -> None:
             nxt = idx - 1 if action == "back" else idx + 1
             if isinstance(entries, list) and 0 <= nxt < len(entries) and isinstance(entries[nxt], dict):
                 cdp_ws.cdp_send_batch(ws_url, [("Page.navigateToHistoryEntry", {"entryId": entries[nxt]["id"]})])
-        time.sleep(0.75)
+        time.sleep(0.55)
         _capture_state(ws_url)
 
-
 def extract_rendered_dom() -> dict[str, str]:
-    with _LOCK:
-        if not is_alive():
-            raise ValueError("No active browser session — navigate to a URL first.")
-        ws_url = str(_SESSION["ws_url"])
-        res = cdp_ws.cdp_send_batch(ws_url, [("Runtime.evaluate", {"expression": "document.documentElement.outerHTML", "returnByValue": True})])[0]
-        inner = res.get("result")
-        raw_html = str(inner.get("value") or "") if isinstance(inner, dict) else ""
-        return {"url": str(_SESSION["url"]), "title": str(_SESSION["title"]), "raw_html": raw_html[:350_000]}
-
-
-_A11Y_JS = (
-    "JSON.stringify({url:location.href,title:document.title,"
-    "text:(document.body&&document.body.innerText||'').replace(/\\s+/g,' ').trim().slice(0,3500),"
-    "targets:Array.from(document.querySelectorAll('a,button,input,textarea,select,[role=button]'))"
-    ".map(el=>{const r=el.getBoundingClientRect();return{el,r};})"
-    ".filter(o=>o.r.width>4&&o.r.height>4&&o.r.top>=0&&o.r.top<1200)"
-    ".slice(0,40).map((o,i)=>({index:i+1,tag:o.el.tagName.toLowerCase(),"
-    "label:((o.el.innerText||o.el.getAttribute('aria-label')||o.el.getAttribute('placeholder')||o.el.getAttribute('name')||'')+'').replace(/\\s+/g,' ').trim().slice(0,120),"
-    "href:(o.el.getAttribute('href')||'').slice(0,280),"
-    "x:Math.round(o.r.left+o.r.width/2),y:Math.round(o.r.top+o.r.height/2)}))})"
-)
-
+    from features.browser_pilot import stream
+    return stream.extract_rendered_dom()
 
 def extract_interactive_elements() -> dict[str, object]:
-    """Return bounded visible interactive targets & readable text for Autonomous Web Pilot."""
-    with _LOCK:
-        if not is_alive():
-            return {"url": "", "title": "", "text": "", "targets": []}
-        res = cdp_ws.cdp_send_batch(str(_SESSION["ws_url"]), [("Runtime.evaluate", {"expression": _A11Y_JS, "returnByValue": True})])[0]
-        inner = res.get("result")
-        val = str(inner.get("value") or "") if isinstance(inner, dict) else ""
-        try:
-            if val.startswith("{") and isinstance((parsed := json.loads(val)), dict):
-                return parsed
-        except ValueError:
-            pass
-        return {"url": str(_SESSION["url"]), "title": str(_SESSION["title"]), "text": "", "targets": []}
+    from features.browser_pilot import stream
+    return stream.extract_interactive_elements()

@@ -58,10 +58,13 @@ def get_overview(root: Path, area: str, *, strict_local_only: bool = False) -> d
     st = load_state(root, safe_area)
     det = launcher.detect_browser_binary()
     snap = session.snapshot()
+    raw_w, raw_h = snap.get("viewport_w"), snap.get("viewport_h")
+    vw = raw_w if isinstance(raw_w, int) and raw_w > 0 else launcher.VIEWPORT_W
+    vh = raw_h if isinstance(raw_h, int) and raw_h > 0 else launcher.VIEWPORT_H
     return {
         "area": safe_area, "strict_local_only": strict_local_only,
         "available_browser": str(snap["browser_name"]) or (det[0] if det else ""),
-        "running": bool(snap["running"]), "viewport_w": launcher.VIEWPORT_W, "viewport_h": launcher.VIEWPORT_H,
+        "running": bool(snap["running"]), "viewport_w": vw, "viewport_h": vh,
         "url": snap["url"], "title": snap["title"], "screenshot_b64": snap["screenshot_b64"],
         "bookmarks": [b.model_dump() for b in st.bookmarks],
         "history": [h.model_dump() for h in st.history],
@@ -69,24 +72,35 @@ def get_overview(root: Path, area: str, *, strict_local_only: bool = False) -> d
     }
 
 
-def navigate(root: Path, area: str, raw_url: str, *, strict_local_only: bool = False) -> dict[str, object]:
+def navigate(root: Path, area: str, raw_url: str, *, strict_local_only: bool = False, viewport_w: int = 0, viewport_h: int = 0, dpr: float = 0.0, color_scheme: str | None = None) -> dict[str, object]:
     if strict_local_only:
         raise PermissionError("Built-In Browser is blocked while Local-Only Lock is ON. Turn off Local-Only Lock in Settings to browse live pages.")
     safe_url = validate_browser_url(raw_url)
-    final_url, title = session.run_navigate(root, safe_url)
+    if viewport_w or viewport_h or dpr or color_scheme:
+        final_url, title = session.run_navigate(root, safe_url, viewport_w=viewport_w, viewport_h=viewport_h, dpr=dpr, color_scheme=color_scheme)
+    else:
+        final_url, title = session.run_navigate(root, safe_url)
     _mutate_state(root, area, lambda st: setattr(st, "history", [bc.BrowserHistoryItem(url=final_url[:500], title=title[:200], visited_at=js.utc_now()), *[h for h in st.history if h.url != final_url]][:60]))
+    return get_overview(root, area, strict_local_only=strict_local_only)
+
+
+def resize(root: Path, area: str, req: bc.BrowserResizeRequest, *, strict_local_only: bool = False) -> dict[str, object]:
+    if strict_local_only:
+        raise PermissionError("Built-In Browser is blocked while Local-Only Lock is ON.")
+    session.run_resize(req.viewport_w, req.viewport_h, dpr=req.dpr, scheme=req.color_scheme)
     return get_overview(root, area, strict_local_only=strict_local_only)
 
 
 def interact(root: Path, area: str, req: bc.BrowserInteractRequest, *, strict_local_only: bool = False) -> dict[str, object]:
     if strict_local_only:
         raise PermissionError("Built-In Browser is blocked while Local-Only Lock is ON.")
-    tier = "tier_1" if req.kind == "scroll" else "tier_3"
-    gate = autonomy.evaluate_action(autonomy.load_autonomy_state(root), tier, agent_id=req.agent_id, explicit_approval=req.approved)
-    if gate["needs_approval"]:
-        return {"needs_approval": True, "gate": gate, "kind": req.kind}
+    if req.initiator != "user":
+        tier = "tier_1" if req.kind == "scroll" else "tier_3"
+        gate = autonomy.evaluate_action(autonomy.load_autonomy_state(root), tier, agent_id=req.agent_id, explicit_approval=req.approved)
+        if gate["needs_approval"]:
+            return {"needs_approval": True, "gate": gate, "kind": req.kind}
     session.run_interact(req)
-    return {"needs_approval": False, "overview": get_overview(root, area, strict_local_only=strict_local_only)}
+    return {"needs_approval": False, "overview": get_overview(root, area, strict_local_only=strict_local_only) if req.capture else None}
 
 
 def nav_step(root: Path, area: str, action: bc.BrowserNavAction, *, strict_local_only: bool = False) -> dict[str, object]:
