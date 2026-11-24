@@ -22,7 +22,7 @@ _SPECIAL_KEYS: dict[str, tuple[str, int, str]] = {
 _A11Y_JS = (
     "JSON.stringify({url:location.href,title:document.title,"
     "text:(document.body&&document.body.innerText||'').replace(/\\s+/g,' ').trim().slice(0,3500),"
-    "targets:Array.from(document.querySelectorAll('a,button,input,textarea,select,[role=button]'))"
+    "targets:Array.from(document.querySelectorAll('a,button,input,textarea,select,[role=button],[role=combobox],[role=searchbox],[contenteditable=true]'))"
     ".map(el=>{const r=el.getBoundingClientRect();return{el,r};})"
     ".filter(o=>o.r.width>4&&o.r.height>4&&o.r.top>=0&&o.r.top<1200)"
     ".slice(0,40).map((o,i)=>({index:i+1,tag:o.el.tagName.toLowerCase(),"

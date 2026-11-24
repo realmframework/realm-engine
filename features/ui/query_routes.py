@@ -4,7 +4,7 @@ from collections.abc import Callable
 
 from fastapi import APIRouter, Header, HTTPException, Request
 
-from core import cancellation, context_meter, contracts, model_routing
+from core import browser_tools, cancellation, context_meter, contracts, model_routing
 from core.agent_personas import active_persona_prompt, get_agent
 from core.ai_stream import is_local_model_call
 from features.ui import chat_store, query_engine, selection, stream_routes, workspace
@@ -20,10 +20,12 @@ def build_router(
     embed: Callable[..., list[float]],
     tutor: Callable[..., contracts.TutorResponse],
     stream_tutor: stream_routes.StreamTutorFn | None = None,
+    call_tools: browser_tools.CallToolsFn | None = None,
+    browser_bridge: browser_tools.BrowserBridge | None = None,
 ) -> APIRouter:
     router = APIRouter()
     if stream_tutor is not None:
-        router.include_router(stream_routes.build_router(config, index, route, search, embed, stream_tutor))
+        router.include_router(stream_routes.build_router(config, index, route, search, embed, stream_tutor, call_tools=call_tools, browser_bridge=browser_bridge))
 
     @router.post("/api/requests/{request_id}/cancel")
     def cancel_active_request(request_id: str) -> dict[str, bool]:

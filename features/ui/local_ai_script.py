@@ -151,8 +151,8 @@ async function loadLocalAiStatus() {
     if (!res.ok) { return; }
     localAiStatus = await safeJson(res);
     renderLocalAiPanels();
-    const prefModel = safeStorageGet("preferred_local_model", "");
-    if (localAiStatus.offline_ready && providerEl && providerEl.value === "ollama" && (safeStorageGet("preferred_provider") === "builtin" || (prefModel && (localAiStatus.installed_models || []).includes(prefModel)))) {
+    const prefModel = safeStorageGet("preferred_local_model", ""), savedProv = safeStorageGet("preferred_provider", "");
+    if (localAiStatus.offline_ready && providerEl && providerEl.value === "ollama" && (!savedProv || savedProv === "builtin") && (savedProv === "builtin" || (prefModel && (localAiStatus.installed_models || []).includes(prefModel)))) {
       await activateBuiltinProvider(localAiStatus.active_model_id || prefModel);
     }
   } catch (_e) {}

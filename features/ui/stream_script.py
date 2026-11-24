@@ -46,6 +46,8 @@ async function runStreamingTurn(chatId, bodyObj, headers, signal, pendingTurn, t
       pendingTurn.results = payload.results || [];
       pendingTurn.router_label = (payload.rag_config && payload.rag_config.router_label) || (payload.router_decision && payload.router_decision.label) || "";
       renderChatStream();
+    } else if (evName === "browser_sync" && typeof syncAgentBrowserPane === "function") {
+      syncAgentBrowserPane(payload);
     } else if (evName === "thinking") {
       const had = Boolean(pendingTurn.streamingThinking);
       pendingTurn.streamingThinking = (pendingTurn.streamingThinking || "") + String(payload.delta || "");

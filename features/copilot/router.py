@@ -11,7 +11,7 @@ from typing import cast
 from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
-from core import autonomy, autonomy_rules, model_routing
+from core import autonomy, autonomy_rules, browser_tools, model_routing
 from core.agent_personas import active_persona_prompt, get_agent
 from core.ai_stream import (
     StreamMessagesFn,
@@ -47,6 +47,8 @@ def build_router(
     get_config: Callable[[], WorkspaceConfig],
     stream_messages: StreamMessagesFn,
     get_data_root: Callable[[], Path] | None = None,
+    call_tools: browser_tools.CallToolsFn | None = None,
+    browser_bridge: browser_tools.BrowserBridge | None = None,
 ) -> APIRouter:
     router = APIRouter()
 
@@ -73,36 +75,35 @@ def build_router(
         eff_temp = max(0.0, min(1.0, float(agent.temperature)))
         eff_provider = cast(ProviderName, eff_prov)
         tcfg = build_workspace_tutor_config(cfg, eff_provider, eff_model, eff_key, temperature=eff_temp)
-        prompt_msgs = service.build_copilot_messages(
-            body, cfg.language, agent.name, persona_instr, fmt_instr
-        )
+        prompt_msgs = service.build_copilot_messages(body, cfg.language, agent.name, persona_instr, fmt_instr)
+        use_browser = call_tools is not None and browser_tools.should_use_browser_tools(body.messages[-1].content, browser_bridge)
         aut_state = await asyncio.to_thread(autonomy.load_autonomy_state, root)
         run_meta: dict[str, object] = {
-            "agent_id": agent.id,
-            "agent_name": agent.name,
-            "autonomy_ceiling": autonomy.effective_ceiling(aut_state, agent.id),
-            "provider": eff_prov,
-            "model": eff_model or tcfg.model,
-            "model_pinned": is_pinned,
-            "format_id": fmt.id if fmt else "",
-            "format_name": fmt.name if fmt else "",
+            "agent_id": agent.id, "agent_name": agent.name, "autonomy_ceiling": autonomy.effective_ceiling(aut_state, agent.id),
+            "provider": eff_prov, "model": eff_model or tcfg.model, "model_pinned": is_pinned,
+            "format_id": fmt.id if fmt else "", "format_name": fmt.name if fmt else "",
         }
 
         async def _gen() -> AsyncIterator[str]:
-            raw_buf = ""
-            emitted_len = 0
-            in_action = False
+            raw_buf, emitted_len, in_action = "", 0, False
             try:
                 await asyncio.to_thread(model_routing.maybe_unload_previous_ollama, eff_prov, eff_model or "")
                 yield _sse("meta", run_meta)
-                async for ev in stream_messages(prompt_msgs, tcfg, temperature=eff_temp, max_tokens=2200):
+                ev_stream = (
+                    browser_tools.run_browser_tool_loop(prompt_msgs, tcfg, call_tools, browser_bridge, temperature=eff_temp)
+                    if (use_browser and call_tools is not None and browser_bridge is not None)
+                    else stream_messages(prompt_msgs, tcfg, temperature=eff_temp, max_tokens=2200)
+                )
+                async for ev in ev_stream:
                     if await request.is_disconnected():
                         return
                     ev_type = str(ev.get("type") or "")
                     if ev_type == "error":
                         yield _sse("error", {"detail": str(ev.get("detail") or "Copilot provider error")})
                         return
-                    if ev_type == "thinking" and ev.get("delta"):
+                    if ev_type == "browser_sync":
+                        yield _sse("browser_sync", {k: v for k, v in ev.items() if k != "type"})
+                    elif ev_type == "thinking" and ev.get("delta"):
                         yield _sse("thinking", {"delta": str(ev["delta"])})
                     elif ev_type == "token" and ev.get("delta"):
                         raw_buf += str(ev["delta"])
@@ -131,10 +132,6 @@ def build_router(
             except Exception as exc:
                 yield _sse("error", {"detail": str(exc) or "Copilot request failed"})
 
-        return StreamingResponse(
-            _gen(),
-            media_type="text/event-stream",
-            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
-        )
+        return StreamingResponse(_gen(), media_type="text/event-stream", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
     return router

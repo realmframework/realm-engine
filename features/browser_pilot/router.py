@@ -11,7 +11,9 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from core import ai_stream
 from core import browser_contracts as bc
 from core.contracts import WorkspaceConfig
-from features.browser_pilot import pilot, service, stream
+from features.browser_pilot import bridge, pilot, service, stream
+
+build_agent_bridge = bridge.build_agent_bridge
 
 
 def build_router(

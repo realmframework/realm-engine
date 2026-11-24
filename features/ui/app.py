@@ -1,5 +1,4 @@
 """FastAPI composition root supporting local desktop/Docker and read-only public API modes."""
-
 import os
 from pathlib import Path
 
@@ -114,7 +113,8 @@ def _build_local_app() -> FastAPI:
     http_guard.install_safe_error_handlers(local)
     local.add_middleware(ui_deps.upload_guard.upload_body_guard)
     local.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
-    deps: dict[str, object] = {"stream_messages": stream_messages_events, "reset_ollama": embedder.reset_ollama_status, "convert_bytes": converters.convert_bytes_to_markdown, "inspect_anon": anonymizer.inspect_anonymization, "anon_slug": anonymizer.anonymize_slug, "ingest_dir": ingest_directory, "route_intent": route_query_intent, "hybrid_search": hybrid_search, "embedder": ui_deps.cloud_access.build_embedder(lambda *a, **kw: embed_text(*a, **kw), cloud_guard), "run_tutor": lambda *args, **kwargs: run_tutor(*args, **kwargs), "stream_tutor": stream_tutor_events, "budget_snapshot": budget.budget_snapshot, "reset_budget": budget.reset_budget, "verify_key": key_verify.verify_provider_key}
+    b_bridge = browser_router.build_agent_bridge(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.strict_local_only, lambda: modules_service.is_module_enabled(workspace.REPO_ROOT, "browser_pilot"))
+    deps: dict[str, object] = {"stream_messages": stream_messages_events, "reset_ollama": embedder.reset_ollama_status, "convert_bytes": converters.convert_bytes_to_markdown, "inspect_anon": anonymizer.inspect_anonymization, "anon_slug": anonymizer.anonymize_slug, "ingest_dir": ingest_directory, "route_intent": route_query_intent, "hybrid_search": hybrid_search, "embedder": ui_deps.cloud_access.build_embedder(lambda *a, **kw: embed_text(*a, **kw), cloud_guard), "run_tutor": lambda *args, **kwargs: run_tutor(*args, **kwargs), "stream_tutor": stream_tutor_events, "budget_snapshot": budget.budget_snapshot, "reset_budget": budget.reset_budget, "verify_key": key_verify.verify_provider_key, "call_tools": tool_calling.call_model_with_tools, "browser_bridge": b_bridge}
     doc_reader = lambda d: "\n\n".join(c.content for c in get_index() if c.doc_id == d or c.title == d)[:8000]  # noqa: E731
     routers = (
         ui_deps.ui_routers.build_shell_router(lambda: WORKSPACE_CONFIG, get_index, STATIC_DIR, lambda m: discover_models(m), lambda p, k: list_provider_models(p, k)),
@@ -124,7 +124,7 @@ def _build_local_app() -> FastAPI:
         impact_router.build_router(lambda: WORKSPACE_CONFIG, stream_messages_events, lambda a: work_board_service.project_name_map(a, workspace.REPO_ROOT), lambda: workspace.REPO_ROOT),
         focus_router.build_router(lambda: WORKSPACE_CONFIG, stream_messages_events, lambda a, lbl, mins, pid, tid, nt: impact_router.log_focus_time(a, workspace.REPO_ROOT, lbl, mins, pid, tid, nt), lambda a: work_board_service.open_task_summaries(a, workspace.REPO_ROOT), lambda a, blks: work_board_service.schedule_focus_events(a, list(blks), workspace.REPO_ROOT), lambda: workspace.REPO_ROOT),
         workflow_router.build_router(lambda: WORKSPACE_CONFIG, wf_cbs, lambda: workspace.REPO_ROOT),
-        copilot_router.build_router(lambda: WORKSPACE_CONFIG, stream_messages_events, lambda: workspace.REPO_ROOT),
+        copilot_router.build_router(lambda: WORKSPACE_CONFIG, stream_messages_events, lambda: workspace.REPO_ROOT, call_tools=tool_calling.call_model_with_tools, browser_bridge=b_bridge),
         local_ai_router.build_router(lambda: workspace.REPO_ROOT),
         modules_router.build_router(lambda: workspace.REPO_ROOT),
         memory_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: modules_service.is_module_enabled(workspace.REPO_ROOT, "work_os"), lambda: modules_service.is_module_enabled(workspace.REPO_ROOT, "health_vitality")),

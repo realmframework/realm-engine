@@ -58,6 +58,7 @@ function renderProviderPills() {
         const picked = btn.getAttribute("data-pick-provider");
         if (!picked || (typeof canPickProvider === "function" ? !canPickProvider(picked) : (localOnly() && !isLocalProvider(picked)))) { return; }
         providerEl.value = picked; document.getElementById("onboarding-provider").value = picked;
+        safeStorageSet("preferred_provider", picked);
         keyReplaceMode = false; onboardingReplaceMode = false;
         apiKeyEl.value = ""; setSecretVisibility("api-key", "toggle-api-key-visibility", false);
         syncProviderPrivacyUI(picked, "settings-privacy-notice", "settings-api-key-group");

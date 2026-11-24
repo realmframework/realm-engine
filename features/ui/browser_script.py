@@ -3,7 +3,7 @@
 BROWSER_SCRIPT: str = r"""
 let browserOverview = null, bpPendingApproval = null;
 let bpPilotActive = false, bpPilotSteps = [], bpPilotGoal = "";
-let bpWheelTimer = null, bpWheelInFlight = false, bpWheelAccX = 0, bpWheelAccY = 0, bpWheelPt = { x: 0, y: 0 };
+let bpWheelRaf = 0, bpWheelInFlight = false, bpWheelAccX = 0, bpWheelAccY = 0, bpWheelPt = { x: 0, y: 0 };
 let bpResizeTimer = null, bpLastSizeKey = "", bpStream = null, bpStreamOpen = false, bpStreamRetryTimer = null;
 let bpPendingFrame = null, bpFrameRaf = 0, bpTypeTimer = null, bpTypeBuf = "";
 const BP_SPECIAL_KEYS = new Set(["Enter", "Backspace", "Tab", "Escape", "Delete", "ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", "Home", "End", "PageUp", "PageDown"]);
@@ -189,7 +189,7 @@ async function browserInteract(payload) {
   if (d && d.overview) { renderBrowserHub(d.overview); }
 }
 async function bpFlushWheel() {
-  bpWheelTimer = null;
+  bpWheelRaf = 0;
   if (bpWheelInFlight || !browserOverview || !browserOverview.running) { return; }
   const dx = Math.max(-1600, Math.min(1600, Math.round(bpWheelAccX))), dy = Math.max(-1600, Math.min(1600, Math.round(bpWheelAccY)));
   bpWheelAccX = 0; bpWheelAccY = 0;
@@ -198,7 +198,7 @@ async function bpFlushWheel() {
   try { await browserInteract({ kind: "scroll", x: bpWheelPt.x, y: bpWheelPt.y, delta_x: dx, delta_y: dy }); }
   finally {
     bpWheelInFlight = false;
-    if ((Math.abs(bpWheelAccX) >= 1 || Math.abs(bpWheelAccY) >= 1) && !bpWheelTimer) { bpWheelTimer = setTimeout(bpFlushWheel, 16); }
+    if ((Math.abs(bpWheelAccX) >= 1 || Math.abs(bpWheelAccY) >= 1) && !bpWheelRaf) { bpWheelRaf = requestAnimationFrame(bpFlushWheel); }
   }
 }
 async function browserNavStep(action) {
@@ -243,6 +243,10 @@ async function runBrowserPilotLoop(goal, startUrl, stepIdx, approvedStep) {
     idx += 1;
   }
   if (runB) { runB.disabled = false; } if (stopB) { stopB.hidden = true; }
+}
+function syncAgentBrowserPane(ev) {
+  if (typeof wbLayout !== "undefined" && (!wbLayout.splitOpen || wbLayout.splitMode !== "browser")) { openBrowserHub(""); return; }
+  if (ev && ev.running) { loadBrowserOverview(); startBrowserStream(); }
 }
 function closeBrowserPane() {
   stopBrowserStream(false);
@@ -314,7 +318,7 @@ function bindBrowserUX() {
       bpWheelAccX += ev.deltaX * sc; bpWheelAccY += ev.deltaY * sc;
       const pt = img ? bpEventCoords(img, ev) : null;
       if (pt) { bpWheelPt = pt; }
-      if (!bpWheelInFlight && !bpWheelTimer) { bpWheelTimer = setTimeout(bpFlushWheel, 16); }
+      if (!bpWheelInFlight && !bpWheelRaf) { bpWheelRaf = requestAnimationFrame(bpFlushWheel); }
     }, { passive: false });
     vp.addEventListener("keydown", function (ev) {
       if (!browserOverview || !browserOverview.running || ev.metaKey || ev.ctrlKey || ev.altKey) { return; }

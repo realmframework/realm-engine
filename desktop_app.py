@@ -1,5 +1,4 @@
 """Native desktop window launcher for packaged macOS, Windows, and Linux REALM Engine apps."""
-
 import argparse
 import importlib
 import os
@@ -15,7 +14,7 @@ from urllib.error import URLError
 import uvicorn
 
 from core import companion, desktop_support, desktop_tray, runtime, secrets
-from core.desktop_menu import build_app_menus
+from core.desktop_menu import build_app_menus, schedule_macos_menu_order
 from core.logging_config import get_logger, log_file_path
 from core.subprocess_utils import hydrate_macos_path
 from core.version import APP_VERSION
@@ -74,6 +73,7 @@ def open_native_window(url: str, title: str = "REALM Engine") -> None:
         win_holder.append(win)
         desktop_tray.bind_window_lifecycle(win, runtime.data_root(), _ACTIVE_CLOSING, url=url)
         def _on_gui_ready() -> None:
+            schedule_macos_menu_order(win)
             if _ACTIVE_CLOSING is not None and desktop_tray.is_minimize_to_tray_enabled(runtime.data_root()):
                 desktop_tray.start_macos_menu_bar(win, _ACTIVE_CLOSING, url)
         webview.start(_on_gui_ready, private_mode=False, storage_path=str(storage), menu=build_app_menus(win_holder, runtime.data_root()), gui="edgechromium" if sys.platform == "win32" else None)

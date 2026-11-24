@@ -135,5 +135,15 @@ def test_copilot_blocks_excluded_subfolders_and_stale_area(tmp_path: Path) -> No
     client = TestClient(app)
     req = CopilotChatRequest(messages=[CopilotMessage(role="user", content="Read")], context=CopilotContext(view="file", doc_id="private/secret"))
     assert client.post("/api/copilot/chat/stream", json=req.model_dump()).status_code == 403
-    ok_req = CopilotChatRequest(messages=[CopilotMessage(role="user", content="Hi")], context=CopilotContext(view="chat"))
-    assert client.post("/api/copilot/chat/stream", json=ok_req.model_dump(), headers={"x-knowledge-area": "other"}).status_code == 409
+    assert client.post("/api/copilot/chat/stream", json=CopilotChatRequest(messages=[CopilotMessage(role="user", content="Hi")], context=CopilotContext(view="chat")).model_dump(), headers={"x-knowledge-area": "other"}).status_code == 409
+
+def test_copilot_streams_live_browser_tool_and_emits_browser_sync(tmp_path: Path) -> None:
+    cfg = WorkspaceConfig(knowledge_dir="kb", active_dirs=["kb"], strict_local_only=False)
+    calls: list[str] = []
+    async def _tools(_msgs: list[dict[str, object]], _t: object, _c: object, **_k: object) -> dict[str, object]:
+        return {"text": "", "thinking": "", "tool_calls": [{"id": "t1", "name": "browser_open", "arguments": {"url": "https://www.google.com/search?q=capital+of+france"}}], "usage": {}} if not calls else {"text": "Capital of France is Paris.", "thinking": "", "tool_calls": [], "usage": {}}
+    bridge = {"is_enabled": lambda: True, "is_local_only": lambda: False, "status": lambda: {"running": True, "url": "https://www.google.com/", "title": "Google"}, "navigate": lambda u: calls.append(u) or {"url": u, "title": "Google", "text": "Paris", "targets": []}, "read": lambda: {"url": "", "title": "", "text": "", "targets": []}, "act": lambda *_a: {"url": "", "title": "", "text": "", "targets": []}, "clip": lambda _f: {"path": "clips/x.md", "bytes": 1}}
+    app = FastAPI()
+    app.include_router(copilot_router.build_router(lambda: cfg, lambda *_a, **_k: iter(()), lambda: tmp_path, call_tools=_tools, browser_bridge=bridge))  # type: ignore[arg-type]
+    raw = TestClient(app).post("/api/copilot/chat/stream", json=CopilotChatRequest(messages=[CopilotMessage(role="user", content="use the open browser to search on google the capital of france")], context=CopilotContext(view="chat")).model_dump()).text
+    assert calls == ["https://www.google.com/search?q=capital+of+france"] and "event: browser_sync" in raw and "Paris" in raw

@@ -1,7 +1,7 @@
 """Copilot Agent, Model & Output Format Selectors + Live Pane Accent Sync (True-DRY Reuse)."""
 
 COPILOT_CONTROLS_SCRIPT: str = r"""
-let cpAgentId = "", cpModelOverride = "", cpProviderOverride = "", cpFormatId = "", cpFormatManual = false, cpFormatsRequested = false;
+let cpAgentId = "", cpModelOverride = safeStorageGet("preferred_copilot_model", "") || "", cpProviderOverride = safeStorageGet("preferred_copilot_provider", "") || "", cpFormatId = "", cpFormatManual = false, cpFormatsRequested = false;
 
 function cpSelectedAgent() {
   const list = typeof agentTeam !== "undefined" && Array.isArray(agentTeam) && agentTeam.length ? agentTeam : [];
@@ -129,6 +129,8 @@ function bindCopilotControlsUX() {
       const opt = mdlSel.selectedOptions && mdlSel.selectedOptions[0];
       cpModelOverride = mdlSel.value || "";
       cpProviderOverride = (opt && opt.dataset && opt.dataset.provider) || "";
+      safeStorageSet("preferred_copilot_model", cpModelOverride);
+      safeStorageSet("preferred_copilot_provider", cpProviderOverride);
     });
   }
   if (fmtSel) {

@@ -130,7 +130,7 @@ def build_ui_routers(
         chat_routes.build_router(get_config, deps["convert_bytes"], deps["stream_messages"], deps["inspect_anon"]),  # type: ignore[arg-type]
         document_routes.build_router(get_config, reindex, deps["convert_bytes"], deps["inspect_anon"], deps["anon_slug"]),  # type: ignore[arg-type]
         area_routes.build_router(get_config, activate_workspace, get_index, deps["ingest_dir"]),  # type: ignore[arg-type]
-        query_routes.build_router(get_config, get_index, deps["route_intent"], deps["hybrid_search"], deps["embedder"], deps["run_tutor"], deps["stream_tutor"]),  # type: ignore[arg-type]
+        query_routes.build_router(get_config, get_index, deps["route_intent"], deps["hybrid_search"], deps["embedder"], deps["run_tutor"], deps["stream_tutor"], call_tools=deps.get("call_tools"), browser_bridge=deps.get("browser_bridge")),  # type: ignore[arg-type]
         compliance_routes.build_router(get_config, get_index, reindex, deps["inspect_anon"], deps["hybrid_search"]),  # type: ignore[arg-type]
         budget_routes.build_router(get_config, deps["budget_snapshot"], deps["reset_budget"], deps["verify_key"]),  # type: ignore[arg-type]
         power_routes.build_router(get_config, get_index, reindex),

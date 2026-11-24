@@ -152,7 +152,7 @@ function renderCopilotThread() {
   box.innerHTML = msgs.map(function (m, mIdx) {
     if (m.role === "user") { return "<div class='cp-msg-user'>" + escapeHtml(m.content) + "</div>"; }
     const body = m.streaming && !m.content
-      ? "<span class='text-xs font-mono text-[#738196]'>" + escapeHtml(t("cp_thinking")) + "</span>"
+      ? "<span class='text-xs font-mono text-[#738196]'>" + escapeHtml(m.statusNote || t("cp_thinking")) + "</span>"
       : (m.content ? ("<div class='md-body" + (m.streaming ? " is-streaming" : "") + " flex flex-col gap-2'>" + formatMarkdown(m.content, Boolean(m.streaming), 4) + "</div>") : "");
     const cards = Array.isArray(m.actions) && m.actions.length
       ? m.actions.map(function (a, aIdx) { return cpRenderActionCard(a, mIdx, aIdx); }).join("") : "";
@@ -296,6 +296,8 @@ async function cpSendPrompt(rawText) {
     if (!res.ok) { const e = await safeJson(res); throw new Error((e && e.detail) || "Copilot unavailable."); }
     await readSseStream(res, function (ev, d) {
       if (ev === "meta" && d) { aiMsg.meta = d; renderCopilotThread(); }
+      else if (ev === "browser_sync" && d && typeof syncAgentBrowserPane === "function") { syncAgentBrowserPane(d); }
+      else if (ev === "thinking" && d && d.delta) { aiMsg.statusNote = String(d.delta).trim().split("\n").pop() || t("cp_thinking"); renderCopilotThread(); }
       else if (ev === "token" && d && d.delta) { aiMsg.content += String(d.delta); renderCopilotThread(); }
       else if (ev === "done" && d) {
         if (d.meta) { aiMsg.meta = d.meta; }

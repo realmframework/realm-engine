@@ -1,0 +1,90 @@
+"""Live Built-In Browser tool execution bridge for Copilot & Main Chat agents."""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+from pathlib import Path
+
+from core import audit_log, policy
+from core import browser_contracts as bc
+from core.browser_tools import BrowserBridge
+from features.browser_pilot import service, session
+
+
+def build_agent_bridge(
+    get_root: Callable[[], Path],
+    get_area: Callable[[], str],
+    is_local_only: Callable[[], bool],
+    is_module_enabled: Callable[[], bool],
+) -> BrowserBridge:
+    """Create guarded live Built-In Browser callbacks usable from Copilot & Main Chat without cross-slice imports."""
+
+    def _enabled() -> bool:
+        root = get_root()
+        return is_module_enabled() and not policy.is_module_policy_disabled("browser_pilot", root)
+
+    def _status() -> dict[str, object]:
+        snap = session.snapshot()
+        return {"running": bool(snap.get("running")), "url": str(snap.get("url") or ""), "title": str(snap.get("title") or "")}
+
+    def _navigate(url: str) -> dict[str, object]:
+        root, area = get_root(), get_area()
+        service.navigate(root, area, url, strict_local_only=is_local_only())
+        audit_log.record_audit_event(root, "agent_browser_open", area=area, detail=f"Agent opened {url[:180]}")
+        return session.extract_interactive_elements()
+
+    def _read() -> dict[str, object]:
+        if is_local_only():
+            raise PermissionError("Built-In Browser is blocked while Local-Only Lock is ON.")
+        if not session.is_alive():
+            return {"url": "", "title": "", "text": "No page is currently open in the Built-In Browser. Call browser_open(url) first.", "targets": []}
+        session.refresh_meta()
+        return session.extract_interactive_elements()
+
+    def _act(action: str, target_index: int = 0, text: str = "", key: str = "Enter", delta_y: int = 520) -> dict[str, object]:
+        if is_local_only():
+            raise PermissionError("Built-In Browser is blocked while Local-Only Lock is ON.")
+        if not session.is_alive():
+            raise ValueError("No active browser page — call browser_open(url) first.")
+        x, y = 0, 0
+        if target_index > 0:
+            snap = session.extract_interactive_elements()
+            raw_t = snap.get("targets")
+            targets = [t for t in raw_t if isinstance(t, dict)] if isinstance(raw_t, list) else []
+            if (tgt := next((t for t in targets if int(str(t.get("index") or 0)) == target_index), None)) is not None:
+                x, y = int(str(tgt.get("x") or 0)), int(str(tgt.get("y") or 0))
+        if action == "fill_and_submit":
+            if x > 0 or y > 0:
+                session.run_interact(bc.BrowserInteractRequest(kind="click", x=x, y=y, initiator="user", capture=False))
+                time.sleep(0.15)
+            if text:
+                session.run_interact(bc.BrowserInteractRequest(kind="type", text=text[:1000], initiator="user", capture=False))
+                time.sleep(0.12)
+            session.run_interact(bc.BrowserInteractRequest(kind="key", key="Enter", initiator="user", capture=False))
+            time.sleep(1.1)
+        elif action == "click":
+            session.run_interact(bc.BrowserInteractRequest(kind="click", x=x, y=y, initiator="user", capture=False))
+            time.sleep(0.65)
+        elif action == "type":
+            if x > 0 or y > 0:
+                session.run_interact(bc.BrowserInteractRequest(kind="click", x=x, y=y, initiator="user", capture=False))
+                time.sleep(0.12)
+            session.run_interact(bc.BrowserInteractRequest(kind="type", text=text[:1000], initiator="user", capture=False))
+            time.sleep(0.2)
+        elif action == "key":
+            session.run_interact(bc.BrowserInteractRequest(kind="key", key=key or "Enter", initiator="user", capture=False))
+            time.sleep(0.75)
+        else:
+            session.run_interact(bc.BrowserInteractRequest(kind="scroll", delta_y=max(-1600, min(1600, delta_y or 520)), initiator="user", capture=False))
+            time.sleep(0.25)
+        session.refresh_meta()
+        audit_log.record_audit_event(get_root(), "agent_browser_act", area=get_area(), detail=f"Agent {action} idx={target_index}")
+        return session.extract_interactive_elements()
+
+    def _clip(filename: str = "") -> dict[str, object]:
+        if is_local_only():
+            raise PermissionError("Built-In Browser is blocked while Local-Only Lock is ON.")
+        return service.clip_current_page(get_root(), get_area(), filename)
+
+    return {"is_enabled": _enabled, "is_local_only": is_local_only, "status": _status, "navigate": _navigate, "read": _read, "act": _act, "clip": _clip}

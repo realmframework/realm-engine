@@ -309,7 +309,7 @@ function bindAppearanceControls() {
         const res = await areaFetch("/api/workspace/reset-defaults", { method: "POST" });
         const data = await safeJson(res);
         if (!res.ok) { throw new Error(data.detail || "Could not reset settings."); }
-        for (const k of ["color-scheme", "realm_theme_accent", "realm_theme_glow", "realm_ambient_effects", "realm_term_theme_sync", "realm_lang", "preferred_local_model"]) { safeStorageRemove(k); }
+        for (const k of ["color-scheme", "realm_theme_accent", "realm_theme_glow", "realm_ambient_effects", "realm_term_theme_sync", "realm_lang", "preferred_local_model", "preferred_provider", "preferred_model", "preferred_copilot_provider", "preferred_copilot_model"]) { safeStorageRemove(k); }
         if (typeof resetReadingComfortLocal === "function") { resetReadingComfortLocal(); }
         ragConfig = { retrieval_mode: "hybrid", top_k: 5, rrf_k: 60, temperature: 0.2 }; syncRagStudioUI();
         applyLogoUrl(data.logo_url || "/static/logo-512.png", false);

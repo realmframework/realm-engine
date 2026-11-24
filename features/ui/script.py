@@ -35,7 +35,7 @@ const SPARKLE_SVG = "<svg aria-hidden='true' class='w-4 h-4 shrink-0' viewBox='0
 const PROVIDER_LABELS = { builtin: "Built-in Private AI", ollama: "Ollama (Local)", custom: "Custom / Gateway", openai: "OpenAI", gemini: "Gemini", anthropic: "Anthropic", kimi: "Kimi", deepseek: "DeepSeek", xai: "xAI", mistral: "Mistral" };
 const PROVIDER_ORDER = ["builtin", "ollama", "custom", "openai", "gemini", "anthropic", "kimi", "deepseek", "xai", "mistral"];
 function isLocalProvider(p) { return p === "builtin" || p === "ollama" || (p === "custom" && typeof isCustomLocalEndpoint === "function" && isCustomLocalEndpoint()); }
-let appKeyStatus = {}, loadModelsOp = 0;
+let appKeyStatus = {}, loadModelsOp = 0, modelUserSelected = false;
 async function safeJson(res) { try { return await res.json(); } catch (_e) { return {}; } }
 function safeStorageGet(k, fb) { try { const v = localStorage.getItem(k); return v !== null ? v : (fb === undefined ? null : fb); } catch (_e) { return fb === undefined ? null : fb; } }
 function safeStorageSet(k, v) { try { localStorage.setItem(k, v); } catch (_e) {} }
@@ -140,13 +140,21 @@ function syncModelMirrors() {
 }
 function selectActiveModel(value, optProvider) {
   if (!value) { return; }
+  modelUserSelected = true;
   if (optProvider && optProvider !== providerEl.value && (!localOnly() || isLocalProvider(optProvider))) {
     providerEl.value = optProvider; document.getElementById("onboarding-provider").value = optProvider;
     syncProviderPrivacyUI(optProvider, "settings-privacy-notice", "settings-api-key-group");
     syncProviderPrivacyUI(optProvider, "onboarding-privacy-notice", "onboarding-api-key-group");
     syncKeyStatusUI();
   }
-  modelEl.value = value; if (isLocalProvider(providerEl.value)) { safeStorageSet("preferred_local_model", value); } syncModelMirrors(); if (typeof syncOfflineStatusChrome === "function") { syncOfflineStatusChrome(); }
+  const prov = providerEl.value;
+  const exact = Array.from(modelEl.options).find(function (o) { return o.value === value && o.dataset.provider === prov; });
+  if (exact) { modelEl.selectedIndex = exact.index; } else { modelEl.value = value; }
+  safeStorageSet("preferred_provider", prov);
+  safeStorageSet("preferred_model", value);
+  safeStorageSet("preferred_model:" + prov, value);
+  if (isLocalProvider(prov)) { safeStorageSet("preferred_local_model", value); }
+  syncModelMirrors(); if (typeof syncOfflineStatusChrome === "function") { syncOfflineStatusChrome(); }
 }
 async function fetchProviderChatModels(provider) {
   const apiKey = provider === providerEl.value ? getApiKey() : "";
@@ -156,7 +164,15 @@ async function fetchProviderChatModels(provider) {
   return (data.chat_models || data.models || []).filter(function (m) { return !NON_CHAT_RE.test(m) && (!localOnly() || provider === "builtin" || !/cloud/i.test(m)); });
 }
 async function loadModels() {
-  const op = ++loadModelsOp, version = areaVersion, activeProv = providerEl.value, prevModel = modelEl.value;
+  const op = ++loadModelsOp, version = areaVersion, prevModel = modelUserSelected ? modelEl.value : "";
+  const savedProv = safeStorageGet("preferred_provider");
+  if (!modelUserSelected && savedProv && PROVIDER_ORDER.includes(savedProv) && savedProv !== providerEl.value && (!localOnly() || isLocalProvider(savedProv)) && (isLocalProvider(savedProv) || hasSavedKey(savedProv) || (savedProv === "custom" && Boolean(workspaceConfig && workspaceConfig.custom_base_url)))) {
+    providerEl.value = savedProv;
+    const obP = document.getElementById("onboarding-provider"); if (obP) { obP.value = savedProv; }
+    syncProviderPrivacyUI(savedProv, "settings-privacy-notice", "settings-api-key-group");
+    syncProviderPrivacyUI(savedProv, "onboarding-privacy-notice", "onboarding-api-key-group");
+  }
+  const activeProv = providerEl.value;
   const providers = localOnly() ? (isLocalProvider("custom") ? ["builtin", "ollama", "custom"] : ["builtin", "ollama"]) : PROVIDER_ORDER.filter(function (p) { return isLocalProvider(p) || p === activeProv || hasSavedKey(p); });
   const lists = await Promise.all(providers.map(function (p) { return fetchProviderChatModels(p).catch(function () { return []; }); }));
   if (op !== loadModelsOp || version !== areaVersion) { return; }
@@ -176,7 +192,7 @@ async function loadModels() {
     }
   });
   const pool = activeModels.length ? activeModels : (lists.find(function (l) { return l.length; }) || []);
-  const preferred = isLocalProvider(activeProv) ? safeStorageGet("preferred_local_model") : null;
+  const preferred = safeStorageGet("preferred_model:" + activeProv) || (savedProv === activeProv ? safeStorageGet("preferred_model") : null) || (isLocalProvider(activeProv) ? safeStorageGet("preferred_local_model") : null);
   const chosen = (prevModel && !NON_CHAT_RE.test(prevModel) && pool.includes(prevModel)) ? prevModel : ((preferred && pool.includes(preferred) ? preferred : null) || pool[0] || "");
   if (!modelEl.options.length) {
     const emptyOpt = document.createElement("option");
@@ -311,8 +327,8 @@ document.getElementById("tts-model").addEventListener("change", syncTtsVoices); 
 bindRunModes(); bindBudgetControls(); bindSettingsTabs(); bindAmbientBackdrop(); bindLanguageControls(); bindAppearanceControls(); bindAllUXBundles(); bindOnboardingTour(); bindWorkspaceMenu(); bindBackupControls(); bindGlobalDrop(); bindWebSearchControls(); bindStudioControls(); bindAgentControls(); bindApiKeyControls(); bindDialogCloseAttr(); bindEmbedMessageBridge();
 document.getElementById("download-local-model-btn").addEventListener("click", installRecommendedLocalAI); bindDialogFallbacks(); bindDestination("upload"); bindCardMoveDialog();
 document.getElementById("cfg-anonymize-uploads").addEventListener("change", function () { if (stagedFiles.length) { previewUploads(); } });
-providerEl.addEventListener("change", function () { document.getElementById("onboarding-provider").value = providerEl.value; keyReplaceMode = false; onboardingReplaceMode = false; syncProviderPrivacyUI(providerEl.value, "settings-privacy-notice", "settings-api-key-group"); syncProviderPrivacyUI(providerEl.value, "onboarding-privacy-notice", "onboarding-api-key-group"); apiKeyEl.value = ""; setSecretVisibility("api-key", "toggle-api-key-visibility", false); syncKeyStatusUI(); loadModels(); });
-document.getElementById("onboarding-provider").addEventListener("change", function (e) { providerEl.value = e.target.value; keyReplaceMode = false; onboardingReplaceMode = false; syncProviderPrivacyUI(e.target.value, "onboarding-privacy-notice", "onboarding-api-key-group"); syncProviderPrivacyUI(e.target.value, "settings-privacy-notice", "settings-api-key-group"); syncKeyStatusUI(); loadModels(); });
+providerEl.addEventListener("change", function () { modelUserSelected = true; safeStorageSet("preferred_provider", providerEl.value); document.getElementById("onboarding-provider").value = providerEl.value; keyReplaceMode = false; onboardingReplaceMode = false; syncProviderPrivacyUI(providerEl.value, "settings-privacy-notice", "settings-api-key-group"); syncProviderPrivacyUI(providerEl.value, "onboarding-privacy-notice", "onboarding-api-key-group"); apiKeyEl.value = ""; setSecretVisibility("api-key", "toggle-api-key-visibility", false); syncKeyStatusUI(); loadModels(); });
+document.getElementById("onboarding-provider").addEventListener("change", function (e) { modelUserSelected = true; providerEl.value = e.target.value; safeStorageSet("preferred_provider", providerEl.value); keyReplaceMode = false; onboardingReplaceMode = false; syncProviderPrivacyUI(e.target.value, "onboarding-privacy-notice", "onboarding-api-key-group"); syncProviderPrivacyUI(e.target.value, "settings-privacy-notice", "settings-api-key-group"); syncKeyStatusUI(); loadModels(); });
 for (const selId of ["model", "settings-model", "onboarding-model"]) {
   const sel = document.getElementById(selId);
   if (sel) { sel.addEventListener("change", function (e) { const opt = e.target.options[e.target.selectedIndex]; selectActiveModel(e.target.value, opt && opt.dataset ? opt.dataset.provider : null); }); }

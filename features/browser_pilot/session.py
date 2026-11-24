@@ -51,21 +51,17 @@ def _parse_meta(res_item: dict[str, object]) -> None:
     if isinstance(val, str) and val.startswith("{"):
         meta = json.loads(val)
         _SESSION["url"], _SESSION["title"] = str(meta.get("url") or ""), str(meta.get("title") or "")
-
 def _capture_state(ws_url: str) -> None:
     res = cdp_ws.cdp_send_batch(ws_url, [("Runtime.evaluate", {"expression": "JSON.stringify({url: location.href, title: document.title})", "returnByValue": True}), ("Page.captureScreenshot", {"format": "jpeg", "quality": 84})])
     _parse_meta(res[0])
     _SESSION["screenshot_b64"] = str(res[1].get("data") or "")
-
 def snapshot() -> dict[str, object]:
     with _LOCK:
         alive = is_alive()
         return {"running": alive, "browser_name": str(_SESSION["browser_name"]), "viewport_w": int(_SESSION["viewport_w"]), "viewport_h": int(_SESSION["viewport_h"]), "url": str(_SESSION["url"]) if alive else "", "title": str(_SESSION["title"]) if alive else "", "screenshot_b64": str(_SESSION["screenshot_b64"]) if alive else ""}
-
 def active_stream_target() -> tuple[str, int, int, float]:
     with _LOCK:
         return (str(_SESSION["ws_url"]), int(_SESSION["viewport_w"]), int(_SESSION["viewport_h"]), float(_SESSION["dpr"])) if is_alive() else ("", 0, 0, 1.0)
-
 def active_page_meta() -> tuple[str, str, str]:
     with _LOCK:
         return (str(_SESSION["ws_url"]), str(_SESSION["url"]), str(_SESSION["title"])) if is_alive() else ("", "", "")
@@ -92,8 +88,7 @@ def _update_viewport(w: int, h: int, dpr: float, scheme: str | None) -> bool:
 
 def run_resize(w: int, h: int, dpr: float = 1.0, scheme: str | None = None) -> None:
     with _LOCK:
-        changed = _update_viewport(w, h, dpr, scheme)
-        if is_alive() and changed:
+        if is_alive() and _update_viewport(w, h, dpr, scheme):
             ws_url = str(_SESSION["ws_url"])
             _apply_window_and_metrics(ws_url)
             time.sleep(0.1)
@@ -120,7 +115,11 @@ def run_interact(req: bc.BrowserInteractRequest) -> None:
         if not is_alive():
             raise ValueError("No active browser session — navigate to a URL first.")
         ws_url = str(_SESSION["ws_url"])
-        cdp_ws.cdp_send_batch(ws_url, stream.build_interact_cmds(req, int(_SESSION["viewport_w"]), int(_SESSION["viewport_h"])))
+        cmds = stream.build_interact_cmds(req, int(_SESSION["viewport_w"]), int(_SESSION["viewport_h"]))
+        if req.kind == "scroll" and not req.capture and cmds:
+            cdp_ws.cdp_send_nowait(ws_url, cmds[0][0], cmds[0][1])
+            return
+        cdp_ws.cdp_send_batch(ws_url, cmds)
         if req.capture:
             time.sleep(0.28)
             _capture_state(ws_url)

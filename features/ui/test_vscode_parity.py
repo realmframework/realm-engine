@@ -67,5 +67,67 @@ def test_ui_includes_open_folder_tab_drag_desktop_menu_and_browser_stream(tmp_pa
     monkeypatch.setattr(ui_app.workspace, "REPO_ROOT", tmp_path)
     client = TestClient(ui_app._build_local_app())
     html = client.get("/").text
-    for marker in ('id="add-folder-ws-btn"', "window.realmDesktopMenu", "bindTabStripReorder", 'EventSource("/api/browser/stream")', "/api/browser/resize", "ResizeObserver", "bpFlushWheel", "bpWheelInFlight", "delta_x", 'decoding="async"', "contain: layout style paint"):
+    for marker in ('id="add-folder-ws-btn"', "window.realmDesktopMenu", "bindTabStripReorder", 'EventSource("/api/browser/stream")', "/api/browser/resize", "ResizeObserver", "bpFlushWheel", "bpWheelInFlight", "requestAnimationFrame(bpFlushWheel)", "syncAgentBrowserPane", "delta_x", 'decoding="async"', "contain: layout style paint", "preferred_provider", "preferred_model", "preferred_copilot_model"):
         assert marker in html
+
+
+def test_reorder_macos_main_menu_places_file_first_and_merges_view() -> None:
+    class _Menu:
+        def __init__(self, title: str, items: list[Any] | None = None) -> None:
+            self._t, self._items = title, list(items or [])
+        def title(self) -> str:
+            return self._t
+        def itemArray(self) -> list[Any]:
+            return list(self._items)
+        def removeItem_(self, it: Any) -> None:
+            self._items.remove(it)
+        def addItem_(self, it: Any) -> None:
+            self._items.append(it)
+
+    class _Item:
+        def __init__(self, title: str, sub: _Menu | None = None) -> None:
+            self._t, self._sub = title, sub
+        def title(self) -> str:
+            return self._t
+        def submenu(self) -> _Menu | None:
+            return self._sub
+
+    fs = _Item("Enter Full Screen")
+    default_view = _Item("", _Menu("View", [fs]))
+    custom_view = _Item("View", _Menu("View", [_Item("Library"), _Item("Built-In Browser")]))
+    main = _Menu("Main", [_Item("REALM Engine", _Menu("REALM Engine")), _Item("", _Menu("Edit")), default_view, _Item("File", _Menu("File")), custom_view, _Item("Go", _Menu("Go")), _Item("Terminal", _Menu("Terminal")), _Item("Help", _Menu("Help"))])
+    assert desktop_menu.reorder_macos_main_menu(main) is True
+    assert [desktop_menu._menu_title(i) for i in main.itemArray()] == ["REALM Engine", "File", "Edit", "View", "Go", "Terminal", "Help"]
+    assert fs in custom_view.submenu().itemArray()  # type: ignore[union-attr]
+
+
+def test_main_chat_stream_runs_browser_tools_even_when_vault_has_zero_hits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from fastapi import FastAPI
+
+    from core.contracts import WorkspaceConfig
+    from features.ui import stream_routes
+
+    monkeypatch.setenv("REALM_DATA_DIR", str(tmp_path))
+    monkeypatch.setattr(ui_app.workspace, "REPO_ROOT", tmp_path)
+    (tmp_path / "kb").mkdir()
+    cfg = WorkspaceConfig(knowledge_dir="kb", active_dirs=["kb"], strict_local_only=False)
+    calls: list[str] = []
+
+    async def _tools(_msgs: list[dict[str, Any]], _t: Any, _c: Any, **_k: Any) -> dict[str, Any]:
+        if not calls:
+            return {"text": "", "thinking": "", "tool_calls": [{"id": "b1", "name": "browser_open", "arguments": {"url": "https://www.google.com/search?q=capital+of+germany"}}], "usage": {}}
+        return {"text": "Searched Google in Built-In Browser: Berlin.", "thinking": "", "tool_calls": [], "usage": {}}
+
+    bridge: dict[str, Any] = {
+        "is_enabled": lambda: True, "is_local_only": lambda: False,
+        "status": lambda: {"running": True, "url": "https://www.google.com/", "title": "Google"},
+        "navigate": lambda u: calls.append(u) or {"url": u, "title": "Google", "text": "Berlin is the capital of Germany.", "targets": []},
+        "read": lambda: {"url": "", "title": "", "text": "", "targets": []},
+        "act": lambda *_a: {"url": "", "title": "", "text": "", "targets": []},
+        "clip": lambda _f: {"path": "clips/x.md", "bytes": 1},
+    }
+    app = FastAPI()
+    app.include_router(stream_routes.build_router(lambda: cfg, lambda: [], lambda q, **_k: {"label": "Auto", "intent": "exact", "routed_query": q, "top_k": 5, "retrieval_mode": "lexical", "rrf_k": 60}, lambda *_a, **_k: [], lambda *_a, **_k: [], lambda *_a, **_k: iter(()), call_tools=_tools, browser_bridge=bridge))  # type: ignore[arg-type]
+    raw = TestClient(app).post("/api/chats/c1/turn/stream", json={"query": "use the open browser to search on google the capital of germany", "ask_tutor": True}, headers={"x-knowledge-area": "kb"}).text
+    assert calls == ["https://www.google.com/search?q=capital+of+germany"]
+    assert "event: browser_sync" in raw and "Berlin" in raw
