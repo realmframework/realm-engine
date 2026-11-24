@@ -14,6 +14,7 @@ from core import agent_personas, ai_stream, context_meter, contracts, model_rout
 from core.agent_presets import AgentPersona
 from core.cancellation import begin_request, check_cancelled, end_request
 from core.format_presets import OutputFormat
+from core.harness_context import compact_history_deterministic, should_auto_compact
 from core.output_formats import build_format_instruction, get_format
 from core.web_search import search_web_context
 from features.ui import chat_store, query_engine, selection, workspace
@@ -65,6 +66,8 @@ def build_router(config: Callable[[], contracts.WorkspaceConfig], index: Callabl
 
         active, is_free, area, dirs, chunks, path, identities, existing, payload, fmt, agent, persona_instr, eff_prov, eff_model, eff_key, is_pinned, model_notice = await asyncio.to_thread(_prepare)
         summary, history, notes = context_meter.active_history_for_session(existing)
+        if should_auto_compact(sum(context_meter.approx_tokens(q + a) for q, a in history), context_meter.model_context_window(eff_prov, eff_model or ""), len(history)):
+            summary, history = compact_history_deterministic(history, summary)
         history = model_routing.trim_history_for_model(history[-2:] if active.eco_mode else history, eff_prov, eff_model, summary)
         fmt_instr = "\n\n".join(p for p in (build_format_instruction(fmt) if fmt else "", payload.instruction_prefix.strip()) if p)
         p_tokens = context_meter.approx_tokens(persona_instr)

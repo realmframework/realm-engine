@@ -28,8 +28,8 @@ def _build_stream_request(messages: list[dict[str, str]], config: TutorConfig, t
         keep_alive = "60s" if config.reasoning_effort == "low" else "90s"
         return url, {"model": model, "messages": messages, "stream": True, "keep_alive": keep_alive, "options": {"temperature": temperature, "num_predict": max_tokens}}, {}, _prov.OLLAMA_TIMEOUT_SECONDS, model
     if config.provider == _prov.ANTHROPIC_PROVIDER:
-        sys_parts = [m["content"] for m in messages if m.get("role") == "system" and m.get("content")]
-        body: dict[str, Any] = {"model": model, "max_tokens": max_tokens, "temperature": temperature, "stream": True, "system": "\n\n".join(sys_parts), "messages": [m for m in messages if m.get("role") != "system"]}
+        sys_text = "\n\n".join(m["content"] for m in messages if m.get("role") == "system" and m.get("content"))
+        body: dict[str, Any] = {"model": model, "max_tokens": max_tokens, "temperature": temperature, "stream": True, "system": ([{"type": "text", "text": sys_text, "cache_control": {"type": "ephemeral"}}] if sys_text else []), "messages": [m for m in messages if m.get("role") != "system"]}
         return url, body, {"x-api-key": api_key or "", "anthropic-version": _prov.ANTHROPIC_VERSION}, _prov.REQUEST_TIMEOUT_SECONDS, model
     is_oai_reasoning = config.provider == "openai" and model.lower().startswith(("o1", "o3", "o4", "gpt-5", "gpt-6"))
     limit_key = "max_completion_tokens" if is_oai_reasoning else "max_tokens"
@@ -136,7 +136,7 @@ async def stream_messages_events(messages: list[dict[str, str]], config: TutorCo
         return
     elapsed_ms, out_tokens, in_tokens = max(1, int((time.perf_counter() - started) * 1000)), int(real_usage.get("completion_tokens") or max(1, (emitted_chars + 3) // 4)), int(real_usage.get("prompt_tokens") or est_in)
     record_audit_event(data_root(), "ai_query", provider=config.provider, model=resolved_model, external_egress=config.provider not in {_prov.BUILTIN_PROVIDER, _prov.OLLAMA_PROVIDER} and not is_loopback_url(url), detail=f"in={in_tokens}, out={out_tokens}, ms={elapsed_ms}")
-    yield {"type": "meta", "provider": config.provider, "model": resolved_model, "prompt_tokens": in_tokens, "completion_tokens": out_tokens, "thinking_tokens": max(0, (think_chars + 3) // 4), "duration_ms": elapsed_ms, "tokens_per_sec": round(out_tokens / max(0.05, elapsed_ms / 1000.0), 1)}
+    yield {"type": "meta", "provider": config.provider, "model": resolved_model, "prompt_tokens": in_tokens, "completion_tokens": out_tokens, "cache_read_tokens": int(real_usage.get("cache_read_tokens") or 0), "thinking_tokens": max(0, (think_chars + 3) // 4), "duration_ms": elapsed_ms, "tokens_per_sec": round(out_tokens / max(0.05, elapsed_ms / 1000.0), 1)}
 
 async def stream_tutor_events(question: str, results: list[SearchResult], config: TutorConfig | None = None, history: list[tuple[str, str]] | None = None, temperature: float | None = None, request_id: str | None = None, compacted_summary: str = "", attached_notes: list[dict[str, str]] | None = None, format_instruction: str = "", free_chat: bool = False, persona_instruction: str = "", web_search_requested: bool = False) -> AsyncIterator[dict[str, object]]:
     tutor_config = config or TutorConfig()

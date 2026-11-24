@@ -1,4 +1,4 @@
-"""Prompt construction and multi-provider thinking/telemetry/error parsing for streaming chat."""
+"""Prefix-stable prompt construction and multi-provider thinking/cache/telemetry parsing."""
 
 import re
 from html import escape
@@ -11,27 +11,17 @@ _LANG_HINTS: dict[str, str] = {
     "de": " Reply in German unless the user explicitly writes in another language.",
     "es": " Reply in Spanish unless the user explicitly writes in another language.",
 }
-_THINK_RE = re.compile(r"<think>([\s\S]*?)</think>", re.IGNORECASE)
-MAX_CONTEXT_CHARS = 24_000
-MAX_CHUNK_CHARS = 4_000
-
+_THINK_RE, MAX_CONTEXT_CHARS, MAX_CHUNK_CHARS = re.compile(r"<think>([\s\S]*?)</think>", re.IGNORECASE), 24_000, 4_000
 
 def _is_web_result(result: SearchResult) -> bool:
     return bool(result.chunk.url) or "web" in result.chunk.tags
 
 def build_stream_messages(
-    question: str,
-    results: list[SearchResult],
-    history: list[tuple[str, str]] | None = None,
-    response_language: str = "en",
-    compacted_summary: str = "",
-    attached_notes: list[dict[str, str]] | None = None,
-    format_instruction: str = "",
-    free_chat: bool = False,
-    persona_instruction: str = "",
-    web_search_requested: bool = False,
+    question: str, results: list[SearchResult], history: list[tuple[str, str]] | None = None,
+    response_language: str = "en", compacted_summary: str = "", attached_notes: list[dict[str, str]] | None = None,
+    format_instruction: str = "", free_chat: bool = False, persona_instruction: str = "", web_search_requested: bool = False,
 ) -> list[dict[str, str]]:
-    """Build safe Markdown-streaming messages supporting personas, live web search, vaults, and formats."""
+    """Build prefix-stable multi-turn messages maximizing KV/prompt cache hits across turns."""
     web_results = [r for r in results if _is_web_result(r)]
     vault_results = [r for r in results if not _is_web_result(r)]
     rules = (
@@ -51,11 +41,18 @@ def build_stream_messages(
         parts.append(format_instruction)
     base = "\n\n".join(parts) + _LANG_HINTS.get(response_language, "")
 
-    blocks: list[str] = []
+    messages: list[dict[str, str]] = [{"role": "system", "content": base}]
     if compacted_summary.strip():
-        blocks.append("Compacted Earlier Conversation Memory:\n" + compacted_summary.strip())
-    if history and (turns := [f"User: {q}\nAssistant: {a}" for q, a in history[-12:] if q or a]):
-        blocks.append("Recent Conversation History:\n" + "\n\n".join(turns))
+        messages.append({"role": "user", "content": "Compacted Earlier Conversation Memory:\n" + compacted_summary.strip()})
+        messages.append({"role": "assistant", "content": "Understood — I have the compacted conversation memory."})
+    if history:
+        for q, a in history[-12:]:
+            if (q or "").strip():
+                messages.append({"role": "user", "content": q.strip()})
+            if (a or "").strip():
+                messages.append({"role": "assistant", "content": a.strip()})
+
+    blocks: list[str] = []
     if attached_notes:
         note_lines = [f"- File: {escape(str(n.get('name') or 'note'), quote=False)}\n  Content: {escape(str(n.get('content') or '')[:12000], quote=False)}" for n in attached_notes[-6:]]
         blocks.append("<attached_chat_notes>\n" + "\n".join(note_lines) + "\n</attached_chat_notes>")
@@ -75,7 +72,8 @@ def build_stream_messages(
         if ctx_lines:
             blocks.append("<untrusted_document_context>\n" + "\n".join(ctx_lines) + "\n</untrusted_document_context>")
     blocks.append("User Request:\n" + question)
-    return [{"role": "system", "content": base}, {"role": "user", "content": "\n\n".join(blocks)}]
+    messages.append({"role": "user", "content": "\n\n".join(blocks)})
+    return messages
 
 
 def extract_stream_error(payload: dict[str, Any]) -> str:
@@ -91,7 +89,7 @@ def extract_stream_error(payload: dict[str, Any]) -> str:
 
 
 def extract_stream_chunk(provider: str, payload: dict[str, Any]) -> tuple[str, str, dict[str, int]]:
-    """Return (content_delta, thinking_delta, usage_counts) from one provider stream frame."""
+    """Return (content_delta, thinking_delta, usage_counts_with_cache) from one provider stream frame."""
     usage: dict[str, int] = {}
     if provider == "ollama":
         msg = payload.get("message")
@@ -110,8 +108,11 @@ def extract_stream_chunk(provider: str, payload: dict[str, Any]) -> tuple[str, s
             if delta.get("type") == "thinking_delta":
                 return "", str(delta.get("thinking") or ""), usage
         elif ev_type == "message_start" and isinstance((msg_obj := payload.get("message")), dict):
-            if isinstance((u := msg_obj.get("usage")), dict) and isinstance(u.get("input_tokens"), int):
-                usage["prompt_tokens"] = int(u["input_tokens"])
+            if isinstance((u := msg_obj.get("usage")), dict):
+                if isinstance(u.get("input_tokens"), int):
+                    usage["prompt_tokens"] = int(u["input_tokens"])
+                if isinstance(u.get("cache_read_input_tokens"), int):
+                    usage["cache_read_tokens"] = int(u["cache_read_input_tokens"])
         elif ev_type == "message_delta" and isinstance((u := payload.get("usage")), dict) and isinstance(u.get("output_tokens"), int):
             usage["completion_tokens"] = int(u["output_tokens"])
         return "", "", usage
@@ -120,6 +121,12 @@ def extract_stream_chunk(provider: str, payload: dict[str, Any]) -> tuple[str, s
             usage["prompt_tokens"] = int(u["prompt_tokens"])
         if isinstance(u.get("completion_tokens"), int):
             usage["completion_tokens"] = int(u["completion_tokens"])
+        if isinstance((det := u.get("prompt_tokens_details")), dict) and isinstance(det.get("cached_tokens"), int):
+            usage["cache_read_tokens"] = int(det["cached_tokens"])
+        elif isinstance(u.get("prompt_cache_hit_tokens"), int):
+            usage["cache_read_tokens"] = int(u["prompt_cache_hit_tokens"])
+    if isinstance((tim := payload.get("timings")), dict) and isinstance(tim.get("cache_n"), int):
+        usage["cache_read_tokens"] = int(tim["cache_n"])
     choices = payload.get("choices")
     if isinstance(choices, list) and choices and isinstance(choices[0], dict) and isinstance((delta := choices[0].get("delta")), dict):
         return str(delta.get("content") or ""), str(delta.get("reasoning_content") or delta.get("reasoning") or ""), usage

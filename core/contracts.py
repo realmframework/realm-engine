@@ -74,6 +74,10 @@ class AppearanceUpdate(StrictModel):
     mobile_companion_enabled: bool = False
     custom_base_url: str = Field(default="", max_length=255)
     custom_model: str = Field(default="", max_length=120)
+    utility_provider: str = Field(default="", max_length=32)
+    utility_model: str = Field(default="", max_length=120)
+    shortcuts_enabled: bool = True
+    trusted_rule_areas: list[str] = Field(default_factory=list, max_length=64)
 class WorkspaceConfig(BudgetLimits, AppearanceUpdate):
     app_title: str = "My Knowledge Base"
     hero_greeting: str = "Where should we start?"
