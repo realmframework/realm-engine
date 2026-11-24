@@ -273,6 +273,7 @@ async function closeCenterChatTab(tabId, force) {
   }
   if (wasActive) { activateCenterChatTab(centerChatTabs[centerChatTabs.length - 1].id); }
   else { renderCenterChatTabs(); if (typeof renderWorkspaceFilesTree === "function") { renderWorkspaceFilesTree(); } }
+  if (typeof ugSyncDesktopConfirmClose === "function") { ugSyncDesktopConfirmClose(); }
   return true;
 }
 
@@ -283,6 +284,7 @@ function resetCenterChatTabsOnAreaChange() {
   if (fv) { fv.hidden = true; }
   renderCenterChatTabs();
   if (typeof renderWorkspaceFilesTree === "function") { renderWorkspaceFilesTree(); }
+  if (typeof ugSyncDesktopConfirmClose === "function") { ugSyncDesktopConfirmClose(); }
 }
 
 function bindWorkbenchTabsUX() {

@@ -54,3 +54,20 @@ def test_seed_starter_vault_never_recreates_deleted_knowledge_base(tmp_path: Pat
     assert not (tmp_path / "knowledge_base").exists()
     custom = tmp_path / "my_guide"
     assert runtime.copy_starter_welcome(custom) == custom / "welcome.md" and (custom / "welcome.md").is_file()
+
+
+def test_secrets_file_follows_data_dir_and_popen_has_no_preexec_fn(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from core import desktop_win32, local_ai_os, logging_config, secrets
+
+    monkeypatch.setenv("REALM_DATA_DIR", str(tmp_path))
+    assert secrets.secrets_file_path() == tmp_path.resolve() / "secrets.json"
+    assert "preexec_fn" not in local_ai_os.popen_platform_kwargs()
+
+    monkeypatch.setattr(desktop_win32.sys, "stdout", None)
+    monkeypatch.setattr(desktop_win32.sys, "stderr", None)
+    desktop_win32.ensure_safe_stdio()
+    assert desktop_win32.sys.stdout is not None and desktop_win32.sys.stderr is not None
+
+    stream = logging_config.make_stdio_log_stream()
+    assert stream.write("hello wave1\n") == len("hello wave1\n")  # type: ignore[attr-defined]
+    stream.flush()  # type: ignore[attr-defined]

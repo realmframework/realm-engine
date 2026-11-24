@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import atexit
 import json
 import subprocess
 import threading
@@ -14,17 +15,14 @@ from features.browser_pilot import cdp_ws, launcher
 
 _LOCK = threading.RLock()
 _SESSION: dict[str, Any] = {"proc": None, "port": 0, "ws_url": "", "browser_name": "", "url": "", "title": "", "screenshot_b64": ""}
-
-
 def is_alive() -> bool:
     proc: subprocess.Popen[bytes] | None = _SESSION.get("proc")
     return proc is not None and proc.poll() is None and bool(_SESSION.get("ws_url"))
-
-
 def close_session() -> None:
     with _LOCK:
         launcher.terminate_browser(_SESSION.get("proc"))
         _SESSION.update({"proc": None, "port": 0, "ws_url": "", "url": "", "title": "", "screenshot_b64": ""})
+atexit.register(close_session)
 
 
 def _ensure_session(root: Path) -> str:

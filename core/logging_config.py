@@ -90,10 +90,44 @@ def configure_logging(root: Path | None = None) -> logging.Logger:
             fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s [%(name)s] %(message)s"))
             fh.addFilter(_SecretRedactingFilter())
             logger.addHandler(fh)
+            uv_err = logging.getLogger("uvicorn.error")
+            uv_err.setLevel(logging.WARNING)
+            for existing in list(uv_err.handlers):
+                if isinstance(existing, RotatingFileHandler):
+                    uv_err.removeHandler(existing)
+            uv_err.addHandler(fh)
             _CONFIGURED_DIR = target_path.parent
     except OSError:
         pass
     return logger
+
+
+def make_stdio_log_stream(level: int = logging.INFO) -> object:
+    """Return a lightweight write-only stream forwarding frozen stdout/stderr into the rotating log."""
+    log = logging.getLogger("realm.stdio")
+    buf: list[str] = []
+
+    def _write(text: str) -> int:
+        if not text:
+            return 0
+        buf.append(text)
+        joined = "".join(buf)
+        if "\n" in joined:
+            lines = joined.splitlines()
+            buf[:] = [] if joined.endswith(("\n", "\r")) else [lines.pop()]
+            for line in lines:
+                if line.strip():
+                    log.log(level, "%s", line.rstrip())
+        return len(text)
+
+    def _flush() -> None:
+        if buf:
+            rem = "".join(buf).strip()
+            buf.clear()
+            if rem:
+                log.log(level, "%s", rem)
+
+    return type("_LogStdio", (), {"write": staticmethod(_write), "flush": staticmethod(_flush), "isatty": staticmethod(lambda: False), "encoding": "utf-8"})()
 
 
 def get_logger(name: str) -> logging.Logger:

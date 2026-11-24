@@ -175,6 +175,7 @@ async function saveCenterFileTab(tab) {
     if (ver !== areaVersion) { return; }
     if (!res.ok) { throw new Error((saved && saved.detail) || "Could not save file."); }
     tab.dirty = false;
+    if (typeof ugSyncDesktopConfirmClose === "function") { ugSyncDesktopConfirmClose(); }
     if (typeof applyWorkspacePayload === "function") { applyWorkspacePayload(saved); }
     if (typeof loadGuidesCatalog === "function") { await loadGuidesCatalog(null); }
     if (typeof showToast === "function") { showToast(t("ed_saved_toast"), 2800); }

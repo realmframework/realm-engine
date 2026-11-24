@@ -55,12 +55,21 @@ def test_minimize_to_tray_hides_window_instead_of_quitting(tmp_path: Path, monke
     if sys.platform == "darwin":
         assert state["tray_calls"] == 1
 
-    # App Menu Quit (applicationShouldTerminate_) bypasses hide-to-tray and quits cleanly
-    state["hidden"] = False
+    # App Menu Quit (applicationShouldTerminate_) bypasses hide-to-tray AND runs cleanup even when confirm_close=True
+    state["hidden"], state["quit"] = False, False
     monkeypatch.setattr(desktop_tray, "_is_macos_app_terminating", lambda: True)
-    res_q = desktop_tray.handle_window_closing(_FakeWin(), tmp_path, lambda: state.__setitem__("quit", True))
+    dirty_quit_win = _FakeWin()
+    dirty_quit_win.confirm_close = True
+    res_q = desktop_tray.handle_window_closing(dirty_quit_win, tmp_path, lambda: state.__setitem__("quit", True))
     assert res_q is None and state["hidden"] is False and state["quit"] is True
     monkeypatch.setattr(desktop_tray, "_is_macos_app_terminating", lambda: False)
+
+    # On platforms without a native tray icon (Windows/Linux), never hide into an unrecoverable ghost window
+    state["hidden"], state["quit"] = False, False
+    monkeypatch.setattr(desktop_tray, "is_tray_supported", lambda: False)
+    res_notray = desktop_tray.handle_window_closing(_FakeWin(), tmp_path, lambda: state.__setitem__("quit", True))
+    assert res_notray is None and state["hidden"] is False and state["quit"] is True
+    monkeypatch.setattr(desktop_tray, "is_tray_supported", lambda: sys.platform == "darwin")
 
     # If macOS tray cannot be installed, never trap the user with an invisible hidden window
     if sys.platform == "darwin":
@@ -95,7 +104,8 @@ def test_sync_launch_at_login_writes_and_removes_user_entry(tmp_path: Path, monk
     assert p.is_file()
     if sys.platform == "darwin":
         data = plistlib.loads(p.read_bytes())
-        assert data["Label"] == "org.realm.engine" and data["RunAtLoad"] is True and "/usr/bin/realm" in data["ProgramArguments"]
+        assert data["Label"] == "org.realmframework.realm-engine" and data["AssociatedBundleIdentifiers"] == ["org.realmframework.realm-engine"]
+        assert data["RunAtLoad"] is True and "/usr/bin/realm" in data["ProgramArguments"]
 
     res_off = desktop_tray.sync_launch_at_login(False, home=tmp_path)
     assert res_off["applied"] is True and not p.exists()

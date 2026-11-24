@@ -48,6 +48,9 @@ Source: "..\dist\REALM Engine\*"; DestDir: "{app}"; Flags: ignoreversion recurse
 Name: "{autoprograms}\REALM Engine"; Filename: "{app}\REALM Engine.exe"
 Name: "{autodesktop}\REALM Engine"; Filename: "{app}\REALM Engine.exe"; Tasks: desktopicon
 
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "REALMEngine"; Flags: uninsdeletevalue
+
 [Run]
 Filename: "{app}\REALM Engine.exe"; Description: "{cm:LaunchProgram,REALM Engine}"; Flags: nowait postinstall skipifsilent
 

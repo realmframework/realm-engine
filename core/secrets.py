@@ -8,8 +8,14 @@ from threading import RLock
 from core.db import atomic_write_text, backup_corrupt_file
 from core.runtime import bundle_root, data_root, is_frozen
 
-SECRETS_FILE = data_root() / "secrets.json"
+_INITIAL_SECRETS_FILE = data_root() / "secrets.json"
+SECRETS_FILE = _INITIAL_SECRETS_FILE
 LOCK = RLock()
+
+
+def secrets_file_path() -> Path:
+    """Resolve secrets.json dynamically from data_root() unless explicitly overridden in tests."""
+    return SECRETS_FILE if SECRETS_FILE != _INITIAL_SECRETS_FILE else (data_root() / "secrets.json")
 ENV_VARS: dict[str, str] = {
     "openai": "OPENAI_API_KEY",
     "kimi": "MOONSHOT_API_KEY",
@@ -48,28 +54,30 @@ def load_dotenv_files(paths: list[Path] | None = None) -> None:
 
 
 def _read_store(*, recover_corrupt: bool = False) -> dict[str, str]:
-    if SECRETS_FILE.is_symlink() or SECRETS_FILE.with_suffix(".json.tmp").is_symlink():
+    path = secrets_file_path()
+    if path.is_symlink() or path.with_suffix(".json.tmp").is_symlink():
         raise ValueError("Secrets storage cannot be a symbolic link")
-    if not SECRETS_FILE.is_file():
+    if not path.is_file():
         return {}
     try:
-        raw = json.loads(SECRETS_FILE.read_text(encoding="utf-8"))
+        raw = json.loads(path.read_text(encoding="utf-8"))
     except ValueError:
         if recover_corrupt:
-            backup_corrupt_file(SECRETS_FILE, mode=0o600)
+            backup_corrupt_file(path, mode=0o600)
             return {}
         raise
     if not isinstance(raw, dict):
         if recover_corrupt:
-            backup_corrupt_file(SECRETS_FILE, mode=0o600)
+            backup_corrupt_file(path, mode=0o600)
         return {}
     return {str(k): str(v).strip() for k, v in raw.items() if k in ENV_VARS and isinstance(v, str) and v.strip()}
 
 
 def _write_store(store: dict[str, str]) -> None:
-    if SECRETS_FILE.is_symlink() or SECRETS_FILE.with_suffix(".json.tmp").is_symlink():
+    path = secrets_file_path()
+    if path.is_symlink() or path.with_suffix(".json.tmp").is_symlink():
         raise ValueError("Secrets storage cannot be a symbolic link")
-    atomic_write_text(SECRETS_FILE, json.dumps(store, indent=2), mode=0o600)
+    atomic_write_text(path, json.dumps(store, indent=2), mode=0o600)
 
 
 def _mask_key(key: str) -> str:

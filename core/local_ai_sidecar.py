@@ -50,17 +50,26 @@ def sidecar_snapshot() -> dict[str, Any]:
 def mark_sidecar_busy(delta: int) -> None:
     with _LOCK:
         _STATE["busy"], _STATE["last_used"] = max(0, int(_STATE["busy"]) + delta), time.monotonic()
-def shutdown_sidecar() -> bool:
-    """Terminate any running llama-server sidecar process and free RAM immediately."""
-    with _LOCK:
-        proc, pid_path, job, log_fh = _STATE["proc"], _STATE["pid_path"], _STATE["job_handle"], _STATE["log_fh"]
-        _STATE.update({"proc": None, "port": 0, "token": "", "status": "stopped", "job_handle": None, "log_fh": None, "pid_path": None})
+def _finish_stop(proc: subprocess.Popen[Any] | None, pid_path: Path | None, job: int | None, log_fh: Any) -> None:
     _os.terminate_process(proc, pid_path=pid_path, job_handle=job)
     if log_fh is not None:
         try:
             log_fh.close()
         except OSError:
             pass
+def shutdown_sidecar(*, non_blocking: bool = False) -> bool:
+    """Terminate any running llama-server sidecar process and free RAM immediately."""
+    with _LOCK:
+        proc, pid_path, job, log_fh = _STATE["proc"], _STATE["pid_path"], _STATE["job_handle"], _STATE["log_fh"]
+        _STATE.update({"proc": None, "port": 0, "token": "", "status": "stopped", "job_handle": None, "log_fh": None, "pid_path": None})
+    if non_blocking and proc is not None and proc.poll() is None:
+        try:
+            proc.terminate()
+        except OSError:
+            pass
+        threading.Thread(target=_finish_stop, args=(proc, pid_path, job, log_fh), name="realm-ai-stop", daemon=True).start()
+        return True
+    _finish_stop(proc, pid_path, job, log_fh)
     return proc is not None
 def _idle_reaper_loop() -> None:
     while True:
@@ -72,8 +81,6 @@ def _idle_reaper_loop() -> None:
         if expired:
             _LOG.info("Built-in Private AI idle timeout reached; sleeping to free RAM")
             shutdown_sidecar()
-
-
 def _wait_ready(proc: subprocess.Popen[Any], port: int, token: str, timeout: float = 60.0) -> bool:
     deadline, url, headers = time.monotonic() + timeout, f"http://127.0.0.1:{port}/health", {"Authorization": f"Bearer {token}"}
     with httpx.Client(trust_env=False, follow_redirects=False, timeout=2.0) as client:
@@ -88,15 +95,18 @@ def _wait_ready(proc: subprocess.Popen[Any], port: int, token: str, timeout: flo
                 pass
             time.sleep(0.25)
     return False
-
-
 def _launch_once(binary: Path, model_path: Path, reasoning: bool, ctx: int, threads: int, use_cpu: bool, root: Path) -> tuple[str, str]:
     port, token = _pick_loopback_port(), secrets.token_urlsafe(24)
     log_path, pid_path = root / "logs" / "local-ai.log", _paths.runtime_root(root) / "llama-server.pid"
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_fh = log_path.open("wb")
     args = _cat.build_llama_server_args(str(binary), str(model_path), port, token, ctx, threads, reasoning, use_cpu)
-    proc = subprocess.Popen(args, stdout=log_fh, stderr=subprocess.STDOUT, cwd=str(binary.parent), **_os.popen_platform_kwargs())
+    try:
+        proc = subprocess.Popen(args, stdout=log_fh, stderr=subprocess.STDOUT, cwd=str(binary.parent), **_os.popen_platform_kwargs())
+    except OSError:
+        log_fh.close()
+        raise
+    _os.lower_process_priority(proc.pid)
     job = _os.attach_windows_job_object(int(getattr(proc, "_handle", 0))) if hasattr(proc, "_handle") else None
     _os.write_pid_file(pid_path, proc.pid)
     with _LOCK:
@@ -118,8 +128,6 @@ def _launch_once(binary: Path, model_path: Path, reasoning: bool, ctx: int, thre
     with _LOCK:
         _STATE["last_error"] = msg
     raise HTTPException(status_code=503, detail=msg)
-
-
 def ensure_sidecar_running(model_id: str | None = None, *, root: Path | None = None) -> tuple[str, str, str]:
     """Ensure llama-server is running for the requested installed model; return (url, token, model_id)."""
     base = root or data_root()
@@ -139,6 +147,4 @@ def ensure_sidecar_running(model_id: str | None = None, *, root: Path | None = N
         _STATE.update({"model_id": target_id, "profile": state.profile, "force_cpu": state.force_cpu})
     url, token = _launch_once(binary, _paths.model_file_path(target_id, base), preset.supports_reasoning, ctx, threads, state.force_cpu, base)
     return url, token, target_id
-
-
 atexit.register(shutdown_sidecar)

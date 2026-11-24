@@ -12,14 +12,23 @@ from pathlib import Path
 from core.db import atomic_write_bytes, atomic_write_text
 from core.runtime import bundle_root
 
-MAC_LAUNCH_LABEL = "org.realm.engine"
+MAC_LAUNCH_LABEL = "org.realmframework.realm-engine"
+_LEGACY_MAC_LAUNCH_LABEL = "org.realm.engine"
+
+
+def _escape_desktop_exec_arg(arg: str) -> str:
+    needs_quote = any(c in arg for c in ' \t\n"\'\\><~|&;$*?#()`')
+    escaped = arg.replace("\\", "\\\\").replace('"', '\\"').replace("$", "\\$").replace("`", "\\`").replace("%", "%%")
+    return f'"{escaped}"' if needs_quote else escaped
 
 
 def launch_agent_path(home: Path | None = None) -> Path:
     base = (home or Path.home()).resolve()
     if sys.platform == "darwin":
         return base / "Library" / "LaunchAgents" / f"{MAC_LAUNCH_LABEL}.plist"
-    return base / ".config" / "autostart" / "realm-engine.desktop"
+    xdg_cfg = os.environ.get("XDG_CONFIG_HOME", "").strip() if home is None else ""
+    cfg_root = Path(xdg_cfg).expanduser().resolve() if xdg_cfg else (base / ".config")
+    return cfg_root / "autostart" / "realm-engine.desktop"
 
 
 def sync_launch_at_login(
@@ -40,7 +49,7 @@ def sync_launch_at_login(
             import winreg
 
             subkey = r"Software\Microsoft\Windows\CurrentVersion\Run"
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, subkey, 0, winreg.KEY_SET_VALUE) as key:
+            with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, subkey, 0, winreg.KEY_SET_VALUE) as key:
                 if enabled:
                     winreg.SetValueEx(key, "REALMEngine", 0, winreg.REG_SZ, subprocess.list2cmdline(cmd))
                 else:
@@ -52,15 +61,25 @@ def sync_launch_at_login(
     target = launch_agent_path(home)
     if target.is_symlink():
         raise ValueError("Autostart configuration path cannot be a symbolic link.")
+    if sys.platform == "darwin":
+        legacy = target.parent / f"{_LEGACY_MAC_LAUNCH_LABEL}.plist"
+        if not legacy.is_symlink():
+            legacy.unlink(missing_ok=True)
     if not enabled:
         target.unlink(missing_ok=True)
         return {"enabled": False, "platform": sys.platform, "path": str(target), "applied": True}
     target.parent.mkdir(parents=True, exist_ok=True)
     if sys.platform == "darwin":
-        plist_data = {"Label": MAC_LAUNCH_LABEL, "ProgramArguments": cmd, "RunAtLoad": True, "KeepAlive": False}
+        plist_data = {
+            "Label": MAC_LAUNCH_LABEL,
+            "AssociatedBundleIdentifiers": [MAC_LAUNCH_LABEL],
+            "ProgramArguments": cmd,
+            "RunAtLoad": True,
+            "KeepAlive": False,
+        }
         atomic_write_bytes(target, plistlib.dumps(plist_data, fmt=plistlib.FMT_XML))
     else:
-        exec_line = " ".join(f'"{a}"' if " " in a else a for a in cmd)
+        exec_line = " ".join(_escape_desktop_exec_arg(a) for a in cmd)
         atomic_write_text(
             target,
             f"[Desktop Entry]\nType=Application\nName=REALM Engine\nExec={exec_line}\nX-GNOME-Autostart-enabled=true\n",

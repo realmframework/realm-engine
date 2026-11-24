@@ -113,12 +113,22 @@ function ugHasAnyUnsavedWork() {
   return false;
 }
 
+let ugLastDesktopDirty = null;
+
 function ugSyncDesktopConfirmClose() {
   try {
+    const dirty = Boolean(ugHasAnyUnsavedWork());
+    if (dirty === ugLastDesktopDirty) { return; }
     if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.set_unsaved === "function") {
-      window.pywebview.api.set_unsaved(Boolean(ugHasAnyUnsavedWork()));
+      ugLastDesktopDirty = dirty;
+      window.pywebview.api.set_unsaved(dirty);
     }
   } catch (_e) {}
+}
+
+function ugScheduleDesktopSync() {
+  if (typeof queueMicrotask === "function") { queueMicrotask(ugSyncDesktopConfirmClose); }
+  else { setTimeout(ugSyncDesktopConfirmClose, 0); }
 }
 
 function bindUnsavedGuardUX() {
@@ -134,6 +144,7 @@ function bindUnsavedGuardUX() {
         requestAnimationFrame(function () { if (dlg.open) { ugSnapshotDialog(dlg); } });
       } else {
         dlg.dataset.ugDirty = "0";
+        ugScheduleDesktopSync();
       }
     });
     obs.observe(dlg, { attributes: true, attributeFilter: ["open"] });
@@ -141,10 +152,11 @@ function bindUnsavedGuardUX() {
       if (!dlg.open || (spec.requireVisible && form.hidden)) { return; }
       const cur = ugSerializeForm(form);
       dlg.dataset.ugDirty = (dlg.dataset.ugSnap !== undefined && cur === dlg.dataset.ugSnap) ? "0" : "1";
+      ugScheduleDesktopSync();
     };
     form.addEventListener("input", markEdited);
     form.addEventListener("change", markEdited);
-    dlg.addEventListener("close", function () { dlg.dataset.ugDirty = "0"; });
+    dlg.addEventListener("close", function () { dlg.dataset.ugDirty = "0"; ugScheduleDesktopSync(); });
     dlg.addEventListener("cancel", function (e) {
       if (ugIsDialogDirty(dlg)) { e.preventDefault(); requestSafeCloseDialog(dlg); }
     });
@@ -157,8 +169,8 @@ function bindUnsavedGuardUX() {
   window.addEventListener("beforeunload", function (e) {
     if (ugHasAnyUnsavedWork()) { e.preventDefault(); e.returnValue = ""; }
   });
-  document.addEventListener("input", ugSyncDesktopConfirmClose, true);
-  document.addEventListener("change", ugSyncDesktopConfirmClose, true);
-  window.addEventListener("pywebviewready", ugSyncDesktopConfirmClose);
+  document.addEventListener("input", ugScheduleDesktopSync);
+  document.addEventListener("change", ugScheduleDesktopSync);
+  window.addEventListener("pywebviewready", function () { ugLastDesktopDirty = null; ugSyncDesktopConfirmClose(); });
 }
 """

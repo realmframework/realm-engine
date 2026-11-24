@@ -200,7 +200,7 @@ async function openGuideMarkdownEditor(guide, previousTag) {
         if (ch === "cancel") { return; }
         if (ch === "save") { await saveEditedGuide(); return; }
       }
-      readerEditMode = false; renderGuideReader(guide, previousTag);
+      readerEditMode = false; if (typeof ugSyncDesktopConfirmClose === "function") { ugSyncDesktopConfirmClose(); } renderGuideReader(guide, previousTag);
     });
     async function saveEditedGuide() {
       const saveBtn = document.getElementById("ed-save-btn"), saveVer = areaVersion;
@@ -216,6 +216,7 @@ async function openGuideMarkdownEditor(guide, previousTag) {
         if (saveVer !== areaVersion) { return; }
         if (!saveRes.ok) { throw new Error(saved.detail || "Could not save changes."); }
         readerEditMode = false;
+        if (typeof ugSyncDesktopConfirmClose === "function") { ugSyncDesktopConfirmClose(); }
         applyWorkspacePayload(saved);
         const refreshed = (await loadGuidesCatalog(null)).find(g => g.doc_id === guide.doc_id) || saved.guide || guide;
         if (saveVer !== areaVersion) { return; }

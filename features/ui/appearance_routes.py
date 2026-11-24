@@ -67,9 +67,13 @@ def build_router(
             updated = policy.apply_policy_to_workspace(get_config().model_copy(update=patch), workspace.REPO_ROOT)
             workspace.save_workspace_config(updated)
             set_config(updated)
+        autostart: dict[str, object] | None = None
         if "launch_at_login" in patch:
-            desktop_tray.sync_launch_at_login(bool(updated.launch_at_login), data_dir=workspace.REPO_ROOT)
-        return {"config": updated.model_dump(), "policy": policy.public_policy_summary(workspace.REPO_ROOT)}
+            autostart = desktop_tray.sync_launch_at_login(bool(updated.launch_at_login), data_dir=workspace.REPO_ROOT)
+        payload: dict[str, object] = {"config": updated.model_dump(), "policy": policy.public_policy_summary(workspace.REPO_ROOT)}
+        if autostart is not None:
+            payload["autostart"] = autostart
+        return payload
 
     @router.post("/api/workspace/reset-defaults")
     def reset_all_defaults() -> dict[str, object]:
@@ -83,6 +87,7 @@ def build_router(
             )
             workspace.save_workspace_config(restored)
             set_config(restored)
+        desktop_tray.sync_launch_at_login(False, data_dir=workspace.REPO_ROOT)
         return {"config": restored.model_dump(), "logo_url": "/static/logo-512.png"}
 
     @router.get("/api/workspace/logo")

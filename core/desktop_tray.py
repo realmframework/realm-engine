@@ -39,21 +39,21 @@ def sync_launch_at_login(enabled: bool, *, data_dir: Path | None = None, exec_cm
 def _is_macos_app_terminating() -> bool:
     """Return True when macOS App Menu Quit (applicationShouldTerminate_) initiated the close."""
     return sys.platform == "darwin" and any(frame.function == "applicationShouldTerminate_" for frame in inspect.stack()[:10])
-
-
+def is_tray_supported() -> bool:
+    """Return True only on platforms with a native menu-bar/tray restore icon."""
+    return sys.platform == "darwin"
 def handle_window_closing(win: Any, data_dir: Path, on_quit: Callable[[], None] | None, url: str = "") -> bool | None:
     """Non-blocking close handler (never calls evaluate_js/dialogs on Cocoa main thread)."""
     global _FORCE_QUIT
-    if not _FORCE_QUIT and not _is_macos_app_terminating() and is_minimize_to_tray_enabled(data_dir) and hasattr(win, "hide"):
-        can_hide = True
-        if sys.platform == "darwin" and not _TRAY_INSTALLED:
-            can_hide = start_macos_menu_bar(win, on_quit or (lambda: None), url, on_main_thread=True)
+    terminating = _is_macos_app_terminating()
+    if not _FORCE_QUIT and not terminating and is_tray_supported() and is_minimize_to_tray_enabled(data_dir) and hasattr(win, "hide"):
+        can_hide = _TRAY_INSTALLED or start_macos_menu_bar(win, on_quit or (lambda: None), url, on_main_thread=True)
         if can_hide:
             with suppress(Exception):
                 win.hide()
                 return False
     _FORCE_QUIT = False
-    if on_quit is not None and not bool(getattr(win, "confirm_close", False)):
+    if on_quit is not None and (terminating or not bool(getattr(win, "confirm_close", False))):
         on_quit()
     return None
 
@@ -114,7 +114,15 @@ def start_macos_menu_bar(win: Any, on_quit: Callable[[], None], url: str, *, on_
                     on_quit()
                     win.destroy()
 
+            def appDidBecomeActive_(self, _note: object) -> None:
+                with suppress(Exception):
+                    win.show()
+
         delegate = _RealmTrayDelegate.alloc().init()
+        with suppress(Exception):
+            foundation.NSNotificationCenter.defaultCenter().addObserver_selector_name_object_(
+                delegate, "appDidBecomeActive:", appkit.NSApplicationDidBecomeActiveNotification, None
+            )
         item = appkit.NSStatusBar.systemStatusBar().statusItemWithLength_(appkit.NSVariableStatusItemLength)
         item.button().setTitle_("REALM")
         menu = appkit.NSMenu.alloc().init()

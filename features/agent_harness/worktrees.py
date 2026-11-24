@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import atexit
 import re
 import shutil
 import subprocess
@@ -109,3 +110,6 @@ def cleanup_all_worktrees() -> None:
     for wt_id in list(_ACTIVE_WORKTREES.keys()):
         with suppress(Exception):
             discard_worktree(wt_id)
+
+
+atexit.register(cleanup_all_worktrees)

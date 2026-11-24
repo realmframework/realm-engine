@@ -24,7 +24,11 @@ async function syncCompanionUI() {
 function syncEverydaySettingsUI() {
   const cfg = typeof workspaceConfig !== "undefined" && workspaceConfig ? workspaceConfig : {};
   const tray = document.getElementById("cfg-tray-toggle"), login = document.getElementById("cfg-login-toggle");
-  if (tray) { tray.checked = Boolean(cfg.minimize_to_tray); }
+  if (tray) {
+    tray.checked = Boolean(cfg.minimize_to_tray);
+    const row = tray.closest("label");
+    if (row) { row.hidden = !/mac/i.test(navigator.platform || navigator.userAgent || ""); }
+  }
   if (login) { login.checked = Boolean(cfg.launch_at_login); }
   if (typeof syncCompanionUI === "function") { syncCompanionUI(); }
 }

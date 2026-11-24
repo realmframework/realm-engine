@@ -40,31 +40,33 @@ def detect_physical_cores() -> int:
 
 
 def popen_platform_kwargs() -> dict[str, Any]:
-    """Return subprocess kwargs that hide console windows and lower CPU priority."""
+    """Return fork-safe subprocess kwargs hiding console windows on Windows."""
     if sys.platform == "win32":
         return {"creationflags": _WIN_CREATE_NO_WINDOW | _WIN_BELOW_NORMAL_PRIORITY}
-    nice_fn = getattr(os, "nice", None)
+    return {"start_new_session": True}
 
-    def _lower_priority() -> None:
-        if callable(nice_fn):
+
+def lower_process_priority(pid: int) -> None:
+    """Lower child process scheduling priority post-spawn without unsafe POSIX preexec_fn."""
+    if sys.platform != "win32" and pid > 1:
+        setprio, prio_proc = getattr(os, "setpriority", None), getattr(os, "PRIO_PROCESS", None)
+        if callable(setprio) and prio_proc is not None:
             try:
-                nice_fn(10)
+                setprio(prio_proc, pid, 10)
             except OSError:
                 pass
-
-    return {"start_new_session": True, "preexec_fn": _lower_priority}
-
-
 def attach_windows_job_object(proc_handle: int) -> int | None:
     """Bind a child process on Windows to a Job Object that kills it if REALM exits."""
-    if sys.platform != "win32":
-        return None
-    loader = getattr(ctypes, "windll", None)
+    loader = getattr(ctypes, "windll", None) if (sys.platform == "win32" and proc_handle) else None
     if loader is None:
         return None
     try:
         k32 = loader.kernel32
-        job = int(k32.CreateJobObjectW(None, None))
+        k32.CreateJobObjectW.argtypes, k32.CreateJobObjectW.restype = [ctypes.c_void_p, ctypes.c_wchar_p], ctypes.c_void_p
+        k32.SetInformationJobObject.argtypes, k32.SetInformationJobObject.restype = [ctypes.c_void_p, ctypes.c_int, ctypes.c_void_p, ctypes.c_uint32], ctypes.c_int
+        k32.AssignProcessToJobObject.argtypes, k32.AssignProcessToJobObject.restype = [ctypes.c_void_p, ctypes.c_void_p], ctypes.c_int
+        k32.CloseHandle.argtypes, k32.CloseHandle.restype = [ctypes.c_void_p], ctypes.c_int
+        job = int(k32.CreateJobObjectW(None, None) or 0)
         if not job:
             return None
         # JOBOBJECT_EXTENDED_LIMIT_INFORMATION (144 bytes on 64-bit; LimitFlags at offset 16)
@@ -77,15 +79,13 @@ def attach_windows_job_object(proc_handle: int) -> int | None:
         return job
     except (OSError, AttributeError, ValueError):
         return None
-
-
 def close_windows_job_object(job_handle: int | None) -> None:
-    if sys.platform != "win32" or not job_handle:
-        return
-    loader = getattr(ctypes, "windll", None)
+    loader = getattr(ctypes, "windll", None) if (sys.platform == "win32" and job_handle) else None
     if loader is not None:
         try:
-            loader.kernel32.CloseHandle(ctypes.c_void_p(job_handle))
+            k32 = loader.kernel32
+            k32.CloseHandle.argtypes, k32.CloseHandle.restype = [ctypes.c_void_p], ctypes.c_int
+            k32.CloseHandle(ctypes.c_void_p(job_handle))
         except (OSError, AttributeError):
             pass
 
@@ -95,9 +95,9 @@ def _pid_is_llama_server(pid: int) -> bool:
         return False
     try:
         if sys.platform == "win32":
-            res = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=2, check=False)
+            res = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/FO", "CSV", "/NH"], capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=_WIN_CREATE_NO_WINDOW, timeout=2, check=False)
             return "llama-server" in res.stdout.lower()
-        res = subprocess.run(["ps", "-p", str(pid), "-o", "comm="], capture_output=True, text=True, timeout=2, check=False)
+        res = subprocess.run(["ps", "-p", str(pid), "-o", "comm="], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=2, check=False)
         return "llama-server" in res.stdout.lower()
     except (OSError, subprocess.SubprocessError):
         return False
@@ -120,7 +120,7 @@ def reap_stale_sidecar(data_dir: Path) -> bool:
         pid = int(pid_path.read_text(encoding="utf-8").strip())
         if _pid_is_llama_server(pid):
             if sys.platform == "win32":
-                subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True, timeout=3, check=False)
+                subprocess.run(["taskkill", "/F", "/PID", str(pid)], capture_output=True, creationflags=_WIN_CREATE_NO_WINDOW, timeout=3, check=False)
             else:
                 os.kill(pid, signal.SIGTERM)
             killed = True

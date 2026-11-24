@@ -93,9 +93,7 @@ def run_native_desktop(port: int = DEFAULT_PORT, title: str = "REALM Engine", sm
     worker.start()
     def _on_closing() -> None:
         server.should_exit = True
-        desktop_support.clear_active_url(runtime.data_root())
-        if "features.terminal.service" in sys.modules:
-            sys.modules["features.terminal.service"].close_all_sessions_async()
+        desktop_support.trigger_async_cleanup(runtime.data_root())
     _ACTIVE_CLOSING = _on_closing
     try:
         wait_for_health(url, worker)
@@ -108,6 +106,7 @@ def run_native_desktop(port: int = DEFAULT_PORT, title: str = "REALM Engine", sm
         worker.join(timeout=5)
     return bound_port
 def main(argv: list[str] | None = None) -> None:
+    desktop_support.ensure_safe_stdio()
     cleaned = [arg for arg in (sys.argv[1:] if argv is None else argv) if not arg.startswith("-psn_")]
     if cleaned and cleaned[0] in {"ask", "mcp"}:
         secrets.load_dotenv_files()
