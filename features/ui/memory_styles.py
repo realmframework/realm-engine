@@ -13,14 +13,14 @@ MEMORY_STYLES_CSS: str = r"""<style id="realm-memory-styles">
 .mem-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1.1rem 1.35rem 1.4rem; display: flex; flex-direction: column; gap: 1rem; }
 .mem-panel[hidden] { display: none !important; }
 .mem-panel { display: flex; flex-direction: column; gap: 0.9rem; }
-.mem-card { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.85rem 1rem; border-radius: 0.88rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 86%, transparent); }
-.mem-card.is-unread { border-color: color-mix(in oklab, var(--accent) 44%, transparent); background: color-mix(in oklab, var(--background) 80%, var(--accent) 6%); }
+.mem-card { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.95rem 1.1rem; border-radius: 0.95rem; border: 1px solid var(--border-subtle); background: var(--surface-glass); background-image: var(--accent-sheen); backdrop-filter: blur(16px) saturate(125%); -webkit-backdrop-filter: blur(16px) saturate(125%); box-shadow: var(--card-shadow); }
+.mem-card.is-unread { border-color: color-mix(in oklab, var(--accent) 44%, transparent); background: color-mix(in oklab, var(--surface-glass) 88%, var(--accent) 12%); }
 .mem-card.is-urgent { border-color: color-mix(in oklab, var(--status-danger) 50%, transparent); }
 .mem-card-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
 .mem-card-title { font-size: calc(0.9rem * var(--ui-scale, 1)); font-weight: 600; color: var(--text); }
 .mem-card-copy { font-size: calc(0.81rem * var(--ui-scale, 1)); color: var(--text-muted); line-height: 1.48; margin: 0; }
 .mem-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; padding-top: 0.35rem; }
-.mem-hb-box { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.85rem 1rem; border-radius: 0.88rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 80%, transparent); }
+.mem-hb-box { display: flex; flex-direction: column; gap: 0.6rem; padding: 0.95rem 1.1rem; border-radius: 0.95rem; border: 1px solid var(--border-subtle); background: var(--surface-glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: var(--card-shadow); }
 .mem-hb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 0.68rem 1.45rem; }
 .mem-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: calc(0.8rem * var(--ui-scale, 1)); color: var(--text-muted); cursor: pointer; }
 .mem-doc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(21rem, 1fr)); gap: 0.85rem; }
@@ -36,10 +36,27 @@ MEMORY_STYLES_CSS: str = r"""<style id="realm-memory-styles">
 .ch-badge { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.12rem 0.5rem; border-radius: 999px; font-size: calc(0.71rem * var(--ui-scale, 1)); font-weight: 600; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--surface-raised) 85%, transparent); color: var(--text-muted); }
 .ch-badge-ok { border-color: color-mix(in oklab, #38D399 45%, transparent); color: light-dark(#047857, #38D399); background: color-mix(in oklab, #38D399 12%, transparent); }
 .ch-badge-pend { border-color: color-mix(in oklab, #F59E0B 48%, transparent); color: light-dark(#B45309, #FBBF24); background: color-mix(in oklab, #F59E0B 12%, transparent); }
-.pc-chip-row { display: flex; flex-wrap: wrap; gap: 0.32rem; padding-top: 0.2rem; }
-.pc-chip { display: inline-flex; align-items: center; padding: 0.18rem 0.56rem; border-radius: 999px; border: 1px solid var(--border-subtle); background: transparent; color: var(--text-muted); font-size: calc(0.72rem * var(--ui-scale, 1)); font-weight: 500; cursor: pointer; transition: all 0.12s ease; }
+.pc-chip-row { display: flex; flex-wrap: wrap; gap: 0.35rem; padding-top: 0.25rem; }
+.pc-chip { display: inline-flex; align-items: center; padding: 0.18rem 0.58rem; border-radius: 999px; border: 1px solid var(--border-subtle); background: transparent; color: var(--text-muted); font-size: calc(0.72rem * var(--ui-scale, 1)); font-weight: 500; cursor: pointer; transition: all 0.12s ease; }
 .pc-chip:hover { border-color: var(--accent); color: var(--text); }
 .pc-chip.is-on { border-color: color-mix(in oklab, var(--accent) 55%, transparent); background: color-mix(in oklab, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; }
+.pc-access-box { display: flex; flex-direction: column; gap: 0.55rem; padding: 0.55rem 0.72rem; border-radius: 0.72rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 62%, transparent); }
+.pc-access-bar { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.pc-access-lbl { font-size: calc(0.74rem * var(--ui-scale, 1)); font-weight: 500; color: var(--text-muted); flex-shrink: 0; }
+.pc-access-tags { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; flex: 1 1 auto; min-width: 0; }
+.pc-sum-tag { padding: 0.12rem 0.5rem; border-radius: 999px; font-size: calc(0.71rem * var(--ui-scale, 1)); font-weight: 500; background: color-mix(in oklab, var(--accent) 14%, transparent); color: var(--accent); border: 1px solid color-mix(in oklab, var(--accent) 34%, transparent); }
+.pc-sum-ag { background: color-mix(in oklab, var(--surface-raised) 80%, transparent); color: var(--text); border-color: var(--border-control); }
+.pc-sum-more, .pc-access-empty { font-size: calc(0.73rem * var(--ui-scale, 1)); color: var(--text-subtle); }
+.pc-picker-panel { display: flex; flex-direction: column; gap: 0.65rem; padding-top: 0.55rem; border-top: 1px solid var(--border-subtle); }
+.pc-picker-sec { display: flex; flex-direction: column; gap: 0.38rem; }
+.pc-picker-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.pc-picker-lbl { font-size: calc(0.71rem * var(--ui-scale, 1)); font-family: ui-monospace, monospace; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-subtle); }
+.pc-picker-search { width: min(15rem, 100%); min-block-size: 1.9rem !important; padding: 0.25rem 0.65rem !important; border-radius: 999px !important; border: 1px solid var(--border-control) !important; background: var(--surface-raised) !important; color: var(--text) !important; font-size: calc(0.76rem * var(--ui-scale, 1)) !important; outline: none; }
+.pc-picker-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: 0.28rem 0.5rem; max-height: 11rem; overflow-y: auto; overscroll-behavior: contain; padding: 0.35rem; border-radius: 0.55rem; background: color-mix(in oklab, var(--background) 70%, transparent); border: 1px solid var(--border-subtle); }
+.pc-picker-row { display: flex; align-items: center; gap: 0.45rem; padding: 0.3rem 0.45rem; border-radius: 0.42rem; cursor: pointer; font-size: calc(0.78rem * var(--ui-scale, 1)); color: var(--text); }
+.pc-picker-row:hover { background: var(--hover-tint); }
+.pc-picker-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-picker-more { font-size: calc(0.71rem * var(--ui-scale, 1)); color: var(--text-subtle); font-family: ui-monospace, monospace; }
 .pc-ta { min-height: 4.5rem !important; font-family: inherit !important; }
 .pc-prev-pre { max-height: 11rem !important; font-size: calc(0.75rem * var(--ui-scale, 1)) !important; }
 .pc-withheld { color: light-dark(#B45309, #FBBF24); font-size: calc(0.73rem * var(--ui-scale, 1)); font-weight: 500; margin-top: 0.35rem; }

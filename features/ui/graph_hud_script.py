@@ -107,21 +107,41 @@ function buildGraphInspectorHtml(node, count, isFocused) {
     + "<span class='hidden sm:inline font-mono text-xs text-[#A0B0C8] shrink-0'>" + escapeHtml(hint) + "</span>";
 }
 function drawGraphBackdrop(ctx, width, height, zoom, camX, camY, pal, centers, areas) {
+  const g1 = ctx.createRadialGradient(width * 0.22, height * 0.18, 0, width * 0.22, height * 0.18, Math.max(width, height) * 0.72);
+  g1.addColorStop(0, hexAlpha(pal.accent, pal.isDark ? 0.16 : 0.1));
+  g1.addColorStop(0.55, hexAlpha(pal.glow, pal.isDark ? 0.06 : 0.035));
+  g1.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g1; ctx.fillRect(0, 0, width, height);
+  const g2 = ctx.createRadialGradient(width * 0.82, height * 0.84, 0, width * 0.82, height * 0.84, Math.max(width, height) * 0.65);
+  g2.addColorStop(0, hexAlpha(pal.glow, pal.isDark ? 0.15 : 0.085));
+  g2.addColorStop(0.5, hexAlpha(pal.accent, pal.isDark ? 0.045 : 0.025));
+  g2.addColorStop(1, "rgba(0,0,0,0)");
+  ctx.fillStyle = g2; ctx.fillRect(0, 0, width, height);
+  for (let i = 0; i < 84; i++) {
+    const sx = ((((Math.sin(i * 127.1 + 1.3) * 43758.5453) % 1 + 1) % 1) * width + camX * 0.14 % width + width) % width;
+    const sy = ((((Math.sin(i * 311.7 + 7.1) * 43758.5453) % 1 + 1) % 1) * height + camY * 0.14 % height + height) % height;
+    const sr = i % 7 === 0 ? 1.45 : 0.85;
+    ctx.fillStyle = pal.isDark ? ("rgba(238,242,248," + (i % 5 === 0 ? 0.28 : 0.13) + ")") : hexAlpha(pal.accent, i % 5 === 0 ? 0.22 : 0.11);
+    ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+  }
   const gridStep = Math.max(28, 54 * zoom), ox = ((width / 2 + camX) % gridStep + gridStep) % gridStep, oy = ((height / 2 + camY) % gridStep + gridStep) % gridStep;
-  ctx.fillStyle = pal.isDark ? "rgba(238,242,248,0.09)" : "rgba(15,23,42,0.09)";
+  ctx.fillStyle = pal.isDark ? "rgba(238,242,248,0.12)" : "rgba(15,23,42,0.10)";
   ctx.beginPath();
-  for (let gx = ox; gx < width; gx += gridStep) { for (let gy = oy; gy < height; gy += gridStep) { ctx.moveTo(gx + 0.85, gy); ctx.arc(gx, gy, 0.85, 0, Math.PI * 2); } }
+  for (let gx = ox; gx < width; gx += gridStep) { for (let gy = oy; gy < height; gy += gridStep) { ctx.moveTo(gx + 0.9, gy); ctx.arc(gx, gy, 0.9, 0, Math.PI * 2); } }
   ctx.fill();
   ctx.save(); ctx.translate(width / 2 + camX, height / 2 + camY); ctx.scale(zoom, zoom);
   centers.forEach(function (c) {
-    const tint = areas.length === 1 ? pal.accent : c.color, radMax = c.maxR || 320;
-    const neb = ctx.createRadialGradient(c.x, c.y, 8, c.x, c.y, radMax);
-    neb.addColorStop(0, hexAlpha(tint, pal.isDark ? 0.08 : 0.06));
-    neb.addColorStop(0.55, hexAlpha(pal.glow, pal.isDark ? 0.035 : 0.02)); neb.addColorStop(1, "rgba(0,0,0,0)");
+    const tint = areas.length === 1 ? pal.accent : c.color, radMax = (c.maxR || 320) * 1.15;
+    const neb = ctx.createRadialGradient(c.x, c.y, 10, c.x, c.y, radMax);
+    neb.addColorStop(0, hexAlpha(tint, pal.isDark ? 0.16 : 0.10));
+    neb.addColorStop(0.5, hexAlpha(pal.glow, pal.isDark ? 0.075 : 0.04));
+    neb.addColorStop(1, "rgba(0,0,0,0)");
     ctx.fillStyle = neb; ctx.beginPath(); ctx.arc(c.x, c.y, radMax, 0, Math.PI * 2); ctx.fill();
-    ctx.save(); ctx.setLineDash([4 / zoom, 10 / zoom]);
-    ctx.strokeStyle = pal.isDark ? "rgba(238,242,248,0.06)" : "rgba(15,23,42,0.06)"; ctx.lineWidth = 1 / zoom;
-    for (const rad of [c.hubOrbit || 165, (c.hubOrbit || 165) + 132]) { ctx.beginPath(); ctx.arc(c.x, c.y, rad, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.save(); ctx.setLineDash([5 / zoom, 9 / zoom]);
+    ctx.strokeStyle = pal.isDark ? hexAlpha(tint, 0.14) : "rgba(15,23,42,0.10)"; ctx.lineWidth = 1.05 / zoom;
+    for (const rad of [c.hubOrbit || 165, (c.hubOrbit || 165) + 132, (c.hubOrbit || 165) + 245]) {
+      ctx.beginPath(); ctx.arc(c.x, c.y, rad, 0, Math.PI * 2); ctx.stroke();
+    }
     ctx.restore();
   });
 }

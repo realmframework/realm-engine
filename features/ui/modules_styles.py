@@ -14,8 +14,9 @@ MODULES_STYLES_CSS: str = r"""<style id="realm-modules-styles">
 .mod-packs-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1.15rem; }
 .mod-packs-lbl { font-size: calc(0.76rem * var(--ui-scale, 1)); color: var(--text-subtle); margin-right: 0.25rem; }
 .mod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(19.5rem, 1fr)); gap: 1rem; }
-.mod-card { display: flex; flex-direction: column; gap: 0.65rem; padding: 1.05rem 1.15rem; border-radius: 0.92rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 86%, transparent); transition: border-color 0.14s ease, background-color 0.14s ease; }
-.mod-card.is-enabled { border-color: color-mix(in oklab, var(--accent) 44%, transparent); background: color-mix(in oklab, var(--background) 80%, var(--accent) 6%); }
+.mod-card { display: flex; flex-direction: column; gap: 0.65rem; padding: 1.05rem 1.15rem; border-radius: 0.95rem; border: 1px solid var(--border-subtle); background: var(--surface-glass); background-image: var(--accent-sheen); backdrop-filter: blur(16px) saturate(125%); -webkit-backdrop-filter: blur(16px) saturate(125%); box-shadow: var(--card-shadow); transition: border-color 0.16s ease, background-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease; }
+.mod-card:hover { transform: translateY(-1px); border-color: color-mix(in oklab, var(--accent) 42%, var(--border)); box-shadow: var(--card-shadow-hover); }
+.mod-card.is-enabled { border-color: color-mix(in oklab, var(--accent) 52%, transparent); background: color-mix(in oklab, var(--surface-glass) 88%, var(--accent) 12%); }
 .mod-card.is-planned { opacity: 0.78; }
 .mod-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.85rem; }
 .mod-card-title { font-size: calc(0.93rem * var(--ui-scale, 1)); font-weight: 600; color: var(--text); line-height: 1.3; }
@@ -24,7 +25,10 @@ MODULES_STYLES_CSS: str = r"""<style id="realm-modules-styles">
 .mod-badge { display: inline-flex; align-items: center; padding: 0.12rem 0.52rem; border-radius: 999px; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--surface-raised) 70%, transparent); font-family: ui-monospace, monospace; font-size: calc(0.68rem * var(--ui-scale, 1)); color: var(--text-muted); }
 .mod-badge-cls { border-color: color-mix(in oklab, var(--accent) 34%, transparent); color: var(--accent); background: color-mix(in oklab, var(--accent) 10%, transparent); text-transform: uppercase; letter-spacing: 0.04em; }
 .mod-badge-priv { border-color: color-mix(in oklab, #10B981 36%, transparent); color: light-dark(#15803D, #34D399); background: color-mix(in oklab, #10B981 10%, transparent); }
+.mod-badge-labs { border-color: color-mix(in oklab, #F59E0B 40%, transparent); color: #FCD34D; color: light-dark(#B45309, #FCD34D); background: color-mix(in oklab, #F59E0B 12%, transparent); text-transform: uppercase; letter-spacing: 0.04em; }
 .mod-badge-soon { border-style: dashed; color: var(--text-subtle); }
+.mod-labs-sec { padding-top: 1.25rem; border-top: 1px dashed var(--border-subtle); }
+.mod-card.is-labs:not(.is-enabled) { border-style: dashed; opacity: 0.9; }
 .mod-caps { display: flex; flex-wrap: wrap; gap: 0.38rem; margin-top: auto; padding-top: 0.35rem; }
 .mod-cap { font-size: calc(0.72rem * var(--ui-scale, 1)); color: var(--text-subtle); padding: 0.14rem 0.5rem; border-radius: 0.42rem; background: color-mix(in oklab, var(--surface-raised) 62%, transparent); }
 .mod-agent-sel { max-width: 11.5rem; height: 1.75rem; padding: 0 1.65rem 0 0.5rem; border-radius: 0.48rem; border: 1px solid var(--border-subtle); background-color: var(--surface-raised); color: var(--text); font-size: calc(0.76rem * var(--ui-scale, 1)); cursor: pointer; }

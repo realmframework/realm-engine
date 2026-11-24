@@ -7,6 +7,7 @@ from pydantic import Field
 from core.contracts import StrictModel
 
 ModuleStatus = Literal["ready", "coming_soon"]
+ModuleMaturity = Literal["studio", "labs"]
 ModulePrivacy = Literal["standard", "local_only"]
 RealmClass = Literal["", "warrior", "mage", "cleric", "hunter", "bard"]
 
@@ -24,6 +25,7 @@ class ModuleManifest(StrictModel):
     tagline: str = Field(..., min_length=1, max_length=160)
     description: str = Field(..., min_length=1, max_length=400)
     status: ModuleStatus = "ready"
+    maturity: ModuleMaturity = "studio"
     recommended_class: RealmClass = ""
     privacy_default: ModulePrivacy = "standard"
     rail_sections: list[str] = Field(default_factory=list)

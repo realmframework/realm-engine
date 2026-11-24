@@ -10,7 +10,6 @@ const CANVAS_SURFACE_RAIL_MAP = {
   "req-modal": "rail-req-btn",
   "seo-modal": "rail-seo-btn",
   "prog-modal": "rail-prog-btn",
-  "browser-modal": "rail-browser-btn",
   "channels-modal": "rail-channels-btn",
   "social-modal": "rail-social-btn",
   "finance-modal": "rail-finance-btn",
@@ -88,12 +87,18 @@ function injectCanvasBackButton(dlg) {
   }
 }
 
+const CANVAS_KEEP_DRAWER_IDS = new Set([
+  "agent-studio-modal", "format-studio-modal", "modules-modal",
+  "guide-modal", "study-modal", "briefing-modal", "cross-examine-modal", "gap-analysis-modal",
+]);
+
 function bindWorkspaceSurfacesUX() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
   Object.keys(CANVAS_SURFACE_RAIL_MAP).forEach(function (id) {
     const dlg = document.getElementById(id);
     if (!dlg) { return; }
     dlg.classList.add("is-canvas-page");
+    if (CANVAS_KEEP_DRAWER_IDS.has(id)) { dlg.classList.add("keeps-drawer"); }
     dlg.removeAttribute("closedby");
     injectCanvasBackButton(dlg);
     dlg.showModal = function () { openCanvasSurface(dlg); };
@@ -101,7 +106,14 @@ function bindWorkspaceSurfacesUX() {
   });
 
   document.querySelectorAll("#activity-rail [data-rail-section]").forEach(function (btn) {
-    btn.addEventListener("click", function () { closeAllCanvasSurfaces(); }, true);
+    btn.addEventListener("click", function () {
+      const hadOpen = Boolean(document.querySelector("dialog.is-canvas-page[open]"));
+      closeAllCanvasSurfaces();
+      if (hadOpen) {
+        window._realmClosedCanvasOnRail = true;
+        setTimeout(function () { window._realmClosedCanvasOnRail = false; }, 0);
+      }
+    }, true);
   });
 
   Object.entries(CANVAS_SURFACE_RAIL_MAP).forEach(function (entry) {

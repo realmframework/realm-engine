@@ -4,7 +4,7 @@ SHELL_SCRIPT: str = r"""
 let activeRailSection = "chat";
 
 function closeShellPopovers() {
-  ["rail-status-popover", "wb-more-menu", "bottom-panel-more-menu", "cp-options-popover"].forEach(function (id) {
+  ["rail-status-popover", "wb-more-menu", "bottom-panel-more-menu", "cp-options-popover", "bp-bm-popover"].forEach(function (id) {
     const el = document.getElementById(id);
     if (el && typeof safeHidePopover === "function") { safeHidePopover(el); }
   });
@@ -156,7 +156,9 @@ function bindSpatialShellUX() {
       const sec = btn.getAttribute("data-rail-section") || "chat";
       const inMobileStrip = Boolean(btn.closest("#mobile-rail-strip"));
       const isDirect = sec === "library" || sec === "graph";
-      if (!inMobileStrip && !isDirect && sec === activeRailSection && sec !== "chat" && sec !== "work" && !desktopDrawerCollapsed) { toggleContextDrawer(false); return; }
+      const closedPage = Boolean(window._realmClosedCanvasOnRail);
+      window._realmClosedCanvasOnRail = false;
+      if (!closedPage && !inMobileStrip && !isDirect && sec === activeRailSection && sec !== "chat" && sec !== "work" && !desktopDrawerCollapsed) { toggleContextDrawer(false); return; }
       setActiveRailSection(sec, !inMobileStrip || isDirect);
     });
   });

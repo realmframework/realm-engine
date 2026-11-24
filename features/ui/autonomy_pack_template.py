@@ -50,8 +50,8 @@ PERSON_CARD_PANEL_HTML: str = (
     '<div class="flex items-center justify-between gap-2 flex-wrap">'
     '<span data-i18n="pc_sub" class="text-xs text-[#A0B0C8]">Define yourself once in clean facets and control exactly which agents or REALM Classes can see each part. Local-Only facets are never sent to cloud APIs.</span>'
     '<div class="flex items-center gap-2 shrink-0">'
-    '<button id="pc-add-facet-btn" type="button" data-i18n="pc_add_facet" class="wb-btn wb-btn-sm">+ Add Custom Facet</button>'
-    '<button id="pc-save-btn" type="button" data-i18n="pc_save_btn" class="px-3.5 py-1.5 rounded-lg bg-[#4BB8E8] text-[#04060F] font-semibold text-xs hover:brightness-110 transition">Save Person Card</button>'
+    '<button id="pc-add-facet-btn" type="button" data-i18n="pc_add_facet" class="wb-btn wb-btn-sm">+ Add Section</button>'
+    '<button id="pc-save-btn" type="button" data-i18n="pc_save_btn" class="px-3.5 py-1.5 rounded-lg bg-[#4BB8E8] text-[#04060F] font-semibold text-xs hover:brightness-110 transition">Save Profile</button>'
     "</div></div>"
     '<div class="mem-card"><div class="rt-grid-3">'
     '<label class="flex flex-col gap-1"><span data-i18n="pc_name_lbl" class="text-xs text-[#A0B0C8]">Display Name</span><input id="pc-display-name" type="text" maxlength="80" data-i18n-placeholder="pc_name_ph" placeholder="e.g. Alex" class="wb-input"/></label>'

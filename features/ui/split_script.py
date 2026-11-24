@@ -3,19 +3,15 @@
 SPLIT_SCRIPT: str = r"""
 const BP_TOOLS = ["terminal", "work", "focus", "impact", "workflows", "library"];
 const wbLayout = {
-  splitOpen: false, splitRatio: 50,
+  splitOpen: false, splitSolo: false, splitMode: "chat", splitRatio: 50,
   bottomOpen: false, bottomMax: false, bottomTool: "terminal", editorHeightPct: 58,
   bottomVisible: { terminal: true, work: true, focus: true, impact: true, workflows: true, library: true },
   rightOpen: false, rightTab: "copilot", rightWidthPx: 348,
-  splitAgentId: "lisbeth",
-  splitTabs: [{ id: "sp_0", chatId: "", title: "" }],
-  activeSplitTabId: "sp_0",
+  splitAgentId: "lisbeth", splitTabs: [{ id: "sp_0", chatId: "", title: "" }], activeSplitTabId: "sp_0",
 };
-
 function loadBottomToolPrefs() {
   try {
-    const raw = safeStorageGet("realm_bp_visible");
-    if (!raw) { return; }
+    const raw = safeStorageGet("realm_bp_visible"); if (!raw) { return; }
     const parsed = JSON.parse(raw);
     if (parsed && typeof parsed === "object") {
       let anyOn = false;
@@ -24,7 +20,6 @@ function loadBottomToolPrefs() {
     }
   } catch (_e) {}
 }
-
 function saveBottomToolPrefs() { safeStorageSet("realm_bp_visible", JSON.stringify(wbLayout.bottomVisible)); }
 
 function applyWorkbenchGrid() {
@@ -35,16 +30,22 @@ function applyWorkbenchGrid() {
   const bpRes = document.getElementById("bottom-panel-resizer"), bpPane = document.getElementById("bottom-panel");
   const rsRes = document.getElementById("right-sidebar-resizer"), rsPane = document.getElementById("inspector-sidebar");
   const narrow = window.matchMedia && window.matchMedia("(max-width: 959px)").matches;
-  const splitOn = wbLayout.splitOpen && (typeof wbCenterIsChat === "undefined" || wbCenterIsChat) && !narrow;
+  const splitOn = wbLayout.splitOpen && (wbLayout.splitMode === "browser" || typeof wbCenterIsChat === "undefined" || wbCenterIsChat) && (!narrow || wbLayout.splitMode === "browser");
+  const splitSolo = Boolean(splitOn && (wbLayout.splitSolo || (narrow && wbLayout.splitMode === "browser")));
   const bottomOn = wbLayout.bottomOpen && !narrow;
   const rightOn = wbLayout.rightOpen;
 
   if (editorRow) {
-    editorRow.classList.toggle("has-split", splitOn);
+    editorRow.classList.toggle("has-split", splitOn && !splitSolo);
+    editorRow.classList.toggle("is-split-solo", splitSolo);
     editorRow.style.setProperty("--split-a", wbLayout.splitRatio + "%");
   }
-  if (spRes) { spRes.hidden = !splitOn; spRes.setAttribute("aria-valuenow", String(Math.round(wbLayout.splitRatio))); }
+  if (spRes) { spRes.hidden = !splitOn || splitSolo; spRes.setAttribute("aria-valuenow", String(Math.round(wbLayout.splitRatio))); }
   if (spPane) { spPane.hidden = !splitOn; }
+  const leftClose = document.getElementById("center-primary-close-btn");
+  if (leftClose) { leftClose.hidden = !splitOn || splitSolo; }
+  const restoreChat = document.getElementById("bp-restore-chat-btn");
+  if (restoreChat) { restoreChat.hidden = !(splitOn && wbLayout.splitMode === "browser" && splitSolo && !narrow); }
 
   if (centerCol) {
     centerCol.classList.toggle("has-bottom", bottomOn);
@@ -115,9 +116,7 @@ function syncSplitPaneAccent() {
 
 function syncSplitSelectors() {
   const centerSel = document.getElementById("center-agent-select");
-  if (centerSel && typeof populateAgentSelect === "function") {
-    populateAgentSelect(centerSel, typeof activeAgentId !== "undefined" ? activeAgentId : "saga");
-  }
+  if (centerSel && typeof populateAgentSelect === "function") { populateAgentSelect(centerSel, typeof activeAgentId !== "undefined" ? activeAgentId : "saga"); }
   const agSel = document.getElementById("split-agent-select");
   if (agSel && typeof populateAgentSelect === "function") {
     const list = typeof agentTeam !== "undefined" && Array.isArray(agentTeam) && agentTeam.length ? agentTeam : [];
@@ -135,23 +134,21 @@ function renderSplitChatTabs() {
 }
 
 function activateSplitChatTab(tabId) {
-  const tb = wbLayout.splitTabs.find(function (item) { return item.id === tabId; });
-  if (!tb) { return; }
-  wbLayout.activeSplitTabId = tb.id;
-  renderSplitChatTabs();
+  const tb = wbLayout.splitTabs.find(function (item) { return item.id === tabId; }); if (!tb) { return; }
+  wbLayout.activeSplitTabId = tb.id; renderSplitChatTabs();
   ensureEmbedFrame("center-split-frame", "/?embed=1&role=split-chat&view=chat&agent_id=" + encodeURIComponent(wbLayout.splitAgentId) + (tb.chatId ? ("&chat_id=" + encodeURIComponent(tb.chatId)) : ""), { type: "realm:load-chat", chatId: tb.chatId || "", agentId: wbLayout.splitAgentId });
 }
 
 function closeSplitChatTab(tabId) {
   wbLayout.splitTabs = wbLayout.splitTabs.filter(function (tb) { return tb.id !== tabId; });
   if (!wbLayout.splitTabs.length) { wbLayout.splitTabs.push({ id: "sp_" + (++wbTabSeq), chatId: "", title: "" }); }
-  if (wbLayout.activeSplitTabId === tabId) { activateSplitChatTab(wbLayout.splitTabs[wbLayout.splitTabs.length - 1].id); }
-  else { renderSplitChatTabs(); }
+  if (wbLayout.activeSplitTabId === tabId) { activateSplitChatTab(wbLayout.splitTabs[wbLayout.splitTabs.length - 1].id); } else { renderSplitChatTabs(); }
 }
 
 function openSplitChat(opts) {
   const o = opts || {};
-  wbLayout.splitOpen = true;
+  wbLayout.splitOpen = true; wbLayout.splitMode = "chat"; wbLayout.splitSolo = false;
+  if (typeof syncSplitBrowserPaneVisibility === "function") { syncSplitBrowserPaneVisibility(false); }
   syncSplitSelectors();
   if (o.chatId) {
     let tb = wbLayout.splitTabs.find(function (item) { return item.chatId === o.chatId; });
@@ -171,7 +168,7 @@ function openSplitChat(opts) {
   ensureEmbedFrame("center-split-frame", qs, { type: "realm:load-chat", chatId: (active && active.chatId) || "", agentId: wbLayout.splitAgentId, draft: o.draft || "" });
 }
 
-function closeSplitChat() { wbLayout.splitOpen = false; applyWorkbenchGrid(); }
+function closeSplitChat() { wbLayout.splitOpen = false; wbLayout.splitSolo = false; wbLayout.splitMode = "chat"; if (typeof syncSplitBrowserPaneVisibility === "function") { syncSplitBrowserPaneVisibility(false); } applyWorkbenchGrid(); }
 function openChatInSplit(chatId) { openSplitChat({ chatId: chatId || "" }); }
 function handleSplitFrameChatState(msg) {
   const cur = wbLayout.splitTabs.find(function (tb) { return tb.id === wbLayout.activeSplitTabId; });
@@ -282,7 +279,7 @@ function bindSplitUX() {
   renderSplitChatTabs();
 
   const splitBtn = document.getElementById("center-split-btn"), spClose = document.getElementById("split-chat-close-btn"), spAdd = document.getElementById("split-chat-add-btn");
-  if (splitBtn) { splitBtn.addEventListener("click", function () { if (wbLayout.splitOpen) { closeSplitChat(); } else { openSplitChat({}); } }); }
+  if (splitBtn) { splitBtn.addEventListener("click", function () { if (wbLayout.splitOpen && wbLayout.splitMode === "chat") { closeSplitChat(); } else { openSplitChat({}); } }); }
   if (spClose) { spClose.addEventListener("click", closeSplitChat); }
   if (spAdd) {
     spAdd.addEventListener("click", function () {

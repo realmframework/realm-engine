@@ -10,16 +10,31 @@ function cpSelectedAgent() {
 }
 
 function syncCopilotPaneAccent() {
-  const pane = document.getElementById("right-panel-copilot"); if (!pane) { return; }
+  const pane = document.getElementById("right-panel-copilot");
+  const aside = document.getElementById("inspector-sidebar");
+  const dot = document.getElementById("cp-agent-dot");
+  if (!pane) { return; }
   const syncOn = typeof syncAgentPalette === "undefined" || syncAgentPalette;
   const ag = syncOn ? cpSelectedAgent() : null;
   const pal = ag && typeof paletteColorsFor === "function" ? paletteColorsFor(ag.palette) : null;
+  const onCopilot = typeof wbLayout === "undefined" || wbLayout.rightTab !== "inspector";
   if (pal && pal.accent) {
+    const glow = pal.glow || pal.accent;
     pane.style.setProperty("--accent-seed", pal.accent);
     pane.style.setProperty("--accent", pal.accent);
+    pane.style.setProperty("--accent-glow", glow);
+    pane.style.setProperty("--cp-accent", pal.accent);
+    pane.style.setProperty("--cp-glow", glow);
+    if (dot) { dot.style.background = pal.accent; dot.style.boxShadow = "0 0 10px " + pal.accent; }
+    if (aside) {
+      aside.classList.toggle("has-cp-aura", onCopilot);
+      if (onCopilot) { aside.style.setProperty("--cp-accent", pal.accent); aside.style.setProperty("--cp-glow", glow); }
+      else { aside.style.removeProperty("--cp-accent"); aside.style.removeProperty("--cp-glow"); }
+    }
   } else {
-    pane.style.removeProperty("--accent-seed");
-    pane.style.removeProperty("--accent");
+    ["--accent-seed", "--accent", "--accent-glow", "--cp-accent", "--cp-glow"].forEach(function (k) { pane.style.removeProperty(k); });
+    if (dot) { dot.style.background = ""; dot.style.boxShadow = ""; }
+    if (aside) { aside.classList.remove("has-cp-aura"); aside.style.removeProperty("--cp-accent"); aside.style.removeProperty("--cp-glow"); }
   }
 }
 

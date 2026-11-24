@@ -149,31 +149,45 @@ async function applyModulesPreset(ids) {
 }
 
 function renderModuleCardHtml(m) {
-  const planned = m.status !== "ready", polLocked = Boolean(m.policy_locked);
+  const planned = m.status !== "ready", polLocked = Boolean(m.policy_locked), isLabs = m.maturity === "labs";
   const on = !planned && !polLocked && isModuleEnabled(m.id);
+  const labsBadge = isLabs && !planned ? "<span class='mod-badge mod-badge-labs'>" + escapeHtml(t("mod_labs_badge")) + "</span>" : "";
   const privBadge = m.privacy_default === "local_only" ? "<span class='mod-badge mod-badge-priv'>" + escapeHtml(t("mod_local_only")) + "</span>" : "";
   const soonBadge = planned ? "<span class='mod-badge mod-badge-soon'>" + escapeHtml(t("mod_coming_soon")) + "</span>" : (polLocked ? "<span class='mod-badge mod-badge-soon'>" + escapeHtml(t("pol_mod_locked")) + "</span>" : "");
-  const badges = privBadge + soonBadge;
+  const badges = labsBadge + privBadge + soonBadge;
   const caps = (Array.isArray(m.capabilities) ? m.capabilities : []).map(function (c) { return "<span class='mod-cap'>" + escapeHtml(c) + "</span>"; }).join("");
   const ctrl = (planned || polLocked)
     ? "<input type='checkbox' switch role='switch' disabled aria-label='" + escapeHtml(m.name) + "' class='shrink-0'/>"
     : "<input type='checkbox' switch role='switch' data-mod-toggle='" + escapeHtml(m.id) + "'" + (on ? " checked" : "") + " aria-label='" + escapeHtml(m.name) + "' class='shrink-0'/>";
-  return "<article class='mod-card" + (on ? " is-enabled" : "") + (planned ? " is-planned" : "") + "' data-mod-card='" + escapeHtml(m.id) + "'>"
+  return "<article class='mod-card" + (on ? " is-enabled" : "") + (planned ? " is-planned" : "") + (isLabs ? " is-labs" : "") + "' data-mod-card='" + escapeHtml(m.id) + "'>"
     + "<div class='mod-card-top'><div class='min-w-0'><div class='mod-card-title'>" + escapeHtml(m.name) + "</div><p class='mod-card-tag'>" + escapeHtml(m.tagline) + "</p></div>" + ctrl + "</div>"
     + (badges ? ("<div class='mod-badges'>" + badges + "</div>") : "")
     + (caps ? ("<div class='mod-caps'>" + caps + "</div>") : "")
     + "</article>";
 }
 
+function bindModToggleList(rootEl) {
+  if (!rootEl) { return; }
+  rootEl.querySelectorAll("[data-mod-toggle]").forEach(function (chk) {
+    chk.addEventListener("change", function () { toggleModuleState(chk.getAttribute("data-mod-toggle") || "", chk.checked); });
+  });
+}
+
 function renderModulesHub() {
   const readyEl = document.getElementById("mod-ready-grid");
+  const labsEl = document.getElementById("mod-labs-grid"), labsSec = document.getElementById("mod-labs-sec");
   const planEl = document.getElementById("mod-planned-grid");
+  const ready = modulesCatalog.filter(function (m) { return m.status === "ready"; });
+  const studios = ready.filter(function (m) { return (m.maturity || "studio") !== "labs"; });
+  const labs = ready.filter(function (m) { return m.maturity === "labs"; });
   if (readyEl) {
-    const ready = modulesCatalog.filter(function (m) { return m.status === "ready"; });
-    readyEl.innerHTML = ready.map(renderModuleCardHtml).join("");
-    readyEl.querySelectorAll("[data-mod-toggle]").forEach(function (chk) {
-      chk.addEventListener("change", function () { toggleModuleState(chk.getAttribute("data-mod-toggle") || "", chk.checked); });
-    });
+    readyEl.innerHTML = studios.map(renderModuleCardHtml).join("");
+    bindModToggleList(readyEl);
+  }
+  if (labsEl) {
+    labsEl.innerHTML = labs.map(renderModuleCardHtml).join("");
+    bindModToggleList(labsEl);
+    if (labsSec) { labsSec.hidden = labs.length === 0; }
   }
   if (planEl) {
     const planned = modulesCatalog.filter(function (m) { return m.status !== "ready"; });
@@ -185,7 +199,8 @@ function renderModulesHub() {
 function renderOnboardingModules() {
   const box = document.getElementById("onboarding-modules-list");
   if (!box) { return; }
-  const ready = modulesCatalog.filter(function (m) { return m.status === "ready"; });
+  const studios = modulesCatalog.filter(function (m) { return m.status === "ready" && (m.maturity || "studio") !== "labs"; });
+  const ready = studios.length ? studios : modulesCatalog.filter(function (m) { return m.status === "ready"; });
   if (!ready.length) { return; }
   box.innerHTML = ready.map(function (m) {
     const on = isModuleEnabled(m.id);

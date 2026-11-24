@@ -1,5 +1,6 @@
 """True-DRY Single-Bar 4-Zone Workbench Markup: Unified Chat Tabs, Split Chat, Bottom Tools & Engine Inspector."""
 
+from features.ui.browser_template import BROWSER_MODAL_HTML
 from features.ui.icons import (
     ICON_CHEVRON_UP,
     ICON_COPILOT,
@@ -24,14 +25,15 @@ CENTER_TABBAR_HTML: str = (
     '<label for="center-agent-select" class="visually-hidden" data-i18n="sh_st_agent">Active Agent</label>'
     '<select id="center-agent-select" aria-label="Active Agent" data-i18n-aria-label="sh_st_agent" class="wb-compact-select"></select>'
     f'<button id="center-split-btn" type="button" aria-pressed="false" aria-label="Split chat right" title="Split chat right" data-i18n-aria-label="sh_toggle_right" data-i18n-title="sh_toggle_right" class="wb-icon-btn">{ICON_SPLIT_EDITOR}</button>'
+    '<button id="center-primary-close-btn" type="button" hidden aria-label="Close left pane" title="Close left pane" data-i18n-aria-label="sp_close_left" data-i18n-title="sp_close_left" class="wb-icon-btn">✕</button>'
     "</div>"
     "</header>"
 )
 
 CENTER_SPLIT_PANE_HTML: str = (
     '<div id="center-split-resizer" hidden role="separator" tabindex="0" aria-orientation="vertical" aria-valuemin="28" aria-valuemax="72" aria-valuenow="50" aria-label="Resize split chats" data-i18n-aria-label="sp_resize_aria" class="wb-resizer wb-resizer-v"></div>'
-    '<section id="center-split-pane" hidden aria-label="Split Chat" data-i18n-aria-label="sp_pane_aria">'
-    '<header class="wb-zone-bar">'
+    '<section id="center-split-pane" hidden aria-label="Split Pane" data-i18n-aria-label="sp_pane_aria">'
+    '<header id="split-chat-header" class="wb-zone-bar">'
     '<div class="wb-bar-left">'
     '<div class="wb-tabs-with-add">'
     '<div id="split-chat-tablist" role="tablist" aria-label="Split chat tabs" class="wb-tab-strip"></div>'
@@ -45,7 +47,8 @@ CENTER_SPLIT_PANE_HTML: str = (
     "</div>"
     "</header>"
     '<iframe id="center-split-frame" class="wb-embed-frame" title="Split Chat"></iframe>'
-    "</section>"
+    + BROWSER_MODAL_HTML
+    + "</section>"
 )
 
 BOTTOM_PANEL_HTML: str = (
@@ -95,7 +98,8 @@ RIGHT_SIDEBAR_HTML: str = (
     "</header>"
     '<div id="right-panel-copilot" role="tabpanel" aria-labelledby="right-tab-copilot" class="right-copilot-pane">'
     '<div class="cp-head">'
-    '<select id="cp-agent-select" aria-label="Copilot agent" data-i18n-aria-label="cp_agent_aria" class="wb-compact-select cp-agent-select"></select>'
+    '<div class="cp-agent-wrap"><span id="cp-agent-dot" aria-hidden="true" class="cp-agent-dot"></span>'
+    '<select id="cp-agent-select" aria-label="Copilot agent" data-i18n-aria-label="cp_agent_aria" class="wb-compact-select cp-agent-select"></select></div>'
     '<div class="cp-head-actions">'
     '<button id="hr-rewind-last-btn" type="button" hidden data-i18n="hr_rewind_btn" class="wb-btn wb-btn-sm">↺ Rewind</button>'
     f'<button id="cp-options-btn" type="button" popovertarget="cp-options-popover" aria-expanded="false" aria-label="Copilot options" title="Copilot options" data-i18n-aria-label="cp_opts_aria" data-i18n-title="cp_opts_aria" class="wb-icon-btn">{ICON_SLIDERS}</button>'

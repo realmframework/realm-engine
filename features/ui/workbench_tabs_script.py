@@ -136,7 +136,9 @@ function setRightSidebarTab(tab) {
   }
   if (safe === "copilot") {
     if (typeof syncCopilotContextUI === "function") { syncCopilotContextUI(); }
+    if (typeof syncCopilotPaneAccent === "function") { syncCopilotPaneAccent(); }
   } else {
+    if (typeof syncCopilotPaneAccent === "function") { syncCopilotPaneAccent(); }
     if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); }
     if (typeof refreshContextUsage === "function") { refreshContextUsage(); }
   }
@@ -277,6 +279,31 @@ async function closeCenterChatTab(tabId, force) {
   return true;
 }
 
+async function closePrimarySplitPane() {
+  if (typeof wbLayout === "undefined" || !wbLayout.splitOpen) { return; }
+  for (const tb of centerChatTabs) {
+    if (tb.kind === "file" && tb.dirty && typeof confirmUnsavedChanges === "function") {
+      const ch = await confirmUnsavedChanges({ name: tb.filename || tb.title, canSave: !tb.readOnly });
+      if (ch === "cancel") { return; }
+      if (ch === "save" && typeof saveCenterFileTab === "function") { await saveCenterFileTab(tb); if (tb.dirty) { return; } }
+    }
+  }
+  if (wbLayout.splitMode === "browser") { wbLayout.splitSolo = true; applyWorkbenchGrid(); return; }
+  const promoted = (wbLayout.splitTabs || []).map(function (st) {
+    return { id: "ct_" + (++wbTabSeq), kind: "chat", chatId: st.chatId || "", title: st.title || "", agentId: wbLayout.splitAgentId || "", draft: "" };
+  });
+  const activeIdx = Math.max(0, (wbLayout.splitTabs || []).findIndex(function (st) { return st.id === wbLayout.activeSplitTabId; }));
+  centerChatTabs = promoted.length ? promoted : [{ id: "ct_" + (++wbTabSeq), kind: "chat", chatId: "", title: "", agentId: wbLayout.splitAgentId || "", draft: "" }];
+  activeCenterTabId = centerChatTabs[activeIdx] ? centerChatTabs[activeIdx].id : centerChatTabs[0].id;
+  wbLayout.splitTabs = [{ id: "sp_" + (++wbTabSeq), chatId: "", title: "" }];
+  wbLayout.activeSplitTabId = wbLayout.splitTabs[0].id;
+  wbLayout.splitOpen = false; wbLayout.splitSolo = false;
+  if (wbLayout.splitAgentId && typeof selectAgentUI === "function") { await selectAgentUI(wbLayout.splitAgentId); }
+  activateCenterChatTab(activeCenterTabId);
+  if (typeof renderSplitChatTabs === "function") { renderSplitChatTabs(); }
+  if (typeof applyWorkbenchGrid === "function") { applyWorkbenchGrid(); }
+}
+
 function resetCenterChatTabsOnAreaChange() {
   centerChatTabs = [{ id: "ct_" + (++wbTabSeq), kind: "chat", chatId: "", title: "", agentId: "", draft: "" }];
   activeCenterTabId = centerChatTabs[0].id;
@@ -311,6 +338,8 @@ function bindWorkbenchTabsUX() {
       if (typeof selectAgentUI === "function" && cAgSel.value) { selectAgentUI(cAgSel.value); }
     });
   }
+  const cCloseLeft = document.getElementById("center-primary-close-btn");
+  if (cCloseLeft) { cCloseLeft.addEventListener("click", closePrimarySplitPane); }
   renderCenterChatTabs();
   syncGlobalControlsWidth();
 }

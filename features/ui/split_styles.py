@@ -8,6 +8,8 @@ SPLIT_STYLES_CSS: str = r"""<style id="realm-split-styles">
 #workbench-center-col.has-bottom.is-bottom-max { grid-template-rows: 0px minmax(0, 1fr); }
 #center-editor-row { min-width: 0; min-height: 0; height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); overflow: hidden; }
 #center-editor-row.has-split { grid-template-columns: minmax(18rem, var(--split-a, 50%)) 6px minmax(18rem, 1fr); }
+#center-editor-row.is-split-solo { grid-template-columns: minmax(0, 1fr) !important; }
+#center-editor-row.is-split-solo #center-primary-col, #center-editor-row.is-split-solo #center-split-resizer { display: none !important; }
 #center-primary-col { min-width: 0; min-height: 0; height: 100%; display: flex; flex-direction: column; overflow: hidden; }
 #main-content { flex: 1 1 auto; min-width: 0; min-height: 0; height: 100%; overflow-y: auto; overscroll-behavior: contain; container: main-pane / inline-size; }
 @container main-pane (max-width: 560px) {
@@ -43,10 +45,10 @@ SPLIT_STYLES_CSS: str = r"""<style id="realm-split-styles">
 .wb-zone-bar .wb-icon-btn { width: 2rem; height: 2rem; border-radius: 0.52rem; }
 .wb-compact-select { max-width: 9.5rem; height: 1.85rem; padding: 0 1.65rem 0 0.6rem !important; border-radius: 0.5rem; border: 1px solid var(--border-subtle); background-color: var(--surface-raised); color: var(--text); font-size: calc(0.78rem * var(--ui-scale, 1)); font-weight: 500; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; appearance: none !important; -webkit-appearance: none !important; }
 #workbench-grid:not(.has-right) #center-editor-row:not(.has-split) #center-tabbar,
-#workbench-grid:not(.has-right) #center-editor-row.has-split #center-split-pane > .wb-zone-bar,
+#workbench-grid:not(.has-right) #center-editor-row:is(.has-split, .is-split-solo) #center-split-pane .wb-zone-bar,
 #workbench-grid:not(.has-right) #workbench-center-col.is-bottom-max #bottom-panel > .wb-zone-bar { padding-right: calc(var(--center-ctrl-w, 32px) + 0.65rem + 40px); }
 #workbench-grid.has-right #center-editor-row:not(.has-split) #center-tabbar,
-#workbench-grid.has-right #center-editor-row.has-split #center-split-pane > .wb-zone-bar,
+#workbench-grid.has-right #center-editor-row:is(.has-split, .is-split-solo) #center-split-pane .wb-zone-bar,
 #workbench-grid.has-right #workbench-center-col.is-bottom-max #bottom-panel > .wb-zone-bar { padding-right: calc(var(--center-ctrl-w, 32px) + 0.65rem + 4px); }
 #workbench-grid.has-right #inspector-sidebar > .wb-zone-bar { padding-right: calc(0.65rem + 36px); }
 #right-sidebar-tablist .wb-zone-tab { padding: 0 0.72rem; gap: 0.38rem; font-size: calc(0.83rem * var(--ui-scale, 1)); }
@@ -55,7 +57,7 @@ SPLIT_STYLES_CSS: str = r"""<style id="realm-split-styles">
 #center-split-pane { background: transparent; }
 #bottom-panel { background: color-mix(in oklab, var(--surface-raised) 84%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-top: 1px solid var(--border-subtle); }
 #inspector-sidebar { background: var(--surface-raised); border-inline-start: 1px solid var(--border-subtle); }
-#center-chat-tabs-group[hidden], #center-chat-actions[hidden], #center-agent-select[hidden], #center-file-view[hidden], #right-panel-copilot[hidden], #right-panel-inspector[hidden], #center-split-pane[hidden], #center-split-resizer[hidden], #bottom-panel[hidden], #bottom-panel-resizer[hidden], #inspector-sidebar[hidden], #right-sidebar-resizer[hidden] { display: none !important; }
+#center-chat-tabs-group[hidden], #center-chat-actions[hidden], #center-agent-select[hidden], #center-primary-close-btn[hidden], #split-chat-header[hidden], #center-split-frame[hidden], #center-file-view[hidden], #right-panel-copilot[hidden], #right-panel-inspector[hidden], #center-split-pane[hidden], #center-split-resizer[hidden], #bottom-panel[hidden], #bottom-panel-resizer[hidden], #inspector-sidebar[hidden], #right-sidebar-resizer[hidden] { display: none !important; }
 .wb-embed-frame { display: block; width: 100%; height: 100%; flex: 1 1 auto; min-height: 0; border: 0; background: transparent; }
 body.is-resizing-panes iframe { pointer-events: none !important; }
 .wb-resizer { position: relative; background: transparent; display: flex; align-items: center; justify-content: center; touch-action: none; -webkit-user-select: none; user-select: none; outline: none; z-index: 15; }
@@ -120,7 +122,7 @@ html.is-embed #workbench-grid { height: 100vh !important; height: 100dvh !import
 html.is-embed #workbench-center-col { grid-template-rows: minmax(0, 1fr) !important; }
 html.is-embed #center-editor-row { grid-template-columns: minmax(0, 1fr) !important; }
 html.is-embed .wb-view { padding: 0.85rem clamp(0.8rem, 2vw, 1.45rem) 2rem !important; }
-html.is-embed #workspace-shell { padding-block: 0 !important; justify-content: flex-start !important; }
+html.is-embed:not(.is-split-chat) #workspace-shell { padding-block: 0 !important; justify-content: flex-start !important; }
 html.is-embed #active-stream { padding-top: 0.35rem !important; gap: 0.75rem !important; }
 html.is-embed #active-stream > #chat-stream:empty, html.is-embed #active-stream > #tutor:empty { display: none !important; }
 html.is-embed #library-view > div:first-child { padding-top: 0.5rem !important; }
@@ -128,7 +130,7 @@ html.is-embed #library-view > div:first-child { padding-top: 0.5rem !important; 
   #center-split-btn, #layout-bottom-btn, #wb-center-controls { display: none !important; }
   #center-tabbar { padding-right: calc(0.65rem + 36px) !important; }
   #center-editor-row.has-split { grid-template-columns: minmax(0, 1fr) !important; }
-  #center-split-resizer, #center-split-pane, #bottom-panel-resizer, #bottom-panel, #right-sidebar-resizer { display: none !important; }
+  #center-split-resizer, #center-editor-row:not(.is-split-solo) #center-split-pane, #bottom-panel-resizer, #bottom-panel, #right-sidebar-resizer { display: none !important; }
   #workbench-center-col.has-bottom { grid-template-rows: minmax(0, 1fr) !important; }
   #workbench-grid.has-right { grid-template-columns: minmax(0, 1fr) !important; }
   #inspector-sidebar:not([hidden]) { position: fixed; right: 0; top: 0; bottom: 0; width: min(356px, 92vw); z-index: 55; box-shadow: var(--dialog-shadow); }

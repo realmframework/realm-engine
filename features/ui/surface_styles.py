@@ -51,19 +51,26 @@ progress.focus-ring { filter: drop-shadow(0 0 18px color-mix(in oklab, var(--acc
 .theme-custom-locked { opacity: 0.44; filter: grayscale(0.25); }
 .theme-custom-locked button, .theme-custom-locked input, .theme-custom-locked label { cursor: not-allowed !important; }
 
-/* Right Sidebar Context-Aware Copilot Pane, Diff Previews & Action Cards */
-.right-copilot-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-.cp-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; padding: 0.48rem 0.65rem; border-bottom: 1px solid var(--border-subtle); }
-.cp-agent-select { max-width: 11.5rem; height: 1.78rem; font-size: calc(0.78rem * var(--ui-scale, 1)); }
+/* Right Sidebar Context-Aware Copilot Pane, Agent Aura, Diff Previews & Action Cards */
+#inspector-sidebar.has-cp-aura { border-inline-start-color: color-mix(in oklab, var(--cp-accent, var(--accent)) 42%, var(--border-subtle)) !important; box-shadow: inset 1px 0 0 color-mix(in oklab, var(--cp-accent, var(--accent)) 28%, transparent); }
+#inspector-sidebar.has-cp-aura #right-tab-copilot[aria-selected="true"] { color: var(--cp-accent, var(--accent)); }
+#inspector-sidebar.has-cp-aura #right-tab-copilot[aria-selected="true"]::after { border-block-end-color: var(--cp-accent, var(--accent)); box-shadow: 0 0 12px color-mix(in oklab, var(--cp-accent, var(--accent)) 75%, transparent); }
+.right-copilot-pane { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background-image: radial-gradient(125% 42% at 50% 0%, color-mix(in oklab, var(--cp-accent, var(--accent)) 18%, transparent) 0%, color-mix(in oklab, var(--cp-glow, var(--accent-glow)) 7%, transparent) 46%, transparent 82%); }
+.cp-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; padding: 0.5rem 0.65rem; border-bottom: 1px solid color-mix(in oklab, var(--cp-accent, var(--accent)) 26%, var(--border-subtle)); background: color-mix(in oklab, var(--cp-accent, var(--accent)) 10%, var(--surface-glass-strong)); }
+.cp-agent-wrap { display: inline-flex; align-items: center; gap: 0.45rem; min-width: 0; flex: 1 1 auto; }
+.cp-agent-dot { width: 0.5rem; height: 0.5rem; border-radius: 999px; background: var(--cp-accent, var(--accent)); box-shadow: 0 0 8px color-mix(in oklab, var(--cp-accent, var(--accent)) 70%, transparent); flex-shrink: 0; }
+.cp-agent-select { max-width: 11.5rem; height: 1.78rem; font-size: calc(0.78rem * var(--ui-scale, 1)); border-color: color-mix(in oklab, var(--cp-accent, var(--accent)) 42%, var(--border-subtle)) !important; background-color: color-mix(in oklab, var(--cp-accent, var(--accent)) 8%, var(--surface-raised)) !important; }
+details.export-menu[open] > summary .btn-chev, details#library-tools-menu[open] > summary .btn-chev { transform: rotate(180deg); }
+.btn-chev { transition: transform 0.16s ease; }
 .cp-msg-meta { font-family: ui-monospace, monospace; font-size: calc(0.68rem * var(--ui-scale, 1)); color: var(--text-muted); letter-spacing: 0.02em; display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
 .cp-messages { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0.75rem 0.7rem 1rem; display: flex; flex-direction: column; gap: 0.65rem; }
-.cp-empty { margin: auto 0; padding: 1.15rem 0.9rem; border-radius: 0.95rem; background: var(--surface-glass); background-image: var(--accent-sheen); border: 1px solid var(--border-subtle); box-shadow: var(--card-shadow); display: flex; flex-direction: column; gap: 0.65rem; }
+.cp-empty { margin: auto 0; padding: 1.15rem 0.95rem; border-radius: 0.95rem; background: var(--surface-glass); background-image: radial-gradient(120% 95% at 0% 0%, color-mix(in oklab, var(--cp-accent, var(--accent)) 18%, transparent) 0%, transparent 62%); border: 1px solid color-mix(in oklab, var(--cp-accent, var(--accent)) 32%, var(--border-subtle)); box-shadow: var(--card-shadow); display: flex; flex-direction: column; gap: 0.65rem; }
 .cp-empty-title { margin: 0; font-size: calc(0.92rem * var(--ui-scale, 1)); font-weight: 600; color: var(--text); }
 .cp-empty-desc { margin: 0; font-size: calc(0.79rem * var(--ui-scale, 1)); color: var(--text-muted); line-height: 1.5; }
 .cp-starters { display: flex; flex-direction: column; gap: 0.35rem; margin-top: 0.2rem; }
 .cp-starter-btn { width: 100%; text-align: left; padding: 0.48rem 0.68rem; border-radius: 0.65rem; border: 1px solid var(--border-subtle); background: var(--surface-glass-soft); color: var(--text); font-size: calc(0.8rem * var(--ui-scale, 1)); cursor: pointer; transition: border-color 0.14s ease, background-color 0.14s ease; }
-.cp-starter-btn:hover { border-color: color-mix(in oklab, var(--accent) 52%, var(--border)); background: color-mix(in oklab, var(--accent) 10%, var(--surface-glass)); }
-.cp-msg-user { align-self: flex-end; max-width: 90%; padding: 0.5rem 0.78rem; border-radius: 0.9rem 0.9rem 0.28rem 0.9rem; background: color-mix(in oklab, var(--accent) 16%, var(--surface-glass-strong)); border: 1px solid color-mix(in oklab, var(--accent) 32%, transparent); color: var(--text); font-size: calc(0.84rem * var(--ui-scale, 1)); line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
+.cp-starter-btn:hover { border-color: color-mix(in oklab, var(--cp-accent, var(--accent)) 56%, var(--border)); background: color-mix(in oklab, var(--cp-accent, var(--accent)) 12%, var(--surface-glass)); }
+.cp-msg-user { align-self: flex-end; max-width: 90%; padding: 0.5rem 0.78rem; border-radius: 0.9rem 0.9rem 0.28rem 0.9rem; background: color-mix(in oklab, var(--cp-accent, var(--accent)) 22%, var(--surface-glass-strong)); border: 1px solid color-mix(in oklab, var(--cp-accent, var(--accent)) 44%, transparent); color: var(--text); font-size: calc(0.84rem * var(--ui-scale, 1)); line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
 .cp-msg-ai { display: flex; flex-direction: column; gap: 0.55rem; font-size: calc(0.84rem * var(--ui-scale, 1)); color: var(--prose); line-height: 1.55; }
 .cp-action-card { border-radius: 0.85rem; background: var(--surface-glass); background-image: var(--accent-sheen); border: 1px solid color-mix(in oklab, var(--accent) 34%, var(--border-subtle)); box-shadow: var(--card-shadow); padding: 0.7rem 0.78rem; display: flex; flex-direction: column; gap: 0.45rem; }
 .cp-action-card.is-applied { border-color: color-mix(in oklab, var(--status-ok) 48%, transparent); }

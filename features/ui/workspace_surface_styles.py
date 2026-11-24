@@ -4,13 +4,22 @@ WORKSPACE_SURFACE_STYLES_CSS: str = r"""<style id="realm-workspace-surfaces">
 dialog.is-canvas-page {
   margin: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important;
   box-shadow: none !important; max-inline-size: none !important; max-block-size: none !important;
-  background: var(--background) !important; color: var(--text) !important;
+  background-color: var(--background) !important;
+  background-image: radial-gradient(64% 48% at 14% 0%, color-mix(in oklab, var(--accent-seed) 14%, transparent) 0%, transparent 72%), radial-gradient(54% 46% at 92% 96%, color-mix(in oklab, var(--accent-glow) 13%, transparent) 0%, transparent 70%), radial-gradient(color-mix(in oklab, var(--text) 7%, transparent) 1px, transparent 1px) !important;
+  background-size: 100% 100%, 100% 100%, 26px 26px !important;
+  color: var(--text) !important;
 }
 dialog.is-canvas-page[open] {
   position: fixed !important; inset: 0 0 0 var(--rail-w, 52px) !important;
   inline-size: calc(100% - var(--rail-w, 52px)) !important; block-size: 100vh !important; block-size: 100dvh !important;
   z-index: 55 !important; display: flex !important; flex-direction: column; overflow: hidden !important;
   border-inline-start: 1px solid var(--border-subtle) !important;
+  transition: left 0.18s ease, inline-size 0.18s ease;
+}
+dialog.is-canvas-page.keeps-drawer[open] {
+  inset: 0 0 0 var(--shell-left, 300px) !important;
+  inline-size: calc(100% - var(--shell-left, 300px)) !important;
+  z-index: 44 !important;
 }
 html.is-embed dialog.is-canvas-page[open] { inset: 0 !important; inline-size: 100% !important; border-inline-start: 0 !important; }
 dialog.is-canvas-page::backdrop { display: none; }
@@ -19,7 +28,7 @@ dialog.is-canvas-page::backdrop { display: none; }
 #settings-modal.is-canvas-page[open] { display: grid !important; grid-template-columns: 256px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .cfg-rail {
   display: flex; flex-direction: column; min-block-size: 0; block-size: 100%;
-  background: color-mix(in oklab, var(--surface-raised) 92%, var(--background));
+  background: var(--surface-glass-strong); backdrop-filter: blur(20px) saturate(135%); -webkit-backdrop-filter: blur(20px) saturate(135%);
   border-inline-end: 1px solid var(--border-subtle); padding: 0.9rem 0.75rem; gap: 0.65rem;
 }
 .cfg-rail-head { display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; padding: 0 0.25rem; }
@@ -57,10 +66,10 @@ dialog.is-canvas-page::backdrop { display: none; }
   min-inline-size: 0; min-block-size: 0; block-size: 100%; overflow-y: auto; overscroll-behavior: contain;
   scrollbar-gutter: stable; padding: 2rem clamp(1.5rem, 4.5vw, 3.75rem) 4.5rem !important;
 }
-#settings-modal .cfg-content .bg-\[\#04060F\] { background-color: var(--surface-raised) !important; }
+#settings-modal .cfg-content .bg-\[\#04060F\] { background-color: var(--surface-glass) !important; background-image: var(--accent-sheen); backdrop-filter: blur(16px) saturate(125%); -webkit-backdrop-filter: blur(16px) saturate(125%); box-shadow: var(--card-shadow); }
 #settings-modal .cfg-content input:not([type="checkbox"]):not([type="range"]):not([type="color"]),
-#settings-modal .cfg-content select, #settings-modal .cfg-content textarea { background-color: color-mix(in oklab, var(--background) 85%, var(--surface-raised)) !important; }
-.cfg-content-inner { max-inline-size: 50rem; width: 100%; margin-inline: auto; }
+#settings-modal .cfg-content select, #settings-modal .cfg-content textarea { background-color: color-mix(in oklab, var(--background) 85%, var(--surface-raised)) !important; background-image: none; box-shadow: none; }
+.cfg-content-inner { max-inline-size: 56rem; width: 100%; margin-inline: 0 auto; }
 .cfg-page-head { margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border-subtle); }
 .cfg-page-title { margin: 0; font-size: calc(1.55rem * var(--ui-scale, 1)) !important; font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
 .cfg-page-sub { margin: 0.35rem 0 0; font-size: calc(0.88rem * var(--ui-scale, 1)); color: var(--text-muted); }
@@ -72,18 +81,18 @@ dialog.is-canvas-page[open]:has(> .mem-tabs) {
   grid-template-rows: auto minmax(0, 1fr) auto;
   grid-template-areas: "head head" "nav body" "foot foot";
 }
-dialog.is-canvas-page[open] > .mem-head, dialog.is-canvas-page[open] > .mod-head { grid-area: head; padding: 0.85rem 1.5rem; background: color-mix(in oklab, var(--surface-raised) 90%, var(--background)); }
+dialog.is-canvas-page[open] > .mem-head, dialog.is-canvas-page[open] > .mod-head { grid-area: head; padding: 0.85rem 1.5rem; background: var(--surface-glass-strong); backdrop-filter: blur(20px) saturate(135%); -webkit-backdrop-filter: blur(20px) saturate(135%); }
 dialog.is-canvas-page[open] > .mem-tabs {
   grid-area: nav; flex-direction: column; align-items: stretch; justify-content: flex-start;
   padding: 0.9rem 0.65rem; gap: 0.22rem; border-bottom: 0; border-inline-end: 1px solid var(--border-subtle);
-  background: color-mix(in oklab, var(--surface-raised) 86%, var(--background)); overflow-y: auto; overflow-x: hidden;
+  background: var(--surface-glass-strong); backdrop-filter: blur(18px) saturate(130%); -webkit-backdrop-filter: blur(18px) saturate(130%); overflow-y: auto; overflow-x: hidden;
 }
 dialog.is-canvas-page[open] > .mem-tabs .mem-tab { width: 100%; justify-content: space-between; padding: 0.56rem 0.78rem; border-radius: 0.6rem; font-size: calc(0.86rem * var(--ui-scale, 1)); text-align: left; }
 dialog.is-canvas-page[open] > .mem-tabs .mem-tab[aria-selected="true"]::after { display: none !important; }
 dialog.is-canvas-page[open] > .mem-body, dialog.is-canvas-page[open] > .mod-body { grid-area: body; padding: 1.65rem clamp(1.5rem, 3.8vw, 3.25rem) 3.5rem; scrollbar-gutter: stable; }
-dialog.is-canvas-page[open] > .mem-body > * { max-inline-size: 62rem; width: 100%; margin-inline: auto; }
-dialog.is-canvas-page[open] > .mod-body > * { max-inline-size: 74rem; width: 100%; margin-inline: auto; }
-dialog.is-canvas-page[open] > .mem-foot, dialog.is-canvas-page[open] > .mod-foot { grid-area: foot; padding: 0.72rem 1.5rem; }
+dialog.is-canvas-page[open] > .mem-body > * { max-inline-size: 66rem; width: 100%; margin-inline: 0 auto; }
+dialog.is-canvas-page[open] > .mod-body > * { max-inline-size: 76rem; width: 100%; margin-inline: 0 auto; }
+dialog.is-canvas-page[open] > .mem-foot, dialog.is-canvas-page[open] > .mod-foot { grid-area: foot; padding: 0.72rem 1.5rem; background: var(--surface-glass-strong); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
 
 /* Single-Column Full-Canvas Studios */
 #agent-studio-modal.is-canvas-page[open], #format-studio-modal.is-canvas-page[open],
@@ -104,7 +113,7 @@ dialog.is-canvas-page[open] > .mem-foot, dialog.is-canvas-page[open] > .mod-foot
 .canvas-head-back:hover { border-color: var(--accent); color: var(--text); background: var(--hover-tint); }
 
 @media (max-width: 900px) {
-  dialog.is-canvas-page[open] { inset: 0 !important; inline-size: 100% !important; border-inline-start: 0 !important; }
+  dialog.is-canvas-page[open], dialog.is-canvas-page.keeps-drawer[open] { inset: 0 !important; inline-size: 100% !important; border-inline-start: 0 !important; }
   #settings-modal.is-canvas-page[open] { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   .cfg-rail { border-inline-end: 0; border-bottom: 1px solid var(--border-subtle); max-block-size: 12rem; }
   .cfg-nav { flex-direction: row; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
@@ -113,5 +122,9 @@ dialog.is-canvas-page[open] > .mem-foot, dialog.is-canvas-page[open] > .mod-foot
   dialog.is-canvas-page[open]:has(> .mem-tabs) { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "head" "nav" "body" "foot"; }
   dialog.is-canvas-page[open] > .mem-tabs { flex-direction: row; overflow-x: auto; overflow-y: hidden; border-inline-end: 0; border-bottom: 1px solid var(--border-subtle); padding: 0.5rem 0.9rem; }
   dialog.is-canvas-page[open] > .mem-tabs .mem-tab { width: auto; flex-shrink: 0; }
+}
+@media (forced-colors: active) {
+  dialog.is-canvas-page { background-color: Canvas !important; background-image: none !important; }
+  .cfg-rail, dialog.is-canvas-page[open] > .mem-tabs, dialog.is-canvas-page[open] > .mem-head, dialog.is-canvas-page[open] > .mod-head { background: Canvas !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 }
 </style>"""

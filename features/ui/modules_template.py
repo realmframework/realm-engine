@@ -17,8 +17,8 @@ MODULES_MODAL_HTML: str = (
     '<div class="mod-body">'
     '<section aria-labelledby="mod-ready-heading">'
     '<div class="mod-sec-head">'
-    '<h3 id="mod-ready-heading" data-i18n="mod_ready_head" class="mod-sec-title">Optional Modules</h3>'
-    '<span data-i18n="mod_ready_sub" class="mod-sec-sub">Enable or disable optional studios anytime.</span>'
+    '<h3 id="mod-ready-heading" data-i18n="mod_ready_head" class="mod-sec-title">Studios</h3>'
+    '<span data-i18n="mod_ready_sub" class="mod-sec-sub">Polished optional workspaces ready for daily use.</span>'
     "</div>"
     '<div class="mod-packs-bar" role="group" aria-label="Starter packs">'
     '<span data-i18n="mod_packs_lbl" class="mod-packs-lbl">Starter Packs:</span>'
@@ -27,6 +27,13 @@ MODULES_MODAL_HTML: str = (
     '<button id="mod-preset-builder-btn" type="button" data-i18n="mod_pack_builder" class="rt-tpl-pill">Builder &amp; Dev</button>'
     "</div>"
     '<div id="mod-ready-grid" class="mod-grid"></div>'
+    "</section>"
+    '<section id="mod-labs-sec" class="mod-labs-sec" hidden aria-labelledby="mod-labs-heading">'
+    '<div class="mod-sec-head">'
+    '<h3 id="mod-labs-heading" data-i18n="mod_labs_head" class="mod-sec-title">Labs &amp; Early Previews</h3>'
+    '<span data-i18n="mod_labs_sub" class="mod-sec-sub">Early prototype workspaces — functional locally, still being redesigned for full polish.</span>'
+    "</div>"
+    '<div id="mod-labs-grid" class="mod-grid"></div>'
     "</section>"
     '<section id="mod-planned-sec" hidden aria-labelledby="mod-planned-heading">'
     '<div class="mod-sec-head">'

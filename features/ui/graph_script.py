@@ -217,31 +217,33 @@ async function openGraphView(scope) {
       const isDocLike = n.type === "doc" || n.type === "section";
       const alpha = isHov || isFoc ? 1 : (isDocLike ? (hasSpotlight && inFocus ? 0.94 : docFade * 0.92) : 0.94);
       if (alpha < 0.06) { continue; }
-      if (!isHov && !isFoc && placed.length >= (focused || term ? 42 : 34)) { break; }
+      const maxLbl = labelMode === "all" ? 400 : (focused || term ? 48 : 36);
+      if (!isHov && !isFoc && placed.length >= maxLbl) { break; }
       const uiMul = Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-scale")) || 1;
-      const baseFs = (isHov ? 15 : n.type === "area" ? 15 : n.type === "hub" ? 14 : 13) * uiMul;
-      const fs = baseFs / fontScale;
+      const baseFs = (isHov ? 15 : n.type === "area" ? 15 : n.type === "hub" ? 13.5 : (labelMode === "all" ? 11.5 : 13)) * uiMul, fs = baseFs / fontScale;
       ctx.font = (n.type === "area" || n.type === "hub" || isHov || isFoc ? "600 " : "500 ") + fs + "px Inter, system-ui, sans-serif";
       const rawName = n.type === "area" ? areaTitle(n.label) : (n.type === "hub" && n.docTotal ? (n.label + " · " + n.docTotal) : n.label);
-      const text = isHov ? rawName : (rawName.length > 30 ? rawName.slice(0, 29) + "…" : rawName);
-      const tw = ctx.measureText(text).width, padX = (isHov || isFoc ? 10 : 4) / zoom, padY = (isHov || isFoc ? 5 : 2) / zoom;
-      const pw = tw + padX * 2, ph = fs + padY * 2, nr = (n.r + (isHov ? 2.8 : 0)) / nodeScale, gap = nr + 10 / zoom, m = 5 / zoom;
-      const spots = [[n.x, n.y + gap + ph * 0.5], [n.x, n.y - gap - ph * 0.5], [n.x + pw / 2 + gap, n.y], [n.x - pw / 2 - gap, n.y]];
-      for (const [cx, cy] of spots) {
-        const box = { l: cx - pw / 2 - m, r: cx + pw / 2 + m, t: cy - ph / 2 - m, b: cy + ph / 2 + m };
-        if (!isHov && placed.some(o => box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t)) { continue; }
+      const maxCh = labelMode === "all" && isDocLike ? 22 : 30, text = isHov ? rawName : (rawName.length > maxCh ? rawName.slice(0, maxCh - 1) + "…" : rawName);
+      const tw = ctx.measureText(text).width, padX = (isHov || isFoc ? 10 : 3.5) / zoom, padY = (isHov || isFoc ? 5 : 1.8) / zoom;
+      const pw = tw + padX * 2, ph = fs + padY * 2, nr = (n.r + (isHov ? 2.8 : 0)) / nodeScale, gap = nr + (labelMode === "all" && isDocLike ? 6 : 10) / zoom, m = (labelMode === "all" ? 1.4 : 5) / zoom;
+      const angOut = Math.atan2(n.y, n.x), outSpot = [n.x + Math.cos(angOut) * (gap + pw * 0.45), n.y + Math.sin(angOut) * (gap + ph * 0.65)];
+      const spots = labelMode === "all" && isDocLike ? [outSpot, [n.x, n.y + gap + ph * 0.5], [n.x, n.y - gap - ph * 0.5], [n.x + pw / 2 + gap, n.y], [n.x - pw / 2 - gap, n.y]] : [[n.x, n.y + gap + ph * 0.5], [n.x, n.y - gap - ph * 0.5], [n.x + pw / 2 + gap, n.y], [n.x - pw / 2 - gap, n.y]];
+      let picked = null;
+      for (const sp of spots) {
+        const box = { l: sp[0] - pw / 2 - m, r: sp[0] + pw / 2 + m, t: sp[1] - ph / 2 - m, b: sp[1] + ph / 2 + m };
+        if (isHov || !placed.some(o => box.l < o.r && box.r > o.l && box.t < o.b && box.b > o.t)) { picked = [sp[0], sp[1], box]; break; }
+      }
+      if (!picked && labelMode === "all") { const sp = spots[0]; picked = [sp[0], sp[1], { l: sp[0] - pw / 2, r: sp[0] + pw / 2, t: sp[1] - ph / 2, b: sp[1] + ph / 2 }]; }
+      if (picked) {
+        const [cx, cy, box] = picked;
         ctx.globalAlpha = alpha; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         if (isHov || isFoc || n.type === "area") {
           ctx.fillStyle = pal.isDark ? "rgba(11,16,32,0.92)" : "rgba(255,255,255,0.96)";
           ctx.strokeStyle = isHov || isFoc ? nodeTint(n, pal) : hexAlpha(nodeTint(n, pal), 0.45);
-          ctx.lineWidth = (isHov ? 1.5 : 1.0) / zoom;
-          ctx.beginPath(); ctx.roundRect(cx - pw / 2, cy - ph / 2, pw, ph, ph / 2); ctx.fill(); ctx.stroke();
-        } else {
-          ctx.lineJoin = "round"; ctx.strokeStyle = pal.bg; ctx.lineWidth = 4.5 / zoom; ctx.strokeText(text, cx, cy);
-        }
+          ctx.lineWidth = (isHov ? 1.5 : 1.0) / zoom; ctx.beginPath(); ctx.roundRect(cx - pw / 2, cy - ph / 2, pw, ph, ph / 2); ctx.fill(); ctx.stroke();
+        } else { ctx.lineJoin = "round"; ctx.strokeStyle = pal.bg; ctx.lineWidth = 4.5 / zoom; ctx.strokeText(text, cx, cy); }
         ctx.fillStyle = n.type === "area" || n.type === "hub" ? nodeTint(n, pal) : (pal.isDark ? "#EEF2F8" : "#0B1020");
-        ctx.fillText(text, cx, cy + 0.4 / zoom);
-        placed.push(box); break;
+        ctx.fillText(text, cx, cy + 0.4 / zoom); placed.push(box);
       }
     }
     ctx.restore(); ctx.globalAlpha = 1; syncZoomBadge();
@@ -330,21 +332,19 @@ async function openGraphView(scope) {
   function tick(ts) {
     if (!graphRunning || isReduced()) { graphAnimFrame = null; return; }
     if (document.hidden) { lastTs = 0; graphAnimFrame = requestAnimationFrame(tick); return; }
-    const dt = lastTs ? Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000)) : 0.016;
-    lastTs = ts; clock += dt;
+    const dt = lastTs ? Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000)) : 0.016; lastTs = ts; clock += dt;
     if (animatingCam) {
-      const a = 1 - Math.exp(-dt * 11);
-      zoom += (tZoom - zoom) * a; camX += (tCamX - camX) * a; camY += (tCamY - camY) * a;
+      const a = 1 - Math.exp(-dt * 11); zoom += (tZoom - zoom) * a; camX += (tCamX - camX) * a; camY += (tCamY - camY) * a;
       if (Math.abs(tZoom - zoom) < 0.0015 && Math.abs(tCamX - camX) < 0.4 && Math.abs(tCamY - camY) < 0.4) { zoom = tZoom; camX = tCamX; camY = tCamY; animatingCam = false; }
     } else if (!panning && (Math.abs(panVx) > 0.12 || Math.abs(panVy) > 0.12)) {
-      const f = Math.exp(-dt * 10), step = dt / 0.016;
-      camX += panVx * step; camY += panVy * step; tCamX = camX; tCamY = camY; panVx *= f; panVy *= f;
+      const f = Math.exp(-dt * 10), step = dt / 0.016; camX += panVx * step; camY += panVy * step; tCamX = camX; tCamY = camY; panVx *= f; panVy *= f;
     }
     draw(); graphAnimFrame = requestAnimationFrame(tick);
   }
   window.syncGraphMotion = function () {
     if (!graphRunning) { return; }
-    if (isReduced()) { if (graphAnimFrame) { cancelAnimationFrame(graphAnimFrame); graphAnimFrame = null; } draw(); } else if (!graphAnimFrame) { lastTs = 0; graphAnimFrame = requestAnimationFrame(tick); }
+    if (isReduced()) { if (graphAnimFrame) { cancelAnimationFrame(graphAnimFrame); graphAnimFrame = null; } draw(); }
+    else if (!graphAnimFrame) { lastTs = 0; graphAnimFrame = requestAnimationFrame(tick); }
   }; window.syncGraphMotion();
 }
 """
