@@ -176,7 +176,7 @@ const STARTER_TERMS = {
   de: {
     "Welcome to REALM Knowledge Engine": "Willkommen bei REALM Engine",
     "How Knowledge Areas & 45+ Formats Work": "Wie Wissensbereiche & 45+ Formate funktionieren",
-    "Lean Core & 13 Opt-In Studios": "Schlanker Kern & 13 optionale Studios",
+    "13 Optional Studios & Starter Packs": "13 optionale Studios & Starter-Pakete",
     "Agents, Person Card & Scheduled Routines": "Agenten, Personen-Karte & geplante Routinen",
     "Hybrid Retrieval, Offline Voice & Privacy": "Hybride Suche, Offline-Stimme & Datenschutz",
     "CLI, MCP, Mobile Companion & Public API": "CLI, MCP, Mobil-Begleiter & Öffentliche API"
@@ -184,7 +184,7 @@ const STARTER_TERMS = {
   es: {
     "Welcome to REALM Knowledge Engine": "Bienvenido a REALM Engine",
     "How Knowledge Areas & 45+ Formats Work": "Cómo funcionan los espacios y 45+ formatos",
-    "Lean Core & 13 Opt-In Studios": "Base ligera y 13 estudios opcionales",
+    "13 Optional Studios & Starter Packs": "13 estudios opcionales y paquetes iniciales",
     "Agents, Person Card & Scheduled Routines": "Agentes, Tarjeta Personal y rutinas programadas",
     "Hybrid Retrieval, Offline Voice & Privacy": "Búsqueda híbrida, voz offline y privacidad",
     "CLI, MCP, Mobile Companion & Public API": "CLI, MCP, Compañero Móvil y API pública"

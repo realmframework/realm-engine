@@ -77,7 +77,7 @@ GUIDE_MODAL_HTML: str = r"""<dialog id="guide-modal" closedby="any" aria-labelle
     </div></section>
     <section id="guide-panel-studios" role="tabpanel" aria-labelledby="guide-tab-studios" hidden="until-found" class="guide-panel"><div class="guide-stack">
       <div class="guide-card">
-        <h3 data-i18n="guide_mod_t" class="guide-card-title">Lean Core + 13 Opt-In Studios &amp; Role Starter Packs</h3>
+        <h3 data-i18n="guide_mod_t" class="guide-card-title">13 Optional Studios &amp; Starter Packs</h3>
         <p data-i18n="guide_mod_d" class="guide-note">Open Modules Hub to apply 1-click Role Packs (Everyday &amp; Study, Solo Creator, Builder &amp; Dev) or pick individual studios: Work OS (with external .ics calendar feeds), Workflows, Terminal, Study, AI Forge (Skills/MCP/A2A), Health, Requirements, SEO/AEO/GEO, Programming, Built-In Web Pilot, Messaging Channels, Social Studio, and Solo Finance. Turning a studio off hides it without deleting data.</p>
       </div>
       <div class="guide-card">

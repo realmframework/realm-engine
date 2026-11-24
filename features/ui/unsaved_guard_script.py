@@ -113,6 +113,14 @@ function ugHasAnyUnsavedWork() {
   return false;
 }
 
+function ugSyncDesktopConfirmClose() {
+  try {
+    if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.set_unsaved === "function") {
+      window.pywebview.api.set_unsaved(Boolean(ugHasAnyUnsavedWork()));
+    }
+  } catch (_e) {}
+}
+
 function bindUnsavedGuardUX() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
   Object.keys(UG_DIALOGS).forEach(function (id) {
@@ -149,5 +157,8 @@ function bindUnsavedGuardUX() {
   window.addEventListener("beforeunload", function (e) {
     if (ugHasAnyUnsavedWork()) { e.preventDefault(); e.returnValue = ""; }
   });
+  document.addEventListener("input", ugSyncDesktopConfirmClose, true);
+  document.addEventListener("change", ugSyncDesktopConfirmClose, true);
+  window.addEventListener("pywebviewready", ugSyncDesktopConfirmClose);
 }
 """

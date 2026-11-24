@@ -129,23 +129,6 @@ async function toggleModuleState(modId, enabled) {
   }
 }
 
-async function updateModuleBoundAgent(modId, agentId) {
-  const st = document.getElementById("mod-status");
-  try {
-    const res = await fetch("/api/modules/" + encodeURIComponent(modId), {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ bound_agent_id: String(agentId || "") }),
-    });
-    const data = await safeJson(res);
-    if (!res.ok) { throw new Error((data && data.detail) || "Could not assign agent."); }
-    adoptModulesPayload(data);
-    if (st) { st.textContent = t("mod_agent_saved"); }
-  } catch (err) {
-    if (st) { st.textContent = err.message || "Could not assign agent."; }
-  }
-}
-
 async function applyModulesPreset(ids) {
   const st = document.getElementById("mod-status");
   try {
@@ -165,56 +148,31 @@ async function applyModulesPreset(ids) {
   }
 }
 
-function modAgentOptionsHtml(selectedId, recClass) {
-  const list = typeof agentTeam !== "undefined" && Array.isArray(agentTeam) ? agentTeam : [];
-  let html = "<option value=''>" + escapeHtml(t("mod_agent_auto")) + "</option>";
-  list.forEach(function (ag) {
-    const cls = ag.realm_class && typeof realmClassLabel === "function" ? realmClassLabel(ag.realm_class) : "";
-    const match = recClass && ag.realm_class === recClass ? " ★" : "";
-    const lbl = ag.name + (cls ? (" · " + cls) : "") + match;
-    html += "<option value='" + escapeHtml(ag.id) + "'" + (ag.id === selectedId ? " selected" : "") + ">" + escapeHtml(lbl) + "</option>";
-  });
-  return html;
-}
-
 function renderModuleCardHtml(m) {
   const planned = m.status !== "ready", polLocked = Boolean(m.policy_locked);
   const on = !planned && !polLocked && isModuleEnabled(m.id);
-  const clsBadge = m.recommended_class ? (typeof realmClassBadgeHtml === "function" ? realmClassBadgeHtml(m.recommended_class) : ("<span class='mod-badge mod-badge-cls'>" + escapeHtml(m.recommended_class) + "</span>")) : "";
   const privBadge = m.privacy_default === "local_only" ? "<span class='mod-badge mod-badge-priv'>" + escapeHtml(t("mod_local_only")) + "</span>" : "";
   const soonBadge = planned ? "<span class='mod-badge mod-badge-soon'>" + escapeHtml(t("mod_coming_soon")) + "</span>" : (polLocked ? "<span class='mod-badge mod-badge-soon'>" + escapeHtml(t("pol_mod_locked")) + "</span>" : "");
+  const badges = privBadge + soonBadge;
   const caps = (Array.isArray(m.capabilities) ? m.capabilities : []).map(function (c) { return "<span class='mod-cap'>" + escapeHtml(c) + "</span>"; }).join("");
   const ctrl = (planned || polLocked)
     ? "<input type='checkbox' switch role='switch' disabled aria-label='" + escapeHtml(m.name) + "' class='shrink-0'/>"
     : "<input type='checkbox' switch role='switch' data-mod-toggle='" + escapeHtml(m.id) + "'" + (on ? " checked" : "") + " aria-label='" + escapeHtml(m.name) + "' class='shrink-0'/>";
-  const agentRow = (planned || polLocked) ? "" : (
-    "<div class='mod-agent-row'><label class='mod-agent-lbl' for='mod-ag-" + escapeHtml(m.id) + "'>" + escapeHtml(t("mod_agent_lbl")) + "</label>"
-    + "<select id='mod-ag-" + escapeHtml(m.id) + "' data-mod-agent='" + escapeHtml(m.id) + "' class='mod-agent-sel'>" + modAgentOptionsHtml(getModuleBoundAgent(m.id), m.recommended_class) + "</select></div>"
-  );
   return "<article class='mod-card" + (on ? " is-enabled" : "") + (planned ? " is-planned" : "") + "' data-mod-card='" + escapeHtml(m.id) + "'>"
-    + "<div class='mod-card-top'><div class='min-w-0'><div class='mod-card-title'>" + escapeHtml(m.name) + "</div><p class='mod-card-tag mt-1'>" + escapeHtml(m.tagline) + "</p></div>" + ctrl + "</div>"
-    + "<div class='mod-badges'>" + clsBadge + privBadge + soonBadge + "</div>"
+    + "<div class='mod-card-top'><div class='min-w-0'><div class='mod-card-title'>" + escapeHtml(m.name) + "</div><p class='mod-card-tag'>" + escapeHtml(m.tagline) + "</p></div>" + ctrl + "</div>"
+    + (badges ? ("<div class='mod-badges'>" + badges + "</div>") : "")
     + (caps ? ("<div class='mod-caps'>" + caps + "</div>") : "")
-    + agentRow + "</article>";
+    + "</article>";
 }
 
 function renderModulesHub() {
-  const coreEl = document.getElementById("mod-core-strip");
   const readyEl = document.getElementById("mod-ready-grid");
   const planEl = document.getElementById("mod-planned-grid");
-  if (coreEl && modulesCore.length) {
-    coreEl.innerHTML = modulesCore.map(function (c) {
-      return "<span class='mod-core-chip' title='" + escapeHtml(c.summary) + "'><span class='mod-core-dot' aria-hidden='true'></span><span>" + escapeHtml(c.name) + "</span></span>";
-    }).join("");
-  }
   if (readyEl) {
     const ready = modulesCatalog.filter(function (m) { return m.status === "ready"; });
     readyEl.innerHTML = ready.map(renderModuleCardHtml).join("");
     readyEl.querySelectorAll("[data-mod-toggle]").forEach(function (chk) {
       chk.addEventListener("change", function () { toggleModuleState(chk.getAttribute("data-mod-toggle") || "", chk.checked); });
-    });
-    readyEl.querySelectorAll("[data-mod-agent]").forEach(function (sel) {
-      sel.addEventListener("change", function () { updateModuleBoundAgent(sel.getAttribute("data-mod-agent") || "", sel.value); });
     });
   }
   if (planEl) {
@@ -233,7 +191,7 @@ function renderOnboardingModules() {
     const on = isModuleEnabled(m.id);
     return "<button type='button' class='ob-mod-chip' data-ob-mod='" + escapeHtml(m.id) + "' aria-pressed='" + String(on) + "'>"
       + "<span class='min-w-0'><span class='block text-xs font-medium text-[#EEF2F8] truncate'>" + escapeHtml(m.name) + "</span>"
-      + "<span class='block text-2xs text-[#A0B0C8] truncate'>" + escapeHtml(m.recommended_class ? ("REALM · " + m.recommended_class) : "") + "</span></span>"
+      + "<span class='block text-2xs text-[#A0B0C8] truncate'>" + escapeHtml(m.privacy_default === "local_only" ? t("mod_local_only") : "") + "</span></span>"
       + "<span class='text-2xs font-mono " + (on ? "text-[#4BB8E8]" : "text-[#738196]") + " shrink-0'>" + (on ? "ON" : "OFF") + "</span></button>";
   }).join("");
   box.querySelectorAll("[data-ob-mod]").forEach(function (btn) {

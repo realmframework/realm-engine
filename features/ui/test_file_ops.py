@@ -128,4 +128,6 @@ def test_modules_hub_ui_markup_and_gating_hooks(area_client: TestClient) -> None
         "syncBottomPanelModules",
     ):
         assert marker in html
+    for removed in ('id="mod-core-strip"', "data-mod-agent=", "Core Workspace (Always On)", ">Lean Core<"):
+        assert removed not in html
     assert area_client.get("/api/modules").status_code == 200

@@ -160,9 +160,9 @@ MODALS_HTML: str = f"""<dialog id="upload-modal" closedby="any" aria-labelledby=
       <div><h3 data-i18n="ob_s4_head" class="text-lg font-medium text-[#EEF2F8]">You're All Set!</h3><p data-i18n="ob_s4_sub" class="text-xs text-[#A0B0C8] mt-1">You can customize anything anytime in Settings. Ready to explore your workspace?</p></div>
       <div id="onboarding-summary" class="rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] px-4 py-2"></div>
       <div id="onboarding-modules-box" class="flex flex-col gap-2.5 rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] p-3.5">
-        <div><div data-i18n="ob_mod_head" class="text-xs uppercase tracking-wider text-[#738196] font-mono">Optional Modules &amp; Role Starter Packs (Enable Anytime)</div><p data-i18n="ob_mod_sub" class="text-xs text-[#A0B0C8] mt-0.5">REALM starts lean with Chat, Files, Library, Graph, Copilot &amp; Living Memory. Pick a 1-click Starter Pack or toggle any of 13 studios below.</p></div>
-        <div id="onboarding-packs-bar" class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Role starter packs">
-          <button type="button" data-ob-pack="core" data-i18n="mod_preset_core" class="rt-tpl-pill">Lean Core</button>
+        <div><div data-i18n="ob_mod_head" class="text-xs uppercase tracking-wider text-[#738196] font-mono">Optional Modules &amp; Starter Packs (Enable Anytime)</div><p data-i18n="ob_mod_sub" class="text-xs text-[#A0B0C8] mt-0.5">Pick a 1-click Starter Pack or enable any of the 13 optional studios below. You can change these anytime in Modules Hub.</p></div>
+        <div id="onboarding-packs-bar" class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Starter packs">
+          <button type="button" data-ob-pack="core" data-i18n="ob_pack_none" class="rt-tpl-pill">Essentials Only</button>
           <button type="button" data-ob-pack="everyday" data-i18n="mod_pack_everyday" class="rt-tpl-pill">Everyday &amp; Study</button>
           <button type="button" data-ob-pack="creator" data-i18n="mod_pack_creator" class="rt-tpl-pill">Solo Creator</button>
           <button type="button" data-ob-pack="builder" data-i18n="mod_pack_builder" class="rt-tpl-pill">Builder &amp; Dev</button>

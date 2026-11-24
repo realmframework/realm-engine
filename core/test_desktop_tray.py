@@ -30,8 +30,13 @@ def test_minimize_to_tray_hides_window_instead_of_quitting(tmp_path: Path) -> No
     state = {"hidden": False, "quit": False}
 
     class _FakeWin:
+        confirm_close = False
+
         def evaluate_js(self, _code: str) -> bool:
-            return False
+            raise AssertionError("MUST NOT call evaluate_js inside closing callback (deadlocks Cocoa main thread)")
+
+        def create_confirmation_dialog(self, _t: str, _m: str) -> bool:
+            raise AssertionError("MUST NOT call create_confirmation_dialog inside closing callback (deadlocks Cocoa main thread)")
 
         def hide(self) -> None:
             state["hidden"] = True
@@ -39,10 +44,17 @@ def test_minimize_to_tray_hides_window_instead_of_quitting(tmp_path: Path) -> No
     res = desktop_tray.handle_window_closing(_FakeWin(), tmp_path, lambda: state.__setitem__("quit", True))
     assert res is False and state["hidden"] is True and state["quit"] is False
 
-    # When disabled, window closes cleanly and invokes on_quit
+    # When disabled, window closes cleanly and invokes on_quit without touching evaluate_js
     (tmp_path / "workspace.json").write_text(json.dumps({"minimize_to_tray": False}), encoding="utf-8")
     res2 = desktop_tray.handle_window_closing(_FakeWin(), tmp_path, lambda: state.__setitem__("quit", True))
     assert res2 is None and state["quit"] is True
+
+    # When confirm_close is True, closing defers server shutdown until pywebview confirms quit (events.closed)
+    state["quit"] = False
+    dirty_win = _FakeWin()
+    dirty_win.confirm_close = True
+    res3 = desktop_tray.handle_window_closing(dirty_win, tmp_path, lambda: state.__setitem__("quit", True))
+    assert res3 is None and state["quit"] is False
 
 
 def test_sync_launch_at_login_writes_and_removes_user_entry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

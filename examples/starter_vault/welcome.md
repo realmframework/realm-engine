@@ -11,8 +11,8 @@ Each Knowledge Area lives cleanly inside `./data/<area_name>/` (or your desktop 
 
 Prefer not to copy files? Choose **Link Local Folder…** to index an existing folder in place with live background sync. Open any Markdown or code file directly in a center editor tab, click the **Right Sidebar** button in the top-right corner to open **Copilot** (with **Chat** mode for `#file` chips and 1-click Apply/Undo, or **Agent** mode for bounded multi-step tool runs, Auto-Verify, Lifecycle Hooks, Turn Rewind, and Git Worktrees), or explore topic clusters visually in **Graph View**.
 
-## Lean Core & 13 Opt-In Studios
-REALM starts calm on a **Lean Core** (Chat, Files & Code Editor, Library, Graph, Copilot, Living Memory, Built-in Private AI & Privacy Shield). Open **Modules Hub** (or finish Step 4 of the **Setup Wizard**) to apply a 1-click **Role Starter Pack** — *Everyday & Study*, *Solo Creator*, or *Builder & Dev* — or toggle any of **13 self-contained studios** individually:
+## 13 Optional Studios & Starter Packs
+Open **Modules Hub** (or finish Step 4 of the **Setup Wizard**) to apply a 1-click **Starter Pack** — *Everyday & Study*, *Solo Creator*, or *Builder & Dev* — or toggle any of **13 self-contained studios** individually:
 
 - **Work OS & Project Management** (Kanban, Local Calendar + read-only external `.ics`/`webcal://` feeds, Focus Seasons, Time & Impact ROI)
 - **Workflows & Automation** (visual node-graph pipelines with calendar triggers & cross-studio nodes)

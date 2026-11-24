@@ -56,8 +56,6 @@ def smoke_check(url: str) -> None:
         importlib.import_module("webview")
         if sys.platform in {"darwin", "win32"}:
             importlib.import_module("webview.platforms.cocoa" if sys.platform == "darwin" else "webview.platforms.edgechromium")
-def _guard_window_close(win: Any) -> bool | None:
-    return desktop_tray.handle_window_closing(win, runtime.data_root(), _ACTIVE_CLOSING)
 def open_native_window(url: str, title: str = "REALM Engine") -> None:
     if sys.platform == "win32" and not desktop_support.has_windows_webview2():
         get_logger("desktop").warning("WebView2 runtime missing; launching browser fallback")
@@ -68,9 +66,10 @@ def open_native_window(url: str, title: str = "REALM Engine") -> None:
         webview.settings["ALLOW_DOWNLOADS"], webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True, True
         storage = runtime.data_root() / ".webview"
         storage.mkdir(parents=True, exist_ok=True)
-        win = webview.create_window(title, url, width=1360, height=880, min_size=(960, 640), background_color=WINDOW_BG, text_select=True, zoomable=True)
-        if _ACTIVE_CLOSING is not None and hasattr(win, "events") and hasattr(win.events, "closing"):
-            win.events.closing += lambda: _guard_window_close(win)
+        win_holder: list[Any] = []
+        win = webview.create_window(title, url, width=1360, height=880, min_size=(960, 640), background_color=WINDOW_BG, text_select=True, zoomable=True, js_api=desktop_tray.build_window_js_api(win_holder))
+        win_holder.append(win)
+        desktop_tray.bind_window_lifecycle(win, runtime.data_root(), _ACTIVE_CLOSING)
         def _on_gui_ready() -> None:
             if _ACTIVE_CLOSING is not None and desktop_tray.is_minimize_to_tray_enabled(runtime.data_root()):
                 desktop_tray.start_macos_menu_bar(win, _ACTIVE_CLOSING, url)

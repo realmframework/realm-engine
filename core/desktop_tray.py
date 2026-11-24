@@ -36,13 +36,9 @@ def is_minimize_to_tray_enabled(data_dir: Path) -> bool:
 
 def _default_exec_cmd() -> list[str]:
     return [sys.executable] if is_frozen() else [sys.executable, str((bundle_root() / "desktop_app.py").resolve())]
-
-
 def launch_agent_path(home: Path | None = None) -> Path:
     base = (home or Path.home()).resolve()
     return (base / "Library" / "LaunchAgents" / f"{_MAC_LABEL}.plist") if sys.platform == "darwin" else (base / ".config" / "autostart" / "realm-engine.desktop")
-
-
 def sync_launch_at_login(enabled: bool, *, data_dir: Path | None = None, exec_cmd: list[str] | None = None, home: Path | None = None) -> dict[str, object]:
     """Enable or disable user-level Launch at Login (macOS LaunchAgent, Windows HKCU Run, Linux autostart)."""
     cmd = list(exec_cmd or _default_exec_cmd())
@@ -51,7 +47,6 @@ def sync_launch_at_login(enabled: bool, *, data_dir: Path | None = None, exec_cm
     if sys.platform == "win32":
         try:
             import winreg
-
             subkey = r"Software\Microsoft\Windows\CurrentVersion\Run"
             with winreg.OpenKey(winreg.HKEY_CURRENT_USER, subkey, 0, winreg.KEY_SET_VALUE) as key:
                 if enabled:
@@ -62,7 +57,6 @@ def sync_launch_at_login(enabled: bool, *, data_dir: Path | None = None, exec_cm
             return {"enabled": enabled, "platform": "win32", "path": f"HKCU\\{subkey}\\REALMEngine", "applied": True}
         except OSError as exc:
             return {"enabled": enabled, "platform": "win32", "applied": False, "error": str(exc)}
-
     target = launch_agent_path(home)
     if target.is_symlink():
         raise ValueError("Autostart configuration path cannot be a symbolic link.")
@@ -79,23 +73,31 @@ def sync_launch_at_login(enabled: bool, *, data_dir: Path | None = None, exec_cm
         with suppress(OSError):
             os.chmod(target, 0o600)
     return {"enabled": True, "platform": sys.platform, "path": str(target), "applied": True}
-
-
 def handle_window_closing(win: Any, data_dir: Path, on_quit: Callable[[], None] | None) -> bool | None:
-    """Honor unsaved-work prompt; hide to Menu Bar / Tray if enabled, else quit cleanly."""
+    """Non-blocking close handler (never calls evaluate_js/dialogs on Cocoa main thread)."""
     global _FORCE_QUIT
-    if not _FORCE_QUIT:
+    if not _FORCE_QUIT and is_minimize_to_tray_enabled(data_dir) and hasattr(win, "hide"):
         with suppress(Exception):
-            if hasattr(win, "evaluate_js") and win.evaluate_js("typeof ugHasAnyUnsavedWork === 'function' && ugHasAnyUnsavedWork()") and hasattr(win, "create_confirmation_dialog") and not win.create_confirmation_dialog("Unsaved changes", "You have unsaved edits. Close REALM Engine without saving?"):
-                return False
-        if is_minimize_to_tray_enabled(data_dir) and hasattr(win, "hide"):
-            with suppress(Exception):
-                win.hide()
-                return False
+            win.hide()
+            return False
     _FORCE_QUIT = False
-    if on_quit is not None:
+    if on_quit is not None and not bool(getattr(win, "confirm_close", False)):
         on_quit()
     return None
+def build_window_js_api(win_holder: list[Any]) -> object:
+    """Expose lock-free set_unsaved(dirty) bridge toggling native confirm_close safely."""
+    def set_unsaved(dirty: bool) -> None:
+        if win_holder:
+            win_holder[0].confirm_close = bool(dirty)
+    return type("_RealmDesktopApi", (), {"set_unsaved": staticmethod(set_unsaved)})()
+def bind_window_lifecycle(win: Any, data_dir: Path, on_quit: Callable[[], None] | None) -> None:
+    """Attach non-blocking closing/closed callbacks to a pywebview window."""
+    if on_quit is None or not hasattr(win, "events"):
+        return
+    if hasattr(win.events, "closing"):
+        win.events.closing += lambda: handle_window_closing(win, data_dir, on_quit)
+    if hasattr(win.events, "closed"):
+        win.events.closed += on_quit
 
 
 def start_macos_menu_bar(win: Any, on_quit: Callable[[], None], url: str) -> bool:
