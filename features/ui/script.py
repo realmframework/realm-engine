@@ -132,6 +132,7 @@ async function toggleDictation() {
   rec.start();
 }
 function syncModelMirrors() {
+  if (typeof syncModelSelectWidth === "function") { syncModelSelectWidth(modelEl); }
   for (const id of ["settings-model", "onboarding-model"]) {
     const mirror = document.getElementById(id);
     if (mirror) { mirror.innerHTML = modelEl.innerHTML; if (modelEl.selectedIndex >= 0) { mirror.selectedIndex = modelEl.selectedIndex; } mirror.disabled = modelEl.disabled; }

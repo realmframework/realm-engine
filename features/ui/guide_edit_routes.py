@@ -11,7 +11,6 @@ from fastapi.concurrency import run_in_threadpool
 from core.contracts import KnowledgeChunk, WorkspaceConfig
 from core.db import atomic_write_text
 from core.file_types import EDITABLE_TEXT_EXTENSIONS, code_language_for
-from core.linked_vaults import is_linked_vault
 from features.ui import folders, route_helpers, selection, upload_guard, workspace
 
 MAX_MARKDOWN_BYTES = min(upload_guard.MAX_UPLOAD_BYTES, 1_000_000)
@@ -90,8 +89,6 @@ def build_router(config: Callable[[], WorkspaceConfig], reindex: Callable[[Path]
                 if not active.active_dirs:
                     raise HTTPException(status_code=400, detail="Create or link a workspace first.")
                 area_slug = route_helpers.guide_area_slug(active, doc_id)
-                if is_linked_vault(area_slug, workspace.REPO_ROOT):
-                    raise HTTPException(status_code=403, detail="Linked folders are read-safe — edit files directly in your folder or copy them into a managed workspace.")
                 target, local_id = workspace.resolve_selected_guide(active, doc_id)
                 selection.assert_guide_not_excluded(active, area_slug, local_id)
                 path = workspace.resolve_guide_file(target, local_id)
@@ -126,8 +123,6 @@ def build_router(config: Callable[[], WorkspaceConfig], reindex: Callable[[Path]
                 area = req_area or active.knowledge_dir
                 if area not in active.active_dirs:
                     raise HTTPException(status_code=400, detail="Save to one of the active workspaces")
-                if is_linked_vault(area, workspace.REPO_ROOT):
-                    raise HTTPException(status_code=403, detail="Linked folders are read-safe — create guides in a managed workspace instead.")
                 target = workspace.resolve_safe_knowledge_dir(area, create=False)
                 try:
                     out_path = _unique_md_path(folders.resolve_subfolder(target, subfolder, create=True), _safe_slug(title))

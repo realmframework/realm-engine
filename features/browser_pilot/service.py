@@ -7,7 +7,7 @@ import socket
 from collections.abc import Callable
 from pathlib import Path
 
-from core import autonomy, web_clipper
+from core import autonomy, linked_vaults, web_clipper
 from core import browser_contracts as bc
 from core import json_store as js
 from core.db import atomic_write_text
@@ -115,7 +115,7 @@ def clip_current_page(root: Path, area: str, filename: str = "") -> dict[str, ob
     dom = session.extract_rendered_dom()
     title, md = web_clipper.html_to_clean_markdown(dom["raw_html"], dom["url"] or "https://example.com")
     safe_area = (area or "knowledge_base").strip()
-    area_dir = root / safe_area
+    area_dir = linked_vaults.resolve_linked_path(safe_area, root) or (root / safe_area)
     if area_dir.is_symlink():
         raise ValueError("Workspace folder cannot be a symbolic link.")
     clips_dir = area_dir / "clips"

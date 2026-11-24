@@ -1,0 +1,85 @@
+"""Pure provider-agnostic tool-calling payload sanitizers and Anthropic/OpenAI message mappers."""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+from uuid import uuid4
+
+import httpx
+
+
+def parse_json_args(raw: object) -> dict[str, object]:
+    if isinstance(raw, dict):
+        return dict(raw)
+    if isinstance(raw, str) and raw.strip().startswith("{"):
+        try:
+            obj = json.loads(raw)
+            return dict(obj) if isinstance(obj, dict) else {}
+        except ValueError:
+            return {}
+    return {}
+
+
+def to_anthropic_tools(tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out = [
+        {"name": str(fn["name"]), "description": str(fn.get("description") or ""), "input_schema": fn.get("parameters") or {"type": "object", "properties": {}}}
+        for t in tools
+        if isinstance((fn := t.get("function") if isinstance(t.get("function"), dict) else t), dict) and fn.get("name")
+    ]
+    if out:
+        out[-1]["cache_control"] = {"type": "ephemeral"}
+    return out
+
+
+def to_anthropic_messages(messages: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    sys_parts = [str(m.get("content") or "") for m in messages if m.get("role") == "system" and m.get("content")]
+    sys_blocks: list[dict[str, Any]] = [{"type": "text", "text": "\n\n".join(sys_parts), "cache_control": {"type": "ephemeral"}}] if sys_parts else []
+    out: list[dict[str, Any]] = []
+    for m in messages:
+        role = str(m.get("role") or "")
+        if role == "system":
+            continue
+        if role == "tool":
+            out.append({"role": "user", "content": [{"type": "tool_result", "tool_use_id": str(m.get("tool_call_id") or "tc"), "content": str(m.get("content") or "")}]})
+        elif role == "assistant" and isinstance(m.get("tool_calls"), list) and m["tool_calls"]:
+            blocks: list[dict[str, Any]] = [{"type": "text", "text": str(m["content"])}] if str(m.get("content") or "").strip() else []
+            for tc in m["tool_calls"]:
+                fn: dict[str, Any] = tc["function"] if isinstance(tc, dict) and isinstance(tc.get("function"), dict) else {}
+                blocks.append({"type": "tool_use", "id": str((tc.get("id") if isinstance(tc, dict) else "") or f"tc_{uuid4().hex[:8]}"), "name": str(fn.get("name") or ""), "input": parse_json_args(fn.get("arguments"))})
+            out.append({"role": "assistant", "content": blocks})
+        else:
+            out.append({"role": "assistant" if role == "assistant" else "user", "content": str(m.get("content") or "")})
+    return sys_blocks, out
+
+
+def sanitize_openai_messages(messages: list[dict[str, Any]], provider: str, model: str) -> list[dict[str, Any]]:
+    """Preserve reasoning_content for thinking models (Kimi/DeepSeek) and normalize empty tool-call content."""
+    keep_rc = provider in {"kimi", "deepseek"} or "reason" in model.lower()
+    out: list[dict[str, Any]] = []
+    for m in messages:
+        row = dict(m)
+        if row.get("role") == "assistant" and row.get("tool_calls"):
+            if not row.get("content"):
+                row["content"] = None
+            if keep_rc:
+                row.setdefault("reasoning_content", "")
+            else:
+                row.pop("reasoning_content", None)
+        elif not keep_rc:
+            row.pop("reasoning_content", None)
+        out.append(row)
+    return out
+
+
+def extract_provider_error_detail(resp: httpx.Response) -> str:
+    """Return a concise sanitized error hint from an HTTP >= 400 provider JSON body."""
+    try:
+        data = resp.json()
+        err = data.get("error") if isinstance(data, dict) else None
+        msg = err.get("message") if isinstance(err, dict) else (data.get("detail") if isinstance(data, dict) else "")
+        clean = re.sub(r"\s+", " ", str(msg or "")).strip()[:160]
+        return f" ({clean})" if clean else ""
+    except Exception:
+        return ""

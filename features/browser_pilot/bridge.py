@@ -6,10 +6,17 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from core import audit_log, policy
+from core import audit_log, browser_fx, policy
 from core import browser_contracts as bc
 from core.browser_tools import BrowserBridge
 from features.browser_pilot import service, session
+
+
+def _fx(action: str, x: int = 0, y: int = 0, label: str = "") -> None:
+    try:
+        session.run_js(browser_fx.build_agent_overlay_js(action, x, y, label))
+    except Exception:
+        pass
 
 
 def build_agent_bridge(
@@ -31,6 +38,7 @@ def build_agent_bridge(
     def _navigate(url: str) -> dict[str, object]:
         root, area = get_root(), get_area()
         service.navigate(root, area, url, strict_local_only=is_local_only())
+        _fx("navigate", 0, 0, f"Opened {url.replace('https://', '').replace('http://', '')[:34]}")
         audit_log.record_audit_event(root, "agent_browser_open", area=area, detail=f"Agent opened {url[:180]}")
         return session.extract_interactive_elements()
 
@@ -39,6 +47,7 @@ def build_agent_bridge(
             raise PermissionError("Built-In Browser is blocked while Local-Only Lock is ON.")
         if not session.is_alive():
             return {"url": "", "title": "", "text": "No page is currently open in the Built-In Browser. Call browser_open(url) first.", "targets": []}
+        _fx("read", 0, 0, "Analyzing page…")
         session.refresh_meta()
         return session.extract_interactive_elements()
 
@@ -47,35 +56,47 @@ def build_agent_bridge(
             raise PermissionError("Built-In Browser is blocked while Local-Only Lock is ON.")
         if not session.is_alive():
             raise ValueError("No active browser page — call browser_open(url) first.")
-        x, y = 0, 0
+        x, y, tlabel = 0, 0, ""
         if target_index > 0:
             snap = session.extract_interactive_elements()
             raw_t = snap.get("targets")
             targets = [t for t in raw_t if isinstance(t, dict)] if isinstance(raw_t, list) else []
             if (tgt := next((t for t in targets if int(str(t.get("index") or 0)) == target_index), None)) is not None:
-                x, y = int(str(tgt.get("x") or 0)), int(str(tgt.get("y") or 0))
+                x, y, tlabel = int(str(tgt.get("x") or 0)), int(str(tgt.get("y") or 0)), str(tgt.get("label") or "")[:24]
         if action == "fill_and_submit":
             if x > 0 or y > 0:
+                _fx("fill_and_submit", x, y, f"Clicking {tlabel}" if tlabel else "Focusing input")
+                time.sleep(0.28)
                 session.run_interact(bc.BrowserInteractRequest(kind="click", x=x, y=y, initiator="user", capture=False))
-                time.sleep(0.15)
+                time.sleep(0.14)
             if text:
+                _fx("type", x, y, f"Typing “{text[:24]}”")
+                time.sleep(0.18)
                 session.run_interact(bc.BrowserInteractRequest(kind="type", text=text[:1000], initiator="user", capture=False))
                 time.sleep(0.12)
             session.run_interact(bc.BrowserInteractRequest(kind="key", key="Enter", initiator="user", capture=False))
             time.sleep(1.1)
+            _fx("read", 0, 0, "Reading results…")
         elif action == "click":
+            _fx("click", x, y, f"Clicking {tlabel}" if tlabel else "Clicking")
+            time.sleep(0.28)
             session.run_interact(bc.BrowserInteractRequest(kind="click", x=x, y=y, initiator="user", capture=False))
             time.sleep(0.65)
         elif action == "type":
             if x > 0 or y > 0:
+                _fx("click", x, y, f"Focusing {tlabel}" if tlabel else "Focusing input")
+                time.sleep(0.22)
                 session.run_interact(bc.BrowserInteractRequest(kind="click", x=x, y=y, initiator="user", capture=False))
                 time.sleep(0.12)
+            _fx("type", x, y, f"Typing “{text[:24]}”")
             session.run_interact(bc.BrowserInteractRequest(kind="type", text=text[:1000], initiator="user", capture=False))
             time.sleep(0.2)
         elif action == "key":
+            _fx("type", x, y, f"Pressing {key or 'Enter'}")
             session.run_interact(bc.BrowserInteractRequest(kind="key", key=key or "Enter", initiator="user", capture=False))
             time.sleep(0.75)
         else:
+            _fx("scroll", 0, 0, "Scrolling page")
             session.run_interact(bc.BrowserInteractRequest(kind="scroll", delta_y=max(-1600, min(1600, delta_y or 520)), initiator="user", capture=False))
             time.sleep(0.25)
         session.refresh_meta()

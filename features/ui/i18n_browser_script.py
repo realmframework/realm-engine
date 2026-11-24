@@ -20,9 +20,9 @@ const I18N_BROWSER = {
     bp_sc_dn: "Scroll down",
     bp_type_ph: "Type into active field…",
     bp_type_btn: "Type",
-    bp_clip: "Clip page to Workspace",
+    bp_clip: "Save webpage as Markdown (clips/)",
     bp_seo: "Audit in SEO Studio",
-    bp_iso_badge: "Isolated Profile · Zero Personal Cookies · Tier 3 Gated",
+    bp_iso_badge: "Isolated Profile · Zero Personal Cookies · Ask Copilot or Chat to drive this browser",
     bp_bms_head: "Bookmarks",
     bp_bms_empty: "No bookmarks yet.",
     bp_hist_head: "Recent Visits",
@@ -35,7 +35,7 @@ const I18N_BROWSER = {
     bp_act_ok: "Page updated.",
     bp_bm_saved: "Bookmark saved.",
     bp_bm_removed: "Bookmark removed.",
-    bp_clipped: "Clipped page to Workspace:"
+    bp_clipped: "Saved webpage as Markdown →"
   },
   de: {
     bp_title: "Integrierter Browser",

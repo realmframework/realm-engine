@@ -11,7 +11,6 @@ from fastapi.concurrency import run_in_threadpool
 
 from core.contracts import KnowledgeChunk, WorkspaceConfig
 from core.file_types import SUPPORTED_EXTENSIONS
-from core.linked_vaults import is_linked_vault
 from features.ui import folders, route_helpers, selection, workspace
 
 _SAFE_FILE_RE, _SAFE_FOLDER_RE = re.compile(r"^[\w][\w .()-]{0,95}$"), re.compile(r"^[\w][\w .-]{0,63}$")
@@ -61,8 +60,6 @@ def _guide_by_path(chunks: list[KnowledgeChunk], path: Path) -> dict[str, object
 def _writable_guide(active: WorkspaceConfig, request: Request, doc_id: str, action: str) -> tuple[str, Path, Path]:
     workspace.require_area(request, active)
     area_slug = route_helpers.guide_area_slug(active, doc_id)
-    if is_linked_vault(area_slug, workspace.REPO_ROOT):
-        raise HTTPException(status_code=403, detail=f"Linked folders are read-safe — {action} files directly in your folder.")
     base, local_id = workspace.resolve_selected_guide(active, doc_id)
     selection.assert_guide_not_excluded(active, area_slug, local_id)
     source = workspace.resolve_guide_file(base, local_id)
@@ -132,8 +129,6 @@ def build_router(config: Callable[[], WorkspaceConfig], reindex: Callable[[Path]
                 area_slug = path.partition("/")[0] if len(active.active_dirs) > 1 else active.knowledge_dir
                 if not relative:
                     raise HTTPException(status_code=403, detail="Area roots cannot be renamed as a subfolder")
-                if is_linked_vault(area_slug, workspace.REPO_ROOT):
-                    raise HTTPException(status_code=403, detail="Linked folders are read-safe — rename subfolders directly in your folder.")
                 try:
                     target = folders.resolve_subfolder(base, relative)
                     dest = folders.contained_path(base, (target.parent / clean_name).relative_to(base).as_posix())

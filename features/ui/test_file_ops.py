@@ -71,7 +71,7 @@ def test_rename_duplicate_file_and_rename_subfolder(area_client: TestClient, tmp
     assert (kb / "handbook/beta.md").is_file() and not (kb / "docs").exists()
 
 
-def test_linked_vault_blocks_code_edit_rename_duplicate_and_folder_rename(area_client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_linked_vault_allows_vscode_inplace_code_edit_rename_and_duplicate(area_client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from features.ui import area_routes
 
     ext_dir = tmp_path.parent / f"{tmp_path.name}_ext_repo"
@@ -81,10 +81,13 @@ def test_linked_vault_blocks_code_edit_rename_duplicate_and_folder_rename(area_c
     link = area_client.post("/api/workspace/link-folder", json={})
     assert link.status_code == 200
     assert area_client.get("/api/guides/src/main/raw").status_code == 200
-    assert area_client.put("/api/guides/src/main/raw", json={"content": "print('nope')\n"}).status_code == 403
-    assert area_client.post("/api/guides/src/main/rename", json={"new_name": "hacked.py"}).status_code == 403
-    assert area_client.post("/api/guides/src/main/duplicate").status_code == 403
-    assert area_client.post("/api/subfolders/rename", json={"path": "src", "new_name": "lib"}).status_code == 403
+    assert area_client.put("/api/guides/src/main/raw", json={"content": "print('edited_inplace')\n"}).status_code == 200
+    assert "edited_inplace" in (ext_dir / "src/main.py").read_text(encoding="utf-8")
+    assert area_client.post("/api/guides/src/main/duplicate").status_code == 200
+    assert area_client.post("/api/guides/src/main/rename", json={"new_name": "entry.py"}).status_code == 200
+    assert (ext_dir / "src/entry.py").is_file()
+    assert area_client.post("/api/subfolders/rename", json={"path": "src", "new_name": "lib"}).status_code == 200
+    assert (ext_dir / "lib/entry.py").is_file()
 
 
 def test_code_upload_backup_restore_and_file_watcher(area_client: TestClient, tmp_path: Path) -> None:

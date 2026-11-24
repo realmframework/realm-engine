@@ -148,8 +148,8 @@ function renderBrowserHub(ov) {
   if (!ov) { return; }
   browserOverview = ov;
   const isNative = Boolean(ov.native_mode);
-  const eng = document.getElementById("bp-engine-pill");
-  if (eng) { eng.textContent = ov.available_browser ? (ov.available_browser + (ov.running ? " · Live" : "")) : t("bp_no_bin"); eng.classList.toggle("is-live", Boolean(ov.running)); }
+  const dot = document.getElementById("bp-live-dot");
+  if (dot) { dot.hidden = !ov.running; }
   const ttlEl = document.getElementById("browser-modal-title");
   if (ttlEl) { ttlEl.textContent = (ov.running && (ov.title || ov.url)) ? (ov.title || ov.url) : t("bp_new_tab"); }
   const lock = document.getElementById("bp-lock-banner"); if (lock) { lock.hidden = !ov.strict_local_only; }
@@ -342,7 +342,7 @@ function bindBrowserUX() {
   window.addEventListener("resize", function () { syncNativeBrowserBounds(false); });
   const bmBtn = document.getElementById("bp-bm-btn"), clipB = document.getElementById("bp-clip-btn"), seoB = document.getElementById("bp-seo-btn");
   if (bmBtn) { bmBtn.addEventListener("click", async function () { const u = ((document.getElementById("bp-url-inp") || {}).value || (browserOverview && browserOverview.url) || "").trim(); if (!u) { return; } const r = await fetch("/api/browser/bookmarks", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title: ((browserOverview && browserOverview.title) || u).slice(0, 150), url: normalizeBrowserInput(u) }) }), d = await safeJson(r); if (r.ok && d) { renderBrowserHub(d); setBrowserStatus(t("bp_bm_saved")); } else { setBrowserStatus((d && d.detail) || "Failed."); } }); }
-  if (clipB) { clipB.addEventListener("click", async function () { const r = await fetch("/api/browser/clip", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) }), d = await safeJson(r); if (!r.ok) { setBrowserStatus((d && d.detail) || "Clip failed."); return; } setBrowserStatus(t("bp_clipped") + " " + (d.path || "")); if (typeof renderWorkspaceFilesTree === "function") { renderWorkspaceFilesTree(); } }); }
+  if (clipB) { clipB.addEventListener("click", async function () { if (!browserOverview || !browserOverview.running) { if (typeof showToast === "function") { showToast("Open a webpage first to save it as Markdown.", 2800); } return; } const r = await fetch("/api/browser/clip", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) }), d = await safeJson(r); if (!r.ok) { const msg = (d && d.detail) || "Could not save page."; setBrowserStatus(msg); if (typeof showToast === "function") { showToast(msg, 3400); } return; } const okMsg = t("bp_clipped") + " " + (d.path || ""); setBrowserStatus(okMsg); if (typeof showToast === "function") { showToast(okMsg, 3800); } if (typeof loadGuidesCatalog === "function") { await loadGuidesCatalog(null); } if (typeof renderWorkspaceFilesTree === "function") { renderWorkspaceFilesTree(); } }); }
   if (seoB) { seoB.addEventListener("click", async function () { const r = await fetch("/api/browser/dom"), d = await safeJson(r); if (!r.ok) { setBrowserStatus((d && d.detail) || "No rendered page."); return; } if (typeof window.openSeoWithRenderedDom === "function") { window.openSeoWithRenderedDom(d.url || "", d.raw_html || "", ""); } }); }
   window.addEventListener("pagehide", function () { stopBrowserStream(false); syncNativeBrowserBounds(true); });
 }

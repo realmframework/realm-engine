@@ -104,3 +104,23 @@ def test_native_browser_registry_and_dom_interact_js_builders() -> None:
     finally:
         nb.register_provider(None)
     assert nb.is_available() is False
+
+
+def test_reasoning_tool_payload_sanitizer_and_live_pointer_overlay_fx() -> None:
+    import httpx
+
+    from core import browser_fx
+    from core import tool_payloads as tp
+
+    msgs = [
+        {"role": "assistant", "content": "", "reasoning_content": "Inspect Google first", "tool_calls": [{"id": "t1", "type": "function", "function": {"name": "browser_read", "arguments": "{}"}}]},
+        {"role": "tool", "tool_call_id": "t1", "name": "browser_read", "content": "ok"},
+    ]
+    kimi_out = tp.sanitize_openai_messages(msgs, "kimi", "kimi-k3")
+    assert kimi_out[0]["content"] is None and kimi_out[0]["reasoning_content"] == "Inspect Google first"
+    openai_out = tp.sanitize_openai_messages(msgs, "openai", "gpt-4o")
+    assert "reasoning_content" not in openai_out[0] and openai_out[0]["content"] is None
+    bad_resp = httpx.Response(400, json={"error": {"message": "reasoning_content is missing"}})
+    assert "reasoning_content is missing" in tp.extract_provider_error_detail(bad_resp)
+    fx_js = browser_fx.build_agent_overlay_js("click", 320, 180, "Clicking Search")
+    assert "__realm_agent_fx" in fx_js and "pointer-events:none" in fx_js and "Clicking Search" in fx_js

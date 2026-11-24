@@ -1,4 +1,4 @@
-"""Accessible pointer & keyboard horizontal drag-and-drop tab reordering for workbench tab strips."""
+"""Accessible VS Code-style pointer & keyboard horizontal drag-and-drop tab reordering."""
 
 TAB_DRAG_SCRIPT: str = r"""
 let wbTabJustDraggedAt = 0;
@@ -19,6 +19,19 @@ function wbMoveTabInArray(tabs, fromIdx, toIdx) {
   return true;
 }
 
+function wbFlipTabs(list, attrPrefix, beforeRects) {
+  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) { return; }
+  list.querySelectorAll("[data-" + attrPrefix + "-tab]").forEach(function (el) {
+    const prev = beforeRects.get(el.getAttribute("data-" + attrPrefix + "-tab"));
+    if (!prev) { return; }
+    const dx = prev.left - el.getBoundingClientRect().left;
+    if (Math.abs(dx) < 1) { return; }
+    if (el.animate) {
+      el.animate([{ translate: Math.round(dx) + "px 0" }, { translate: "0 0" }], { duration: 170, easing: "cubic-bezier(0.22, 1, 0.36, 1)" });
+    }
+  });
+}
+
 function bindTabStripReorder(list, tabs, attrPrefix, onReordered) {
   if (!list || !Array.isArray(tabs) || tabs.length < 2) { return; }
   const buttons = Array.from(list.querySelectorAll("[data-" + attrPrefix + "-tab]"));
@@ -31,9 +44,12 @@ function bindTabStripReorder(list, tabs, attrPrefix, onReordered) {
       const delta = e.key === "ArrowLeft" ? -1 : 1;
       const nextIdx = srcIdx + delta;
       if (nextIdx < 0 || nextIdx >= tabs.length) { return; }
+      const before = new Map();
+      list.querySelectorAll("[data-" + attrPrefix + "-tab]").forEach(function (el) { before.set(el.getAttribute("data-" + attrPrefix + "-tab"), el.getBoundingClientRect()); });
       const moved = tabs.splice(srcIdx, 1)[0];
       tabs.splice(nextIdx, 0, moved);
       onReordered();
+      wbFlipTabs(list, attrPrefix, before);
       const focusEl = list.querySelector("[data-" + attrPrefix + "-tab='" + CSS.escape(moved.id) + "']");
       if (focusEl) {
         if (focusEl.scrollIntoView) { focusEl.scrollIntoView({ block: "nearest", inline: "nearest" }); }
@@ -44,7 +60,7 @@ function bindTabStripReorder(list, tabs, attrPrefix, onReordered) {
 
     btn.addEventListener("pointerdown", function (ev) {
       if (ev.button !== 0 || (ev.target && ev.target.closest && ev.target.closest("[data-" + attrPrefix + "-close]"))) { return; }
-      const pid = ev.pointerId, startX = ev.clientX, startScroll = list.scrollLeft;
+      const pid = ev.pointerId, startX = ev.clientX;
       let dragging = false, dropIdx = -1, lastX = startX, rafId = 0;
       const siblings = Array.from(list.querySelectorAll("[data-" + attrPrefix + "-tab]"));
 
@@ -63,12 +79,9 @@ function bindTabStripReorder(list, tabs, attrPrefix, onReordered) {
           list.removeAttribute("data-drop");
           return;
         }
-        const markerRect = idx < siblings.length ? siblings[idx].getBoundingClientRect() : siblings[siblings.length - 1].getBoundingClientRect();
-        const xPos = idx < siblings.length ? markerRect.left : markerRect.right;
+        const xPos = idx < siblings.length ? siblings[idx].offsetLeft : (siblings[siblings.length - 1].offsetLeft + siblings[siblings.length - 1].offsetWidth);
         list.setAttribute("data-drop", "1");
-        list.style.setProperty("--drop-x", Math.round(xPos) + "px");
-        list.style.setProperty("--drop-y", Math.round(listRect.top + 6) + "px");
-        list.style.setProperty("--drop-h", Math.round(Math.max(16, listRect.height - 12)) + "px");
+        list.style.setProperty("--drop-x", Math.round(Math.max(2, xPos)) + "px");
       };
 
       const stepAutoScroll = function () {
@@ -77,12 +90,7 @@ function bindTabStripReorder(list, tabs, attrPrefix, onReordered) {
         let vx = 0;
         if (lastX < r.left + edge) { vx = -Math.min(12, Math.max(2, (r.left + edge - lastX) / 4)); }
         else if (lastX > r.right - edge) { vx = Math.min(12, Math.max(2, (lastX - (r.right - edge)) / 4)); }
-        if (vx) {
-          list.scrollLeft += vx;
-          const dx = (lastX - startX) + (list.scrollLeft - startScroll);
-          btn.style.translate = Math.round(dx) + "px 0";
-          updateDrop(lastX);
-        }
+        if (vx) { list.scrollLeft += vx; updateDrop(lastX); }
         rafId = requestAnimationFrame(stepAutoScroll);
       };
 
@@ -94,16 +102,23 @@ function bindTabStripReorder(list, tabs, attrPrefix, onReordered) {
         btn.removeEventListener("pointercancel", onCancel);
         btn.removeEventListener("lostpointercapture", onLost);
         document.documentElement.classList.remove("is-tab-dragging");
+        list.classList.remove("is-reordering");
         btn.classList.remove("is-dragging");
-        btn.style.translate = "";
         list.removeAttribute("data-drop");
         if (btn.hasPointerCapture && btn.hasPointerCapture(pid)) { try { btn.releasePointerCapture(pid); } catch (_e) {} }
         if (commit && dragging && dropIdx !== -1) {
           wbTabJustDraggedAt = Date.now();
+          const before = new Map();
+          siblings.forEach(function (el) { before.set(el.getAttribute("data-" + attrPrefix + "-tab"), el.getBoundingClientRect()); });
+          const refNode = dropIdx < siblings.length ? siblings[dropIdx] : null;
+          if ("moveBefore" in Element.prototype && typeof list.moveBefore === "function") {
+            try { list.moveBefore(btn, refNode); } catch (_e) {}
+          } else if (refNode) { refNode.before(btn); } else { list.append(btn); }
           const movedId = tabs[srcIdx] ? tabs[srcIdx].id : "";
           const movedLbl = (tabs[srcIdx] && tabs[srcIdx].title) || "Tab";
           if (wbMoveTabInArray(tabs, srcIdx, dropIdx)) {
             onReordered();
+            wbFlipTabs(list, attrPrefix, before);
             const newPos = tabs.findIndex(function (t) { return t.id === movedId; }) + 1;
             const focusEl = movedId ? list.querySelector("[data-" + attrPrefix + "-tab='" + CSS.escape(movedId) + "']") : null;
             if (focusEl && focusEl.scrollIntoView) { focusEl.scrollIntoView({ block: "nearest", inline: "nearest" }); }
@@ -123,13 +138,12 @@ function bindTabStripReorder(list, tabs, attrPrefix, onReordered) {
           if (Math.abs(me.clientX - startX) < 6) { return; }
           dragging = true;
           btn.classList.add("is-dragging");
+          list.classList.add("is-reordering");
           document.documentElement.classList.add("is-tab-dragging");
           try { btn.setPointerCapture(pid); } catch (_e) {}
           window.addEventListener("keydown", onEsc, true);
           rafId = requestAnimationFrame(stepAutoScroll);
         }
-        const dx = (me.clientX - startX) + (list.scrollLeft - startScroll);
-        btn.style.translate = Math.round(dx) + "px 0";
         updateDrop(me.clientX);
       };
       const onUp = function (ue) { if (ue.pointerId === pid) { cleanup(true); } };

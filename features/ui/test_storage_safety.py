@@ -57,9 +57,8 @@ def test_linked_vault_read_safety_and_path_restrictions(area_client: TestClient,
     assert linked.status_code == 200
     slug = linked.json()["linked_area"]
 
-    # Every destructive / mutating endpoint refuses linked vaults (403/409)
+    # Bulk / destructive endpoints stay protected on linked vaults while explicit in-place editor save works like VS Code
     assert area_client.post("/api/workspace/create", json={"name": slug, "template": "study"}).status_code == 409
-    assert area_client.put("/api/guides/guide/raw", json={"content": "# Hacked"}).status_code == 403
     assert area_client.delete("/api/guides/guide").status_code == 403
     assert area_client.post("/api/guides/guide/anonymize").status_code == 403
     assert area_client.post("/api/guides/guide/move", json={"subfolder": "moved"}).status_code == 403
@@ -75,6 +74,8 @@ def test_linked_vault_read_safety_and_path_restrictions(area_client: TestClient,
     assert area_client.post("/api/study/review", json={"card_id": "abc", "rating": "good"}).status_code == 200
     assert not (vault / "study_deck.json").exists() and not (vault / "study_progress.json").exists()
     assert doc.read_text(encoding="utf-8") == "# External\n\n## Note\nEmail alice@example.org.\n"
+    assert area_client.put("/api/guides/guide/raw", json={"content": "# External\n\n## Note\nEdited in place.\n"}).status_code == 200
+    assert "Edited in place." in doc.read_text(encoding="utf-8")
 
 
 def test_binary_guide_cannot_be_overwritten_or_anonymized_in_place(area_client: TestClient, tmp_path: Path) -> None:

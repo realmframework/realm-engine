@@ -118,7 +118,8 @@ async def run_browser_tool_loop(
     last_text = ""
     for _step in range(max_steps):
         parsed = await call_tools(convo, BROWSER_TOOL_SCHEMAS, tcfg, temperature=temperature, max_tokens=1600)
-        if thought := str(parsed.get("thinking") or "").strip():
+        thought = str(parsed.get("thinking") or "").strip()
+        if thought:
             yield {"type": "thinking", "delta": thought + "\n"}
         calls = parsed.get("tool_calls") or []
         text = str(parsed.get("text") or "").strip()
@@ -127,10 +128,13 @@ async def run_browser_tool_loop(
                 last_text = text
                 yield {"type": "token", "delta": text}
             return
-        convo.append({
-            "role": "assistant", "content": text,
+        asst_msg: dict[str, Any] = {
+            "role": "assistant", "content": text or None,
             "tool_calls": [{"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": json.dumps(c.get("arguments") or {})}} for c in calls],
-        })
+        }
+        if thought:
+            asst_msg["reasoning_content"] = thought
+        convo.append(asst_msg)
         for c in calls:
             cname, cargs = str(c.get("name") or ""), dict(c.get("arguments") or {})
             label = cargs.get("url") or cargs.get("text") or cargs.get("action") or cname
@@ -138,7 +142,7 @@ async def run_browser_tool_loop(
             tool_out, sync_ev = await asyncio.to_thread(_run_tool_sync, cname, cargs, bridge)
             if sync_ev is not None:
                 yield {"type": "browser_sync", **sync_ev}
-            convo.append({"role": "tool", "tool_call_id": str(c.get("id") or "tc"), "content": tool_out})
+            convo.append({"role": "tool", "tool_call_id": str(c.get("id") or "tc"), "name": cname, "content": tool_out})
     if not last_text:
         final = await call_tools([*convo, {"role": "user", "content": "Summarize the result from the browser for the user now."}], [], tcfg, temperature=temperature, max_tokens=900)
         yield {"type": "token", "delta": str(final.get("text") or "Finished browser steps.").strip()}

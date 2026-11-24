@@ -116,35 +116,25 @@ def nav_step(action: str) -> None:
 
 
 def interact(kind: str, x: int = 0, y: int = 0, text: str = "", key: str = "Enter", delta_x: int = 0, delta_y: int = 0) -> None:
-    p = _get()
-    if p is None:
+    if (p := _get()) is None:
         raise RuntimeError("Native browser provider is not attached.")
     p["interact"](kind, x, y, text, key, delta_x, delta_y)
-
-
+def run_js(script: str) -> None:
+    if (p := _get()) is not None and "run_js" in p:
+        p["run_js"](script)
 def refresh_meta() -> tuple[str, str]:
-    p = _get()
-    if p is None:
+    if (p := _get()) is None:
         return "", ""
     u, t = p["refresh_meta"]()
     return str(u), str(t)
-
-
 def extract_rendered_dom() -> dict[str, str]:
-    p = _get()
-    if p is None:
+    if (p := _get()) is None:
         raise ValueError("No active native browser session.")
     return dict(p["extract_rendered_dom"]())
-
-
 def extract_interactive_elements() -> dict[str, object]:
-    p = _get()
-    if p is None:
+    if (p := _get()) is None:
         return {"url": "", "title": "", "text": "", "targets": []}
     return dict(p["extract_interactive_elements"]())
-
-
 def close() -> None:
-    p = _get()
-    if p is not None:
+    if (p := _get()) is not None:
         p["close"]()

@@ -94,7 +94,7 @@ def test_linked_vault_blocks_upload_create_clip_import_and_child_self_import(are
     slug, _ = link_folder(ext, workspace.REPO_ROOT, label="Ext RO")
     ui_app.activate_workspace(WorkspaceConfig(knowledge_dir=slug, active_dirs=[slug]))
 
-    assert area_client.post("/api/guides/create", json={"title": "New", "content": "Body"}).status_code == 403
+    assert area_client.post("/api/guides/create", json={"title": "New", "content": "Body"}).status_code == 200
     assert area_client.post("/api/upload", json={"files": [{"filename": "a.md", "content": "# A"}]}).status_code == 403
     assert area_client.post("/api/guides/clip-url", json={"url": "https://example.com"}).status_code == 403
     assert area_client.post("/api/workspace/import-native-folder", json={"source_path": str(ext)}).status_code == 403

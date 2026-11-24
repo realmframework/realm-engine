@@ -19,14 +19,14 @@ BROWSER_MODAL_HTML: str = (
     '<div class="bp-tab-chip">'
     f'<span class="bp-tab-ico">{_BP_GLOBE}</span>'
     '<span id="browser-modal-title" class="bp-tab-title" data-i18n="bp_new_tab">New Tab</span>'
-    '<span id="bp-engine-pill" class="bp-engine-tag" title="Isolated local browser">Browser</span>'
+    '<span id="bp-live-dot" class="bp-live-dot" hidden aria-hidden="true"></span>'
     "</div>"
     '<button id="bp-new-tab-btn" type="button" aria-label="New browser tab" title="Start page" data-i18n-title="bp_new_tab" class="wb-icon-btn wb-tab-add-btn">+</button>'
     "</div>"
     '<div class="wb-bar-actions">'
     f'<button id="bp-restore-chat-btn" type="button" hidden aria-label="Show Chat beside Browser" title="Show Chat beside Browser" data-i18n-aria-label="bp_split_chat" data-i18n-title="bp_split_chat" class="wb-icon-btn">{_BP_SPLIT}</button>'
     f'<button id="bp-bm-menu-btn" type="button" popovertarget="bp-bm-popover" aria-expanded="false" aria-label="Bookmarks and History" title="Bookmarks & History" data-i18n-aria-label="bp_bms_head" data-i18n-title="bp_bms_head" class="wb-icon-btn">{_BP_BMLIST}</button>'
-    f'<button id="bp-clip-btn" type="button" aria-label="Clip page to Workspace" title="Clip page to Workspace" data-i18n-aria-label="bp_clip" data-i18n-title="bp_clip" class="wb-icon-btn">{_BP_CLIP}</button>'
+    f'<button id="bp-clip-btn" type="button" aria-label="Save page as Markdown" title="Save this webpage as a Markdown file in your workspace (clips/)" data-i18n-aria-label="bp_clip" data-i18n-title="bp_clip" class="wb-icon-btn">{_BP_CLIP}</button>'
     f'<button id="bp-seo-btn" type="button" aria-label="Audit in SEO Studio" title="Audit in SEO Studio" data-i18n-aria-label="bp_seo" data-i18n-title="bp_seo" class="wb-icon-btn">{_BP_SEO}</button>'
     '<button id="close-browser-modal" type="button" aria-label="Close Built-In Browser" title="Close Browser" data-i18n-aria-label="brp_close_aria" class="wb-icon-btn">✕</button>'
     "</div>"

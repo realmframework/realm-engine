@@ -101,7 +101,7 @@ HTML_PAGE: str = (
 #scope-chip[hidden] { display: none !important; }
 #scope-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #scope-reset-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-#model { max-inline-size: 15.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#model { field-sizing: content; width: auto; min-inline-size: 4.5rem; max-inline-size: 14.5rem; padding-inline: 0.55rem 1.55rem !important; background-position: right 0.45rem center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 dialog:modal { overscroll-behavior: contain; }
 dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: rgba(4, 6, 15, 0.8); backdrop-filter: blur(4px); }
 select { appearance: none; -webkit-appearance: none; padding-right: 2.25rem !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.75rem center; background-size: 0.75rem; }

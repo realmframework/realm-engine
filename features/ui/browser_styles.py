@@ -5,11 +5,11 @@ BROWSER_STYLES_CSS: str = r"""<style id="realm-browser-styles">
 #center-editor-row.is-split-solo .bp-split-shell { border-inline-start: 0; }
 .bp-split-shell[hidden] { display: none !important; }
 .bp-tab-row { gap: 0.3rem; overflow: hidden; }
-.bp-tab-chip { display: inline-flex; align-items: center; gap: 0.42rem; min-width: 0; max-width: 19rem; height: 2rem; padding: 0 0.65rem; overflow: hidden; border-radius: 0.55rem; background: color-mix(in oklab, var(--surface-raised) 88%, transparent); border: 1px solid var(--border-subtle); color: var(--text); font-size: calc(0.8rem * var(--ui-scale, 1)); font-weight: 500; }
+.bp-tab-chip { display: inline-flex; align-items: center; gap: 0.45rem; flex: 0 1 auto; min-width: 0; max-width: 22rem; height: 2rem; padding: 0 0.7rem; overflow: hidden; border-radius: 0.55rem; background: color-mix(in oklab, var(--surface-raised) 88%, transparent); border: 1px solid var(--border-subtle); color: var(--text); font-size: calc(0.8rem * var(--ui-scale, 1)); font-weight: 500; }
 .bp-tab-ico { display: inline-flex; align-items: center; color: var(--accent); flex-shrink: 0; }
-.bp-tab-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.bp-engine-tag { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.08rem 0.42rem; border-radius: 999px; font-size: calc(0.66rem * var(--ui-scale, 1)); font-family: ui-monospace, monospace; color: var(--text-subtle); background: color-mix(in oklab, var(--text) 6%, transparent); border: 1px solid var(--border-subtle); }
-.bp-engine-tag.is-live { color: var(--accent); border-color: color-mix(in oklab, var(--accent) 40%, var(--border-subtle)); background: color-mix(in oklab, var(--accent) 12%, transparent); }
+.bp-tab-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bp-live-dot { width: 0.42rem; height: 0.42rem; border-radius: 999px; flex-shrink: 0; background: #38D399; box-shadow: 0 0 8px rgba(56, 211, 153, 0.7); }
+.bp-live-dot[hidden] { display: none !important; }
 .bp-addr-bar { flex: none; display: flex; align-items: center; gap: 0.4rem; padding: 0.38rem 0.65rem; border-bottom: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--surface-raised) 74%, var(--background)); }
 .bp-nav-btns { display: inline-flex; align-items: center; gap: 0.12rem; flex-shrink: 0; }
 .bp-nav-btn { width: 1.8rem !important; height: 1.8rem !important; border-radius: 0.48rem !important; }

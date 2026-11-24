@@ -58,13 +58,15 @@ def test_true_dry_four_zone_workbench_and_embed_framing_headers(tmp_path: Path, 
         'id="drawer-panel-files"',
         'id="workspace-files-tree"',
         'id="center-file-view"',
-        "cf-copilot-btn",
+        "highlightCodeHtml",
         'id="wb-tf-ask-chat"',
         "e.isComposing || e.keyCode === 229",
         "resetSplitOnAreaChange",
     ):
         assert needle in html
     for removed in (
+        "cf-copilot-btn",
+        'id="bp-engine-pill"',
         'id="split-toggle-btn"',
         'id="split-mode-menu"',
         'id="wb-split-chat-btn"',

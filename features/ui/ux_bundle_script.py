@@ -3,6 +3,7 @@
 from features.ui.agent_builder_script import AGENT_BUILDER_SCRIPT
 from features.ui.browser_script import BROWSER_SCRIPT
 from features.ui.channels_script import CHANNELS_SCRIPT
+from features.ui.code_highlight_script import CODE_HIGHLIGHT_SCRIPT
 from features.ui.comfort_script import COMFORT_SCRIPT
 from features.ui.command_script import COMMAND_SCRIPT
 from features.ui.copilot_controls_script import COPILOT_CONTROLS_SCRIPT
@@ -71,6 +72,7 @@ UX_BUNDLE_SCRIPT: str = (
     + TAB_DRAG_SCRIPT
     + WORKBENCH_TABS_SCRIPT
     + FILE_EXPLORER_SCRIPT
+    + CODE_HIGHLIGHT_SCRIPT
     + FILE_TAB_SCRIPT
     + IDE_ACTIONS_SCRIPT
     + TERMINAL_SCRIPT

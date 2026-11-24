@@ -14,14 +14,9 @@ from core import native_browser as nb
 from features.browser_pilot import cdp_ws, launcher
 
 _LOCK = threading.RLock()
-_SESSION: dict[str, Any] = {
-    "proc": None, "port": 0, "ws_url": "", "browser_name": "", "url": "", "title": "",
-    "screenshot_b64": "", "viewport_w": 960, "viewport_h": 820, "dpr": 1.0, "color_scheme": "dark",
-}
-
+_SESSION: dict[str, Any] = {"proc": None, "port": 0, "ws_url": "", "browser_name": "", "url": "", "title": "", "screenshot_b64": "", "viewport_w": 960, "viewport_h": 820, "dpr": 1.0, "color_scheme": "dark"}
 def is_alive() -> bool:
-    proc: subprocess.Popen[bytes] | None = _SESSION.get("proc")
-    return nb.is_running() if nb.is_available() else (proc is not None and proc.poll() is None and bool(_SESSION.get("ws_url")))
+    return nb.is_running() if nb.is_available() else (isinstance((p := _SESSION.get("proc")), subprocess.Popen) and p.poll() is None and bool(_SESSION.get("ws_url")))
 def close_session() -> None:
     if nb.is_available():
         nb.close()
@@ -144,6 +139,11 @@ def run_nav_step(action: bc.BrowserNavAction) -> None:
                 cdp_ws.cdp_send_batch(ws_url, [("Page.navigateToHistoryEntry", {"entryId": entries[nxt]["id"]})])
         time.sleep(0.55)
         _capture_state(ws_url)
+def run_js(script: str) -> None:
+    if nb.is_available():
+        nb.run_js(script)
+    elif is_alive() and (ws_url := str(_SESSION.get("ws_url") or "")):
+        cdp_ws.cdp_send_nowait(ws_url, "Runtime.evaluate", {"expression": script})
 def extract_rendered_dom() -> dict[str, str]:
     return nb.extract_rendered_dom() if nb.is_available() else __import__("features.browser_pilot.stream", fromlist=["stream"]).extract_rendered_dom()
 def extract_interactive_elements() -> dict[str, object]:

@@ -22,8 +22,8 @@ SURFACE_STYLES_CSS: str = r"""<style id="realm-surface-polish-styles">
 #library-upload-btn { backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); box-shadow: 0 0 14px color-mix(in oklab, var(--accent) 16%, transparent); }
 
 /* In-Tab Markdown File View & 2D Graph View */
-#center-file-view { background: color-mix(in oklab, var(--background) 64%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-.cf-bar { background: var(--surface-glass-strong); backdrop-filter: blur(18px) saturate(130%); -webkit-backdrop-filter: blur(18px) saturate(130%); box-shadow: inset 0 1px 0 var(--specular-edge); }
+#center-file-view { background: color-mix(in oklab, var(--background) 82%, transparent); }
+.cf-bar { background: transparent; }
 .cf-editor { background: transparent; }
 .cf-seg { background: var(--surface-glass-soft); box-shadow: inset 0 1px 0 var(--specular-edge); }
 .cf-seg button[aria-pressed="true"] { box-shadow: 0 2px 10px color-mix(in oklab, var(--accent) 34%, transparent); }

@@ -30,9 +30,8 @@ function ideRestorePinnedTabs() {
       if (centerChatTabs.some(function (tb) { return tb.kind === "file" && tb.docId === docId; })) { return; }
       const g = allGuides.find(function (x) { return x.doc_id === docId; });
       if (!g) { return; }
-      const fn = ftFileNameOf(g), ext = ftExtOf(fn), cl = ftCodeLabelFor(fn), isCode = Boolean(cl);
-      const areaObj = (typeof knowledgeAreas !== "undefined" ? knowledgeAreas : []).find(function (a) { return a.name === (g.area || activeKnowledgeArea); });
-      centerChatTabs.unshift({ id: "ft_" + (++wbTabSeq), kind: "file", docId: docId, title: fn, filename: fn, breadcrumb: ftBuildBreadcrumb(g, fn), editable: ext === ".md" || isCode, isCode: isCode, codeLang: cl, readOnly: !(ext === ".md" || isCode) || Boolean(areaObj && areaObj.linked), mdMode: isCode ? "raw" : "preview", rawContent: null, dirty: false, preview: false, pinned: true, loading: false, error: "" });
+      const fn = ftFileNameOf(g), ext = ftExtOf(fn), cl = ftCodeLabelFor(fn), isCode = Boolean(cl) || ext === ".txt" || ext === ".html";
+      centerChatTabs.unshift({ id: "ft_" + (++wbTabSeq), kind: "file", docId: docId, title: fn, filename: fn, breadcrumb: ftBuildBreadcrumb(g, fn), editable: ext === ".md" || isCode, isCode: isCode, codeLang: cl || (ext === ".html" ? "HTML" : (ext === ".txt" ? "TEXT" : "")), readOnly: !(ext === ".md" || isCode), mdMode: isCode ? "raw" : "preview", rawContent: null, dirty: false, preview: false, pinned: true, loading: false, error: "" });
       added = true;
     });
     if (added && typeof renderCenterChatTabs === "function") { renderCenterChatTabs(); }
