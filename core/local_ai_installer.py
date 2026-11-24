@@ -15,6 +15,7 @@ from urllib.parse import urljoin
 
 import httpx
 
+from core.db import replace_with_retry
 from core.local_ai_catalog import is_allowed_download_url
 from core.local_ai_paths import safe_member_path, sha256_file
 from core.net_security import resolve_pinned_url
@@ -88,7 +89,7 @@ def download_verified_file(
     if expected_sha256 and sha256_file(part, _CHUNK_BYTES) != expected_sha256.lower():
         part.unlink(missing_ok=True)
         raise ValueError("Integrity verification failed; downloaded file was discarded for safety.")
-    os.replace(part, dest)
+    replace_with_retry(part, dest)
     return dest
 
 
@@ -133,7 +134,7 @@ def safe_extract_archive(archive_path: Path, target_dir: Path, binary_name: str)
                         out.chmod(0o755 if (mem.mode & 0o111) or out.name == binary_name else 0o644)
         if target_dir.exists():
             shutil.rmtree(target_dir)
-        os.replace(staging, target_dir)
+        replace_with_retry(staging, target_dir)
     except Exception:
         shutil.rmtree(staging, ignore_errors=True)
         raise

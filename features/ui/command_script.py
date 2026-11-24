@@ -315,7 +315,7 @@ function bindCommandUX() {
     });
   }
   document.addEventListener("keydown", function (e) {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k" && !(e.target && e.target.closest && e.target.closest(".xterm"))) {
       e.preventDefault();
       if (modal && modal.open) { modal.close(); return; }
       const otherOpen = document.querySelector("dialog[open]");

@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import shutil
-import subprocess
 import tempfile
 from pathlib import Path
 
 from core import autonomy_rules
 from core import social_contracts as sc
 from core.db import atomic_write_bytes
+from core.subprocess_utils import run_utf8
 from features.social import graphics
 
 _FFMPEG_TIMEOUT = 90
@@ -85,9 +85,11 @@ def render_slides_reel_mp4(
         for idx, (hd, bd) in enumerate(frames_src[:12], 1):
             fp = tdir / f"frame_{idx:02d}.png"
             fp.write_bytes(graphics.render_social_graphic_png(hd, bd, brand_name or post.title[:48], preset="reel_9x16", accent_hex=accent_hex, glow_hex=glow_hex, dark_style=True))
-            list_lines.append(f"file '{fp.as_posix()}'")
+            esc_fp = fp.as_posix().replace("'", "'\\''")
+            list_lines.append(f"file '{esc_fp}'")
             list_lines.append(f"duration {req.seconds_per_slide}")
-        list_lines.append(f"file '{(tdir / f'frame_{len(frames_src[:12]):02d}.png').as_posix()}'")
+        last_fp = (tdir / f"frame_{len(frames_src[:12]):02d}.png").as_posix().replace("'", "'\\''")
+        list_lines.append(f"file '{last_fp}'")
         concat_file = tdir / "frames.txt"
         concat_file.write_text("\n".join(list_lines) + "\n", encoding="utf-8")
         out_tmp = tdir / "reel.mp4"
@@ -98,7 +100,7 @@ def render_slides_reel_mp4(
         if audio_path is not None:
             cmd += ["-c:a", "aac", "-b:a", "128k"]
         cmd.append(str(out_tmp))
-        proc = subprocess.run(cmd, shell=False, capture_output=True, text=True, timeout=_FFMPEG_TIMEOUT, check=False)
+        proc = run_utf8(cmd, timeout=_FFMPEG_TIMEOUT, check=False)
         if proc.returncode != 0 or not out_tmp.is_file():
             raise RuntimeError(f"ffmpeg render failed: {(proc.stderr or 'unknown error')[-240:]}")
         atomic_write_bytes(dest_mp4, out_tmp.read_bytes())

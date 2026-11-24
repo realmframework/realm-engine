@@ -24,8 +24,10 @@ def runtime_root(root: Path | None = None) -> Path:
     return (root or data_root()) / "runtime" / "local_ai"
 
 
-def bin_dir(root: Path | None = None, tag: str = LLAMA_RELEASE_TAG) -> Path:
-    return runtime_root(root) / "bin" / tag
+def bin_dir(root: Path | None = None, tag: str = LLAMA_RELEASE_TAG, platform_key: str | None = None) -> Path:
+    pkey = platform_key if platform_key is not None else (detect_platform_key() or "")
+    folder = f"{tag}-{pkey}" if pkey else tag
+    return runtime_root(root) / "bin" / folder
 
 
 def models_dir(root: Path | None = None) -> Path:

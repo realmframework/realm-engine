@@ -5,14 +5,14 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from core.subprocess_utils import run_utf8
+
 _MAX_DIFF_CHARS = 24_000
 
 
 def _run_git(cwd: Path, args: list[str], timeout: float = 8.0) -> tuple[int, str, str]:
     try:
-        proc = subprocess.run(
-            ["git", *args], cwd=str(cwd), capture_output=True, text=True, timeout=timeout, check=False,
-        )
+        proc = run_utf8(["git", *args], cwd=cwd, timeout=timeout, check=False)
         return proc.returncode, proc.stdout, proc.stderr
     except (OSError, subprocess.SubprocessError) as exc:
         return 1, "", str(exc)

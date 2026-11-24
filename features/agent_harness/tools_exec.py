@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shlex
 import subprocess
 from collections.abc import Callable
@@ -9,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from core.autonomy import ActionTier
+from core.subprocess_utils import run_utf8
 
 EXEC_TOOL_SCHEMAS: list[dict[str, Any]] = [
     {"type": "function", "function": {"name": "vault_search", "description": "Search indexed workspace knowledge passages using Hybrid RAG.", "parameters": {"type": "object", "properties": {"query": {"type": "string"}, "top_k": {"type": "integer", "default": 5}}, "required": ["query"]}}},
@@ -62,11 +64,13 @@ def detect_verify_presets(cwd: Path) -> list[dict[str, object]]:
 
 def _run_argv(argv: list[str], cwd: Path, timeout: float = 45.0) -> tuple[bool, str]:
     try:
-        proc = subprocess.run(argv, cwd=str(cwd), capture_output=True, text=True, timeout=timeout, shell=False, check=False)
+        proc = run_utf8(argv, cwd=cwd, timeout=timeout, check=False)
     except FileNotFoundError:
         return False, f"Command not found: {argv[0]}"
     except subprocess.TimeoutExpired:
         return False, f"Command timed out after {int(timeout)}s."
+    except OSError as exc:
+        return False, f"Could not run command: {exc}"
     out = "\n".join(p for p in (proc.stdout.strip(), proc.stderr.strip()) if p) or "(no output)"
     return proc.returncode == 0, f"Exit code {proc.returncode}\n{out}"
 
@@ -110,7 +114,7 @@ def tool_run_command(cwd: Path, command: str) -> tuple[bool, str, str]:
     if not raw or len(raw) > 400:
         return False, "Provide a concise workspace command (1–400 chars).", ""
     try:
-        argv = shlex.split(raw)
+        argv = shlex.split(raw, posix=(os.name != "nt"))
     except ValueError as exc:
         return False, f"Invalid command syntax: {exc}", ""
     if not argv or any(tok in {"|", ";", "&&", "||", "`", "$(", ">", ">>"} for tok in argv):

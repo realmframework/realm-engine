@@ -13,6 +13,7 @@ import httpx
 from core.agentic_contracts import McpServerConfig, McpToolInfo
 from core.net_security import resolve_pinned_url, scrub_secrets
 from core.runtime import is_loopback_url
+from core.subprocess_utils import hidden_popen_kwargs, resolve_command_argv
 from core.version import APP_VERSION
 
 _ENV_NAME_RE = re.compile(r"^[A-Z_][A-Z0-9_]{0,63}$")
@@ -66,15 +67,15 @@ def _rpc_stdio(server: McpServerConfig, method: str, params: dict[str, object], 
         {"jsonrpc": "2.0", "id": 2, "method": method, "params": params},
     ]
     payload = "\n".join(json.dumps(f) for f in frames) + "\n"
-    proc = subprocess.Popen(
-        [server.command.strip(), *server.args],
-        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-    )
+    argv = resolve_command_argv([server.command.strip(), *server.args])
+    proc: subprocess.Popen[str] | None = None
     try:
+        proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", **hidden_popen_kwargs())
         out, err = proc.communicate(payload, timeout=timeout)
     except subprocess.TimeoutExpired as exc:
-        proc.kill()
-        proc.communicate()
+        if proc is not None:
+            proc.kill()
+            proc.communicate()
         raise RuntimeError(f"MCP stdio server timed out after {int(timeout)}s") from exc
     except OSError as exc:
         raise RuntimeError(f"Could not launch MCP stdio server: {scrub_secrets(str(exc))}") from exc

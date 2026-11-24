@@ -276,7 +276,7 @@ function renderCenterFileTab(tab) {
       if (pv) { pv.innerHTML = formatMarkdown(ftStripFrontmatter(tab.rawContent)); }
     });
     ta.addEventListener("keydown", function (e) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveCenterFileTab(tab); }
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "s") { e.preventDefault(); saveCenterFileTab(tab); }
       else if (e.key === "Tab" && !tab.readOnly) {
         e.preventDefault();
         const s = ta.selectionStart, end = ta.selectionEnd;

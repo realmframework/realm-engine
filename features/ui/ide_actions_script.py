@@ -305,7 +305,7 @@ function bindIdeActionsUX() {
     if (clr) { clr.addEventListener("click", function () { flt.value = ""; syncFlt(); flt.focus(); }); }
   }
   document.addEventListener("keydown", function (e) {
-    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "p") {
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "p" && !(e.target && e.target.closest && e.target.closest(".xterm"))) {
       e.preventDefault();
       const modal = document.getElementById("cmd-palette-modal");
       const otherOpen = document.querySelector("dialog[open]");

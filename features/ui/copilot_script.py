@@ -334,7 +334,7 @@ function bindCopilotUX() {
     });
   }
   document.addEventListener("keydown", function (e) {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j" && !document.querySelector("dialog[open]")) {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "j" && !document.querySelector("dialog[open]") && !(e.target && e.target.closest && e.target.closest(".xterm"))) {
       e.preventDefault();
       const already = typeof wbLayout !== "undefined" && wbLayout.rightOpen && wbLayout.rightTab === "copilot";
       if (already) { setRightSidebarOpen(false); } else { openCopilotForCurrentContext(); }

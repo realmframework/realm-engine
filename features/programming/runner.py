@@ -10,9 +10,16 @@ import time
 from pathlib import Path
 
 from core import json_store as js
+from core import runtime, subprocess_utils
 from core.programming_contracts import PresetKind, RunnerPreset, RunRecord
 
 _MAX_OUTPUT = 10_000
+
+
+def _python_exe() -> str:
+    if runtime.is_frozen():
+        return shutil.which("python3") or shutil.which("python") or "python3"
+    return sys.executable
 
 
 def detect_presets(cwd: Path) -> list[RunnerPreset]:
@@ -23,7 +30,7 @@ def detect_presets(cwd: Path) -> list[RunnerPreset]:
 
     if (cwd / "pyproject.toml").is_file():
         uv = shutil.which("uv")
-        prefix = ["uv", "run"] if uv else [sys.executable, "-m"]
+        prefix = ["uv", "run"] if uv else [_python_exe(), "-m"]
         presets.append(RunnerPreset(id="py_pytest", name="Python Tests (pytest)", command=[*prefix, "pytest", "-q"], display=" ".join([*prefix, "pytest", "-q"]), kind="test", tier="tier_1"))
         if uv or shutil.which("ruff"):
             cmd = ["uv", "run", "ruff", "check", "."] if uv else ["ruff", "check", "."]
@@ -50,7 +57,7 @@ def detect_presets(cwd: Path) -> list[RunnerPreset]:
         presets.append(RunnerPreset(id="go_test", name="Go Tests (go test ./...)", command=["go", "test", "./..."], display="go test ./...", kind="test", tier="tier_1"))
 
     if not presets:
-        presets.append(RunnerPreset(id="env_check", name="Verify Python Runtime", command=[sys.executable, "--version"], display="python --version", kind="build", tier="tier_1"))
+        presets.append(RunnerPreset(id="env_check", name="Verify Python Runtime", command=[_python_exe(), "--version"], display="python --version", kind="build", tier="tier_1"))
     return presets
 
 
@@ -58,7 +65,7 @@ def execute_preset(cwd: Path, preset: RunnerPreset, *, approved_by_player: bool 
     """Execute a verified preset argv safely with shell=False and bounded output."""
     t0 = time.monotonic()
     try:
-        proc = subprocess.run(preset.command, cwd=str(cwd), capture_output=True, text=True, timeout=timeout, check=False)
+        proc = subprocess_utils.run_utf8(preset.command, cwd=cwd, timeout=timeout, check=False)
         exit_code = proc.returncode
         combined = ((proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")).strip()
     except subprocess.TimeoutExpired:

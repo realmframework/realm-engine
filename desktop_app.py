@@ -16,6 +16,7 @@ import uvicorn
 
 from core import companion, desktop_support, desktop_tray, runtime, secrets
 from core.logging_config import get_logger, log_file_path
+from core.subprocess_utils import hydrate_macos_path
 from core.version import APP_VERSION
 
 DEFAULT_HOST, DEFAULT_PORT, WINDOW_BG = "127.0.0.1", 8000, "#04060F"
@@ -107,6 +108,7 @@ def run_native_desktop(port: int = DEFAULT_PORT, title: str = "REALM Engine", sm
     return bound_port
 def main(argv: list[str] | None = None) -> None:
     desktop_support.ensure_safe_stdio()
+    hydrate_macos_path()
     cleaned = [arg for arg in (sys.argv[1:] if argv is None else argv) if not arg.startswith("-psn_")]
     if cleaned and cleaned[0] in {"ask", "mcp"}:
         secrets.load_dotenv_files()

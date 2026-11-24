@@ -5,9 +5,11 @@ from __future__ import annotations
 import base64
 import importlib
 import io
+import os
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 from typing import Any
 
 import httpx
@@ -16,13 +18,21 @@ from pypdf import PdfReader
 
 from core import local_stt
 from core.runtime import is_loopback_url, ollama_base_url
+from core.subprocess_utils import hidden_popen_kwargs
 
 _MAX_IMAGE_DIM, _OCR_TIMEOUT = 3600, 30
 _VISION_HINTS = ("vl", "vision", "llava", "gemma3", "minicpm-v", "moondream", "pixtral")
 
 
+def _tesseract_bin() -> str | None:
+    if found := shutil.which("tesseract"):
+        return found
+    if sys.platform == "win32":
+        cands = (Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe"), Path(os.environ.get("LOCALAPPDATA", "")) / "Programs" / "Tesseract-OCR" / "tesseract.exe")
+        return next((str(c) for c in cands if c.is_file()), None)
+    return None
+
 def detect_ocr_engine() -> str:
-    """Return 'macos-vision', 'tesseract', or '' depending on local OS capabilities."""
     if sys.platform == "darwin":
         try:
             importlib.import_module("Vision")
@@ -30,8 +40,7 @@ def detect_ocr_engine() -> str:
             return "macos-vision"
         except ImportError:
             pass
-    return "tesseract" if shutil.which("tesseract") else ""
-
+    return "tesseract" if _tesseract_bin() else ""
 
 def _normalize_png_bytes(raw_bytes: bytes) -> bytes:
     with Image.open(io.BytesIO(raw_bytes)) as img:
@@ -41,7 +50,6 @@ def _normalize_png_bytes(raw_bytes: bytes) -> bytes:
         buf = io.BytesIO()
         rgb.save(buf, format="PNG")
         return buf.getvalue()
-
 
 def _ocr_macos_vision(png_bytes: bytes) -> str:
     try:
@@ -59,13 +67,12 @@ def _ocr_macos_vision(png_bytes: bytes) -> str:
     except Exception:
         return ""
 
-
 def _ocr_tesseract(png_bytes: bytes) -> str:
-    tb = shutil.which("tesseract")
+    tb = _tesseract_bin()
     if not tb:
         return ""
     try:
-        proc = subprocess.run([tb, "stdin", "stdout", "--psm", "6"], input=png_bytes, shell=False, capture_output=True, timeout=_OCR_TIMEOUT, check=False)
+        proc = subprocess.run([tb, "stdin", "stdout", "--psm", "6"], input=png_bytes, shell=False, capture_output=True, timeout=_OCR_TIMEOUT, check=False, **hidden_popen_kwargs())
         return proc.stdout.decode("utf-8", errors="replace").strip() if proc.returncode == 0 else ""
     except (OSError, subprocess.SubprocessError):
         return ""

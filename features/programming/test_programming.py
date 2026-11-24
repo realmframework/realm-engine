@@ -6,6 +6,7 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -127,3 +128,17 @@ def test_git_tier3_commit_realm_decisions_supersede_spec_handoff_and_v2_characte
     pp.parent.mkdir(parents=True, exist_ok=True)
     pp.symlink_to(outside)
     assert _client(v2, repo).get("/api/programming").status_code == 400
+
+
+def test_frozen_runner_presets_never_invoke_app_binary(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    import sys
+
+    from core import runtime
+    from features.programming import runner
+
+    monkeypatch.setattr(runtime, "is_frozen", lambda: True)
+    monkeypatch.setattr(runner.shutil, "which", lambda cmd: "/usr/bin/python3" if cmd == "python3" else None)
+    presets = runner.detect_presets(tmp_path)
+    assert presets and presets[0].command[0] == "/usr/bin/python3"
+    assert presets[0].command[0] != sys.executable
+

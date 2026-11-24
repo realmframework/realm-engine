@@ -160,7 +160,7 @@ function ensureXtermInstance(sid) {
   slot.hidden = sid !== termActiveId;
   stage.appendChild(slot);
   const term = new window.Terminal({
-    cursorBlink: true, cursorStyle: "block", fontSize: 13, lineHeight: 1.32, scrollback: 3000,
+    cursorBlink: true, cursorStyle: "block", fontSize: 13, lineHeight: 1.32, scrollback: 3000, convertEol: true,
     fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
     allowTransparency: false, theme: termBuildXtermTheme(),
   });
@@ -168,12 +168,21 @@ function ensureXtermInstance(sid) {
   if (fit) { term.loadAddon(fit); }
   term.open(slot);
   term.attachCustomKeyEventHandler(function (ev) {
-    if (ev.type === "keydown" && (ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "c" && term.hasSelection()) {
-      if (navigator.clipboard) { navigator.clipboard.writeText(term.getSelection()).catch(function () {}); }
+    const k = String(ev.key || "").toLowerCase();
+    if (ev.type === "keydown" && (ev.metaKey || ev.ctrlKey) && !ev.altKey && k === "c" && term.hasSelection()) {
+      const selTxt = term.getSelection();
+      if (typeof copyTextSafe === "function") { copyTextSafe(selTxt); }
+      else if (navigator.clipboard) { navigator.clipboard.writeText(selTxt).catch(function () {}); }
+      term.clearSelection(); ev.preventDefault(); ev.stopPropagation();
       return false;
     }
-    if (ev.metaKey && ev.key.toLowerCase() === "v") { return false; }
-    if (ev.metaKey && ev.key.toLowerCase() === "k" && ev.type === "keydown") { term.clear(); return false; }
+    if ((ev.metaKey || (ev.ctrlKey && !ev.metaKey)) && !ev.altKey && k === "v") {
+      if (ev.ctrlKey && ev.shiftKey && ev.type === "keydown" && navigator.clipboard && navigator.clipboard.readText) {
+        ev.preventDefault(); navigator.clipboard.readText().then(function (txt) { if (txt) { term.paste(txt); } }).catch(function () {});
+      }
+      return false;
+    }
+    if (ev.metaKey && !ev.altKey && k === "k" && ev.type === "keydown") { ev.preventDefault(); ev.stopPropagation(); term.clear(); return false; }
     return true;
   });
   const inst = { sid: sid, slot: slot, term: term, fit: fit, ctrl: null, lastSeq: 0, lastCols: 0, lastRows: 0, pending: "", sending: false };

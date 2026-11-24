@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import platform
+import subprocess
 import sys
 from urllib.parse import urlparse
 
@@ -74,12 +75,22 @@ def is_allowed_download_url(raw_url: str) -> bool:
     return host in ALLOWED_DOWNLOAD_HOSTS or host.endswith((".hf.co", ".githubusercontent.com"))
 
 
+def _is_macos_rosetta() -> bool:
+    try:
+        proc = subprocess.run(["/usr/sbin/sysctl", "-n", "sysctl.proc_translated"], capture_output=True, text=True, timeout=2, check=False)
+        return proc.returncode == 0 and proc.stdout.strip() == "1"
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def detect_platform_key(plat: str | None = None, arch: str | None = None) -> LocalAiPlatformKey | None:
     os_name = (plat or sys.platform).lower()
     machine = (arch or platform.machine()).lower()
     is_arm, is_x64 = machine in {"arm64", "aarch64"}, machine in {"x86_64", "amd64"}
     if os_name == "darwin":
-        return "macos-arm64" if is_arm else ("macos-x64" if is_x64 else None)
+        if is_arm or (is_x64 and plat is None and arch is None and _is_macos_rosetta()):
+            return "macos-arm64"
+        return "macos-x64" if is_x64 else None
     if os_name == "win32":
         return "win-vulkan-arm64" if is_arm else ("win-vulkan-x64" if is_x64 else None)
     if os_name.startswith("linux"):

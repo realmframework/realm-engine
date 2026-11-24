@@ -9,9 +9,10 @@ import tempfile
 from pathlib import Path
 
 from core.runtime import data_root
+from core.subprocess_utils import hidden_popen_kwargs, run_utf8
 
 _STT_TIMEOUT = 60
-_AUDIO_EXTS = frozenset({".wav", ".mp3", ".m4a", ".ogg", ".webm", ".flac"})
+_AUDIO_EXTS = frozenset({".wav", ".mp3", ".m4a", ".mp4", ".ogg", ".webm", ".flac"})
 
 
 def _find_whisper_cpp_model(base: Path) -> Path | None:
@@ -57,7 +58,7 @@ def _to_wav_if_needed(src: Path, dst_wav: Path) -> Path:
     ff = shutil.which("ffmpeg")
     if not ff:
         return src
-    proc = subprocess.run([ff, "-y", "-i", str(src), "-ar", "16000", "-ac", "1", str(dst_wav)], shell=False, capture_output=True, timeout=30, check=False)
+    proc = subprocess.run([ff, "-y", "-i", str(src), "-ar", "16000", "-ac", "1", str(dst_wav)], shell=False, capture_output=True, timeout=30, check=False, **hidden_popen_kwargs())
     return dst_wav if proc.returncode == 0 and dst_wav.is_file() else src
 
 
@@ -89,20 +90,20 @@ def transcribe_audio_bytes(
                 cmd = [binary, "-m", str(info["model_path"]), "-f", str(wav), "-otxt", "-of", str(out_prefix), "-np"]
                 if lang in {"en", "de", "es"}:
                     cmd += ["-l", lang]
-                subprocess.run(cmd, shell=False, capture_output=True, text=True, timeout=_STT_TIMEOUT, check=False)
+                run_utf8(cmd, timeout=_STT_TIMEOUT, check=False)
                 txt_p = tdir / "out.txt"
                 return (txt_p.read_text(encoding="utf-8", errors="replace").strip() if txt_p.is_file() else ""), engine
             if engine == "mlx-whisper":
                 cmd = [binary, str(src), "--output-format", "txt", "--output-dir", str(tdir)]
                 if lang in {"en", "de", "es"}:
                     cmd += ["--language", lang]
-                subprocess.run(cmd, shell=False, capture_output=True, text=True, timeout=_STT_TIMEOUT, check=False)
+                run_utf8(cmd, timeout=_STT_TIMEOUT, check=False)
                 txt_p = tdir / f"{src.stem}.txt"
                 return (txt_p.read_text(encoding="utf-8", errors="replace").strip() if txt_p.is_file() else ""), engine
             cmd = [binary, str(src), "--output_format", "txt", "--output_dir", str(tdir)]
             if lang in {"en", "de", "es"}:
                 cmd += ["--language", lang]
-            subprocess.run(cmd, shell=False, capture_output=True, text=True, timeout=_STT_TIMEOUT, check=False)
+            run_utf8(cmd, timeout=_STT_TIMEOUT, check=False)
             txt_p = tdir / f"{src.stem}.txt"
             return (txt_p.read_text(encoding="utf-8", errors="replace").strip() if txt_p.is_file() else ""), engine
     except (OSError, subprocess.SubprocessError):

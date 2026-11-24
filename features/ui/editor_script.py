@@ -177,7 +177,7 @@ async function openGuideMarkdownEditor(guide, previousTag) {
     syncWords();
     ta.addEventListener("input", syncWords);
     ta.addEventListener("keydown", function (e) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "s") {
         e.preventDefault();
         const saveBtn = document.getElementById("ed-save-btn");
         if (!saveBtn || !saveBtn.disabled) { saveEditedGuide(); }

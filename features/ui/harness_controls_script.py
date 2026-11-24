@@ -124,6 +124,7 @@ function renderHarnessHooks(hooks) {
 function bindGlobalShortcutsGuard() {
   window.addEventListener("keydown", function (e) {
     if (typeof workspaceConfig === "undefined" || !workspaceConfig || workspaceConfig.shortcuts_enabled !== false) { return; }
+    if (e.altKey || (e.target && e.target.closest && e.target.closest(".xterm"))) { return; }
     const k = String(e.key || "").toLowerCase();
     if (k === "escape" || k === "enter" || k === "tab" || k.startsWith("arrow")) { return; }
     if ((e.metaKey || e.ctrlKey) && (k === "c" || k === "v" || k === "x" || k === "a" || k === "z" || k === "y")) { return; }

@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import sys
 import time
 from pathlib import Path
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -80,3 +82,30 @@ def test_close_all_sessions_async_wakes_and_cleans_up(tmp_path: Path) -> None:
     while time.monotonic() < deadline and service.list_sessions():
         time.sleep(0.05)
     assert service.list_sessions() == []
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX controlling TTY test")
+def test_terminal_posix_ctty_and_ctrl_c_interrupts_foreground(tmp_path: Path) -> None:
+    info = service.create_session(tmp_path, label="CTTY", cols=80, rows=24)
+    try:
+        entry = service.get_session_entry(info.id)
+        assert entry is not None
+        # Verify /dev/tty is attached as controlling terminal and Ctrl+C interrupts sleep
+        service.write_input(info.id, "test -r /dev/tty && echo CTTY_OK\n")
+        service.write_input(info.id, "sleep 20; echo AFTER_SLEEP\n")
+        deadline = time.monotonic() + 4.0
+        out = ""
+        while time.monotonic() < deadline and "CTTY_OK" not in out:
+            out = "".join(txt for _, txt in list(entry["history"]))
+            time.sleep(0.05)
+        assert "CTTY_OK" in out
+        time.sleep(0.25)
+        service.send_signal(info.id, "interrupt")
+        service.write_input(info.id, "echo INTERRUPT_OK\n")
+        deadline = time.monotonic() + 4.0
+        while time.monotonic() < deadline and "INTERRUPT_OK" not in out:
+            out = "".join(txt for _, txt in list(entry["history"]))
+            time.sleep(0.05)
+        assert "INTERRUPT_OK" in out
+    finally:
+        service.close_all_sessions()

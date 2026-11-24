@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import time
 from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,6 +14,18 @@ from core.logging_config import get_logger
 
 CHUNK_SCHEMA_VERSION = 1
 _LOG = get_logger("db")
+
+
+def replace_with_retry(src: Path, dst: Path, retries: int = 5) -> None:
+    """Atomically replace ``dst`` with ``src``, retrying transient Windows AV/indexer locks."""
+    for attempt in range(retries):
+        try:
+            src.replace(dst)
+            return
+        except PermissionError:
+            if os.name != "nt" or attempt + 1 >= retries:
+                raise
+            time.sleep(0.03 * (attempt + 1))
 
 
 def atomic_write_bytes(path: Path, data: bytes, *, mode: int | None = None) -> None:
@@ -34,7 +47,7 @@ def atomic_write_bytes(path: Path, data: bytes, *, mode: int | None = None) -> N
                 os.fsync(handle.fileno())
         if mode is not None and os.name != "nt":
             os.chmod(tmp_path, mode)
-        tmp_path.replace(path)
+        replace_with_retry(tmp_path, path)
     except Exception:
         if tmp_path is not None:
             with suppress(OSError):

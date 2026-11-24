@@ -324,7 +324,7 @@ function bindStudioControls() {
   if (vBtn) { vBtn.addEventListener("click", () => setUploadDestinationMode("vault")); } if (cBtn) { cBtn.addEventListener("click", () => setUploadDestinationMode("chat")); }
   if (closeInsp) { closeInsp.addEventListener("click", () => setInspectorOpen(false, true)); }
   document.addEventListener("keydown", function (e) {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "i" && !document.querySelector("dialog[open]")) {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "i" && !document.querySelector("dialog[open]") && !(e.target && e.target.closest && e.target.closest(".xterm"))) {
       const tag = (document.activeElement && document.activeElement.tagName) || "";
       if (tag === "TEXTAREA" || tag === "INPUT") { return; }
       e.preventDefault();
