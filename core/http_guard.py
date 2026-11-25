@@ -16,7 +16,8 @@ _MUTATING_METHODS = frozenset({"POST", "PUT", "DELETE", "PATCH"})
 _UNIQUE_HEADERS = (b"host", b"origin", b"sec-fetch-site", b"content-length")
 _MULTIPART_PATHS = frozenset({
     "/api/upload", "/api/backup/import", "/api/workspace/logo", "/api/anonymize/preview",
-    "/api/audio/transcribe", "/api/creator-packs/inspect", "/api/creator-packs/import", "/api/health/import",
+    "/api/audio/transcribe", "/api/creator-packs/inspect", "/api/creator-packs/import",
+    "/api/health/import", "/api/social/media/upload",
 })
 _BASE_HEADERS = (
     (b"x-content-type-options", b"nosniff"),

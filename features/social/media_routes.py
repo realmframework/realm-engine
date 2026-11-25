@@ -1,4 +1,4 @@
-"""Media Bin upload/streaming, rendered export preview & local TTS voiceover routes for Social Studio."""
+"""Media Bin upload/streaming, standalone Reel rendering & local TTS voiceover routes."""
 
 from __future__ import annotations
 
@@ -6,12 +6,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from core import audit_log
 from core import social_contracts as sc
 from core.contracts import WorkspaceConfig
-from features.social import media_assets
+from features.social import media_assets, media_ffmpeg, store
 
 
 def build_media_router(
@@ -63,6 +63,22 @@ def build_media_router(
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         return {"asset": asset, "overview": overview_fn(root, area)}
+
+    @router.post("/reels/render")
+    def post_render_standalone_reel(payload: sc.RenderReelRequest) -> object:
+        root, cfg, area = guard()
+        st = store.load_state(root, area)
+        fname = f"{store.slugify(payload.title or 'reel', fallback='reel')}-reel.mp4"
+        try:
+            res = media_ffmpeg.render_slides_reel_mp4(root, area, None, store.exports_dir(root, area) / fname, accent_hex=cfg.theme_accent, glow_hex=cfg.theme_glow, brand_name=st.brand_voice.brand_name, req=payload)
+        except (ValueError, RuntimeError, FileNotFoundError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if res.get("needs_approval"):
+            return JSONResponse(status_code=202, content=res)
+        rel = f"exports/social/{fname}"
+        _, job = store.record_media_job(root, area, "", "reel_mp4", rel, f"{payload.aspect_ratio} Reel ({res['frames']} clips · {res.get('duration_sec', 0)}s)")
+        audit_log.record_audit_event(root, "social_media_render", area=area, detail=f"reel_mp4 -> {rel}")
+        return {"needs_approval": False, "path": rel, "url": f"/api/social/exports/{fname}", "job": job.model_dump(), "overview": overview_fn(root, area)}
 
     @router.get("/exports/{filename}")
     def get_export_file(filename: str) -> FileResponse:

@@ -55,6 +55,8 @@ async def read_upload(request: Request, decode: Callable[..., tuple[list[tuple[s
 
 
 def _path_limit(path: str) -> tuple[int, str]:
+    if path == "/api/social/media/upload":
+        return 125 * 1024 * 1024, "Media clip must be 120 MiB or smaller."
     if path == "/api/backup/import":
         return MAX_BATCH_BYTES + 1024 * 1024, "Backup ZIP must be 64 MiB or smaller (65 MiB including request framing)."
     if path == "/api/health/import":

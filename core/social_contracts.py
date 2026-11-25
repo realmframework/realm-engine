@@ -1,7 +1,5 @@
 """Strict Pydantic v2 contracts for Opt-In Social, Media & Reels Studio (Bard + Hunter)."""
 
-from __future__ import annotations
-
 from typing import Literal
 
 from pydantic import Field
@@ -15,6 +13,9 @@ ReelMotion = Literal["none", "zoom_in", "zoom_out", "pan"]
 ReelTheme = Literal["obsidian", "sunset", "emerald", "studio_light"]
 CaptionStyle = Literal["bold_pop", "glass_pill", "subtitle_bar", "none"]
 CaptionPos = Literal["bottom", "center", "top"]
+ReelAspect = Literal["9:16", "1:1", "16:9"]
+ReelFitMode = Literal["cover", "blur_fit"]
+ReelColorFilter = Literal["none", "cinematic", "warm", "vivid", "bw"]
 _DATE_RE = r"^(?:\d{4}-\d{2}-\d{2})?$"
 
 
@@ -45,9 +46,12 @@ class ReelSceneSpec(StrictModel):
     caption: str = Field(default="", max_length=240)
     spoken_line: str = Field(default="", max_length=500)
     media_file: str = Field(default="", max_length=160)
-    duration: float = Field(default=4.0, ge=0.5, le=30.0)
+    duration: float = Field(default=4.0, ge=0.5, le=120.0)
     trim_start: float = Field(default=0.0, ge=0.0, le=3600.0)
-    motion: ReelMotion = "zoom_in"
+    speed: float = Field(default=1.0, ge=0.5, le=2.0)
+    fit_mode: ReelFitMode = "cover"
+    color_filter: ReelColorFilter = "none"
+    motion: ReelMotion = "none"
     theme: ReelTheme = "obsidian"
 
 
@@ -124,6 +128,8 @@ class GraphicExportRequest(StrictModel):
 
 
 class RenderReelRequest(StrictModel):
+    title: str = Field(default="My Reel", max_length=120)
+    aspect_ratio: ReelAspect = "9:16"
     seconds_per_slide: int = Field(default=4, ge=2, le=12)
     audio_rel_path: str = Field(default="", max_length=260)
     audio_file: str = Field(default="", max_length=160)

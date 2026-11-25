@@ -12,6 +12,8 @@ function hideSocReelApproval() { socialPendingReelPost = ""; const b = document.
 
 function setSocialTab(tab) {
   const safe = ["atomize", "calendar", "media", "reels", "voice"].includes(tab) ? tab : "atomize";
+  const modal = document.getElementById("social-modal");
+  if (modal) { modal.classList.toggle("is-reels-mode", safe === "reels"); }
   if (safe !== "reels" && typeof stopReelPlayback === "function") { stopReelPlayback(); }
   document.querySelectorAll("[data-soc-tab]").forEach(function (btn) {
     const on = btn.getAttribute("data-soc-tab") === safe;
@@ -161,26 +163,36 @@ function bindSocialDynamicButtons() {
 async function loadSocialOverview() { try { const r = await fetch("/api/social"), d = await safeJson(r); if (r.ok && d) { renderSocialStudio(d); } } catch (_e) {} }
 
 async function triggerSocialReelRender(postId, approved) {
-  const pid = postId || (typeof reelPostId !== "undefined" ? reelPostId : "") || socialSelectedMediaPost;
-  if (!pid) { setSocialStatus("Create or select a draft before rendering a Reel."); return; }
+  const pid = postId || (typeof reelPostId !== "undefined" ? reelPostId : "");
+  const hasScenes = typeof reelScenes !== "undefined" && Array.isArray(reelScenes) && reelScenes.length > 0;
+  if (!pid && !hasScenes) {
+    setSocialStatus("Import a video, photo, or add a title card before exporting.");
+    if (typeof showToast === "function") { showToast("Add at least one clip to the timeline first.", 2800); }
+    return;
+  }
   hideSocReelApproval(); setSocialStatus(t("soc_rendering"));
   const body = typeof buildReelRenderPayload === "function" ? buildReelRenderPayload(approved) : { seconds_per_slide: 4, approved: Boolean(approved) };
-  const r = await fetch("/api/social/posts/" + encodeURIComponent(pid) + "/render-reel", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-  });
+  const endpoint = pid ? ("/api/social/posts/" + encodeURIComponent(pid) + "/render-reel") : "/api/social/reels/render";
+  const r = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const d = await safeJson(r);
   if (d && d.needs_approval) {
-    socialPendingReelPost = pid;
+    socialPendingReelPost = pid || "__standalone__";
     const box = document.getElementById("soc-reel-approval"), cp = document.getElementById("soc-reel-appr-copy");
     if (cp) { cp.textContent = (d.gate && d.gate.reason) || t("soc_reel_t2"); }
     if (box) { box.hidden = false; }
     setSocialStatus(t("soc_reel_t2"));
     return;
   }
-  if (!r.ok) { setSocialStatus((d && d.detail) || "Render failed."); return; }
+  if (!r.ok) {
+    const err = (d && d.detail) || "Export failed.";
+    setSocialStatus(err);
+    if (typeof showToast === "function") { showToast(err, 3800); }
+    return;
+  }
   if (d && d.overview) { renderSocialStudio(d.overview); }
   if (d && d.url && typeof showRenderedReelPreview === "function") { showRenderedReelPreview(d.url, d.path || ""); }
   setSocialStatus(t("soc_exp_ok") + " " + ((d && d.path) || ""));
+  if (typeof showToast === "function") { showToast("MP4 exported successfully.", 2600); }
 }
 
 async function openSocialStudio(tab) {
@@ -264,7 +276,7 @@ function bindSocialStudioUX() {
   onClk("soc-exp-reel-btn", function () { triggerSocialReelRender(typeof reelPostId !== "undefined" ? reelPostId : socialSelectedMediaPost, false); });
   onClk("soc-exp-zip-btn", function () { if (socialSelectedMediaPost) { window.location.href = "/api/social/posts/" + encodeURIComponent(socialSelectedMediaPost) + "/export-pack"; } });
   onClk("soc-reel-appr-cancel", hideSocReelApproval);
-  onClk("soc-reel-appr-ok", function () { if (socialPendingReelPost) { triggerSocialReelRender(socialPendingReelPost, true); } });
+  onClk("soc-reel-appr-ok", function () { if (socialPendingReelPost) { triggerSocialReelRender(socialPendingReelPost === "__standalone__" ? "" : socialPendingReelPost, true); } });
   const bvForm = document.getElementById("soc-voice-form");
   if (bvForm) {
     bvForm.addEventListener("submit", async function (e) {
