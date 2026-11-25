@@ -74,10 +74,10 @@ MODULE_CATALOG: tuple[ModuleManifest, ...] = (
     ),
     ModuleManifest(
         id="programming", name="Programming Studio", category="engineering",
-        tagline="Git diff & status, test-runner presets, Architecture Decisions & Spec-to-Code.",
-        description="Deep coding workspace pairing execution checks with Architecture Decisions (DECISIONS/) and Spec-to-Code.",
-        status="ready", maturity="labs", recommended_class="warrior", rail_sections=["programming"],
-        capabilities=["Git Status & Diff", "Test Runner Presets", "Architecture Decisions", "Spec-to-Code Handoff"],
+        tagline="Live Test/Lint/Build Runner with Copilot Fix, ADR Studio, Spec-to-Code & Autonomy.",
+        description="Engineering Command Center pairing auto-detected verification runners, 1-click Send-to-Copilot debugging, append-only DECISIONS/ ADRs, and native Source Control links.",
+        status="ready", maturity="studio", recommended_class="warrior", rail_sections=["programming"],
+        capabilities=["Test, Lint & Build Runner", "1-Click Copilot Fix", "Interactive ADR Studio", "Spec-to-Code & Hooks"],
     ),
     ModuleManifest(
         id="channels_bridge", name="Messaging Channels Bridge", category="automation",
@@ -88,10 +88,10 @@ MODULE_CATALOG: tuple[ModuleManifest, ...] = (
     ),
     ModuleManifest(
         id="social_studio", name="Social, Media & Reels Studio", category="growth",
-        tagline="Content Atomizer, Hunter Hook Linter, 4:5 PDF Carousels, PNG Cards & ffmpeg Quick Reels.",
-        description="Turn Codex notes into LinkedIn, X, and Short/Reel scripts with Brand Voice, Content Calendar, instant carousels & OpenCut/Concat MCP bridges.",
-        status="ready", maturity="labs", recommended_class="bard", rail_sections=["social"],
-        capabilities=["Multi-Platform Atomizer", "Hunter Hook & Cliché Linter", "4:5 PDF Carousels & PNG Cards", "Content Calendar & .srt/ffmpeg Reels"],
+        tagline="Content Atomizer, Interactive Carousel Designer & Multi-Track 9:16 Reels Video Editor.",
+        description="Turn Codex notes into LinkedIn, X, and Short/Reel projects with Brand Voice, visual 4:5 Carousel Designer, and a local 9:16 Reels Video Editor with timeline, clips, captions & TTS voiceover.",
+        status="ready", maturity="studio", recommended_class="bard", rail_sections=["social"],
+        capabilities=["Multi-Platform Atomizer", "Visual Carousel Designer", "9:16 Reels Video Editor", "TTS Voiceover & .mp4 Export"],
     ),
     ModuleManifest(
         id="finance_studio", name="Solo Finance, Receipts & Invoices", category="productivity",

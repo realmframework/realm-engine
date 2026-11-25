@@ -76,6 +76,6 @@ def test_split_pane_browser_and_modules_studios_vs_labs(tmp_path: Path, monkeypa
     mods = mods_res.json()["modules"]
     studios = {m["id"] for m in mods if m.get("maturity") == "studio"}
     labs = {m["id"] for m in mods if m.get("maturity") == "labs"}
-    assert studios == {"work_os", "workflows", "learning_craft", "browser_pilot"}
-    assert len(labs) == 8
+    assert studios == {"work_os", "workflows", "learning_craft", "browser_pilot", "programming", "social_studio"}
+    assert len(labs) == 6
     assert "health_vitality" in labs and "finance_studio" in labs

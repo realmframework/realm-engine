@@ -1,4 +1,4 @@
-"""Client controller for Opt-In Social, Media & Reels Studio (Bard + Hunter)."""
+"""Client controller for Opt-In Social, Carousel Designer & 9:16 Reels Video Studio."""
 
 SOCIAL_SCRIPT: str = r"""
 let socialOverview = null, socialCalFilter = "all", socialSelectedMediaPost = "", socialPendingReelPost = "";
@@ -11,12 +11,14 @@ function socPlatLabel(p) { return SOC_PLAT_I18N[p] ? t(SOC_PLAT_I18N[p]) : Strin
 function hideSocReelApproval() { socialPendingReelPost = ""; const b = document.getElementById("soc-reel-approval"); if (b) { b.hidden = true; } }
 
 function setSocialTab(tab) {
-  const safe = ["atomize", "calendar", "media", "voice"].includes(tab) ? tab : "atomize";
+  const safe = ["atomize", "calendar", "media", "reels", "voice"].includes(tab) ? tab : "atomize";
+  if (safe !== "reels" && typeof stopReelPlayback === "function") { stopReelPlayback(); }
   document.querySelectorAll("[data-soc-tab]").forEach(function (btn) {
     const on = btn.getAttribute("data-soc-tab") === safe;
     btn.setAttribute("aria-selected", String(on)); btn.tabIndex = on ? 0 : -1; btn.toggleAttribute("focusgroupstart", on);
   });
-  ["atomize", "calendar", "media", "voice"].forEach(function (n) { const p = document.getElementById("soc-panel-" + n); if (p) { p.hidden = n !== safe; } });
+  ["atomize", "calendar", "media", "reels", "voice"].forEach(function (n) { const p = document.getElementById("soc-panel-" + n); if (p) { p.hidden = n !== safe; } });
+  if ((safe === "media" || safe === "reels") && socialOverview && typeof syncReelsAndCarousel === "function") { syncReelsAndCarousel(socialOverview); }
 }
 
 function populateSocialDocs() {
@@ -30,23 +32,12 @@ function populateSocialDocs() {
 }
 
 function renderSocialMediaPreview(posts) {
-  const sel = document.getElementById("soc-media-post"), grid = document.getElementById("soc-slide-preview");
-  if (!sel || !grid) { return; }
-  if (!posts.length) {
-    sel.innerHTML = "<option value=''>" + escapeHtml(t("soc_empty")) + "</option>";
-    grid.innerHTML = "<p class='mem-card-copy'>" + escapeHtml(t("soc_empty")) + "</p>";
-    return;
-  }
+  const sel = document.getElementById("soc-media-post");
+  if (!sel) { return; }
+  if (!posts.length) { sel.innerHTML = "<option value=''>" + escapeHtml(t("soc_empty")) + "</option>"; return; }
   if (!socialSelectedMediaPost || !posts.some(function (p) { return p.id === socialSelectedMediaPost; })) { socialSelectedMediaPost = posts[0].id; }
   sel.innerHTML = posts.map(function (p) {
     return "<option value='" + escapeHtml(p.id) + "'" + (p.id === socialSelectedMediaPost ? " selected" : "") + ">" + escapeHtml("[" + socPlatLabel(p.platform) + "] " + p.title) + "</option>";
-  }).join("");
-  const cur = posts.find(function (p) { return p.id === socialSelectedMediaPost; }) || posts[0];
-  const slides = (cur.carousel_slides && cur.carousel_slides.length) ? cur.carousel_slides : [{ heading: cur.title, body: (cur.content || "").slice(0, 180) }];
-  grid.innerHTML = slides.map(function (s, idx) {
-    return "<div class='soc-slide-card'><span class='text-2xs font-mono text-[#4BB8E8]'>" + escapeHtml(t("soc_slide_n", { n: idx + 1 })) + "</span>"
-      + "<strong class='text-xs text-[#EEF2F8]'>" + escapeHtml(s.heading || "") + "</strong>"
-      + "<p class='text-2xs text-[#A0B0C8] m-0 leading-relaxed'>" + escapeHtml(s.body || "") + "</p></div>";
   }).join("");
 }
 
@@ -74,7 +65,8 @@ function renderSocialStudio(ov) {
         + "<span class='ch-badge " + socScoreCls(p.hook_score) + "'>" + escapeHtml(t("soc_hook_lbl", { n: p.hook_score })) + "</span>"
         + "<span class='ch-badge'>" + escapeHtml(stLbl) + "</span></div><div class='flex items-center gap-1.5 flex-wrap'>"
         + "<button type='button' data-soc-copy='" + escapeHtml(p.id) + "' class='wb-btn wb-btn-sm'>" + escapeHtml(t("copy_btn")) + "</button>"
-        + "<button type='button' data-soc-media-go='" + escapeHtml(p.id) + "' class='wb-btn wb-btn-sm'>" + escapeHtml(t("soc_to_media")) + "</button>"
+        + "<button type='button' data-soc-media-go='" + escapeHtml(p.id) + "' class='wb-btn wb-btn-sm'>Carousel</button>"
+        + "<button type='button' data-soc-reel-go='" + escapeHtml(p.id) + "' class='wb-btn wb-btn-sm wb-btn-primary'>Reels Editor</button>"
         + "<button type='button' data-soc-del='" + escapeHtml(p.id) + "' class='wb-btn wb-btn-sm'>" + escapeHtml(t("delete_btn")) + "</button></div></div>"
         + "<pre class='mem-daily-pre' style='max-height:11rem'>" + escapeHtml(p.content) + "</pre>"
         + (notes ? ("<div class='flex items-center gap-1.5 flex-wrap'>" + notes + "</div>") : "") + "</article>";
@@ -99,12 +91,15 @@ function renderSocialStudio(ov) {
   }
 
   renderSocialMediaPreview(posts);
+  if (typeof syncReelsAndCarousel === "function") { syncReelsAndCarousel(ov); }
   const jList = document.getElementById("soc-jobs-list");
   if (jList) {
     jList.innerHTML = jobs.length ? jobs.slice(0, 12).map(function (j) {
+      const fn = String(j.output_path || "").split("/").pop() || "";
+      const playBtn = j.kind === "reel_mp4" && fn ? ("<button type='button' data-soc-play-exp='" + escapeHtml(fn) + "' class='wb-btn wb-btn-sm'>▶ Play</button>") : "";
       return "<div class='mem-card' style='padding:0.55rem 0.8rem'><div class='mem-card-top'><div class='flex items-center gap-2 flex-wrap'>"
         + "<span class='ch-badge ch-badge-ok'>" + escapeHtml(j.kind) + "</span><code class='text-xs font-mono text-[#4BB8E8]'>" + escapeHtml(j.output_path) + "</code></div>"
-        + "<span class='text-2xs text-[#738196]'>" + escapeHtml(j.detail || "") + "</span></div></div>";
+        + "<div class='flex items-center gap-2'><span class='text-2xs text-[#738196]'>" + escapeHtml(j.detail || "") + "</span>" + playBtn + "</div></div></div>";
     }).join("") : ("<div class='mem-card'><p class='mem-card-copy'>" + escapeHtml(t("soc_jobs_empty")) + "</p></div>");
   }
   bindSocialDynamicButtons();
@@ -120,8 +115,25 @@ function bindSocialDynamicButtons() {
   document.querySelectorAll("[data-soc-media-go]").forEach(function (b) {
     b.addEventListener("click", function () {
       socialSelectedMediaPost = b.getAttribute("data-soc-media-go") || "";
+      if (typeof carDirty !== "undefined") { carDirty = false; }
       if (socialOverview) { renderSocialMediaPreview(socialOverview.posts || []); }
       setSocialTab("media");
+    });
+  });
+  document.querySelectorAll("[data-soc-reel-go]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      const pid = b.getAttribute("data-soc-reel-go") || "";
+      if (typeof reelPostId !== "undefined") { reelPostId = pid; }
+      const p = ((socialOverview && socialOverview.posts) || []).find(function (x) { return x.id === pid; });
+      if (typeof scenesFromPost === "function") { reelScenes = scenesFromPost(p); reelActiveIdx = 0; reelPlayhead = 0; }
+      setSocialTab("reels");
+    });
+  });
+  document.querySelectorAll("[data-soc-play-exp]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      const fn = b.getAttribute("data-soc-play-exp") || "";
+      setSocialTab("reels");
+      if (typeof showRenderedReelPreview === "function") { showRenderedReelPreview("/api/social/exports/" + encodeURIComponent(fn), "exports/social/" + fn); }
     });
   });
   document.querySelectorAll("[data-soc-del]").forEach(function (b) {
@@ -146,18 +158,19 @@ function bindSocialDynamicButtons() {
   });
 }
 
-async function loadSocialOverview() {
-  try { const r = await fetch("/api/social"), d = await safeJson(r); if (r.ok && d) { renderSocialStudio(d); } } catch (_e) {}
-}
+async function loadSocialOverview() { try { const r = await fetch("/api/social"), d = await safeJson(r); if (r.ok && d) { renderSocialStudio(d); } } catch (_e) {} }
 
 async function triggerSocialReelRender(postId, approved) {
+  const pid = postId || (typeof reelPostId !== "undefined" ? reelPostId : "") || socialSelectedMediaPost;
+  if (!pid) { setSocialStatus("Create or select a draft before rendering a Reel."); return; }
   hideSocReelApproval(); setSocialStatus(t("soc_rendering"));
-  const r = await fetch("/api/social/posts/" + encodeURIComponent(postId) + "/render-reel", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ seconds_per_slide: 4, approved: Boolean(approved) }),
+  const body = typeof buildReelRenderPayload === "function" ? buildReelRenderPayload(approved) : { seconds_per_slide: 4, approved: Boolean(approved) };
+  const r = await fetch("/api/social/posts/" + encodeURIComponent(pid) + "/render-reel", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
   const d = await safeJson(r);
   if (d && d.needs_approval) {
-    socialPendingReelPost = postId;
+    socialPendingReelPost = pid;
     const box = document.getElementById("soc-reel-approval"), cp = document.getElementById("soc-reel-appr-copy");
     if (cp) { cp.textContent = (d.gate && d.gate.reason) || t("soc_reel_t2"); }
     if (box) { box.hidden = false; }
@@ -166,6 +179,7 @@ async function triggerSocialReelRender(postId, approved) {
   }
   if (!r.ok) { setSocialStatus((d && d.detail) || "Render failed."); return; }
   if (d && d.overview) { renderSocialStudio(d.overview); }
+  if (d && d.url && typeof showRenderedReelPreview === "function") { showRenderedReelPreview(d.url, d.path || ""); }
   setSocialStatus(t("soc_exp_ok") + " " + ((d && d.path) || ""));
 }
 
@@ -181,16 +195,10 @@ async function openSocialStudio(tab) {
 function bindSocialStudioUX() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
   window.REALM_MODULE_COMMANDS = window.REALM_MODULE_COMMANDS || [];
-  window.REALM_MODULE_COMMANDS.push(function () { return { group: "cmd_grp_actions", id: "act-social", mod: "social_studio", label: t("soc_title"), sub: "Bard + Hunter · Carousels, Reels & Atomizer", kbd: "", run: function () { openSocialStudio("atomize"); } }; });
+  window.REALM_MODULE_COMMANDS.push(function () { return { group: "cmd_grp_actions", id: "act-social", mod: "social_studio", label: t("soc_title"), sub: "Carousel Designer, 9:16 Reels Video Editor & Atomizer", kbd: "", run: function () { openSocialStudio("atomize"); } }; });
   const modal = document.getElementById("social-modal"), railBtn = document.getElementById("rail-social-btn");
   if (railBtn) { railBtn.addEventListener("click", function () { openSocialStudio("atomize"); }); }
-  ["close-social-modal", "soc-done-btn"].forEach(function (id) { const b = document.getElementById(id); if (b && modal) { b.addEventListener("click", function () { modal.close(); }); } });
-  if (modal && !("closedBy" in HTMLDialogElement.prototype)) {
-    let downOut = false;
-    const isOut = function (ev) { const r = modal.getBoundingClientRect(); return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom; };
-    modal.addEventListener("pointerdown", function (ev) { downOut = isOut(ev); });
-    modal.addEventListener("pointerup", function (ev) { if (downOut && isOut(ev)) { modal.close(); } downOut = false; });
-  }
+  ["close-social-modal", "soc-done-btn"].forEach(function (id) { const b = document.getElementById(id); if (b && modal) { b.addEventListener("click", function () { if (typeof stopReelPlayback === "function") { stopReelPlayback(); } modal.close(); }); } });
   const tabs = Array.from(document.querySelectorAll("[data-soc-tab]"));
   tabs.forEach(function (btn, idx) {
     btn.addEventListener("click", function () { setSocialTab(btn.getAttribute("data-soc-tab") || "atomize"); });
@@ -235,22 +243,28 @@ function bindSocialStudioUX() {
     });
   }
   const mSel = document.getElementById("soc-media-post");
-  if (mSel) { mSel.addEventListener("change", function () { socialSelectedMediaPost = mSel.value; if (socialOverview) { renderSocialMediaPreview(socialOverview.posts || []); } }); }
-  const postExport = async function (suffix, body) {
-    if (!socialSelectedMediaPost) { return; }
-    const r = await fetch("/api/social/posts/" + encodeURIComponent(socialSelectedMediaPost) + suffix, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : "{}" }), d = await safeJson(r);
+  if (mSel) {
+    mSel.addEventListener("change", function () {
+      socialSelectedMediaPost = mSel.value;
+      if (typeof carDirty !== "undefined") { carDirty = false; }
+      if (socialOverview && typeof syncReelsAndCarousel === "function") { syncReelsAndCarousel(socialOverview); }
+    });
+  }
+  const postExport = async function (suffix, body, pidOverride) {
+    const pid = pidOverride || socialSelectedMediaPost;
+    if (!pid) { return; }
+    const r = await fetch("/api/social/posts/" + encodeURIComponent(pid) + suffix, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : "{}" }), d = await safeJson(r);
     if (r.ok && d && d.overview) { renderSocialStudio(d.overview); setSocialStatus(t("soc_exp_ok") + " " + (d.path || "")); }
     else { setSocialStatus((d && d.detail) || "Export failed."); }
   };
   const onClk = function (id, fn) { const b = document.getElementById(id); if (b) { b.addEventListener("click", fn); } };
   onClk("soc-exp-pdf-btn", function () { postExport("/export-carousel", null); });
-  onClk("soc-exp-png-btn", function () { postExport("/export-graphic", { format_preset: (document.getElementById("soc-gfx-preset") || {}).value || "square_1x1", dark_style: Boolean((document.getElementById("soc-gfx-dark") || {}).checked) }); });
-  onClk("soc-exp-srt-btn", function () { postExport("/export-srt", null); });
-  onClk("soc-exp-reel-btn", function () { if (socialSelectedMediaPost) { triggerSocialReelRender(socialSelectedMediaPost, false); } });
+  onClk("soc-exp-png-btn", function () { postExport("/export-graphic", { format_preset: (document.getElementById("soc-gfx-preset") || {}).value || "quote_4x5", dark_style: Boolean((document.getElementById("soc-gfx-dark") || {}).checked), slide_index: typeof carActiveIdx !== "undefined" ? carActiveIdx : 0 }); });
+  onClk("soc-exp-srt-btn", function () { postExport("/export-srt", null, (typeof reelPostId !== "undefined" && reelPostId) || socialSelectedMediaPost); });
+  onClk("soc-exp-reel-btn", function () { triggerSocialReelRender(typeof reelPostId !== "undefined" ? reelPostId : socialSelectedMediaPost, false); });
   onClk("soc-exp-zip-btn", function () { if (socialSelectedMediaPost) { window.location.href = "/api/social/posts/" + encodeURIComponent(socialSelectedMediaPost) + "/export-pack"; } });
   onClk("soc-reel-appr-cancel", hideSocReelApproval);
   onClk("soc-reel-appr-ok", function () { if (socialPendingReelPost) { triggerSocialReelRender(socialPendingReelPost, true); } });
-  onClk("soc-open-forge-mcp", function () { if (modal && modal.open) { modal.close(); } if (typeof openForgeHub === "function") { openForgeHub("mcp"); } });
   const bvForm = document.getElementById("soc-voice-form");
   if (bvForm) {
     bvForm.addEventListener("submit", async function (e) {

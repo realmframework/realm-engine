@@ -12,7 +12,14 @@ from core import ai_stream, audit_log, autonomy, pdf_fonts, policy
 from core import json_store as js
 from core import social_contracts as sc
 from core.contracts import WorkspaceConfig
-from features.social import atomizer, graphics, media_ffmpeg, store
+from features.social import (
+    atomizer,
+    graphics,
+    media_assets,
+    media_ffmpeg,
+    media_routes,
+    store,
+)
 
 
 def build_router(
@@ -21,42 +28,35 @@ def build_router(
     doc_reader: Callable[[str], str] | None = None, push_work_fn: Callable[[str, str, str], int] | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/api/social", tags=["social"])
-
     def _guard() -> tuple[Path, WorkspaceConfig, str]:
         root, cfg = get_root(), get_config()
         if policy.is_module_policy_disabled("social_studio", root):
             raise HTTPException(status_code=403, detail="Social, Media & Reels Studio is disabled by organization policy.")
         return root, cfg, cfg.knowledge_dir or "knowledge_base"
-
     def _overview(root: Path, area: str) -> dict[str, object]:
         st = store.load_state(root, area)
-        return {"area": area, "brand_voice": st.brand_voice.model_dump(), "posts": [p.model_dump() for p in st.posts], "media_jobs": [j.model_dump() for j in st.media_jobs], "ffmpeg_available": bool(media_ffmpeg.detect_ffmpeg()), "autonomy": autonomy.get_autonomy_overview(root)}
-
+        return {"area": area, "brand_voice": st.brand_voice.model_dump(), "posts": [p.model_dump() for p in st.posts], "media_jobs": [j.model_dump() for j in st.media_jobs], "media_assets": media_assets.list_media_assets(root, area), "ffmpeg_available": bool(media_ffmpeg.detect_ffmpeg()), "autonomy": autonomy.get_autonomy_overview(root)}
     def _post(root: Path, area: str, post_id: str) -> tuple[sc.SocialStudioState, sc.SocialPost]:
         st = store.load_state(root, area)
-        found = next((p for p in st.posts if p.id == post_id), None)
-        if found is None:
+        if (found := next((p for p in st.posts if p.id == post_id), None)) is None:
             raise HTTPException(status_code=404, detail="Social post not found")
         return st, found
-
     def _save_exp(root: Path, area: str, pid: str, kind: sc.MediaJobKind, fname: str, raw: bytes, summary: str, act: str = "social_export") -> dict[str, object]:
         graphics.write_export_bytes(store.exports_dir(root, area) / fname, raw)
         rel = f"exports/social/{fname}"
         _, job = store.record_media_job(root, area, pid, kind, rel, summary)
         audit_log.record_audit_event(root, act, area=area, detail=f"{kind} -> {rel}")
-        return {"path": rel, "job": job.model_dump(), "overview": _overview(root, area)}
-
+        return {"path": rel, "url": f"/api/social/exports/{fname}", "job": job.model_dump(), "overview": _overview(root, area)}
+    router.include_router(media_routes.build_media_router(_guard, _overview))
     @router.get("")
     def get_overview() -> dict[str, object]:
         root, _, area = _guard()
         return _overview(root, area)
-
     @router.put("/brand-voice")
     def put_brand_voice(payload: sc.BrandVoice) -> dict[str, object]:
         root, _, area = _guard()
         store.update_brand_voice(root, area, payload)
         return _overview(root, area)
-
     @router.post("/atomize")
     async def post_atomize(payload: sc.AtomizeRequest) -> dict[str, object]:
         root, cfg, area = _guard()
@@ -66,7 +66,6 @@ def build_router(
         created = await atomizer.atomize_content(root, area, cfg, payload.model_copy(update={"source_text": src[:8000]}), store.load_state(root, area).brand_voice, stream_messages=stream_messages)
         store.add_posts(root, area, created)
         return {"created": [p.model_dump() for p in created], "overview": _overview(root, area)}
-
     @router.post("/posts")
     def post_create(payload: sc.SocialPostCreate) -> dict[str, object]:
         root, _, area = _guard()
@@ -74,7 +73,6 @@ def build_router(
         item = sc.SocialPost(id=js.new_id("spost"), hook_score=score, lint_notes=notes, created_at=js.utc_now(), updated_at=js.utc_now(), **payload.model_dump())
         store.add_posts(root, area, [item])
         return {"item": item.model_dump(), "overview": _overview(root, area)}
-
     @router.patch("/posts/{post_id}")
     def patch_post(post_id: str, payload: sc.SocialPostPatch) -> dict[str, object]:
         root, _, area = _guard()
@@ -83,7 +81,6 @@ def build_router(
         data["hook_score"], data["lint_notes"] = atomizer.lint_social_post(str(data.get("content", cur.content)), data.get("platform", cur.platform), st.brand_voice)
         _, item = store.update_post(root, area, post_id, data)
         return {"item": item.model_dump() if item else None, "overview": _overview(root, area)}
-
     @router.delete("/posts/{post_id}")
     def del_post(post_id: str) -> dict[str, object]:
         root, _, area = _guard()
@@ -102,8 +99,8 @@ def build_router(
     def post_graphic(post_id: str, payload: sc.GraphicExportRequest) -> dict[str, object]:
         root, cfg, area = _guard()
         st, post = _post(root, area, post_id)
-        first = post.carousel_slides[0] if post.carousel_slides else None
-        raw = graphics.render_social_graphic_png(first.heading if first else post.title, first.body if first else post.content[:280], st.brand_voice.brand_name or post.platform.upper(), preset=payload.format_preset, accent_hex=cfg.theme_accent, glow_hex=cfg.theme_glow, dark_style=payload.dark_style)
+        slide = post.carousel_slides[payload.slide_index] if payload.slide_index < len(post.carousel_slides) else (post.carousel_slides[0] if post.carousel_slides else None)
+        raw = graphics.render_social_graphic_png(slide.heading if slide else post.title, slide.body if slide else post.content[:280], (slide.footer_tag if slide and slide.footer_tag else st.brand_voice.brand_name) or post.platform.upper(), preset=payload.format_preset, accent_hex=cfg.theme_accent, glow_hex=cfg.theme_glow, dark_style=payload.dark_style)
         kind: sc.MediaJobKind = "thumb_png" if payload.format_preset == "thumb_16x9" else "quote_png"
         return _save_exp(root, area, post.id, kind, f"{store.slugify(post.title)}-{payload.format_preset}.png", raw, f"PNG {payload.format_preset} ({len(raw)} bytes)")
 
@@ -121,14 +118,14 @@ def build_router(
         fname = f"{store.slugify(post.title)}-reel.mp4"
         try:
             res = media_ffmpeg.render_slides_reel_mp4(root, area, post, store.exports_dir(root, area) / fname, accent_hex=cfg.theme_accent, glow_hex=cfg.theme_glow, brand_name=st.brand_voice.brand_name, req=payload)
-        except (ValueError, RuntimeError) as exc:
+        except (ValueError, RuntimeError, FileNotFoundError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         if res.get("needs_approval"):
             return JSONResponse(status_code=202, content=res)
         rel = f"exports/social/{fname}"
-        _, job = store.record_media_job(root, area, post.id, "reel_mp4", rel, f"9:16 Quick Reel ({res['frames']} slides)")
+        _, job = store.record_media_job(root, area, post.id, "reel_mp4", rel, f"9:16 Reel ({res['frames']} scenes · {res.get('duration_sec', 0)}s)")
         audit_log.record_audit_event(root, "social_media_render", area=area, detail=f"reel_mp4 -> {rel}")
-        return {"needs_approval": False, "path": rel, "job": job.model_dump(), "overview": _overview(root, area)}
+        return {"needs_approval": False, "path": rel, "url": f"/api/social/exports/{fname}", "job": job.model_dump(), "overview": _overview(root, area)}
 
     @router.get("/posts/{post_id}/export-pack")
     def get_pack(post_id: str) -> Response:

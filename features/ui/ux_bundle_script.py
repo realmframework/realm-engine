@@ -44,6 +44,8 @@ from features.ui.req_script import REQ_SCRIPT
 from features.ui.routines_script import ROUTINES_SCRIPT
 from features.ui.seo_script import SEO_SCRIPT
 from features.ui.shell_script import SHELL_SCRIPT
+from features.ui.social_carousel_script import SOCIAL_CAROUSEL_SCRIPT
+from features.ui.social_reels_script import SOCIAL_REELS_SCRIPT
 from features.ui.social_script import SOCIAL_SCRIPT
 from features.ui.split_script import SPLIT_SCRIPT
 from features.ui.study_script import STUDY_SCRIPT
@@ -104,6 +106,8 @@ UX_BUNDLE_SCRIPT: str = (
     + BROWSER_TABS_SCRIPT
     + BROWSER_SCRIPT
     + CHANNELS_SCRIPT
+    + SOCIAL_CAROUSEL_SCRIPT
+    + SOCIAL_REELS_SCRIPT
     + SOCIAL_SCRIPT
     + FINANCE_SCRIPT
     + TRUST_PACK_SCRIPT
@@ -160,6 +164,8 @@ function bindAllUXBundles() {
     typeof bindProgUX === "function" && bindProgUX,
     typeof bindBrowserUX === "function" && bindBrowserUX,
     typeof bindChannelsUX === "function" && bindChannelsUX,
+    typeof bindSocialCarouselUX === "function" && bindSocialCarouselUX,
+    typeof bindSocialReelsUX === "function" && bindSocialReelsUX,
     typeof bindSocialStudioUX === "function" && bindSocialStudioUX,
     typeof bindFinanceStudioUX === "function" && bindFinanceStudioUX,
     typeof bindTrustPackUX === "function" && bindTrustPackUX,
