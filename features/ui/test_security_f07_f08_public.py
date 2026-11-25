@@ -100,12 +100,24 @@ def test_f08_shared_sqlite_quota_survives_restart_workers_concurrency_and_reconc
     assert lim_f("203.0.113.10", 0.1) is not None
     assert lim_f("203.0.113.11", 0.5) is None
 
-    # Explicit REALM_PUBLIC_QUOTA_DB symlink fails closed; unset DB with unwritable data_dir falls back cleanly
+    # Explicit REALM_PUBLIC_QUOTA_DB symlink fails closed at startup; unavailable default SQLite fails closed to search-only ($0 AI)
     link_db = tmp_path / "bad_link.sqlite3"
     link_db.symlink_to(quota_db)
     with pytest.raises(ValueError):
         public_rate_limit.build_public_limiter({"quota_db": str(link_db)})
+
     monkeypatch.delenv("REALM_PUBLIC_QUOTA_DB", raising=False)
-    monkeypatch.setattr(public_quota_store, "init_store", lambda _p: (_ for _ in ()).throw(PermissionError("ro")))
-    fb = public_rate_limit.build_public_limiter({}, data_dir=tmp_path)
-    assert getattr(fb, "scope", "") == "process_local"
+    monkeypatch.delenv("REALM_PUBLIC_ALLOW_MEMORY_QUOTA", raising=False)
+    import sqlite3
+    monkeypatch.setattr(public_quota_store, "init_store", lambda _p: (_ for _ in ()).throw(sqlite3.OperationalError("readonly db")))
+    fc_app = TestClient(ui_app.build_public_app(data_dir=tmp_path))
+    assert fc_app.get("/api/public/health").json()["quota_scope"] == "fail_closed_search_only"
+    assert fc_app.get("/api/public/search", params={"q": "Hybrid retrieval"}).status_code == 200
+    r_fc = fc_app.post("/api/public/ask", json={"query": "Hybrid retrieval"})
+    assert r_fc.status_code == 200 and r_fc.headers.get("x-realm-fallback") == "quota_limit"
+    assert r_fc.json()["fallback_mode"] == "search_only" and len(tutor_calls) == 2
+
+    # Process-local memory limiter requires explicit operator opt-in (REALM_PUBLIC_ALLOW_MEMORY_QUOTA=1)
+    monkeypatch.setenv("REALM_PUBLIC_ALLOW_MEMORY_QUOTA", "1")
+    mem_lim = public_rate_limit.build_public_limiter({}, data_dir=tmp_path)
+    assert getattr(mem_lim, "scope", "") == "process_local"

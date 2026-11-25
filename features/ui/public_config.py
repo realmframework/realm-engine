@@ -53,6 +53,7 @@ def load_public_settings() -> dict[str, object]:
         "trusted_hops": max(1, int(os.environ.get("REALM_PUBLIC_TRUSTED_HOPS", "1"))),
         "trusted_proxies": [item.strip() for item in os.environ.get("REALM_PUBLIC_TRUSTED_PROXIES", "").split(",") if item.strip()],
         "quota_db": os.environ.get("REALM_PUBLIC_QUOTA_DB", "").strip(),
+        "allow_memory_quota": os.environ.get("REALM_PUBLIC_ALLOW_MEMORY_QUOTA", "0").strip().lower() in {"1", "true", "yes"},
     }
 
 

@@ -1,10 +1,11 @@
-"""Privacy-preserving per-IP & global daily quota guard (atomic SQLite shared store + memory fallback)."""
+"""Privacy-preserving per-IP & global daily quota guard (atomic SQLite store + fail-closed default)."""
 
 from __future__ import annotations
 
 import hashlib
 import os
 import secrets
+import sqlite3
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
@@ -26,13 +27,10 @@ def hash_client_ip(client_ip: str, salt: str = "") -> str:
 
 
 def create_memory_limiter(
-    ip_rpm: int = 5,
-    ip_daily: int = 25,
-    global_daily: int = 300,
-    global_usd: float = 1.0,
-    clock: Callable[[], float] = time.time,
+    ip_rpm: int = 5, ip_daily: int = 25, global_daily: int = 300,
+    global_usd: float = 1.0, clock: Callable[[], float] = time.time,
 ) -> QuotaChecker:
-    """Atomic in-memory per-IP sliding window + UTC daily global budget guard."""
+    """Atomic in-memory per-IP sliding window + UTC daily global budget guard (single-worker opt-in)."""
     lock = RLock()
     state: dict[str, object] = {"day": "", "global_count": 0, "global_usd": 0.0}
     ip_minutes: dict[str, list[float]] = {}
@@ -81,14 +79,18 @@ def create_memory_limiter(
     return check
 
 
+def create_fail_closed_limiter() -> QuotaChecker:
+    """Fail-closed limiter that blocks all paid AI/embedding calls while keeping $0 search online."""
+    def check(_client_ip: str, _est_cost_usd: float) -> str | None:
+        return "Public AI quota store unavailable; AI answers are disabled (instant search remains available)."
+
+    check.scope = "fail_closed_search_only"  # type: ignore[attr-defined]
+    return check
+
+
 def create_sqlite_limiter(
-    db_path: Path,
-    *,
-    ip_rpm: int = 5,
-    ip_daily: int = 25,
-    global_daily: int = 300,
-    global_usd: float = 1.0,
-    clock: Callable[[], float] = time.time,
+    db_path: Path, *, ip_rpm: int = 5, ip_daily: int = 25,
+    global_daily: int = 300, global_usd: float = 1.0, clock: Callable[[], float] = time.time,
 ) -> QuotaChecker:
     """Atomic cross-process, restart-persistent SQLite quota guard for multi-worker public deployments."""
     resolved = pqs.init_store(db_path)
@@ -117,23 +119,26 @@ def reconcile_quota(limiter: QuotaChecker, client_ip: str, reserved_usd: float, 
 
 
 def build_public_limiter(settings: dict[str, object], *, data_dir: Path | None = None) -> QuotaChecker:
-    """Build atomic SQLite shared quota store (failing closed on explicit DB error, safe read-only fallback otherwise)."""
-    ip_rpm = int(str(settings.get("ip_rpm", 5)))
-    ip_daily = int(str(settings.get("ip_daily", 25)))
-    global_daily = int(str(settings.get("global_daily", 300)))
-    global_usd = float(str(settings.get("global_usd", 1.0)))
+    """Build atomic SQLite shared quota store; fail closed to search-only unless memory quota is explicitly opted in."""
+    ip_rpm, ip_daily = int(str(settings.get("ip_rpm", 5))), int(str(settings.get("ip_daily", 25)))
+    global_daily, global_usd = int(str(settings.get("global_daily", 300))), float(str(settings.get("global_usd", 1.0)))
     explicit = str(settings.get("quota_db") or os.environ.get("REALM_PUBLIC_QUOTA_DB", "")).strip()
     if explicit:
-        return create_sqlite_limiter(
-            Path(explicit).expanduser(),
-            ip_rpm=ip_rpm, ip_daily=ip_daily, global_daily=global_daily, global_usd=global_usd,
-        )
+        return create_sqlite_limiter(Path(explicit).expanduser(), ip_rpm=ip_rpm, ip_daily=ip_daily, global_daily=global_daily, global_usd=global_usd)
+    allow_mem = bool(settings.get("allow_memory_quota")) or os.environ.get("REALM_PUBLIC_ALLOW_MEMORY_QUOTA", "").strip().lower() in {"1", "true", "yes"}
     if data_dir is not None:
         try:
-            return create_sqlite_limiter(
-                data_dir / ".public_quota.sqlite3",
-                ip_rpm=ip_rpm, ip_daily=ip_daily, global_daily=global_daily, global_usd=global_usd,
+            return create_sqlite_limiter(data_dir / ".public_quota.sqlite3", ip_rpm=ip_rpm, ip_daily=ip_daily, global_daily=global_daily, global_usd=global_usd)
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            if allow_mem:
+                get_logger("public").warning("Public quota SQLite unavailable (%s); using explicitly opted-in single-worker memory limiter", type(exc).__name__)
+                return create_memory_limiter(ip_rpm=ip_rpm, ip_daily=ip_daily, global_daily=global_daily, global_usd=global_usd)
+            get_logger("public").error(
+                "Public quota SQLite store unavailable (%s); failing closed to search-only mode ($0 AI spend). "
+                "Set REALM_PUBLIC_QUOTA_DB to a writable path or REALM_PUBLIC_ALLOW_MEMORY_QUOTA=1 for single-worker ephemeral limits.",
+                type(exc).__name__,
             )
-        except (OSError, ValueError) as exc:
-            get_logger("public").warning("Public quota SQLite store unavailable (%s); falling back to process-local limiter", type(exc).__name__)
-    return create_memory_limiter(ip_rpm=ip_rpm, ip_daily=ip_daily, global_daily=global_daily, global_usd=global_usd)
+            return create_fail_closed_limiter()
+    if allow_mem:
+        return create_memory_limiter(ip_rpm=ip_rpm, ip_daily=ip_daily, global_daily=global_daily, global_usd=global_usd)
+    return create_fail_closed_limiter()
