@@ -41,6 +41,7 @@ class BrowserNavigateRequest(StrictModel):
     viewport_h: int = Field(default=0, ge=0, le=2400)
     dpr: float = Field(default=0.0, ge=0.0, le=3.0)
     color_scheme: BrowserColorScheme | None = None
+    allow_loopback: bool = False
 
 
 class BrowserTabCreateRequest(StrictModel):
@@ -49,6 +50,8 @@ class BrowserTabCreateRequest(StrictModel):
     viewport_h: int = Field(default=0, ge=0, le=2400)
     dpr: float = Field(default=0.0, ge=0.0, le=3.0)
     color_scheme: BrowserColorScheme | None = None
+    private: bool = False
+    allow_loopback: bool = False
 
 
 class BrowserResizeRequest(StrictModel):

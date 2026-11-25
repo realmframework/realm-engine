@@ -9,7 +9,7 @@ from fastapi.concurrency import run_in_threadpool
 from core import policy
 from core.contracts import KnowledgeChunk, WorkspaceConfig
 from core.linked_vaults import is_linked_vault, link_folder, pick_native_folder
-from features.ui import areas, workflow_routes, workspace
+from features.ui import areas, session_routes, workflow_routes, workspace
 
 
 async def _json_dict(request: Request, *, required: bool = True) -> dict[str, object]:
@@ -145,4 +145,5 @@ def build_router(config: Callable[[], WorkspaceConfig], activate: Callable[[Work
         return await run_in_threadpool(_apply)
 
     router.include_router(workflow_routes.build_router(config, chunks))
+    router.include_router(session_routes.build_router())
     return router

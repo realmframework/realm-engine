@@ -41,6 +41,7 @@ IDE_MENUS_HTML: str = (
     "</div></form></dialog>"
     '<div id="md-link-context-menu" popover="auto" class="rail-popover" aria-label="Link actions"><div focusgroup="menu nomemory" class="bp-menu-group">'
     '<button id="mlm-open-builtin" type="button" data-mlm-act="builtin" class="shell-pop-item"><span>Open in Built-in Browser</span></button>'
+    '<button id="mlm-open-private" type="button" data-mlm-act="private" class="shell-pop-item"><span>Open in Private Tab</span></button>'
     '<button id="mlm-open-external" type="button" data-mlm-act="external" class="shell-pop-item"><span>Open in External Browser</span></button>'
     '<button id="mlm-open-tab" type="button" hidden data-mlm-act="tab" class="shell-pop-item"><span>Open in New Tab</span></button>'
     '<div class="ft-pop-sep"></div>'

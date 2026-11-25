@@ -12,6 +12,7 @@ _BP_SEO = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fi
 _BP_SPLIT = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>'
 _BP_STOP = '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>'
 _BP_KEY = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6M15.5 7.5 18 10M18 5l2.5 2.5"/></svg>'
+_BP_PRIVATE = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 7v5c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10V7l-8-4Z"/><path d="M9.5 12.5a2.5 2.5 0 0 1 5 0"/></svg>'
 
 BROWSER_MODAL_HTML: str = (
     '<section id="browser-modal" hidden aria-labelledby="browser-modal-title" class="bp-split-shell">'
@@ -20,6 +21,7 @@ BROWSER_MODAL_HTML: str = (
     '<div class="wb-bar-left bp-tab-row">'
     '<div id="bp-tablist" role="tablist" aria-label="Browser tabs" class="bp-tab-strip"></div>'
     '<button id="bp-new-tab-btn" type="button" aria-label="New browser tab" title="New Tab" data-i18n-title="bp_new_tab" class="wb-icon-btn wb-tab-add-btn">+</button>'
+    f'<button id="bp-new-private-tab-btn" type="button" aria-label="New private browser tab" title="New Private Tab (isolated cookies &amp; storage for testing logged-out / second-user sessions)" class="wb-icon-btn bp-priv-add-btn">{_BP_PRIVATE}</button>'
     "</div>"
     '<div class="wb-bar-actions">'
     f'<button id="bp-restore-chat-btn" type="button" hidden aria-label="Show Chat beside Browser" title="Show Chat beside Browser" data-i18n-aria-label="bp_split_chat" data-i18n-title="bp_split_chat" class="wb-icon-btn">{_BP_SPLIT}</button>'
@@ -52,6 +54,7 @@ BROWSER_MODAL_HTML: str = (
     "</div>"
     '<form id="bp-nav-form" class="bp-omnibox">'
     f'<span class="bp-omni-ico">{_BP_GLOBE}</span>'
+    '<span id="bp-private-badge" hidden class="bp-priv-pill">Private</span>'
     '<input id="bp-url-inp" type="text" maxlength="500" autocomplete="off" spellcheck="false" aria-label="Search or enter a URL" data-i18n-placeholder="bp_url_ph" placeholder="Search or enter a URL…" class="bp-omni-inp"/>'
     f'<button id="bp-vault-btn" type="button" popovertarget="bp-vault-popover" aria-expanded="false" aria-label="Local Password Vault and Autofill" title="Saved Logins &amp; Autofill" class="bp-omni-act">{_BP_KEY}</button>'
     f'<button id="bp-bm-btn" type="button" aria-label="Bookmark this page" title="Bookmark this page" data-i18n-title="bp_bm_add" class="bp-omni-act">{_BP_STAR}</button>'
@@ -86,7 +89,8 @@ BROWSER_MODAL_HTML: str = (
     '<span class="bp-launch-label" data-i18n="bp_hist_head">Recent Visits</span>'
     '<div id="bp-home-hist" class="bp-launch-list"></div>'
     "</div>"
-    '<p class="bp-launch-note" data-i18n="bp_iso_badge">Dedicated REALM Profile · Keeps your site cookies separate from Safari/Chrome · Ask Copilot or Chat to drive this browser</p>'
+    '<p id="bp-launch-note" class="bp-launch-note" data-i18n="bp_iso_badge">Dedicated REALM Profile · Keeps your site cookies separate from Safari/Chrome · Ask Copilot or Chat to drive this browser</p>'
+    '<p id="bp-private-note" hidden class="bp-launch-note bp-priv-note">Private Tab · Isolated in-memory cookies &amp; storage · Cleared when closed · Test logged-out or second-user sessions alongside normal tabs</p>'
     "</div>"
     "</div>"
     '<div id="bp-viewport-wrap" hidden tabindex="0" aria-label="Live browser viewport — click and type directly" class="bp-vp-wrap">'

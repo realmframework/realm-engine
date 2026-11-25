@@ -13,6 +13,7 @@ from features.ui.copilot_controls_script import COPILOT_CONTROLS_SCRIPT
 from features.ui.copilot_extras_script import COPILOT_EXTRAS_SCRIPT
 from features.ui.copilot_script import COPILOT_SCRIPT
 from features.ui.decisions_script import DECISIONS_SCRIPT
+from features.ui.dev_services_script import DEV_SERVICES_SCRIPT
 from features.ui.diff_tab_script import DIFF_TAB_SCRIPT
 from features.ui.eco_sync_script import ECO_SYNC_SCRIPT
 from features.ui.editor_script import EDITOR_SCRIPT
@@ -62,6 +63,7 @@ from features.ui.workbench_tabs_script import WORKBENCH_TABS_SCRIPT
 from features.ui.workflow_canvas_script import WORKFLOW_CANVAS_SCRIPT
 from features.ui.workflow_run_script import WORKFLOW_RUN_SCRIPT
 from features.ui.workflow_script import WORKFLOW_SCRIPT
+from features.ui.workspace_session_script import WORKSPACE_SESSION_SCRIPT
 from features.ui.workspace_surface_script import WORKSPACE_SURFACE_SCRIPT
 
 UX_BUNDLE_SCRIPT: str = (
@@ -107,6 +109,7 @@ UX_BUNDLE_SCRIPT: str = (
     + REQ_SCRIPT
     + SEO_SCRIPT
     + PROG_SCRIPT
+    + DEV_SERVICES_SCRIPT
     + API_LAB_SCRIPT
     + BROWSER_TABS_SCRIPT
     + BROWSER_SCRIPT
@@ -127,6 +130,7 @@ UX_BUNDLE_SCRIPT: str = (
     + REALM_CLASSES_SCRIPT
     + HARNESS_CONTROLS_SCRIPT
     + HARNESS_SCRIPT
+    + WORKSPACE_SESSION_SCRIPT
     + WORKSPACE_SURFACE_SCRIPT
     + r"""
 function bindAllUXBundles() {
@@ -169,6 +173,7 @@ function bindAllUXBundles() {
     typeof bindReqUX === "function" && bindReqUX,
     typeof bindSeoUX === "function" && bindSeoUX,
     typeof bindProgUX === "function" && bindProgUX,
+    typeof bindDevServicesUX === "function" && bindDevServicesUX,
     typeof bindApiLabUX === "function" && bindApiLabUX,
     typeof bindBrowserUX === "function" && bindBrowserUX,
     typeof bindBrowserVaultUX === "function" && bindBrowserVaultUX,
@@ -188,6 +193,7 @@ function bindAllUXBundles() {
     typeof bindRealmClassesUX === "function" && bindRealmClassesUX,
     typeof bindHarnessControlsUX === "function" && bindHarnessControlsUX,
     typeof bindHarnessUX === "function" && bindHarnessUX,
+    typeof bindWorkspaceSessionUX === "function" && bindWorkspaceSessionUX,
     typeof bindWorkspaceSurfacesUX === "function" && bindWorkspaceSurfacesUX,
   ]) {
     if (fn) { try { fn(); } catch (err) { console.error("UX bundle init failed:", err); } }

@@ -44,6 +44,24 @@ def is_loopback_ip(host: str) -> bool:
     return bool(ip and ip.is_loopback)
 
 
+def is_safe_loopback_url(raw_url: str) -> bool:
+    """Return True only for clean http(s) localhost/127.0.0.1/[::1] dev-server URLs (no userinfo/control chars)."""
+    url = raw_url.strip()
+    if not url or any(ord(c) < 32 or ord(c) == 127 for c in url):
+        return False
+    parsed = urlparse(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
+        return False
+    try:
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    except ValueError:
+        return False
+    if not (1 <= port <= 65535):
+        return False
+    host = parsed.hostname.lower().strip("[]").rstrip(".")
+    return host == "localhost" or is_loopback_ip(host)
+
+
 def is_blocked_metadata_host(host: str) -> bool:
     low = host.lower().strip("[]").rstrip(".")
     if low == "metadata.google.internal" or low.endswith(".metadata.internal"):

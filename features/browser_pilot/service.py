@@ -10,7 +10,7 @@ from core import autonomy, linked_vaults, web_clipper
 from core import browser_contracts as bc
 from core import json_store as js
 from core.db import atomic_write_text
-from core.net_security import resolve_pinned_url
+from core.net_security import is_safe_loopback_url, resolve_pinned_url
 from features.browser_pilot import launcher, session, tabs_cdp
 
 _PORTS = frozenset({80, 443, 8080, 8443})
@@ -29,12 +29,14 @@ def _mutate_state(root: Path, area: str, fn: Callable[[bc.BrowserPilotState], No
         fn(st)
         path.parent.mkdir(parents=True, exist_ok=True)
         return js.save_model_json(st, path, bc.BrowserPilotState)
-def validate_browser_url(raw_url: str, *, resolve_dns: bool = True) -> str:
-    """Allow only public http(s) URLs; block file://, chrome://, localhost & private networks."""
+def _normalize_url(raw_url: str) -> str:
     clean = raw_url.strip()
     if clean and "://" not in clean:
-        clean = "https://" + clean
-    return resolve_pinned_url(clean, allow_private=False, allowed_ports=_PORTS, resolve_dns=resolve_dns, resolver=socket.getaddrinfo)[0]
+        clean = ("http://" if clean.lower().startswith(("localhost", "127.0.0.1", "[::1]")) else "https://") + clean
+    return clean
+def validate_browser_url(raw_url: str, *, resolve_dns: bool = True) -> str:
+    """Allow only public http(s) URLs; block file://, chrome://, localhost & private networks."""
+    return resolve_pinned_url(_normalize_url(raw_url), allow_private=False, allowed_ports=_PORTS, resolve_dns=resolve_dns, resolver=socket.getaddrinfo)[0]
 def close_session() -> None:
     session.close_session()
 def extract_rendered_dom() -> dict[str, str]:
@@ -46,20 +48,20 @@ def get_overview(root: Path, area: str, *, strict_local_only: bool = False) -> d
     vw = raw_w if isinstance(raw_w, int) and raw_w > 0 else launcher.VIEWPORT_W
     vh = raw_h if isinstance(raw_h, int) and raw_h > 0 else launcher.VIEWPORT_H
     raw_tabs = snap.get("tabs")
-    tabs = raw_tabs if isinstance(raw_tabs, list) and raw_tabs else [{"id": "bt_1", "url": snap["url"], "title": snap["title"], "running": bool(snap["running"])}]
+    tabs = raw_tabs if isinstance(raw_tabs, list) and raw_tabs else [{"id": "bt_1", "url": snap["url"], "title": snap["title"], "running": bool(snap["running"]), "private": bool(snap.get("private", False))}]
     return {
         "area": safe_area, "strict_local_only": strict_local_only,
         "available_browser": str(snap["browser_name"]) or (det[0] if det else ""),
-        "native_mode": bool(snap.get("native", False)), "running": bool(snap["running"]),
+        "native_mode": bool(snap.get("native", False)), "running": bool(snap["running"]), "private": bool(snap.get("private", False)),
         "viewport_w": vw, "viewport_h": vh, "url": snap["url"], "title": snap["title"],
         "screenshot_b64": snap["screenshot_b64"], "active_tab_id": str(snap.get("active_tab_id") or tabs[0]["id"]),
         "tabs": tabs, "bookmarks": [b.model_dump() for b in st.bookmarks],
         "history": [h.model_dump() for h in st.history], "autonomy": autonomy.get_autonomy_overview(root),
     }
 def create_tab(root: Path, area: str, req: bc.BrowserTabCreateRequest, *, strict_local_only: bool = False) -> dict[str, object]:
-    session.new_tab()
+    session.new_tab(private=req.private)
     if req.url.strip():
-        return navigate(root, area, req.url, strict_local_only=strict_local_only, viewport_w=req.viewport_w, viewport_h=req.viewport_h, dpr=req.dpr, color_scheme=req.color_scheme)
+        return navigate(root, area, req.url, strict_local_only=strict_local_only, viewport_w=req.viewport_w, viewport_h=req.viewport_h, dpr=req.dpr, color_scheme=req.color_scheme, allow_loopback=req.allow_loopback)
     return get_overview(root, area, strict_local_only=strict_local_only)
 def activate_tab(root: Path, area: str, tab_id: str, *, strict_local_only: bool = False) -> dict[str, object]:
     session.switch_tab(tab_id)
@@ -67,12 +69,15 @@ def activate_tab(root: Path, area: str, tab_id: str, *, strict_local_only: bool 
 def close_tab(root: Path, area: str, tab_id: str, *, strict_local_only: bool = False) -> dict[str, object]:
     session.close_tab(tab_id)
     return get_overview(root, area, strict_local_only=strict_local_only)
-def navigate(root: Path, area: str, raw_url: str, *, strict_local_only: bool = False, viewport_w: int = 0, viewport_h: int = 0, dpr: float = 0.0, color_scheme: str | None = None) -> dict[str, object]:
-    if strict_local_only:
+def navigate(root: Path, area: str, raw_url: str, *, strict_local_only: bool = False, viewport_w: int = 0, viewport_h: int = 0, dpr: float = 0.0, color_scheme: str | None = None, allow_loopback: bool = False) -> dict[str, object]:
+    norm = _normalize_url(raw_url)
+    is_dev_lo = allow_loopback and is_safe_loopback_url(norm)
+    if strict_local_only and not is_dev_lo:
         raise PermissionError("Built-In Browser is blocked while Local-Only Lock is ON. Turn off Local-Only Lock in Settings to browse live pages.")
-    safe_url = validate_browser_url(raw_url)
+    safe_url = norm if is_dev_lo else validate_browser_url(raw_url)
     final_url, title = session.run_navigate(root, safe_url, viewport_w=viewport_w, viewport_h=viewport_h, dpr=dpr, color_scheme=color_scheme) if (viewport_w or viewport_h or dpr or color_scheme) else session.run_navigate(root, safe_url)
-    _mutate_state(root, area, lambda st: setattr(st, "history", [bc.BrowserHistoryItem(url=final_url[:500], title=title[:200], visited_at=js.utc_now()), *[h for h in st.history if h.url != final_url]][:60]))
+    if not bool(session.snapshot().get("private", False)):
+        _mutate_state(root, area, lambda st: setattr(st, "history", [bc.BrowserHistoryItem(url=final_url[:500], title=title[:200], visited_at=js.utc_now()), *[h for h in st.history if h.url != final_url]][:60]))
     return get_overview(root, area, strict_local_only=strict_local_only)
 def resize(root: Path, area: str, req: bc.BrowserResizeRequest, *, strict_local_only: bool = False) -> dict[str, object]:
     if strict_local_only:

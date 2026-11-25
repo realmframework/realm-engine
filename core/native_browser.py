@@ -89,9 +89,9 @@ def navigate(url: str) -> tuple[str, str]:
         raise RuntimeError("Native browser provider is not attached.")
     u, t = p["navigate"](url)
     return str(u), str(t)
-def new_tab(url: str = "") -> None:
+def new_tab(url: str = "", *, private: bool = False) -> None:
     if (p := _get()) is not None and "new_tab" in p:
-        p["new_tab"](url)
+        p["new_tab"](url, bool(private))
 def switch_tab(tab_id: str) -> None:
     if (p := _get()) is not None and "switch_tab" in p:
         p["switch_tab"](tab_id)

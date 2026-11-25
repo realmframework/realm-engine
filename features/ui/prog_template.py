@@ -1,6 +1,7 @@
 """Modern Engineering Command Center markup for Programming Studio & REALM v2.0 Autonomy."""
 
 from features.ui.api_lab_template import API_LAB_PANEL_HTML
+from features.ui.dev_services_template import DEV_SERVICES_PANEL_HTML
 from features.ui.prog_panels_template import (
     PROG_AUTONOMY_PANEL_HTML,
     PROG_DECISIONS_PANEL_HTML,
@@ -22,6 +23,7 @@ PROG_MODAL_HTML: str = (
     "</header>"
     '<div id="prog-tablist" role="tablist" aria-label="Programming Studio and Autonomy sections" class="mem-tabs">'
     '<button id="pr-tab-runner" type="button" role="tab" data-pr-tab="runner" aria-selected="true" tabindex="0" class="mem-tab"><span data-i18n="pr_t_runner">Test &amp; Lint Runner</span><span id="pr-cnt-runs" hidden class="mem-tab-cnt">0</span></button>'
+    '<button id="pr-tab-services" type="button" role="tab" data-pr-tab="services" aria-selected="false" tabindex="-1" class="mem-tab"><span>Dev Services</span><span id="pr-cnt-services" hidden class="mem-tab-cnt">0</span></button>'
     '<button id="pr-tab-apilab" type="button" role="tab" data-pr-tab="apilab" aria-selected="false" tabindex="-1" class="mem-tab"><span>API Lab</span><span id="pr-cnt-apilab" hidden class="mem-tab-cnt">0</span></button>'
     '<button id="pr-tab-decisions" type="button" role="tab" data-pr-tab="decisions" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="pr_t_dec">DECISIONS/ (ADRs)</span><span id="pr-cnt-dec" hidden class="mem-tab-cnt">0</span></button>'
     '<button id="pr-tab-specs" type="button" role="tab" data-pr-tab="specs" aria-selected="false" tabindex="-1" class="mem-tab"><span data-i18n="pr_t_specs">Spec-to-Code</span><span id="pr-cnt-specs" hidden class="mem-tab-cnt">0</span></button>'
@@ -64,6 +66,7 @@ PROG_MODAL_HTML: str = (
     '<div class="mem-card"><div class="mem-card-top"><span class="mem-card-title" data-i18n="pr_run_hist">Run History</span><span class="text-2xs text-[#738196]">Click any run to inspect</span></div>'
     '<div id="pr-runs-list" class="flex flex-col gap-1.5"></div></div>'
     "</div></section>"
+    + DEV_SERVICES_PANEL_HTML
     + API_LAB_PANEL_HTML
     + PROG_DECISIONS_PANEL_HTML
     + PROG_SPECS_PANEL_HTML

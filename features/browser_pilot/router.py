@@ -42,7 +42,7 @@ def build_router(
     @router.post("/navigate")
     def post_navigate(payload: bc.BrowserNavigateRequest) -> dict[str, object]:
         try:
-            return service.navigate(get_root(), get_area(), payload.url, strict_local_only=is_local_only(), viewport_w=payload.viewport_w, viewport_h=payload.viewport_h, dpr=payload.dpr, color_scheme=payload.color_scheme)
+            return service.navigate(get_root(), get_area(), payload.url, strict_local_only=is_local_only(), viewport_w=payload.viewport_w, viewport_h=payload.viewport_h, dpr=payload.dpr, color_scheme=payload.color_scheme, allow_loopback=payload.allow_loopback)
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc)) from exc
         except (ValueError, RuntimeError) as exc:

@@ -2,6 +2,7 @@
 
 BROWSER_TABS_SCRIPT: str = r"""
 const BP_TAB_GLOBE = "<svg aria-hidden='true' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.65'><circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18'/></svg>";
+const BP_TAB_PRIV = "<svg aria-hidden='true' width='13' height='13' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='1.7'><path d='M12 3 4 7v5c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10V7l-8-4Z'/><path d='M9.5 12.5a2.5 2.5 0 0 1 5 0'/></svg>";
 
 function bpRectsOverlap(a, b) {
   if (!a || !b || a.width <= 0 || a.height <= 0 || b.width <= 0 || b.height <= 0) { return false; }
@@ -40,13 +41,13 @@ function renderBpTabs(ov) {
   const tabs = Array.isArray(ov.tabs) && ov.tabs.length ? ov.tabs : [{ id: ov.active_tab_id || "bt_1", url: ov.url || "", title: ov.title || "", running: Boolean(ov.running) }];
   const actId = ov.active_tab_id || tabs[0].id;
   strip.innerHTML = tabs.map(function (tb) {
-    const active = tb.id === actId;
-    const lbl = (tb.running && (tb.title || tb.url)) ? (tb.title || tb.url) : t("bp_new_tab");
+    const active = tb.id === actId, priv = Boolean(tb.private);
+    const lbl = (tb.running && (tb.title || tb.url)) ? (tb.title || tb.url) : (priv ? "Private Tab" : t("bp_new_tab"));
     const dot = tb.running ? "<span class='bp-live-dot' aria-hidden='true'></span>" : "";
     const xBtn = (tabs.length > 1 || tb.running)
       ? ("<span class='bp-tab-x' role='button' data-bp-tab-close='" + escapeHtml(tb.id) + "' aria-label='Close browser tab' title='Close tab'>✕</span>") : "";
-    return "<button type='button' role='tab' aria-selected='" + String(active) + "' data-bp-tab='" + escapeHtml(tb.id) + "' title='" + escapeHtml(tb.url || lbl) + "' class='bp-tab-chip" + (active ? " is-active" : "") + "'>"
-      + "<span class='bp-tab-ico'>" + BP_TAB_GLOBE + "</span><span class='bp-tab-title'>" + escapeHtml(lbl) + "</span>" + dot + xBtn + "</button>";
+    return "<button type='button' role='tab' aria-selected='" + String(active) + "' data-bp-tab='" + escapeHtml(tb.id) + "' title='" + escapeHtml((priv ? "[Private] " : "") + (tb.url || lbl)) + "' class='bp-tab-chip" + (active ? " is-active" : "") + (priv ? " is-private" : "") + "'>"
+      + "<span class='bp-tab-ico'>" + (priv ? BP_TAB_PRIV : BP_TAB_GLOBE) + "</span><span class='bp-tab-title'>" + escapeHtml(lbl) + "</span>" + dot + xBtn + "</button>";
   }).join("");
   strip.querySelectorAll("[data-bp-tab]").forEach(function (btn) {
     btn.addEventListener("click", function (e) {
@@ -77,26 +78,28 @@ window.realmNativeBrowserMeta = function (url, title, tabId) {
   renderBpTabs(browserOverview);
 };
 
-async function browserCreateTab(initialUrl) {
+async function browserCreateTab(initialUrl, opts) {
   stopBrowserStream(false);
   const url = initialUrl ? normalizeBrowserInput(initialUrl) : "";
-  const body = Object.assign({ url: url }, getBrowserStageMetrics());
+  const isPriv = Boolean(opts && opts.private);
+  const body = Object.assign({ url: url, private: isPriv, allow_loopback: true }, getBrowserStageMetrics());
   const r = await fetch("/api/browser/tabs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const d = await safeJson(r);
   if (!r.ok) { const msg = (d && d.detail) || "Could not open tab."; setBrowserStatus(msg); if (typeof showToast === "function") { showToast(msg, 3400); } return; }
   renderBrowserHub(d);
+  if (typeof scheduleWorkspaceSessionSave === "function") { scheduleWorkspaceSessionSave(); }
   if (!url) { const hi = document.getElementById("bp-home-url"); if (hi) { hi.value = ""; try { hi.focus({ preventScroll: true }); } catch (_e) {} } }
 }
 
 async function browserSwitchTab(tabId) {
   stopBrowserStream(false);
   const r = await fetch("/api/browser/tabs/" + encodeURIComponent(tabId) + "/activate", { method: "POST" }), d = await safeJson(r);
-  if (r.ok && d) { renderBrowserHub(d); }
+  if (r.ok && d) { renderBrowserHub(d); if (typeof scheduleWorkspaceSessionSave === "function") { scheduleWorkspaceSessionSave(); } }
 }
 
 async function browserCloseTab(tabId) {
   stopBrowserStream(false);
   const r = await fetch("/api/browser/tabs/" + encodeURIComponent(tabId), { method: "DELETE" }), d = await safeJson(r);
-  if (r.ok && d) { renderBrowserHub(d); }
+  if (r.ok && d) { renderBrowserHub(d); if (typeof scheduleWorkspaceSessionSave === "function") { scheduleWorkspaceSessionSave(); } }
 }
 """

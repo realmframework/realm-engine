@@ -8,7 +8,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
-from core.net_security import resolve_pinned_url
+from core.net_security import is_safe_loopback_url, resolve_pinned_url
 
 UA_SAFARI = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
 _PORTS = frozenset({80, 443, 8080, 8443})
@@ -24,7 +24,7 @@ def is_local_only(data_dir: Path) -> bool:
 
 
 def url_allowed(url_str: str, data_dir: Path) -> bool:
-    if not url_str or url_str == "about:blank":
+    if not url_str or url_str == "about:blank" or is_safe_loopback_url(url_str):
         return True
     if is_local_only(data_dir):
         return False
@@ -37,6 +37,11 @@ def url_allowed(url_str: str, data_dir: Path) -> bool:
 
 def req_url(action: Any) -> str:
     return str(action.request().URL().absoluteString() or "") if action.request() and action.request().URL() else ""
+
+
+def ephemeral_data_store(webkit: Any) -> Any:
+    """Return a fresh non-persistent WKWebsiteDataStore (isolated cookies/storage, cleared on close)."""
+    return webkit.WKWebsiteDataStore.nonPersistentDataStore()
 
 
 def persistent_data_store(webkit: Any, foundation: Any, data_dir: Path) -> Any:
@@ -92,10 +97,11 @@ def apply_tab_frames(appkit: Any, st: dict[str, Any], act: dict[str, Any], ensur
 def build_native_snapshot(st: dict[str, Any], act: dict[str, Any]) -> dict[str, object]:
     return {
         "running": bool(act["running"]), "native": True, "browser_name": "WebKit Native",
+        "private": bool(act.get("private", False)),
         "viewport_w": int(st["w"]), "viewport_h": int(st["h"]),
         "url": str(act["url"]) if act["running"] else "", "title": str(act["title"]) if act["running"] else "",
         "screenshot_b64": "", "active_tab_id": str(act["id"]),
-        "tabs": [{"id": str(tb["id"]), "url": str(tb["url"]), "title": str(tb["title"]), "running": bool(tb["running"])} for tb in st["tabs"]],
+        "tabs": [{"id": str(tb["id"]), "url": str(tb["url"]), "title": str(tb["title"]), "running": bool(tb["running"]), "private": bool(tb.get("private", False))} for tb in st["tabs"]],
     }
 
 
@@ -105,16 +111,17 @@ def make_wk_delegate(
     data_dir: Path,
     on_meta: Callable[[Any], None],
     on_done: Callable[[], None],
-    on_popup: Callable[[str], None],
+    on_popup: Callable[[str, Any], None],
 ) -> Any:
     class _Delegate(foundation.NSObject):
         def webView_decidePolicyForNavigationAction_decisionHandler_(self, _wv: Any, action: Any, handler: Any) -> None:
             tf = action.targetFrame()
-            ok = url_allowed(req_url(action), data_dir) if (tf is None or bool(tf.isMainFrame())) else (not is_local_only(data_dir))
+            u = req_url(action)
+            ok = url_allowed(u, data_dir) if (tf is None or bool(tf.isMainFrame())) else (not is_local_only(data_dir) or is_safe_loopback_url(u))
             handler(webkit.WKNavigationActionPolicyAllow if ok else webkit.WKNavigationActionPolicyCancel)
-        def webView_createWebViewWithConfiguration_forNavigationAction_windowFeatures_(self, _wv: Any, _cfg: Any, action: Any, _feat: Any) -> None:
+        def webView_createWebViewWithConfiguration_forNavigationAction_windowFeatures_(self, wv: Any, _cfg: Any, action: Any, _feat: Any) -> None:
             if (u := req_url(action)) and url_allowed(u, data_dir):
-                on_popup(u)
+                on_popup(u, wv)
             return None
         def webView_didCommitNavigation_(self, wv: Any, _nav: Any) -> None:
             on_meta(wv)

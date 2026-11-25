@@ -15,6 +15,7 @@ from core.native_browser_store import (
     build_native_snapshot,
     create_child_webview,
     dispose_webview,
+    ephemeral_data_store,
     make_wk_delegate,
     persistent_data_store,
 )
@@ -32,7 +33,7 @@ def attach_native_browser(win: Any, data_dir: Path) -> bool:
         return False
     st: dict[str, Any] = {
         "seq": 1, "active_id": "bt_1", "data_store": None,
-        "tabs": [{"id": "bt_1", "wv": None, "url": "", "title": "", "running": False}],
+        "tabs": [{"id": "bt_1", "wv": None, "url": "", "title": "", "running": False, "private": False}],
         "visible": False, "x": 0.0, "y": 0.0, "w": 800.0, "h": 760.0, "scheme": "dark",
     }
     nav_ev = threading.Event()
@@ -55,24 +56,26 @@ def attach_native_browser(win: Any, data_dir: Path) -> bool:
         ns_win = getattr(win, "native", None)
         if (parent := ns_win.contentView() if ns_win is not None else None) is None:
             return None
-        if st["data_store"] is None:
-            st["data_store"] = persistent_data_store(webkit, foundation, data_dir)
-            _REFS.append(st["data_store"])
-        wv = create_child_webview(appkit, webkit, parent, st["data_store"], delegate)
-        tb["wv"] = wv
+        if tb.get("private"):
+            tb["store"] = store = tb.get("store") or ephemeral_data_store(webkit)
+        else:
+            if st["data_store"] is None:
+                st["data_store"] = persistent_data_store(webkit, foundation, data_dir)
+                _REFS.append(st["data_store"])
+            store = st["data_store"]
+        tb["wv"] = wv = create_child_webview(appkit, webkit, parent, store, delegate)
         _REFS.append(wv)
         return wv
     def _apply_frames() -> None:
         apply_tab_frames(appkit, st, _active(), _ensure_wv)
-    def _new_tab(url: str = "") -> None:
+    def _new_tab(url: str = "", private: bool = False) -> None:
         st["seq"] = int(st["seq"]) + 1
-        tid = f"bt_{st['seq']}"
-        st["tabs"].append({"id": tid, "wv": None, "url": "", "title": "", "running": False})
+        st["tabs"].append({"id": (tid := f"bt_{st['seq']}"), "wv": None, "url": "", "title": "", "running": False, "private": bool(private)})
         st["active_id"] = tid
         app_helper.callAfter(_apply_frames)
         if url:
             _navigate(url)
-    delegate = make_wk_delegate(foundation, webkit, data_dir, _sync_meta, nav_ev.set, lambda u: threading.Thread(target=_new_tab, args=(u,), daemon=True).start())
+    delegate = make_wk_delegate(foundation, webkit, data_dir, _sync_meta, nav_ev.set, lambda u, wv: threading.Thread(target=_new_tab, args=(u, any(x["wv"] is wv and x.get("private") for x in st["tabs"])), daemon=True).start())
     _REFS.append(delegate)
     def _eval(script: str, timeout: float = 4.0) -> Any:
         done, box, tb = threading.Event(), {"val": None}, _active()
@@ -127,7 +130,7 @@ def attach_native_browser(win: Any, data_dir: Path) -> bool:
         wv = st["tabs"].pop(idx).get("wv")
         if not st["tabs"]:
             st["seq"] = int(st["seq"]) + 1
-            st["tabs"].append({"id": f"bt_{st['seq']}", "wv": None, "url": "", "title": "", "running": False})
+            st["tabs"].append({"id": f"bt_{st['seq']}", "wv": None, "url": "", "title": "", "running": False, "private": False})
         if st["active_id"] == tid:
             st["active_id"] = st["tabs"][min(idx, len(st["tabs"]) - 1)]["id"]
         app_helper.callAfter(lambda: (dispose_webview(foundation, wv), _apply_frames()))

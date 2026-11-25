@@ -7,9 +7,17 @@ BROWSER_STYLES_CSS: str = r"""<style id="realm-browser-styles">
 .bp-tab-row { gap: 0.25rem; overflow: hidden; flex: 1 1 auto; min-width: 0; }
 .bp-tab-strip { display: flex; align-items: center; gap: 0.28rem; flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .bp-tab-strip::-webkit-scrollbar { display: none; }
-.bp-tab-chip { display: inline-flex; align-items: center; gap: 0.4rem; flex: 0 1 auto; min-width: 5.5rem; max-width: 14.5rem; height: 2rem; padding: 0 0.45rem 0 0.62rem; overflow: hidden; border-radius: 0.55rem; background: color-mix(in oklab, var(--surface-soft) 56%, transparent); border: 1px solid transparent; color: var(--text-muted); font-size: calc(0.78rem * var(--ui-scale, 1)); font-weight: 500; cursor: pointer; transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease; }
+.bp-tab-chip { display: inline-flex; align-items: center; gap: 0.36rem; flex: 0 1 auto; min-width: 4.5rem; max-width: 14rem; height: 2rem; padding: 0 0.42rem 0 0.56rem; overflow: hidden; border-radius: 0.55rem; background: color-mix(in oklab, var(--surface-soft) 56%, transparent); border: 1px solid transparent; color: var(--text-muted); font-size: calc(0.78rem * var(--ui-scale, 1)); font-weight: 500; cursor: pointer; transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease; }
 .bp-tab-chip:hover { background: color-mix(in oklab, var(--surface-raised) 76%, transparent); color: var(--text); }
 .bp-tab-chip.is-active { background: color-mix(in oklab, var(--surface-raised) 94%, transparent); border-color: color-mix(in oklab, var(--accent) 42%, var(--border-subtle)); color: var(--text); }
+.bp-tab-chip.is-private { border-color: color-mix(in oklab, #A78BFA 34%, transparent); background: color-mix(in oklab, #A78BFA 8%, var(--surface-soft)); }
+.bp-tab-chip.is-private.is-active { border-color: color-mix(in oklab, #A78BFA 62%, var(--border-subtle)); background: color-mix(in oklab, #A78BFA 14%, var(--surface-raised)); }
+.bp-tab-chip.is-private .bp-tab-ico { color: #A78BFA; }
+.bp-priv-add-btn { flex: 0 0 auto; min-inline-size: 1.75rem; min-block-size: 1.75rem; width: 1.75rem; height: 1.75rem; color: var(--text-muted); }
+.bp-priv-add-btn:hover { color: #A78BFA !important; }
+.bp-priv-pill { display: inline-flex; align-items: center; padding: 0.08rem 0.44rem; border-radius: 999px; font-size: calc(0.67rem * var(--ui-scale, 1)); font-weight: 650; letter-spacing: 0.03em; text-transform: uppercase; background: color-mix(in oklab, #A78BFA 20%, transparent); color: #C4B5FD; border: 1px solid color-mix(in oklab, #A78BFA 45%, transparent); flex-shrink: 0; }
+.bp-priv-note { color: #C4B5FD !important; border: 1px solid color-mix(in oklab, #A78BFA 35%, transparent); background: color-mix(in oklab, #A78BFA 8%, var(--surface-raised)); padding: 0.65rem 0.8rem !important; border-radius: 0.65rem; }
+#browser-modal.is-private .bp-omnibox { border-color: color-mix(in oklab, #A78BFA 48%, var(--border-subtle)); }
 .bp-tab-ico { display: inline-flex; align-items: center; color: var(--accent); flex-shrink: 0; }
 .bp-tab-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .bp-tab-x { width: 1.15rem; height: 1.15rem; border-radius: 0.35rem; display: inline-flex; align-items: center; justify-content: center; font-size: 0.68rem; color: var(--text-subtle); flex-shrink: 0; opacity: 0.68; }
@@ -71,7 +79,7 @@ BROWSER_STYLES_CSS: str = r"""<style id="realm-browser-styles">
 .bp-side-item { display: flex; align-items: center; justify-content: space-between; gap: 0.3rem; font-size: calc(0.77rem * var(--ui-scale, 1)); }
 .bp-side-link { flex: 1; min-width: 0; text-align: left; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; background: transparent; border: 0; padding: 0.28rem 0.4rem; border-radius: 0.42rem; }
 .bp-side-link:hover { color: var(--accent); background: color-mix(in oklab, var(--accent) 10%, transparent); }
-#bp-lock-banner[hidden], #bp-approval-box[hidden], #bp-empty-state[hidden], #bp-viewport-wrap[hidden], #bp-viewport-img[hidden], #bp-live-controls[hidden], #bp-page-dock[hidden], #bp-stop-btn[hidden], #bp-restore-chat-btn[hidden], #bp-home-bms-wrap[hidden], #bp-home-hist-wrap[hidden] { display: none !important; }
+#bp-lock-banner[hidden], #bp-approval-box[hidden], #bp-empty-state[hidden], #bp-viewport-wrap[hidden], #bp-viewport-img[hidden], #bp-live-controls[hidden], #bp-page-dock[hidden], #bp-stop-btn[hidden], #bp-restore-chat-btn[hidden], #bp-home-bms-wrap[hidden], #bp-home-hist-wrap[hidden], #bp-private-badge[hidden], #bp-private-note[hidden], #bp-launch-note[hidden] { display: none !important; }
 @media (forced-colors: active) {
   .bp-stage { background: Canvas; background-image: none; }
   .bp-omnibox, .bp-home-omni, .bp-tab-chip { border-color: ButtonBorder; }

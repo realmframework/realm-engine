@@ -218,8 +218,9 @@ function openMdLinkContextMenu(info, point) {
   mdLinkMenuOpenedAt = Date.now();
   mdLinkMenuTarget = info;
   const isExt = info.kind === "external";
-  const bIn = document.getElementById("mlm-open-builtin"), bExt = document.getElementById("mlm-open-external"), bTab = document.getElementById("mlm-open-tab");
+  const bIn = document.getElementById("mlm-open-builtin"), bPriv = document.getElementById("mlm-open-private"), bExt = document.getElementById("mlm-open-external"), bTab = document.getElementById("mlm-open-tab");
   if (bIn) { bIn.hidden = !isExt; }
+  if (bPriv) { bPriv.hidden = !isExt; }
   if (bExt) { bExt.hidden = !isExt; }
   if (bTab) { bTab.hidden = isExt; }
   hideMdLinkHover();
@@ -250,6 +251,7 @@ function bindMdLinkContextMenu() {
       if (typeof safeHidePopover === "function") { safeHidePopover(pop); }
       if (!info) { return; }
       if (act === "builtin" && info.url) { openLinkInBuiltInBrowser(info.url); }
+      else if (act === "private" && info.url && typeof openBrowserHub === "function") { openBrowserHub(info.url, { newTab: true, private: true, allowLoopback: true }); }
       else if (act === "external" && info.url) { openExternalBrowserUrl(info.url); }
       else if (act === "tab" && info.openInternal) { info.openInternal(); }
       else if (act === "copy") {

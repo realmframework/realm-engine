@@ -139,6 +139,8 @@ async function switchKnowledgeArea(name, showLibrary = null, template = null, di
       for (const dt of dirtyTabs) { await saveCenterFileTab(dt); if (dt.dirty) { return false; } }
     }
   }
+  const prevScope = typeof wsSessionScopeKey === "function" ? wsSessionScopeKey() : "";
+  if (typeof saveWorkspaceSessionNow === "function") { saveWorkspaceSessionNow(prevScope); }
   const leavingFree = typeof freeChatMode !== "undefined" && freeChatMode;
   if (leavingFree) { freeChatMode = false; safeStorageSet("realm_free_chat", "0"); }
   if (!leavingFree && JSON.stringify(dirs) === JSON.stringify(selectedAreas()) && template === null) { return true; }
@@ -154,9 +156,10 @@ async function switchKnowledgeArea(name, showLibrary = null, template = null, di
     if (!response.ok) { throw new Error(data.detail || t("st_switch_err")); }
     if (version !== areaVersion) { return false; }
     activeKnowledgeArea = null; applyWorkspacePayload(data); await Promise.all([loadGuidesCatalog(null), loadRecentChats(), loadModels()]);
-    if (typeof resetCenterChatTabsOnAreaChange === "function") { resetCenterChatTabsOnAreaChange(); }
+    const restored = typeof restoreWorkspaceSession === "function" ? await restoreWorkspaceSession(undefined, true) : false;
+    if (!restored && typeof resetCenterChatTabsOnAreaChange === "function") { resetCenterChatTabsOnAreaChange(); }
     areaStatus(dirs.length > 1 ? t("st_searching_multi", { n: dirs.length }) : t("st_current_ws", { name: areaLabel(name) }));
-    if (navigation === currentScrollId) { await restoreWorkspaceView(view); }
+    if (navigation === currentScrollId && (view !== "chat" || !restored)) { await restoreWorkspaceView(view); }
     return true;
   } catch (error) {
     try { const response = await areaFetch("/api/workspace", {}, null); if (response.ok) { activeKnowledgeArea = null; applyWorkspacePayload(await safeJson(response)); await Promise.all([loadGuidesCatalog(null), loadRecentChats(), loadModels()]); if (navigation === currentScrollId) { await restoreWorkspaceView(view); } } } catch (_recoveryError) {}
@@ -217,16 +220,18 @@ async function linkExistingFolder(mode) {
       const toast = document.getElementById("upload-toast"); if (toast) { toast.classList.add("hidden"); }
       return;
     }
+    if (typeof saveWorkspaceSessionNow === "function") { saveWorkspaceSessionNow(); }
     abortActiveRequest(); stopActiveAudio(); stopGraphSimulation(); resetHome(); stagedFiles = []; clearRedactionPreview();
     if (typeof freeChatMode !== "undefined" && freeChatMode) { freeChatMode = false; safeStorageSet("realm_free_chat", "0"); }
     allGuides = []; savedChats = []; workspacePrompts = []; renderRecentChats(); document.getElementById("seed-list").replaceChildren();
     activeKnowledgeArea = null; applyWorkspacePayload(data);
     await Promise.all([loadGuidesCatalog(null), loadRecentChats(), loadModels()]);
+    const restored = typeof restoreWorkspaceSession === "function" ? await restoreWorkspaceSession(undefined, true) : false;
     const label = areaTitle(data.linked_area || activeKnowledgeArea);
     areaStatus(t("st_linked_ws", { label: label }));
     if (typeof showToast === "function") { showToast(t("toast_linked_folder", { label: label, n: data.doc_count || 0 })); }
-    if (view === "chat" && typeof setActiveRailSection === "function") { setActiveRailSection("files", true); }
-    else { await restoreWorkspaceView(view); }
+    if (!restored && view === "chat" && typeof setActiveRailSection === "function") { setActiveRailSection("files", true); }
+    else if (view !== "chat") { await restoreWorkspaceView(view); }
   } catch (error) { areaStatus(error.message || t("st_link_err")); }
   finally { areaSwitching = false; renderKnowledgeAreas(); }
 }
@@ -256,6 +261,7 @@ async function initializeWorkspace() {
     if (typeof freeChatMode !== "undefined" && safeStorageGet("realm_free_chat") === "1") { freeChatMode = true; }
     await loadWorkspace();
     await Promise.all([loadKeyStatus().then(loadModels), loadSystemStatus(), loadRecentChats(), loadGuidesCatalog(null), typeof loadWorkBoardSummary === "function" ? loadWorkBoardSummary(true) : Promise.resolve(), typeof loadFocusSummary === "function" ? loadFocusSummary() : Promise.resolve(), typeof loadImpactSummary === "function" ? loadImpactSummary() : Promise.resolve(), typeof loadWorkflowsSummary === "function" ? loadWorkflowsSummary() : Promise.resolve()]);
+    if (typeof restoreWorkspaceSession === "function") { await restoreWorkspaceSession(undefined, true); }
     if (typeof bootstrapEmbeddedPane === "function") { await bootstrapEmbeddedPane(); }
   } catch (error) { areaStatus(t("st_ws_load_err")); }
 }

@@ -166,7 +166,7 @@ function snapshotActiveCenterTab() {
 function renderCenterChatTabs() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
   if (!centerChatTabs.length) { centerChatTabs = [{ id: "ct_" + (++wbTabSeq), kind: "chat", chatId: "", title: "", agentId: "", draft: "" }]; }
-  activeCenterTabId = renderChatTabStrip("center-tablist", centerChatTabs, activeCenterTabId, "ct", activateCenterChatTab, closeCenterChatTab);
+  activeCenterTabId = renderChatTabStrip("center-tablist", centerChatTabs, activeCenterTabId, "ct", activateCenterChatTab, closeCenterChatTab); if (typeof scheduleWorkspaceSessionSave === "function") { scheduleWorkspaceSessionSave(); }
 }
 
 function syncCenterChatTab(chatId, title) {

@@ -32,12 +32,12 @@ def close_session() -> None:
         _SESSION.update({"proc": None, "port": 0, "tabs": [fresh], "active_id": fresh["id"]})
         tabs_cdp.sync_session_from_active(_SESSION)
 atexit.register(close_session)
-def new_tab() -> None:
+def new_tab(*, private: bool = False) -> None:
     if nb.is_available():
-        nb.new_tab("")
+        nb.new_tab("", private=private)
         return
     with _LOCK:
-        tabs_cdp.add_blank_tab(_SESSION)
+        tabs_cdp.add_blank_tab(_SESSION, private=private)
 def switch_tab(tab_id: str) -> None:
     if nb.is_available():
         nb.switch_tab(tab_id)
@@ -49,7 +49,7 @@ def close_tab(tab_id: str) -> None:
         nb.close_tab(tab_id)
         return
     with _LOCK:
-        tabs_cdp.remove_tab(_SESSION, tab_id)
+        tabs_cdp.remove_tab(_SESSION, tab_id, cdp_ws)
 def _apply_window_and_metrics(ws_url: str) -> None:
     from features.browser_pilot import stream
     stream.apply_window_and_metrics(ws_url, int(_SESSION["viewport_w"]), int(_SESSION["viewport_h"]), float(_SESSION["dpr"]), str(_SESSION["color_scheme"] or "dark"))

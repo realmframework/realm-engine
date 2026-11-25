@@ -13,6 +13,7 @@ async function setFreeChatMode(on, closeMenu) {
   const next = Boolean(on);
   if (!next && !knowledgeAreas.length) { freeChatMode = true; safeStorageSet("realm_free_chat", "1"); syncFreeChatUI(); if (closeMenu !== false) { closeWorkspaceMenu(); } showToast(t("free_chat_need_ws")); return; }
   if (next === freeChatMode) { if (closeMenu !== false) { closeWorkspaceMenu(); } return; }
+  if (typeof saveWorkspaceSessionNow === "function") { saveWorkspaceSessionNow(); }
   freeChatMode = next; safeStorageSet("realm_free_chat", freeChatMode ? "1" : "0");
   if (closeMenu !== false) { closeWorkspaceMenu(); }
   abortActiveRequest(); stopActiveAudio(); stopGraphSimulation(); resetHome();
@@ -20,6 +21,7 @@ async function setFreeChatMode(on, closeMenu) {
   syncFreeChatUI();
   if (freeChatMode) { showToast(t("toast_free_chat_on")); }
   await loadRecentChats();
+  if (typeof restoreWorkspaceSession === "function") { await restoreWorkspaceSession(undefined, true); }
 }
 function setUploadDestinationMode(mode) {
   const noWs = typeof knowledgeAreas !== "undefined" && !knowledgeAreas.length;
