@@ -12,6 +12,7 @@ from typing import Any
 from core import native_browser
 from core.native_browser_store import (
     apply_tab_frames,
+    build_meta_sync_js,
     build_native_snapshot,
     create_child_webview,
     dispose_webview,
@@ -39,17 +40,17 @@ def attach_native_browser(win: Any, data_dir: Path) -> bool:
     nav_ev = threading.Event()
     def _active() -> dict[str, Any]:
         return next((tb for tb in st["tabs"] if tb["id"] == st["active_id"]), st["tabs"][0])
+    def _push_ui(tb: dict[str, Any]) -> None:
+        with suppress(Exception):
+            if (ns_win := getattr(win, "native", None)) is not None and (parent := ns_win.contentView()) is not None:
+                parent.evaluateJavaScript_completionHandler_(build_meta_sync_js(st, _active(), tb), None)
     def _sync_meta(wv: Any) -> None:
         u = str(wv.URL().absoluteString() or "") if wv.URL() else ""
         if not u or u == "about:blank":
             return
         tb = next((x for x in st["tabs"] if x["wv"] is wv), None) or _active()
         tb["url"], tb["title"], tb["running"] = u, str(wv.title() or u), True
-        with suppress(Exception):
-            ns_win = getattr(win, "native", None)
-            if (parent := ns_win.contentView() if ns_win is not None else None) is not None:
-                js = f"window.realmNativeBrowserMeta && window.realmNativeBrowserMeta({json.dumps(tb['url'])}, {json.dumps(tb['title'])}, {json.dumps(tb['id'])});"
-                parent.evaluateJavaScript_completionHandler_(js, None)
+        _push_ui(tb)
     def _ensure_wv(tb: dict[str, Any]) -> Any:
         if tb["wv"] is not None:
             return tb["wv"]
@@ -70,9 +71,10 @@ def attach_native_browser(win: Any, data_dir: Path) -> bool:
         apply_tab_frames(appkit, st, _active(), _ensure_wv)
     def _new_tab(url: str = "", private: bool = False) -> None:
         st["seq"] = int(st["seq"]) + 1
-        st["tabs"].append({"id": (tid := f"bt_{st['seq']}"), "wv": None, "url": "", "title": "", "running": False, "private": bool(private)})
+        tb: dict[str, Any] = {"id": (tid := f"bt_{st['seq']}"), "wv": None, "url": url, "title": url, "running": bool(url), "private": bool(private)}
+        st["tabs"].append(tb)
         st["active_id"] = tid
-        app_helper.callAfter(_apply_frames)
+        app_helper.callAfter(lambda: (_apply_frames(), _push_ui(tb)))
         if url:
             _navigate(url)
     delegate = make_wk_delegate(foundation, webkit, data_dir, _sync_meta, nav_ev.set, lambda u, wv: threading.Thread(target=_new_tab, args=(u, any(x["wv"] is wv and x.get("private") for x in st["tabs"])), daemon=True).start())

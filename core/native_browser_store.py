@@ -105,6 +105,16 @@ def build_native_snapshot(st: dict[str, Any], act: dict[str, Any]) -> dict[str, 
     }
 
 
+def build_meta_sync_js(st: dict[str, Any], act: dict[str, Any], tb: dict[str, Any]) -> str:
+    """Build JS push syncing active tab, full tab list & URL/title back to the host UI immediately."""
+    snap = build_native_snapshot(st, act)
+    return (
+        "window.realmNativeBrowserMeta && window.realmNativeBrowserMeta("
+        f"{json.dumps(str(tb['url']))}, {json.dumps(str(tb['title']))}, {json.dumps(str(tb['id']))}, "
+        f"{json.dumps(snap['tabs'])}, {json.dumps(str(snap['active_tab_id']))}, {json.dumps(bool(snap['private']))});"
+    )
+
+
 def make_wk_delegate(
     foundation: Any,
     webkit: Any,

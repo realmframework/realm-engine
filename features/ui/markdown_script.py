@@ -205,11 +205,12 @@ function openLinkInBuiltInBrowser(url) {
   if (!/^https?:\/\//i.test(clean)) { return; }
   const canBuiltin = typeof openBrowserHub === "function" && (typeof IS_EMBED === "undefined" || !IS_EMBED) && (typeof isModuleEnabled !== "function" || isModuleEnabled("browser_pilot"));
   if (!canBuiltin) { openExternalBrowserUrl(clean); return; }
-  if (typeof localOnly === "function" && localOnly()) {
+  const isLoopback = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(clean);
+  if (!isLoopback && typeof localOnly === "function" && localOnly()) {
     if (typeof showToast === "function") { showToast("Local-Only Lock is ON — use ⌘+Click or right-click to open in External Browser.", 3800); }
     return;
   }
-  openBrowserHub(clean, { newTab: true });
+  openBrowserHub(clean, { newTab: true, allowLoopback: isLoopback });
 }
 function openMdLinkContextMenu(info, point) {
   const pop = document.getElementById("md-link-context-menu");

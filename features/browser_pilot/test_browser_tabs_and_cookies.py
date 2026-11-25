@@ -117,3 +117,17 @@ def test_native_browser_never_calls_webkit_datastore_off_main_thread(tmp_path: P
         assert called_eagerly is False
     finally:
         native_browser.register_provider(None)
+
+
+def test_native_meta_sync_js_pushes_full_tab_list_for_popup_new_tabs() -> None:
+    st: dict[str, Any] = {
+        "w": 800.0,
+        "h": 760.0,
+        "tabs": [
+            {"id": "bt_1", "url": "https://example.com", "title": "Example", "running": True, "private": False},
+            {"id": "bt_2", "url": "https://realmframework.org", "title": "REALM", "running": True, "private": True},
+        ],
+    }
+    js = native_browser_store.build_meta_sync_js(st, st["tabs"][1], st["tabs"][1])
+    assert "window.realmNativeBrowserMeta" in js
+    assert '"bt_1"' in js and '"bt_2"' in js and '"https://realmframework.org"' in js and "true" in js

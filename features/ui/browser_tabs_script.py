@@ -61,21 +61,43 @@ function renderBpTabs(ov) {
   if (activeEl && activeEl.scrollIntoView) { activeEl.scrollIntoView({ block: "nearest", inline: "nearest" }); }
 }
 
-window.realmNativeBrowserMeta = function (url, title, tabId) {
+window.realmNativeBrowserMeta = function (url, title, tabId, tabsSnap, activeId, isPrivate) {
   if (!browserOverview) { return; }
-  const tabs = Array.isArray(browserOverview.tabs) ? browserOverview.tabs : [];
+  if (Array.isArray(tabsSnap) && tabsSnap.length) {
+    browserOverview.tabs = tabsSnap;
+    if (activeId) { browserOverview.active_tab_id = activeId; }
+    if (typeof isPrivate === "boolean") { browserOverview.private = isPrivate; }
+  }
+  const tabs = Array.isArray(browserOverview.tabs) ? browserOverview.tabs : (browserOverview.tabs = []);
   const tid = tabId || browserOverview.active_tab_id || "";
-  const hit = tabs.find(function (tb) { return tb.id === tid; });
+  let hit = tabs.find(function (tb) { return tb.id === tid; });
+  if (!hit && tid) {
+    hit = { id: tid, url: url || "", title: title || url || "", running: Boolean(url), private: Boolean(isPrivate) };
+    tabs.push(hit);
+    browserOverview.active_tab_id = activeId || tid;
+  }
   if (hit) { if (url) { hit.url = url; hit.running = true; } if (title) { hit.title = title; } }
-  if (!tid || tid === browserOverview.active_tab_id) {
-    if (url) { browserOverview.url = url; browserOverview.running = true; }
-    if (title) { browserOverview.title = title; }
+  const actTab = tabs.find(function (tb) { return tb.id === browserOverview.active_tab_id; }) || hit;
+  if (actTab) {
+    const actUrl = actTab.url || (tid === browserOverview.active_tab_id ? url : "") || "";
+    const actTitle = actTab.title || (tid === browserOverview.active_tab_id ? title : "") || "";
+    const actPriv = Boolean(actTab.private);
+    browserOverview.url = actUrl; browserOverview.title = actTitle; browserOverview.running = Boolean(actTab.running || actUrl); browserOverview.private = actPriv;
     const urlInp = document.getElementById("bp-url-inp");
-    if (urlInp && url && document.activeElement !== urlInp) { urlInp.value = url; }
+    if (urlInp && document.activeElement !== urlInp) { urlInp.value = browserOverview.running ? actUrl : ""; }
+    const bmPane = document.getElementById("browser-modal"), pBdg = document.getElementById("bp-private-badge"), pNote = document.getElementById("bp-private-note"), lNote = document.getElementById("bp-launch-note");
+    if (bmPane) { bmPane.classList.toggle("is-private", actPriv); }
+    if (pBdg) { pBdg.hidden = !actPriv; }
+    if (pNote) { pNote.hidden = !actPriv; }
+    if (lNote) { lNote.hidden = actPriv; }
     const bmBtn = document.getElementById("bp-bm-btn"), bms = (browserOverview && browserOverview.bookmarks) || [];
-    if (bmBtn) { bmBtn.classList.toggle("is-saved", Boolean(url && bms.some(function (b) { return b.url === url; }))); }
+    if (bmBtn) { bmBtn.classList.toggle("is-saved", Boolean(actUrl && bms.some(function (b) { return b.url === actUrl; }))); }
+    const emp = document.getElementById("bp-empty-state"), stopB = document.getElementById("bp-stop-btn");
+    if (emp && browserOverview.native_mode) { emp.hidden = browserOverview.running; }
+    if (stopB) { stopB.hidden = !browserOverview.running; }
   }
   renderBpTabs(browserOverview);
+  if (typeof scheduleWorkspaceSessionSave === "function") { scheduleWorkspaceSessionSave(); }
 };
 
 async function browserCreateTab(initialUrl, opts) {
