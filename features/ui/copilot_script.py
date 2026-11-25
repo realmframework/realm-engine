@@ -259,6 +259,8 @@ async function cpApplyAction(mIdx, aIdx) {
 async function cpSendPrompt(rawText) {
   const text = String(rawText || "").trim();
   if (!text || cpStreaming) { return; }
+  if (typeof consumeVoicePromptFlag === "function") { consumeVoicePromptFlag("copilot"); }
+  if (typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && liveVoiceTarget === "copilot" && typeof setLiveVoiceState === "function") { setLiveVoiceState("thinking", text); }
   const inp = document.getElementById("cp-input");
   if (inp) { inp.value = ""; inp.style.height = "auto"; }
   if (typeof cpCloseFileMenu === "function") { cpCloseFileMenu(); }

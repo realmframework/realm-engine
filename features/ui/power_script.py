@@ -28,7 +28,9 @@ function setVoiceLoopEnabled(on) {
 
 function handleVoiceLoopAfterAnswer() {
   const liveOn = typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && liveVoiceTarget === "main";
-  if ((!voiceLoopEnabled && !liveOn) || !currentTurns.length) { return; }
+  const spokenLoop = Boolean(voiceLoopEnabled && typeof lastMainPromptWasVoice !== "undefined" && lastMainPromptWasVoice);
+  if (typeof lastMainPromptWasVoice !== "undefined") { lastMainPromptWasVoice = false; }
+  if ((!liveOn && !spokenLoop) || !currentTurns.length) { return; }
   const idx = currentTurns.length - 1;
   const turn = currentTurns[idx];
   if (!turn || !turn.tutor || !turn.tutor.answer || turn.stopped) { return; }
@@ -43,14 +45,9 @@ function handleVoiceLoopAfterAnswer() {
 }
 
 function handleVoiceLoopAfterSpeechEnd() {
-  if (typeof scheduleVoiceLoopResume === "function") { scheduleVoiceLoopResume("main"); return; }
-  if (!voiceLoopEnabled || document.querySelector("dialog[open]") || activeController) { return; }
-  clearTimeout(voiceLoopRestartTimer);
-  voiceLoopRestartTimer = setTimeout(function () {
-    if (voiceLoopEnabled && !activeRecognition && !activeController && typeof toggleDictation === "function") {
-      toggleDictation();
-    }
-  }, 550);
+  const liveOn = typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && liveVoiceTarget === "main";
+  if (!liveOn) { return; }
+  if (typeof scheduleVoiceLoopResume === "function") { scheduleVoiceLoopResume("main"); }
 }
 
 function openBriefingModal(scopeOpts) {

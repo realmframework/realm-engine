@@ -126,8 +126,8 @@ function buildRawMarkdownFromGuided() {
   const mdl = prov && document.getElementById("agent-ed-model") ? (document.getElementById("agent-ed-model").value || "") : "";
   const temp = document.getElementById("agent-ed-temp").value || "0.2";
   const body = document.getElementById("agent-ed-instructions").value.trim();
-  const v2 = typeof readAgentV2Fields === "function" ? readAgentV2Fields() : { mode: "permanent", reach: false, owes_back: "" };
-  return "---\nid: " + id + "\nname: " + name + "\nrole: " + role + "\nrealm_class: " + rClass + "\nmode: " + v2.mode + "\nreach: " + (v2.reach ? "true" : "false") + (v2.owes_back ? ("\nowes_back: " + v2.owes_back) : "") + "\ntagline: " + tagline + "\npalette: " + palette + "\ndefault_format: " + fmt + "\nmodel_provider: " + prov + "\nmodel_name: " + mdl + "\ntemperature: " + temp + "\n---\n\n" + body + "\n";
+  const v2 = typeof readAgentV2Fields === "function" ? readAgentV2Fields() : { mode: "permanent", reach: false, owes_back: "", verbosity: "raw" };
+  return "---\nid: " + id + "\nname: " + name + "\nrole: " + role + "\nrealm_class: " + rClass + "\nmode: " + v2.mode + "\nreach: " + (v2.reach ? "true" : "false") + (v2.owes_back ? ("\nowes_back: " + v2.owes_back) : "") + "\ntagline: " + tagline + "\npalette: " + palette + "\ndefault_format: " + fmt + "\nverbosity: " + (v2.verbosity || "raw") + "\nmodel_provider: " + prov + "\nmodel_name: " + mdl + "\ntemperature: " + temp + "\n---\n\n" + body + "\n";
 }
 function setAgentEditorMode(raw) {
   agentEditorRawMode = Boolean(raw);
@@ -231,7 +231,7 @@ function renderAgentRoster() {
     return "<article class='rounded-xl bg-[#04060F] border " + (isAct ? "border-[#4BB8E8]" : "border-white/10") + " p-3.5 flex flex-col gap-2.5'>"
       + "<div class='flex items-start justify-between gap-2'><div class='flex items-center gap-2 min-w-0'><span aria-hidden='true' class='w-3 h-3 rounded-full shrink-0' style='background:linear-gradient(135deg," + pal.accent + "," + pal.glow + ")'></span><div class='min-w-0'><div class='flex items-center gap-1.5 flex-wrap'><h3 class='text-sm font-semibold text-[#EEF2F8] truncate'>" + escapeHtml(a.name) + "</h3>" + clsBadge + "</div><div class='text-xs font-mono text-[#4BB8E8] truncate'>" + escapeHtml(a.role) + "</div></div></div><div class='flex items-center gap-1 shrink-0'>" + tagChip + delBtn + "</div></div>"
       + (a.tagline ? "<p class='text-xs text-[#A0B0C8] leading-relaxed'>" + escapeHtml(a.tagline) + "</p>" : "")
-      + "<div class='text-xs font-mono text-[#738196] truncate'>persona.md" + (a.model_name ? " · " + escapeHtml(a.model_name) : "") + " · temp " + Number(a.temperature ?? 0.2).toFixed(2) + (pairedFmt ? " · " + escapeHtml(pairedFmt) : "") + "</div>"
+      + "<div class='text-xs font-mono text-[#738196] truncate'>persona.md" + (a.model_name ? " · " + escapeHtml(a.model_name) : "") + " · temp " + Number(a.temperature ?? 0.2).toFixed(2) + (pairedFmt ? " · " + escapeHtml(pairedFmt) : "") + "</div>" + (typeof agentVerbosityRowHtml === "function" ? agentVerbosityRowHtml(a) : "")
       + "<div class='flex items-center gap-1.5 mt-auto pt-2 border-t border-white/[0.06]'>"
       + "<button type='button' data-select-agent='" + escapeHtml(a.id) + "' class='flex-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition " + (isAct ? "bg-[#4BB8E8]/15 border border-[#4BB8E8]/40 text-[#4BB8E8]" : "bg-[#4BB8E8] text-[#04060F] hover:brightness-110") + "'>" + escapeHtml(isAct ? t("agents_btn_active") : (inChat ? t("agents_btn_switch") : t("agents_btn_use"))) + "</button>"
       + "<button type='button' data-edit-agent='" + escapeHtml(a.id) + "' class='px-2.5 py-1.5 rounded-lg border border-white/15 text-xs text-[#A0B0C8] hover:text-[#EEF2F8] transition'>" + escapeHtml(t("agents_btn_edit")) + "</button>"
@@ -243,7 +243,7 @@ function renderAgentRoster() {
   grid.querySelectorAll("[data-dup-agent]").forEach(b => b.addEventListener("click", () => { const a = agentTeam.find(x => x.id === b.dataset.dupAgent); if (a && typeof duplicateAgentToEditor === "function") { duplicateAgentToEditor(a); } }));
   grid.querySelectorAll("[data-agent-aut]").forEach(b => b.addEventListener("click", () => { if (typeof openAgentAutonomy === "function") { openAgentAutonomy(b.dataset.agentAut); } }));
   grid.querySelectorAll("[data-reset-agent]").forEach(b => b.addEventListener("click", () => resetAgentUI(b.dataset.resetAgent)));
-  grid.querySelectorAll("[data-del-agent]").forEach(b => b.addEventListener("click", () => deleteAgentUI(b.dataset.delAgent)));
+  grid.querySelectorAll("[data-del-agent]").forEach(b => b.addEventListener("click", () => deleteAgentUI(b.dataset.delAgent))); if (typeof bindAgentVerbosityCards === "function") { bindAgentVerbosityCards(grid); }
 }
 async function openAgentStudio(tab) {
   if (!agentTeam.length) { await loadAgentTeam(); }

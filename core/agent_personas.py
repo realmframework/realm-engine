@@ -39,8 +39,6 @@ def _write_persona(root: Path, agent: AgentPersona) -> Path:
     target = folder / "persona.md"
     atomic_write_text(target, persona_codec.render_persona_md(agent))
     return target
-
-
 def seed_default_agents(root: Path) -> Path:
     folder = agents_root(root)
     folder.mkdir(parents=True, exist_ok=True)
@@ -49,8 +47,6 @@ def seed_default_agents(root: Path) -> Path:
         if agent.id not in removed and not (folder / agent.id / "persona.md").exists():
             _write_persona(root, agent)
     return folder
-
-
 def list_agents(root: Path, saga_name_override: str = "") -> list[AgentPersona]:
     folder, loaded = seed_default_agents(root), {}
     for entry in sorted(folder.iterdir()):
@@ -69,15 +65,13 @@ def list_agents(root: Path, saga_name_override: str = "") -> list[AgentPersona]:
     ordered = [loaded[a.id] for a in BUILTIN_AGENTS if a.id in loaded]
     extras = sorted((a for aid, a in loaded.items() if aid not in BUILTIN_AGENT_MAP), key=lambda a: a.name.lower())
     return ordered + extras
-
-
 def get_agent(root: Path, agent_id: str | None, saga_name_override: str = "") -> AgentPersona:
     agents = list_agents(root, saga_name_override=saga_name_override)
     wanted = persona_codec.slugify_agent(agent_id or "")
     return next((a for a in agents if a.id == wanted), agents[0] if agents else BUILTIN_AGENTS[0])
 
 
-def save_agent(root: Path, *, name: str = "", role: str = "Specialist", realm_class: str = "", secondary_classes: list[str] | None = None, mode: str = "permanent", reach: bool = False, owes_back: str = "", tagline: str = "", palette: str = "realm", default_format: str = "", model_provider: str = "", model_name: str = "", temperature: float = 0.2, instructions: str = "", agent_id: str = "", raw_markdown: str = "") -> AgentPersona:
+def save_agent(root: Path, *, name: str = "", role: str = "Specialist", realm_class: str = "", secondary_classes: list[str] | None = None, mode: str = "permanent", reach: bool = False, owes_back: str = "", tagline: str = "", palette: str = "realm", default_format: str = "", verbosity: str = "raw", model_provider: str = "", model_name: str = "", temperature: float = 0.2, instructions: str = "", agent_id: str = "", raw_markdown: str = "") -> AgentPersona:
     seed_default_agents(root)
     if raw_markdown.strip():
         parsed = persona_codec.parse_persona_md(raw_markdown, persona_codec.slugify_agent(agent_id or name))
@@ -97,7 +91,8 @@ def save_agent(root: Path, *, name: str = "", role: str = "Specialist", realm_cl
             id=aid, name=clean_name, role=(role.strip() or "Specialist")[:64], realm_class=prim, secondary_classes=secs,
             mode="summoned" if str(mode).strip().lower() == "summoned" else "permanent", reach=bool(reach), owes_back=owes_back.strip()[:240],
             tagline=tagline.strip()[:160], palette=persona_codec.slugify_agent(palette or "realm") or "realm",
-            default_format=persona_codec.slugify_agent(default_format or ""), model_provider=prov, model_name=model_name.strip()[:120] if prov else "",
+            default_format=persona_codec.slugify_agent(default_format or ""), verbosity=persona_codec.normalize_verbosity(verbosity),
+            model_provider=prov, model_name=model_name.strip()[:120] if prov else "",
             temperature=max(0.0, min(1.0, float(temperature))), instructions=instructions.strip()[:3000], builtin=aid in BUILTIN_AGENT_MAP,
         )
     target = _write_persona(root, persona)
@@ -106,6 +101,14 @@ def save_agent(root: Path, *, name: str = "", role: str = "Specialist", realm_cl
         removed.discard(persona.id)
         _save_removed(root, removed)
     return persona_codec.parse_persona_md(target.read_text(encoding="utf-8"), persona.id, str(target)) or persona
+def set_agent_verbosity(root: Path, agent_id: str, verbosity: str) -> AgentPersona:
+    aid = persona_codec.slugify_agent(agent_id)
+    found = next((a for a in list_agents(root) if a.id == aid), None)
+    if found is None:
+        raise ValueError(f"Agent not found: {agent_id}")
+    updated = found.model_copy(update={"verbosity": persona_codec.normalize_verbosity(verbosity)})
+    target = _write_persona(root, updated)
+    return persona_codec.parse_persona_md(target.read_text(encoding="utf-8"), updated.id, str(target)) or updated
 
 
 def delete_agent(root: Path, agent_id: str) -> bool:
@@ -133,16 +136,12 @@ def reset_agent(root: Path, agent_id: str) -> AgentPersona:
         raise ValueError("Only built-in agents can be reset to default")
     _save_removed(root, _load_removed(root) - {aid})
     return builtin.model_copy(update={"file_path": str(_write_persona(root, builtin)), "customized": False})
-
-
 def restore_default_team(root: Path) -> list[AgentPersona]:
     _save_removed(root, set())
     for agent in BUILTIN_AGENTS:
         if not (agents_root(root) / agent.id / "persona.md").exists():
             _write_persona(root, agent)
     return list_agents(root)
-
-
 def active_persona_prompt(root: Path, agent_id: str | None, saga_name_override: str = "", *, area: str = "", query: str = "", is_local_model: bool = True) -> tuple[AgentPersona, str]:
     agent = get_agent(root, agent_id, saga_name_override=saga_name_override)
     return agent, "\n\n".join(p for p in (persona_codec.build_persona_prompt(agent), living_memory.build_memory_prompt_block(root, area, agent_id=agent.id, realm_class=agent.realm_class, is_local_model=is_local_model), workspace_rules.build_area_rules_prompt(root, area), skills_store.build_skills_prompt_block(root, query=query, realm_class=agent.realm_class)) if p)

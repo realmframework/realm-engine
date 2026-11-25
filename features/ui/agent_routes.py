@@ -17,13 +17,8 @@ from features.ui import workspace
 
 
 def _open_dir_in_os(target: Path) -> None:
-    if sys.platform == "darwin":
-        subprocess.Popen(["open", str(target)])
-    elif sys.platform == "win32":
-        subprocess.Popen(["explorer", str(target)])
-    else:
-        subprocess.Popen(["xdg-open", str(target)])
-
+    cmd = "open" if sys.platform == "darwin" else ("explorer" if sys.platform == "win32" else "xdg-open")
+    subprocess.Popen([cmd, str(target)])
 async def _read_json(request: Request) -> dict[str, object]:
     try:
         body = await request.json()
@@ -32,7 +27,6 @@ async def _read_json(request: Request) -> dict[str, object]:
     if not isinstance(body, dict):
         raise HTTPException(status_code=400, detail="Provide a JSON object")
     return body
-
 def _serialize_team(cfg: WorkspaceConfig) -> dict[str, object]:
     agents = agent_personas.list_agents(workspace.REPO_ROOT, saga_name_override=cfg.agent_name)
     ids = {a.id for a in agents}
@@ -40,16 +34,12 @@ def _serialize_team(cfg: WorkspaceConfig) -> dict[str, object]:
     return {
         "agents": [{**a.model_dump(), "raw_markdown": render_persona_md(a)} for a in agents],
         "realm_classes": [c.model_dump() for c in REALM_CLASSES],
-        "active_agent": active_id,
-        "sync_agent_palette": cfg.sync_agent_palette,
+        "active_agent": active_id, "sync_agent_palette": cfg.sync_agent_palette,
         "agents_dir": str(agent_personas.agents_root(workspace.REPO_ROOT)),
         "has_missing_defaults": any(b.id not in ids for b in BUILTIN_AGENTS),
     }
-
-
 def build_router(get_config: Callable[[], WorkspaceConfig], set_config: Callable[[WorkspaceConfig], None]) -> APIRouter:
     router = APIRouter()
-
     @router.get("/api/agents")
     def get_agents() -> dict[str, object]:
         with workspace.STATE_LOCK:
@@ -88,7 +78,7 @@ def build_router(get_config: Callable[[], WorkspaceConfig], set_config: Callable
                         realm_class=str(body.get("realm_class") or ""), secondary_classes=sec_list,
                         mode=str(body.get("mode") or "permanent"), reach=bool(body.get("reach", False)), owes_back=str(body.get("owes_back") or ""),
                         tagline=str(body.get("tagline") or ""), palette=str(body.get("palette") or "realm"), default_format=str(body.get("default_format") or ""),
-                        model_provider=str(body.get("model_provider") or ""), model_name=str(body.get("model_name") or ""),
+                        verbosity=str(body.get("verbosity") or "raw"), model_provider=str(body.get("model_provider") or ""), model_name=str(body.get("model_name") or ""),
                         temperature=temp_val, instructions=str(body.get("instructions") or ""), agent_id=str(body.get("id") or ""), raw_markdown=str(body.get("raw_markdown") or ""),
                     )
                     cfg = get_config()
@@ -99,8 +89,16 @@ def build_router(get_config: Callable[[], WorkspaceConfig], set_config: Callable
                     return {"agent": {**saved.model_dump(), "raw_markdown": render_persona_md(saved)}, **_serialize_team(cfg)}
             except (ValueError, TypeError) as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
-
         return await run_in_threadpool(_save)
+    @router.patch("/api/agents/{agent_id}/verbosity")
+    async def update_agent_verbosity(agent_id: str, request: Request) -> dict[str, object]:
+        body = await _read_json(request)
+        try:
+            with workspace.STATE_LOCK:
+                updated = agent_personas.set_agent_verbosity(workspace.REPO_ROOT, agent_id, str(body.get("verbosity") or "raw"))
+                return {"agent": {**updated.model_dump(), "raw_markdown": render_persona_md(updated)}, **_serialize_team(get_config())}
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
 
     @router.delete("/api/agents/{agent_id}")
     def remove_agent(agent_id: str) -> dict[str, object]:
@@ -136,7 +134,6 @@ def build_router(get_config: Callable[[], WorkspaceConfig], set_config: Callable
         with workspace.STATE_LOCK:
             agent_personas.restore_default_team(workspace.REPO_ROOT)
             return _serialize_team(get_config())
-
     @router.post("/api/agents/reveal-folder")
     def reveal_agents_folder() -> dict[str, object]:
         folder = agent_personas.seed_default_agents(workspace.REPO_ROOT)
@@ -145,5 +142,4 @@ def build_router(get_config: Callable[[], WorkspaceConfig], set_config: Callable
         except OSError as exc:
             raise HTTPException(status_code=500, detail="Could not open agents folder") from exc
         return {"opened": True, "path": str(folder)}
-
     return router

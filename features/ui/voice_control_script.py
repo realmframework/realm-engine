@@ -2,8 +2,16 @@
 
 VOICE_CONTROL_SCRIPT: str = r"""
 let voiceAutoSendEnabled = true, voiceActiveTarget = null, voiceLastTarget = "main";
+let pendingVoiceSendTarget = "", lastMainPromptWasVoice = false, lastCopilotPromptWasVoice = false;
 let voiceRec = null, voiceChunks = [], voiceStream = null, voiceAudioCtx = null, voiceVadTimer = null, voiceSpeechRec = null;
 const VOICE_STOP_RE = /^(stop listening|stop voice|cancel voice|stopp zuh[öo]ren|sprache stoppen|dejar de escuchar|detener voz)[\s.!?]*$/i;
+
+function consumeVoicePromptFlag(target) {
+  const fromVoice = pendingVoiceSendTarget === target;
+  if (target === "copilot") { lastCopilotPromptWasVoice = fromVoice; } else { lastMainPromptWasVoice = fromVoice; }
+  pendingVoiceSendTarget = "";
+  return fromVoice;
+}
 
 function voiceBtnFor(target) { return document.getElementById(target === "copilot" ? "cp-mic-btn" : "mic-btn"); }
 function voiceInputFor(target) { return document.getElementById(target === "copilot" ? "cp-input" : "query"); }
@@ -67,6 +75,7 @@ function stopVoiceCapture(abortOnly) {
 function dispatchVoicePrompt(target) {
   const inp = voiceInputFor(target), val = inp ? String(inp.value || "").trim() : "";
   if (!val) { return; }
+  pendingVoiceSendTarget = target === "copilot" ? "copilot" : "main";
   if (target === "copilot") {
     if (typeof cpHarnessMode !== "undefined" && cpHarnessMode === "agent" && typeof startHarnessRun === "function") { startHarnessRun(val); }
     else if (typeof cpSendPrompt === "function") { cpSendPrompt(val); }
@@ -96,6 +105,7 @@ function handleVoiceTranscript(target, rawText, alreadyInInput) {
   }
   if (typeof areaStatus === "function") { areaStatus(""); }
   const liveOn = typeof liveVoiceOpen !== "undefined" && liveVoiceOpen;
+  if (liveOn && typeof setLiveVoiceUserLine === "function") { setLiveVoiceUserLine(text); }
   if (liveOn && typeof setLiveVoiceState === "function") { setLiveVoiceState("thinking", text); }
   if (liveOn || voiceAutoSendEnabled || (typeof voiceLoopEnabled !== "undefined" && voiceLoopEnabled)) { dispatchVoicePrompt(target); }
 }
@@ -237,7 +247,10 @@ async function playSpeechResponse(res, onDone) {
 async function speakVoiceReply(rawText, onDone) {
   const clean = stripMarkdownForSpeech(rawText);
   if (!clean) { if (typeof onDone === "function") { onDone(); } return; }
-  if (typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && typeof setLiveVoiceState === "function") { setLiveVoiceState("speaking", clean.slice(0, 260)); }
+  const liveOn = typeof liveVoiceOpen !== "undefined" && liveVoiceOpen;
+  const spkMuted = liveOn && typeof liveVoiceSpeakerMuted !== "undefined" && liveVoiceSpeakerMuted;
+  if (liveOn && typeof setLiveVoiceState === "function") { setLiveVoiceState(spkMuted ? "idle" : "speaking", clean.slice(0, 320)); }
+  if (spkMuted) { if (typeof onDone === "function") { onDone(); } return; }
   const lang = typeof activeLanguage === "string" ? activeLanguage : "en";
   if (typeof isVoiceEnabled === "function" && isVoiceEnabled()) {
     try {
@@ -275,7 +288,9 @@ function scheduleVoiceLoopResume(target) {
 
 function handleCopilotVoiceLoopAfterAnswer(replyText) {
   const liveOn = typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && liveVoiceTarget === "copilot";
-  if ((!liveOn && (typeof voiceLoopEnabled === "undefined" || !voiceLoopEnabled)) || !replyText) { return; }
+  const spokenLoop = Boolean(typeof voiceLoopEnabled !== "undefined" && voiceLoopEnabled && lastCopilotPromptWasVoice);
+  lastCopilotPromptWasVoice = false;
+  if ((!liveOn && !spokenLoop) || !replyText) { return; }
   speakVoiceReply(replyText, function () { scheduleVoiceLoopResume("copilot"); });
 }
 

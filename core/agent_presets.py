@@ -8,6 +8,7 @@ from core.contracts import StrictModel
 from core.module_contracts import RealmClass
 
 CharacterMode = Literal["permanent", "summoned"]
+ResponseVerbosity = Literal["brief", "concise", "raw", "detailed"]
 
 
 class AgentPersona(StrictModel):
@@ -22,6 +23,7 @@ class AgentPersona(StrictModel):
     tagline: str = Field(default="", max_length=160)
     palette: str = Field(default="realm", max_length=32)
     default_format: str = Field(default="", max_length=64)
+    verbosity: ResponseVerbosity = "raw"
     model_provider: str = Field(default="", max_length=32)
     model_name: str = Field(default="", max_length=120)
     temperature: float = Field(default=0.2, ge=0.0, le=1.0)

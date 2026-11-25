@@ -109,16 +109,18 @@ function fillAgentV2Fields(agent) {
   if (mEl) { mEl.value = (agent && agent.mode === "summoned") ? "summoned" : "permanent"; }
   if (rEl) { rEl.checked = Boolean(agent && agent.reach); }
   if (oEl) { oEl.value = (agent && agent.owes_back) || ""; }
+  if (typeof renderAgentEditorVerbosity === "function") { renderAgentEditorVerbosity((agent && agent.verbosity) || "raw"); }
   syncAgentEditorAutonomyRow(agent);
   if (typeof syncAgentEditorPersonRow === "function") { syncAgentEditorPersonRow(agent && agent.id); }
 }
 
 function readAgentV2Fields() {
-  const mEl = document.getElementById("agent-ed-mode"), rEl = document.getElementById("agent-ed-reach"), oEl = document.getElementById("agent-ed-owes");
+  const mEl = document.getElementById("agent-ed-mode"), rEl = document.getElementById("agent-ed-reach"), oEl = document.getElementById("agent-ed-owes"), vEl = document.getElementById("agent-ed-verbosity");
   return {
     mode: (mEl && mEl.value === "summoned") ? "summoned" : "permanent",
     reach: Boolean(rEl && rEl.checked),
     owes_back: (oEl && oEl.value.trim()) || "",
+    verbosity: (vEl && vEl.value) || "raw",
   };
 }
 

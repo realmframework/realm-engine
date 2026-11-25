@@ -1,5 +1,7 @@
 """Dedicated CSS for Per-Provider AI Cards, Decision Models Playground & Live Voice Overlay."""
 
+from features.ui.live_voice_styles import LIVE_VOICE_STYLES_CSS
+
 AI_CARDS_STYLES_CSS: str = r"""<style id="realm-ai-cards-styles">
 /* Scalable Settings -> AI & Models Sub-Navigation & Master-Detail Provider Directory */
 .ai-subnav {
@@ -136,4 +138,4 @@ AI_CARDS_STYLES_CSS: str = r"""<style id="realm-ai-cards-styles">
   background: color-mix(in oklab, var(--accent) 16%, transparent) !important;
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 55%, transparent);
 }
-</style>"""
+</style>""" + LIVE_VOICE_STYLES_CSS

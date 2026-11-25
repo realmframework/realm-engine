@@ -1,6 +1,7 @@
 """Aggregator bundling modular UX scripts so script.py stays well below its line ceiling."""
 
 from features.ui.agent_builder_script import AGENT_BUILDER_SCRIPT
+from features.ui.agent_verbosity_script import AGENT_VERBOSITY_SCRIPT
 from features.ui.api_lab_script import API_LAB_SCRIPT
 from features.ui.browser_script import BROWSER_SCRIPT
 from features.ui.browser_tabs_script import BROWSER_TABS_SCRIPT
@@ -77,6 +78,7 @@ UX_BUNDLE_SCRIPT: str = (
     + POWER_SCRIPT
     + GUIDE_SCRIPT
     + AGENT_BUILDER_SCRIPT
+    + AGENT_VERBOSITY_SCRIPT
     + WORK_BOARD_SCRIPT
     + SPLIT_SCRIPT
     + FOCUS_SCRIPT
@@ -145,6 +147,7 @@ function bindAllUXBundles() {
     typeof bindPowerUX === "function" && bindPowerUX,
     typeof bindGuideUX === "function" && bindGuideUX,
     typeof bindAgentBuilderUX === "function" && bindAgentBuilderUX,
+    typeof bindAgentVerbosityUX === "function" && bindAgentVerbosityUX,
     typeof bindWorkBoardUX === "function" && bindWorkBoardUX,
     typeof bindSplitUX === "function" && bindSplitUX,
     typeof bindFocusUX === "function" && bindFocusUX,

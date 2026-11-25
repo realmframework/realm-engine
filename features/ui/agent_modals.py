@@ -75,6 +75,14 @@ AGENT_MODAL_HTML: str = r"""<dialog id="agent-studio-modal" closedby="any" aria-
         <label class="flex items-center gap-2 rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-xs text-[#A0B0C8] cursor-pointer"><input id="agent-ed-reach" type="checkbox" class="accent-[#4BB8E8]" /><span data-i18n="agents_ed_reach">External Reach</span></label>
       </div>
       <div class="flex flex-col gap-1.5 rounded-xl bg-[#04060F] border border-white/10 p-3">
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-xs text-[#A0B0C8]">Answer Size (Verbosity)</span>
+          <span id="agent-ed-verbosity-hint" class="text-2xs text-[#738196]">Unconstrained — lets the agent reply naturally, exactly as it comes.</span>
+        </div>
+        <input id="agent-ed-verbosity" type="hidden" value="raw" />
+        <div id="agent-ed-verbosity-group" role="group" aria-label="Agent Answer Size" class="verb-seg"></div>
+      </div>
+      <div class="flex flex-col gap-1.5 rounded-xl bg-[#04060F] border border-white/10 p-3">
         <div class="comfort-two-col">
           <label class="flex flex-col gap-1"><span data-i18n="agents_ed_provider" class="text-xs text-[#A0B0C8]">Pinned Provider (Optional)</span><select id="agent-ed-provider" class="w-full rounded-xl bg-[#0B1020] border border-white/15 px-3 py-2 text-sm"></select></label>
           <label class="flex flex-col gap-1"><span data-i18n="agents_ed_model" class="text-xs text-[#A0B0C8]">Pinned Model (Optional)</span><select id="agent-ed-model" disabled class="w-full rounded-xl bg-[#0B1020] border border-white/15 px-3 py-2 text-sm disabled:opacity-50"></select></label>

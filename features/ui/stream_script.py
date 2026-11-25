@@ -56,6 +56,7 @@ async function runStreamingTurn(chatId, bodyObj, headers, signal, pendingTurn, t
       else if (!had || (typeof inspectorOpen !== "undefined" && inspectorOpen)) { scheduleStreamRender(); }
     } else if (evName === "token") {
       pendingTurn.streamingText = (pendingTurn.streamingText || "") + String(payload.delta || "");
+      if (typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && liveVoiceTarget === "main" && typeof setLiveVoiceStreamPreview === "function") { setLiveVoiceStreamPreview(pendingTurn.streamingText); }
       scheduleStreamRender();
     } else if (evName === "telemetry" && payload.context_usage) {
       lastContextUsage = payload.context_usage;

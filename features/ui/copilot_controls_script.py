@@ -130,6 +130,7 @@ function syncCopilotControls() {
     fmtSel.title = t("cp_format_aria");
   }
   syncCopilotPaneAccent();
+  if (typeof syncCopilotVerbosityUI === "function") { syncCopilotVerbosityUI(); }
 }
 
 function cpResolveRequestConfig() {

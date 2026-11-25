@@ -24,6 +24,7 @@ from features.ui.ide_menus_template import IDE_MENUS_HTML
 from features.ui.ide_styles import IDE_STYLES_CSS
 from features.ui.impact_focus_styles import IMPACT_FOCUS_STYLES_CSS
 from features.ui.impact_template import IMPACT_MODALS_HTML, IMPACT_VIEW_HTML
+from features.ui.live_voice_stage_template import MAIN_LIVE_VOICE_STAGE_HTML
 from features.ui.memory_styles import MEMORY_STYLES_CSS
 from features.ui.memory_template import MEMORY_MODAL_HTML
 from features.ui.modals import MODALS_HTML
@@ -303,7 +304,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
           </div>
         </div>
       </div>
-    </div>
+    </div>""" + MAIN_LIVE_VOICE_STAGE_HTML + """
   </main>
 </div>
 """
