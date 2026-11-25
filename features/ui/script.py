@@ -157,6 +157,8 @@ function selectActiveModel(value, optProvider) {
   safeStorageSet("preferred_model", value);
   safeStorageSet("preferred_model:" + prov, value);
   if (isLocalProvider(prov)) { safeStorageSet("preferred_local_model", value); }
+  if (typeof workspaceConfig === "object" && workspaceConfig) { workspaceConfig.preferred_provider = prov; workspaceConfig.preferred_model = value; }
+  if (typeof persistAppearancePatch === "function") { persistAppearancePatch({ preferred_provider: prov, preferred_model: value }); }
   syncModelMirrors(); if (typeof syncOfflineStatusChrome === "function") { syncOfflineStatusChrome(); }
 }
 async function fetchProviderChatModels(provider) {
@@ -168,7 +170,8 @@ async function fetchProviderChatModels(provider) {
 }
 async function loadModels() {
   const op = ++loadModelsOp, version = areaVersion, prevModel = modelUserSelected ? modelEl.value : "";
-  const savedProv = safeStorageGet("preferred_provider");
+  const wsProv = (typeof workspaceConfig !== "undefined" && workspaceConfig && workspaceConfig.preferred_provider) || "", wsModel = (typeof workspaceConfig !== "undefined" && workspaceConfig && workspaceConfig.preferred_model) || "";
+  const savedProv = wsProv || safeStorageGet("preferred_provider");
   if (!modelUserSelected && savedProv && PROVIDER_ORDER.includes(savedProv) && savedProv !== providerEl.value && (!localOnly() || isLocalProvider(savedProv)) && (isLocalProvider(savedProv) || hasSavedKey(savedProv) || (savedProv === "custom" && Boolean(workspaceConfig && workspaceConfig.custom_base_url)))) {
     providerEl.value = savedProv;
     const obP = document.getElementById("onboarding-provider"); if (obP) { obP.value = savedProv; }
@@ -195,7 +198,7 @@ async function loadModels() {
     }
   });
   const pool = activeModels.length ? activeModels : (lists.find(function (l) { return l.length; }) || []);
-  const preferred = safeStorageGet("preferred_model:" + activeProv) || (savedProv === activeProv ? safeStorageGet("preferred_model") : null) || (isLocalProvider(activeProv) ? safeStorageGet("preferred_local_model") : null);
+  const preferred = (wsProv === activeProv && wsModel ? wsModel : null) || safeStorageGet("preferred_model:" + activeProv) || (savedProv === activeProv ? (wsModel || safeStorageGet("preferred_model")) : null) || (isLocalProvider(activeProv) ? safeStorageGet("preferred_local_model") : null);
   const chosen = (prevModel && !NON_CHAT_RE.test(prevModel) && pool.includes(prevModel)) ? prevModel : ((preferred && pool.includes(preferred) ? preferred : null) || pool[0] || "");
   if (!modelEl.options.length) {
     const emptyOpt = document.createElement("option");
@@ -326,11 +329,11 @@ document.getElementById("cfg-knowledge-dir").addEventListener("input", function 
 document.getElementById("rag-reset-btn").addEventListener("click", function () { ragConfig = { retrieval_mode: "hybrid", top_k: 5, rrf_k: 60, temperature: 0.2 }; syncRagStudioUI(); });
 document.querySelectorAll("[data-retrieval-mode]").forEach(function (btn) { btn.addEventListener("click", function () { ragConfig.retrieval_mode = btn.getAttribute("data-retrieval-mode") || "hybrid"; syncRagStudioUI(); }); });
 document.getElementById("rag-top-k").addEventListener("input", function (e) { ragConfig.top_k = Number(e.target.value); syncRagStudioUI(); }); document.getElementById("rag-rrf-k").addEventListener("input", function (e) { ragConfig.rrf_k = Number(e.target.value); syncRagStudioUI(); }); document.getElementById("rag-temperature").addEventListener("input", function (e) { ragConfig.temperature = Number(e.target.value); syncRagStudioUI(); });
-document.getElementById("tts-model").addEventListener("change", function (e) { safeStorageSet("preferred_tts_model", e.target.value); syncTtsVoices(); }); document.getElementById("tts-voice").addEventListener("change", function (e) { const m = (document.getElementById("tts-model") || {}).value || ""; safeStorageSet("preferred_tts_voice", e.target.value); if (m) { safeStorageSet("preferred_tts_voice:" + m, e.target.value); } }); document.getElementById("tts-test-btn").addEventListener("click", previewVoice); document.getElementById("tts-api-key").addEventListener("input", function () { if (currentTurns.length) { renderChatStream(); } }); micBtn.addEventListener("click", toggleDictation);
+document.getElementById("tts-model").addEventListener("change", function (e) { const m = e.target.value; safeStorageSet("preferred_tts_model", m); syncTtsVoices(); const v = (document.getElementById("tts-voice") || {}).value || ""; if (typeof workspaceConfig === "object" && workspaceConfig) { workspaceConfig.preferred_tts_model = m; workspaceConfig.preferred_tts_voice = v; } if (typeof persistAppearancePatch === "function") { persistAppearancePatch({ preferred_tts_model: m, preferred_tts_voice: v }); } }); document.getElementById("tts-voice").addEventListener("change", function (e) { const m = (document.getElementById("tts-model") || {}).value || "", v = e.target.value; safeStorageSet("preferred_tts_voice", v); if (m) { safeStorageSet("preferred_tts_voice:" + m, v); } if (typeof workspaceConfig === "object" && workspaceConfig) { workspaceConfig.preferred_tts_model = m; workspaceConfig.preferred_tts_voice = v; } if (typeof persistAppearancePatch === "function") { persistAppearancePatch({ preferred_tts_model: m, preferred_tts_voice: v }); } }); document.getElementById("tts-test-btn").addEventListener("click", previewVoice); document.getElementById("tts-api-key").addEventListener("input", function () { if (currentTurns.length) { renderChatStream(); } }); micBtn.addEventListener("click", toggleDictation);
 bindRunModes(); bindBudgetControls(); bindSettingsTabs(); bindAmbientBackdrop(); bindLanguageControls(); bindAppearanceControls(); bindAllUXBundles(); bindOnboardingTour(); bindWorkspaceMenu(); bindBackupControls(); bindGlobalDrop(); bindWebSearchControls(); bindStudioControls(); bindAgentControls(); bindApiKeyControls(); bindDialogCloseAttr(); bindEmbedMessageBridge();
 document.getElementById("download-local-model-btn").addEventListener("click", installRecommendedLocalAI); bindDialogFallbacks(); bindDestination("upload"); bindCardMoveDialog();
 document.getElementById("cfg-anonymize-uploads").addEventListener("change", function () { if (stagedFiles.length) { previewUploads(); } });
-providerEl.addEventListener("change", function () { modelUserSelected = true; safeStorageSet("preferred_provider", providerEl.value); document.getElementById("onboarding-provider").value = providerEl.value; keyReplaceMode = false; onboardingReplaceMode = false; syncProviderPrivacyUI(providerEl.value, "settings-privacy-notice", "settings-api-key-group"); syncProviderPrivacyUI(providerEl.value, "onboarding-privacy-notice", "onboarding-api-key-group"); apiKeyEl.value = ""; setSecretVisibility("api-key", "toggle-api-key-visibility", false); syncKeyStatusUI(); loadModels(); });
+providerEl.addEventListener("change", function () { modelUserSelected = true; safeStorageSet("preferred_provider", providerEl.value); if (typeof workspaceConfig === "object" && workspaceConfig) { workspaceConfig.preferred_provider = providerEl.value; } if (typeof persistAppearancePatch === "function") { persistAppearancePatch({ preferred_provider: providerEl.value }); } document.getElementById("onboarding-provider").value = providerEl.value; keyReplaceMode = false; onboardingReplaceMode = false; syncProviderPrivacyUI(providerEl.value, "settings-privacy-notice", "settings-api-key-group"); syncProviderPrivacyUI(providerEl.value, "onboarding-privacy-notice", "onboarding-api-key-group"); apiKeyEl.value = ""; setSecretVisibility("api-key", "toggle-api-key-visibility", false); syncKeyStatusUI(); loadModels(); });
 document.getElementById("onboarding-provider").addEventListener("change", function (e) { modelUserSelected = true; providerEl.value = e.target.value; safeStorageSet("preferred_provider", providerEl.value); keyReplaceMode = false; onboardingReplaceMode = false; syncProviderPrivacyUI(e.target.value, "onboarding-privacy-notice", "onboarding-api-key-group"); syncProviderPrivacyUI(e.target.value, "settings-privacy-notice", "settings-api-key-group"); syncKeyStatusUI(); loadModels(); });
 for (const selId of ["model", "settings-model", "onboarding-model"]) {
   const sel = document.getElementById(selId);

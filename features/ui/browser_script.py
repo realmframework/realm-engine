@@ -209,6 +209,7 @@ function syncAgentBrowserPane(ev) {
 function closeBrowserPane() {
   stopBrowserStream(false);
   if (typeof closeSplitChat === "function") { closeSplitChat(); } else { syncSplitBrowserPaneVisibility(false); }
+  if (typeof scheduleWorkspaceSessionSave === "function") { scheduleWorkspaceSessionSave(); }
 }
 async function openBrowserHub(initialUrl, opts) {
   if (typeof isModuleEnabled === "function" && !isModuleEnabled("browser_pilot")) {
@@ -235,6 +236,7 @@ async function openBrowserHub(initialUrl, opts) {
     await browserCreateTab("", { private: true });
   } else if (browserOverview && browserOverview.running) { await syncBrowserViewportSize(false); }
   else { const fi = document.getElementById("bp-home-url"); if (fi) { try { fi.focus({ preventScroll: true }); } catch (_e) {} } }
+  if (typeof scheduleWorkspaceSessionSave === "function") { scheduleWorkspaceSessionSave(); }
 }
 function bpEventCoords(img, ev) {
   const rect = img.getBoundingClientRect();

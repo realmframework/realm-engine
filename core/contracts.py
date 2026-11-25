@@ -3,6 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from core.prefs_contracts import BudgetLimits, ModelVoicePrefs
 from core.public_contracts import PublicAskRequest, PublicHistoryTurn  # noqa: F401
 
 ProviderName = Literal["builtin", "ollama", "custom", "openai", "kimi", "deepseek", "gemini", "anthropic", "xai", "mistral"]
@@ -38,9 +39,6 @@ class TutorResponse(StrictModel):
     cited_titles: list[str]
     knowledge_gap_detected: bool
     recommended_topics: list[str]
-class BudgetLimits(StrictModel):
-    daily_cloud_request_limit: int = Field(default=50, ge=0, le=100_000)
-    daily_budget_usd_limit: float = Field(default=1.0, ge=0, allow_inf_nan=False)
 class TutorConfig(BudgetLimits):
     provider: ProviderName = "ollama"
     model: str = ""
@@ -49,7 +47,7 @@ class TutorConfig(BudgetLimits):
     temperature: float = Field(default=0.2, ge=0.0, le=1.0)
     reasoning_effort: ReasoningEffort | None = None
     response_language: Literal["en", "de", "es"] = "en"
-class AppearanceUpdate(StrictModel):
+class AppearanceUpdate(ModelVoicePrefs):
     theme_mode: Literal["system", "dark", "light"] = "system"
     theme_accent: str = Field(default="#4BB8E8", pattern=r"^#[0-9A-Fa-f]{6}$")
     theme_glow: str = Field(default="#6366F1", pattern=r"^#[0-9A-Fa-f]{6}$")

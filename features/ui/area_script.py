@@ -260,8 +260,10 @@ async function initializeWorkspace() {
   try {
     if (typeof freeChatMode !== "undefined" && safeStorageGet("realm_free_chat") === "1") { freeChatMode = true; }
     await loadWorkspace();
-    await Promise.all([loadKeyStatus().then(loadModels), loadSystemStatus(), loadRecentChats(), loadGuidesCatalog(null), typeof loadWorkBoardSummary === "function" ? loadWorkBoardSummary(true) : Promise.resolve(), typeof loadFocusSummary === "function" ? loadFocusSummary() : Promise.resolve(), typeof loadImpactSummary === "function" ? loadImpactSummary() : Promise.resolve(), typeof loadWorkflowsSummary === "function" ? loadWorkflowsSummary() : Promise.resolve()]);
-    if (typeof restoreWorkspaceSession === "function") { await restoreWorkspaceSession(undefined, true); }
+    const tabsReady = Promise.all([loadRecentChats(), loadGuidesCatalog(null)]).then(function () {
+      if (typeof restoreWorkspaceSession === "function") { return restoreWorkspaceSession(undefined, true); }
+    });
+    await Promise.all([tabsReady, loadKeyStatus().then(loadModels), loadSystemStatus(), typeof loadWorkBoardSummary === "function" ? loadWorkBoardSummary(true) : Promise.resolve(), typeof loadFocusSummary === "function" ? loadFocusSummary() : Promise.resolve(), typeof loadImpactSummary === "function" ? loadImpactSummary() : Promise.resolve(), typeof loadWorkflowsSummary === "function" ? loadWorkflowsSummary() : Promise.resolve()]);
     if (typeof bootstrapEmbeddedPane === "function") { await bootstrapEmbeddedPane(); }
   } catch (error) { areaStatus(t("st_ws_load_err")); }
 }

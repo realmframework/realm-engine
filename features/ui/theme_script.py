@@ -120,7 +120,7 @@ function persistAppearancePatch(patch) {
     pendingAppearancePatch = {};
     const version = areaVersion, seq = ++appearanceSaveSeq;
     try {
-      const res = await areaFetch("/api/workspace/appearance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const res = await areaFetch("/api/workspace/appearance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true });
       if (res.ok && version === areaVersion && seq === appearanceSaveSeq) { const data = await safeJson(res); if (data && data.config) { workspaceConfig = data.config; } }
     } catch (_e) {}
   }, 150);

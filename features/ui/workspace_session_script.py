@@ -1,14 +1,14 @@
 """Per-workspace open tabs persistence & restore (files, chats, diffs & non-private browser tabs)."""
 
 WORKSPACE_SESSION_SCRIPT: str = r"""
-let wsSessionRestoring = false, wsSessionSaveTimer = null, wsSessionLastRestored = "";
+let wsSessionReady = false, wsSessionRestoring = false, wsSessionSaveTimer = null, wsSessionLastRestored = "";
 
 function wsSessionScopeKey(overrideArea) {
   if (overrideArea === "__free__" || (overrideArea === undefined && typeof freeChatMode !== "undefined" && freeChatMode)) { return "free_chat"; }
   if (typeof overrideArea === "string" && overrideArea.trim()) { return overrideArea.trim(); }
   const dirs = typeof selectedAreas === "function" ? selectedAreas() : [];
   if (dirs.length) { return dirs.slice().sort().join(","); }
-  return (typeof activeKnowledgeArea !== "undefined" && activeKnowledgeArea) ? activeKnowledgeArea : "global";
+  return (typeof activeKnowledgeArea !== "undefined" && activeKnowledgeArea) ? activeKnowledgeArea : "";
 }
 function wsSessionLocalKey(scope) { return "realm_ws_session::" + scope; }
 
@@ -50,7 +50,7 @@ function buildWorkspaceSessionPayload(scope) {
 }
 
 function saveWorkspaceSessionNow(overrideScope) {
-  if (wsSessionRestoring || (typeof IS_EMBED !== "undefined" && IS_EMBED)) { return; }
+  if (!wsSessionReady || wsSessionRestoring || (typeof IS_EMBED !== "undefined" && IS_EMBED)) { return; }
   const scope = wsSessionScopeKey(overrideScope);
   if (!scope) { return; }
   if (typeof snapshotActiveCenterTab === "function") { snapshotActiveCenterTab(); }
@@ -62,16 +62,18 @@ function saveWorkspaceSessionNow(overrideScope) {
 }
 
 function scheduleWorkspaceSessionSave() {
-  if (wsSessionRestoring || (typeof IS_EMBED !== "undefined" && IS_EMBED)) { return; }
+  if (!wsSessionReady || wsSessionRestoring || (typeof IS_EMBED !== "undefined" && IS_EMBED)) { return; }
   clearTimeout(wsSessionSaveTimer);
-  wsSessionSaveTimer = setTimeout(function () { wsSessionSaveTimer = null; saveWorkspaceSessionNow(); }, 360);
+  wsSessionSaveTimer = setTimeout(function () { wsSessionSaveTimer = null; saveWorkspaceSessionNow(); }, 300);
 }
 
 async function restoreWorkspaceSession(overrideScope, force) {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return false; }
   if (typeof centerChatTabs === "undefined") { return false; }
+  clearTimeout(wsSessionSaveTimer); wsSessionSaveTimer = null;
   const scope = wsSessionScopeKey(overrideScope);
-  if (!force && wsSessionLastRestored === scope) { return false; }
+  if (!scope) { wsSessionReady = true; return false; }
+  if (!force && wsSessionLastRestored === scope) { wsSessionReady = true; return false; }
   wsSessionRestoring = true;
   let data = null;
   try {
@@ -85,7 +87,8 @@ async function restoreWorkspaceSession(overrideScope, force) {
       const raw = safeStorageGet(wsSessionLocalKey(scope));
       if (raw) { local = JSON.parse(raw); }
     } catch (_e) {}
-    if (local && Array.isArray(local.tabs) && (!data || !data.tabs.length || String(local.updated_at || "") > String(data.updated_at || ""))) {
+    const localHasReal = Boolean(local && Array.isArray(local.tabs) && (local.tabs.some(function (x) { return x && (x.kind !== "chat" || x.chat_id); }) || (local.browser_open && Array.isArray(local.browser_tabs) && local.browser_tabs.length)));
+    if (localHasReal && (!data || !data.tabs.length || String(local.updated_at || "") > String(data.updated_at || ""))) {
       data = local;
     }
     const guides = typeof allGuides !== "undefined" && Array.isArray(allGuides) ? allGuides : [];
@@ -164,6 +167,7 @@ async function restoreWorkspaceSession(overrideScope, force) {
     return true;
   } finally {
     wsSessionRestoring = false;
+    wsSessionReady = true;
   }
 }
 

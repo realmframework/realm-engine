@@ -32,6 +32,21 @@ def test_workspace_session_persistence_public_isolation_and_ui_markers(tmp_path:
     assert len(loaded["tabs"]) == 2 and loaded["active_index"] == 1 and loaded["browser_tabs"][0]["url"] == "http://localhost:3000"
     assert client.get("/api/workspace/session?scope=other_ws").json()["tabs"] == []
 
+    # Model & Voice preferences persist on disk in workspace.json (surviving localStorage wipes/rebuilds)
+    ap = client.post(
+        "/api/workspace/appearance",
+        json={
+            "preferred_provider": "kimi",
+            "preferred_model": "kimi-k2",
+            "preferred_tts_model": "phonon:latest",
+            "preferred_tts_voice": "Zoey",
+        },
+    )
+    assert ap.status_code == 200
+    cfg = client.get("/api/workspace").json()["config"]
+    assert cfg["preferred_provider"] == "kimi" and cfg["preferred_model"] == "kimi-k2"
+    assert cfg["preferred_tts_model"] == "phonon:latest" and cfg["preferred_tts_voice"] == "Zoey"
+
     html = client.get("/").text
     for marker in (
         'id="pr-tab-services"',
@@ -42,6 +57,7 @@ def test_workspace_session_persistence_public_isolation_and_ui_markers(tmp_path:
         'id="mlm-open-private"',
         "loadDevServices",
         "restoreWorkspaceSession",
+        "wsSessionReady",
     ):
         assert marker in html
 
