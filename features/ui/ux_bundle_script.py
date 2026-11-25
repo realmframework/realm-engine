@@ -1,8 +1,10 @@
 """Aggregator bundling modular UX scripts so script.py stays well below its line ceiling."""
 
 from features.ui.agent_builder_script import AGENT_BUILDER_SCRIPT
+from features.ui.api_lab_script import API_LAB_SCRIPT
 from features.ui.browser_script import BROWSER_SCRIPT
 from features.ui.browser_tabs_script import BROWSER_TABS_SCRIPT
+from features.ui.browser_vault_script import BROWSER_VAULT_SCRIPT
 from features.ui.channels_script import CHANNELS_SCRIPT
 from features.ui.code_highlight_script import CODE_HIGHLIGHT_SCRIPT
 from features.ui.comfort_script import COMFORT_SCRIPT
@@ -51,6 +53,7 @@ from features.ui.split_script import SPLIT_SCRIPT
 from features.ui.study_script import STUDY_SCRIPT
 from features.ui.tab_drag_script import TAB_DRAG_SCRIPT
 from features.ui.terminal_script import TERMINAL_SCRIPT
+from features.ui.terminal_snippets_script import TERMINAL_SNIPPETS_SCRIPT
 from features.ui.trust_pack_script import TRUST_PACK_SCRIPT
 from features.ui.unsaved_guard_script import UNSAVED_GUARD_SCRIPT
 from features.ui.voice_control_script import VOICE_CONTROL_SCRIPT
@@ -89,6 +92,7 @@ UX_BUNDLE_SCRIPT: str = (
     + INSPECTOR_COPILOT_SCRIPT
     + IDE_ACTIONS_SCRIPT
     + TERMINAL_SCRIPT
+    + TERMINAL_SNIPPETS_SCRIPT
     + UNSAVED_GUARD_SCRIPT
     + COPILOT_CONTROLS_SCRIPT
     + COPILOT_EXTRAS_SCRIPT
@@ -103,8 +107,10 @@ UX_BUNDLE_SCRIPT: str = (
     + REQ_SCRIPT
     + SEO_SCRIPT
     + PROG_SCRIPT
+    + API_LAB_SCRIPT
     + BROWSER_TABS_SCRIPT
     + BROWSER_SCRIPT
+    + BROWSER_VAULT_SCRIPT
     + CHANNELS_SCRIPT
     + SOCIAL_CAROUSEL_SCRIPT
     + SOCIAL_REELS_SCRIPT
@@ -148,6 +154,7 @@ function bindAllUXBundles() {
     typeof bindMdLinkContextMenu === "function" && bindMdLinkContextMenu,
     typeof bindIdeActionsUX === "function" && bindIdeActionsUX,
     typeof bindTerminalUX === "function" && bindTerminalUX,
+    typeof bindTerminalSnippetsUX === "function" && bindTerminalSnippetsUX,
     typeof bindUnsavedGuardUX === "function" && bindUnsavedGuardUX,
     typeof bindCopilotControlsUX === "function" && bindCopilotControlsUX,
     typeof bindCopilotExtrasUX === "function" && bindCopilotExtrasUX,
@@ -162,7 +169,9 @@ function bindAllUXBundles() {
     typeof bindReqUX === "function" && bindReqUX,
     typeof bindSeoUX === "function" && bindSeoUX,
     typeof bindProgUX === "function" && bindProgUX,
+    typeof bindApiLabUX === "function" && bindApiLabUX,
     typeof bindBrowserUX === "function" && bindBrowserUX,
+    typeof bindBrowserVaultUX === "function" && bindBrowserVaultUX,
     typeof bindChannelsUX === "function" && bindChannelsUX,
     typeof bindSocialCarouselUX === "function" && bindSocialCarouselUX,
     typeof bindSocialReelsUX === "function" && bindSocialReelsUX,

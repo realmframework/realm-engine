@@ -1,56 +1,51 @@
 """Split Settings field blocks keeping settings_template.py well under the 150-line ceiling."""
 
 from features.ui.experience_template import CUSTOM_ENDPOINT_HTML
+from features.ui.local_ai_template import BUILTIN_AI_SETTINGS_PANEL
 
 AI_PROVIDERS_FIELDS: str = (
     r"""    <div class="flex flex-col gap-3.5 text-sm">
       <div id="policy-ai-banner" hidden role="status" class="rounded-lg bg-[#4BB8E8]/10 border border-[#4BB8E8]/35 px-3 py-2 text-xs text-[#EEF2F8]"></div>
-      <div class="rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] px-4 py-3 flex flex-col gap-2">
-        <div class="flex items-center justify-between gap-2 flex-wrap"><span data-i18n="active_model" class="text-xs uppercase tracking-wider text-[#738196] font-mono">Default Active Chat Model</span><button id="model-refresh" type="button" title="Refresh models" aria-label="Refresh models" data-i18n-title="aria_refresh_models" data-i18n-aria-label="aria_refresh_models" class="bg-[#0B1020] border border-[rgba(238,242,248,0.12)] hover:border-[#4BB8E8] px-2.5 py-1 rounded-lg text-xs text-[#A0B0C8] hover:text-[#EEF2F8] transition">↻ Refresh</button></div>
-        <select id="settings-model" aria-label="Active AI Model" class="bg-[#04060F] border border-[rgba(238,242,248,0.12)] focus:border-[#4BB8E8] px-3 py-1.5 rounded-lg text-sm text-[#EEF2F8] outline-none cursor-pointer"></select>
-      </div>
-      <div class="flex items-center justify-between gap-2 pt-1"><span data-i18n="ai_provider_keys" class="text-xs uppercase tracking-wider text-[#738196] font-mono">AI Providers &amp; API Keys</span><button id="toggle-cloud-access-btn" type="button" data-i18n="allow_cloud" class="px-2.5 py-1 rounded-lg bg-[#04060F] border border-[#4BB8E8]/40 text-xs font-medium text-[#4BB8E8] hover:bg-[#4BB8E8]/10 transition">Allow Cloud APIs</button></div>
-      <div id="cloud-access-banner" role="status" class="rounded-lg bg-[#04060F] border border-[rgba(238,242,248,0.08)] px-3.5 py-2.5 text-xs text-[#A0B0C8]">Local-Only Lock is ON — click <strong class="text-[#EEF2F8]">Allow Cloud APIs</strong> to use paid API keys alongside Built-in Private AI &amp; Ollama.</div>
-      <div id="saved-keys-bar" role="group" aria-label="AI providers and saved keys" class="prov-grid"></div>
-      <select id="provider" aria-label="AI Provider" class="visually-hidden"><option value="builtin">Built-in Private AI</option><option value="ollama" selected>Ollama Local</option><option value="custom">Custom / Gateway (OpenAI-Compatible)</option><option value="kimi">Kimi / Moonshot</option><option value="deepseek">DeepSeek</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option><option value="anthropic">Anthropic</option><option value="xai">xAI</option><option value="mistral">Mistral</option></select>
-      <div id="provider-detail-card" class="prov-detail-card">
-        <div class="prov-detail-head">
-          <div class="flex items-start gap-3 min-w-0">
-            <span id="prov-detail-logo" class="prov-logo" aria-hidden="true"></span>
-            <div class="min-w-0"><div class="flex items-center gap-2 flex-wrap"><strong id="prov-detail-name" class="text-sm font-semibold text-[#EEF2F8]">Ollama (Local)</strong><span id="prov-detail-region" class="prov-region-pill">100% Local</span></div><p id="prov-detail-desc" class="text-xs text-[#A0B0C8] m-0 mt-0.5">Local Ollama server — chat, embeddings, Phonon TTS &amp; System One decisions.</p></div>
-          </div>
-          <button type="button" data-open-settings-tab="privacy" data-i18n="manage_local_policy" class="text-xs text-[#4BB8E8] hover:underline shrink-0">Privacy policy</button>
+      <div class="ai-active-strip">
+        <div class="flex items-center gap-2.5 flex-1 min-w-0 flex-wrap">
+          <label for="settings-model" data-i18n="active_model" class="text-xs uppercase tracking-wider text-[#738196] font-mono shrink-0">Active Chat Model</label>
+          <select id="settings-model" aria-label="Active AI Model" class="flex-1 min-w-[12rem] bg-[#04060F] border border-[rgba(238,242,248,0.12)] focus:border-[#4BB8E8] px-3 py-1.5 rounded-lg text-sm text-[#EEF2F8] outline-none cursor-pointer"></select>
         </div>
-        <div id="settings-privacy-notice" role="status" data-i18n="local_exec_notice" class="text-xs text-[#738196]">Local execution — data stays on this device</div>"""
+        <div class="flex items-center gap-2 shrink-0 flex-wrap">
+          <button id="model-refresh" type="button" title="Refresh models" aria-label="Refresh models" data-i18n-title="aria_refresh_models" data-i18n-aria-label="aria_refresh_models" class="bg-[#0B1020] border border-[rgba(238,242,248,0.12)] hover:border-[#4BB8E8] px-2.5 py-1.5 rounded-lg text-xs text-[#A0B0C8] hover:text-[#EEF2F8] transition">↻ Refresh</button>
+          <button id="toggle-cloud-access-btn" type="button" data-i18n="allow_cloud" class="px-2.5 py-1.5 rounded-lg bg-[#04060F] border border-[#4BB8E8]/40 text-xs font-medium text-[#4BB8E8] hover:bg-[#4BB8E8]/10 transition">Allow Cloud APIs</button>
+        </div>
+      </div>
+      <div id="cloud-access-banner" role="status" class="rounded-lg bg-[#04060F] border border-[rgba(238,242,248,0.08)] px-3.5 py-2 text-xs text-[#A0B0C8]">Local-Only Lock is ON — click <strong class="text-[#EEF2F8]">Allow Cloud APIs</strong> to use paid API keys alongside Built-in Private AI &amp; Ollama.</div>
+      <select id="provider" aria-label="AI Provider" class="visually-hidden"><option value="builtin">Built-in Private AI</option><option value="ollama" selected>Ollama Local</option><option value="custom">Custom / Gateway (OpenAI-Compatible)</option><option value="kimi">Kimi / Moonshot</option><option value="deepseek">DeepSeek</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option><option value="anthropic">Anthropic</option><option value="xai">xAI</option><option value="mistral">Mistral</option></select>
+      <div class="prov-directory">
+        <aside class="prov-sidebar" aria-label="AI provider directory">
+          <search><input id="prov-search-inp" type="search" autocomplete="off" spellcheck="false" aria-label="Filter AI providers" placeholder="Filter providers…" class="prov-search-inp"/></search>
+          <div id="prov-filter-bar" role="group" aria-label="Filter providers by category" class="prov-filter-row"><button type="button" data-prov-filter="all" aria-pressed="true" class="prov-filter-btn">All</button><button type="button" data-prov-filter="ready" aria-pressed="false" class="prov-filter-btn">Ready</button><button type="button" data-prov-filter="local" aria-pressed="false" class="prov-filter-btn">Local</button><button type="button" data-prov-filter="cloud" aria-pressed="false" class="prov-filter-btn">Cloud</button></div>
+          <div id="saved-keys-bar" role="group" aria-label="AI providers and saved keys" class="prov-list"></div>
+        </aside>
+        <div id="provider-detail-card" class="prov-detail-card">
+          <div class="prov-detail-head"><div class="flex items-start gap-3 min-w-0"><span id="prov-detail-logo" class="prov-logo" aria-hidden="true"></span><div class="min-w-0"><div class="flex items-center gap-2 flex-wrap"><strong id="prov-detail-name" class="text-sm font-semibold text-[#EEF2F8]">Ollama (Local)</strong><span id="prov-detail-region" class="prov-region-pill">100% Local</span></div><p id="prov-detail-desc" class="text-xs text-[#A0B0C8] m-0 mt-0.5">Local Ollama server — chat, embeddings, Phonon TTS &amp; System One decisions.</p></div></div><button type="button" data-open-settings-tab="privacy" data-i18n="manage_local_policy" class="text-xs text-[#4BB8E8] hover:underline shrink-0">Privacy policy</button></div>
+          <div id="settings-privacy-notice" role="status" data-i18n="local_exec_notice" class="text-xs text-[#738196]">Local execution — data stays on this device</div>
+          <div id="prov-builtin-wrap" hidden>"""
+    + BUILTIN_AI_SETTINGS_PANEL
+    + r"""</div>"""
     + CUSTOM_ENDPOINT_HTML
     + r"""
-        <div id="settings-api-key-group" class="hidden flex-col gap-2">
-          <div class="flex items-center justify-between gap-2"><label for="api-key" id="settings-api-key-label" data-i18n="api_key_lbl" class="text-xs font-medium text-[#A0B0C8]">API Key</label><a id="api-key-get-link" hidden href="#" target="_blank" rel="noopener noreferrer" data-i18n="key_get_link" class="text-xs text-[#4BB8E8] hover:underline">Get key ↗</a></div>
-          <div id="api-key-connected-card" hidden class="rounded-xl bg-[#04060F] border border-[#38D399]/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2.5 min-w-0">
-              <span id="api-key-badge-wrap" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#38D399]"><span id="api-key-status-dot" aria-hidden="true" class="w-2.5 h-2.5 rounded-full bg-[#38D399] shrink-0"></span><span id="api-key-connected-badge" data-i18n="key_connected">Connected</span></span>
-              <code id="api-key-mask" class="px-2.5 py-0.5 rounded-md bg-[#0B1020] border border-white/10 font-mono text-xs text-[#EEF2F8]">••••</code>
-              <span id="api-key-source-note" class="text-xs text-[#A0B0C8]">Stored locally</span>
+          <div id="settings-api-key-group" class="hidden flex-col gap-2">
+            <div class="flex items-center justify-between gap-2"><label for="api-key" id="settings-api-key-label" data-i18n="api_key_lbl" class="text-xs font-medium text-[#A0B0C8]">API Key</label><a id="api-key-get-link" hidden href="#" target="_blank" rel="noopener noreferrer" data-i18n="key_get_link" class="text-xs text-[#4BB8E8] hover:underline">Get key ↗</a></div>
+            <div id="api-key-connected-card" hidden class="rounded-xl bg-[#04060F] border border-[#38D399]/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex flex-wrap items-center gap-2.5 min-w-0"><span id="api-key-badge-wrap" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#38D399]"><span id="api-key-status-dot" aria-hidden="true" class="w-2.5 h-2.5 rounded-full bg-[#38D399] shrink-0"></span><span id="api-key-connected-badge" data-i18n="key_connected">Connected</span></span><code id="api-key-mask" class="px-2.5 py-0.5 rounded-md bg-[#0B1020] border border-white/10 font-mono text-xs text-[#EEF2F8]">••••</code><span id="api-key-source-note" class="text-xs text-[#A0B0C8]">Stored locally</span></div>
+              <div class="flex items-center gap-2 shrink-0 flex-wrap"><button id="test-api-key-btn" type="button" data-i18n="key_test_btn" class="px-3 py-1.5 rounded-lg bg-[#0B1020] border border-[#4BB8E8]/45 hover:border-[#4BB8E8] text-xs font-medium text-[#4BB8E8] transition">Test</button><button id="replace-api-key-btn" type="button" data-i18n="key_replace_btn" class="px-3 py-1.5 rounded-lg bg-[#0B1020] border border-[rgba(238,242,248,0.14)] hover:border-[#4BB8E8] text-xs font-medium text-[#EEF2F8] transition">Replace</button><button id="remove-api-key-btn" type="button" data-i18n="key_remove_btn" class="px-3 py-1.5 rounded-lg bg-[#0B1020] border border-[#EF4444]/40 hover:border-[#EF4444] text-xs font-medium text-[#FCA5A5] transition">Remove</button></div>
             </div>
-            <div class="flex items-center gap-2 shrink-0 flex-wrap">
-              <button id="test-api-key-btn" type="button" data-i18n="key_test_btn" class="px-3 py-1.5 rounded-lg bg-[#0B1020] border border-[#4BB8E8]/45 hover:border-[#4BB8E8] text-xs font-medium text-[#4BB8E8] transition">Test</button>
-              <button id="replace-api-key-btn" type="button" data-i18n="key_replace_btn" class="px-3 py-1.5 rounded-lg bg-[#0B1020] border border-[rgba(238,242,248,0.14)] hover:border-[#4BB8E8] text-xs font-medium text-[#EEF2F8] transition">Replace</button>
-              <button id="remove-api-key-btn" type="button" data-i18n="key_remove_btn" class="px-3 py-1.5 rounded-lg bg-[#0B1020] border border-[#EF4444]/40 hover:border-[#EF4444] text-xs font-medium text-[#FCA5A5] transition">Remove</button>
+            <div id="api-key-entry-row" class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
+              <div class="relative flex-1 min-w-[12rem] flex items-center"><input id="api-key" type="password" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Paste your API key" data-i18n-placeholder="api_key_enter_ph" class="key-secret-input w-full bg-[#04060F] border border-[rgba(238,242,248,0.12)] focus:border-[#4BB8E8] px-3 py-1.5 rounded-lg text-sm text-[#EEF2F8] placeholder:text-[#738196] outline-none" /><button id="toggle-api-key-visibility" type="button" aria-pressed="false" aria-label="Show API key" class="key-eye-btn"></button></div>
+              <button id="save-api-key-btn" type="button" data-i18n="save_key" class="px-4 py-2 rounded-lg bg-[#4BB8E8] text-[#04060F] text-xs font-semibold hover:brightness-110 shrink-0 transition">Save Key</button>
+              <button id="cancel-replace-key-btn" type="button" hidden data-i18n="cancel" class="px-3 py-2 rounded-lg bg-[#04060F] border border-[rgba(238,242,248,0.14)] text-xs font-medium text-[#A0B0C8] hover:text-[#EEF2F8] shrink-0 transition">Cancel</button>
             </div>
+            <span id="api-key-status" role="status" class="text-xs text-[#A0B0C8]"></span>
           </div>
-          <div id="api-key-entry-row" class="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-            <div class="relative flex-1 min-w-[12rem] flex items-center">
-              <input id="api-key" type="password" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="Paste your API key" data-i18n-placeholder="api_key_enter_ph" class="key-secret-input w-full bg-[#04060F] border border-[rgba(238,242,248,0.12)] focus:border-[#4BB8E8] px-3 py-1.5 rounded-lg text-sm text-[#EEF2F8] placeholder:text-[#738196] outline-none" />
-              <button id="toggle-api-key-visibility" type="button" aria-pressed="false" aria-label="Show API key" class="key-eye-btn"></button>
-            </div>
-            <button id="save-api-key-btn" type="button" data-i18n="save_key" class="px-4 py-2 rounded-lg bg-[#4BB8E8] text-[#04060F] text-xs font-semibold hover:brightness-110 shrink-0 transition">Save Key</button>
-            <button id="cancel-replace-key-btn" type="button" hidden data-i18n="cancel" class="px-3 py-2 rounded-lg bg-[#04060F] border border-[rgba(238,242,248,0.14)] text-xs font-medium text-[#A0B0C8] hover:text-[#EEF2F8] shrink-0 transition">Cancel</button>
-          </div>
-          <span id="api-key-status" role="status" class="text-xs text-[#A0B0C8]"></span>
-        </div>
-        <div class="flex flex-col gap-1.5 pt-2 border-t border-[rgba(238,242,248,0.08)]">
-          <div class="flex items-center justify-between gap-2"><span class="text-xs font-medium text-[#A0B0C8]">Available models from this provider (click to activate)</span><button id="prov-models-refresh" type="button" class="text-2xs text-[#4BB8E8] hover:underline">↻ Reload</button></div>
-          <div id="provider-models-list" class="prov-model-chips"></div>
+          <div class="flex flex-col gap-1.5 pt-2 border-t border-[rgba(238,242,248,0.08)]"><div class="flex items-center justify-between gap-2"><span class="text-xs font-medium text-[#A0B0C8]">Available models from this provider (click to activate)</span><button id="prov-models-refresh" type="button" class="text-2xs text-[#4BB8E8] hover:underline">↻ Reload</button></div><div id="provider-models-list" class="prov-model-chips"></div></div>
         </div>
       </div>
     </div>"""

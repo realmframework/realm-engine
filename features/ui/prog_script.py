@@ -24,12 +24,13 @@ function syncAutonomyBadges(aut) {
   if (pop) { pop.textContent = lbl; } if (kpi) { kpi.textContent = lbl; }
 }
 function setProgTab(tab) {
-  progActiveTab = ["runner", "decisions", "specs", "git", "autonomy", "hooks"].includes(tab) ? tab : "runner";
+  progActiveTab = ["runner", "apilab", "decisions", "specs", "git", "autonomy", "hooks"].includes(tab) ? tab : "runner";
   document.querySelectorAll("#prog-tablist [role='tab']").forEach(function (btn) {
     const on = btn.getAttribute("data-pr-tab") === progActiveTab, panel = document.getElementById("pr-panel-" + (btn.getAttribute("data-pr-tab") || ""));
     btn.setAttribute("aria-selected", String(on)); btn.tabIndex = on ? 0 : -1;
     if (panel) { panel.hidden = !on; }
   });
+  if (progActiveTab === "apilab" && typeof loadApiLabState === "function") { loadApiLabState(); }
   if (progActiveTab === "hooks" && typeof loadHarnessStatus === "function") { loadHarnessStatus(); }
   const body = document.querySelector("#prog-modal .mem-body"); if (body) { body.scrollTop = 0; }
 }

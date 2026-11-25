@@ -10,11 +10,12 @@ from fastapi.responses import JSONResponse
 
 from core import autonomy
 from core import programming_contracts as pc
-from features.programming import service
+from features.programming import api_lab_routes, service
 
 
 def build_router(get_root: Callable[[], Path], get_area: Callable[[], str], get_cwd: Callable[[], Path], is_local_only: Callable[[], bool] = lambda: False) -> APIRouter:
     router = APIRouter(tags=["programming", "autonomy"])
+    router.include_router(api_lab_routes.build_router(is_local_only))
 
     def _guard(fn: Callable[[], object]) -> object:
         try:

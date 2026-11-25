@@ -11,7 +11,6 @@ from features.ui.everyday_template import (
     OFFLINE_VOICE_PANEL,
 )
 from features.ui.experience_template import BACKUP_PANEL
-from features.ui.local_ai_template import BUILTIN_AI_SETTINGS_PANEL
 from features.ui.settings_panels_template import (
     AI_PROVIDERS_FIELDS,
     LOCAL_API_FIELDS,
@@ -20,6 +19,17 @@ from features.ui.settings_panels_template import (
     VOICE_SETTINGS_FIELDS,
 )
 from features.ui.setup_template import BUDGET_PANEL_HTML
+
+_AI_HUB_BODY: str = (
+    '<div id="ai-subnav" role="group" aria-label="AI and Models sections" class="ai-subnav">'
+    '<button type="button" data-ai-sub="providers" aria-pressed="true">Providers &amp; Keys</button>'
+    '<button type="button" data-ai-sub="decisions" aria-pressed="false">Decision Models</button>'
+    '<button type="button" data-ai-sub="routing" aria-pressed="false">Routing &amp; Budgets</button>'
+    "</div>"
+    f'<div id="ai-subpane-providers" data-ai-subpane="providers" class="flex flex-col gap-4">{AI_PROVIDERS_FIELDS}</div>'
+    f'<div id="ai-subpane-decisions" data-ai-subpane="decisions" hidden class="flex flex-col gap-4">{DECISION_MODELS_PANEL}</div>'
+    f'<div id="ai-subpane-routing" data-ai-subpane="routing" hidden class="flex flex-col gap-4">{DUAL_SPEED_PANEL}{BUDGET_PANEL_HTML}</div>'
+)
 
 WORKSPACE_FIELDS: str = r"""    <div class="flex flex-col gap-4 text-sm">
       <div class="flex flex-col gap-1.5">
@@ -92,7 +102,7 @@ SETTINGS_HTML: str = (
     + _panel("workspace", "cfg_nav_general", "General", "cfg_sub_general", "Language, active workspace folder, and optional modules.", WORKSPACE_FIELDS, hidden=False)
     + _panel("appearance", "tab_appearance", "Appearance", "cfg_sub_appearance", "Logo, light or dark theme, colors, and reading comfort.", APPEARANCE_FIELDS)
     + _panel("desktop", "cfg_nav_desktop", "Desktop &amp; Shortcuts", "cfg_sub_desktop", "Menu bar presence, login startup, and keyboard shortcut preferences.", DESKTOP_APP_PANEL)
-    + _panel("ai", "cfg_nav_ai", "AI &amp; Models", "cfg_sub_ai", "Built-in Private AI, Ollama, cloud API keys, decision models, dual-speed routing, and cloud budget guard.", BUILTIN_AI_SETTINGS_PANEL + AI_PROVIDERS_FIELDS + DECISION_MODELS_PANEL + DUAL_SPEED_PANEL + BUDGET_PANEL_HTML)
+    + _panel("ai", "cfg_nav_ai", "AI &amp; Models", "cfg_sub_ai", "Scalable provider directory, local & cloud API keys, System One decision models, and cloud budget guard.", _AI_HUB_BODY)
     + _panel("voice", "cfg_nav_voice", "Voice &amp; Audio", "cfg_sub_voice", "Spoken answers, hands-free voice loop, and offline Whisper dictation.", VOICE_SETTINGS_FIELDS + OFFLINE_VOICE_PANEL)
     + _panel("rag", "tab_rag", "RAG &amp; Search", "cfg_sub_rag", "Hybrid search parameters, Eco Mode, and opt-in web search.", RAG_FIELDS + PIPELINE_HELP)
     + _panel("privacy", "tab_privacy", "Privacy &amp; GDPR Audit", "cfg_sub_privacy", "Strict Local-Only Lock, live vault audit, scrubber, and local API bridge.", COMPLIANCE_HTML + LOCAL_API_FIELDS)

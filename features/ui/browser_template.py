@@ -11,6 +11,7 @@ _BP_CLIP = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" f
 _BP_SEO = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8.5 11.2l1.7 1.7 3.3-3.5"/></svg>'
 _BP_SPLIT = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/></svg>'
 _BP_STOP = '<svg aria-hidden="true" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>'
+_BP_KEY = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6M15.5 7.5 18 10M18 5l2.5 2.5"/></svg>'
 
 BROWSER_MODAL_HTML: str = (
     '<section id="browser-modal" hidden aria-labelledby="browser-modal-title" class="bp-split-shell">'
@@ -32,6 +33,17 @@ BROWSER_MODAL_HTML: str = (
     '<div class="bp-pop-sec"><span class="bp-pop-head" data-i18n="bp_bms_head">Bookmarks</span><div id="bp-bm-list" class="bp-pop-list"></div></div>'
     '<div class="bp-pop-sec bp-pop-sep"><span class="bp-pop-head" data-i18n="bp_hist_head">Recent Visits</span><div id="bp-hist-list" class="bp-pop-list"></div></div>'
     "</div>"
+    '<div id="bp-vault-popover" popover="auto" class="rail-popover bp-vault-pop" aria-label="Local Login Vault">'
+    '<div class="bp-pop-sec"><div class="flex items-center justify-between gap-2"><span class="bp-pop-head">Local Password Vault (0600)</span><button id="bp-v-add-toggle" type="button" aria-pressed="false" class="wb-btn wb-btn-sm">+ Save Login</button></div>'
+    '<search><input id="bp-v-search" type="search" aria-label="Filter saved logins" placeholder="Filter sites or users…" class="prov-search-inp"/></search>'
+    '<form id="bp-v-form" hidden class="flex flex-col gap-1.5 pt-1">'
+    '<input id="bp-v-label" type="text" required maxlength="100" aria-label="Login label" placeholder="Label (e.g. Local Admin)" class="fg-inp"/>'
+    '<input id="bp-v-origin" type="text" required maxlength="320" aria-label="Site origin" placeholder="http://127.0.0.1:3000" class="fg-inp font-mono"/>'
+    '<input id="bp-v-user" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" maxlength="200" aria-label="Username or email" placeholder="Username / email" class="fg-inp font-mono"/>'
+    '<div class="relative flex items-center"><input id="bp-v-pass" type="password" autocomplete="off" spellcheck="false" maxlength="400" aria-label="Password" placeholder="Password" class="fg-inp font-mono w-full"/><button id="bp-v-pass-eye" type="button" aria-pressed="false" aria-label="Show password" class="key-eye-btn"></button></div>'
+    '<div class="flex justify-end gap-1.5"><button id="bp-v-cancel" type="button" class="wb-btn wb-btn-sm">Cancel</button><button type="submit" class="wb-btn wb-btn-sm wb-btn-primary">Save</button></div></form>'
+    '<div id="bp-v-list" class="bp-pop-list" style="max-height:17rem;overflow-y:auto"></div></div>'
+    "</div>"
     '<div class="bp-addr-bar">'
     '<div class="bp-nav-btns">'
     f'<button id="bp-back-btn" type="button" aria-label="Browser back" title="Back" class="wb-icon-btn bp-nav-btn">{_BP_BACK}</button>'
@@ -41,6 +53,7 @@ BROWSER_MODAL_HTML: str = (
     '<form id="bp-nav-form" class="bp-omnibox">'
     f'<span class="bp-omni-ico">{_BP_GLOBE}</span>'
     '<input id="bp-url-inp" type="text" maxlength="500" autocomplete="off" spellcheck="false" aria-label="Search or enter a URL" data-i18n-placeholder="bp_url_ph" placeholder="Search or enter a URL…" class="bp-omni-inp"/>'
+    f'<button id="bp-vault-btn" type="button" popovertarget="bp-vault-popover" aria-expanded="false" aria-label="Local Password Vault and Autofill" title="Saved Logins &amp; Autofill" class="bp-omni-act">{_BP_KEY}</button>'
     f'<button id="bp-bm-btn" type="button" aria-label="Bookmark this page" title="Bookmark this page" data-i18n-title="bp_bm_add" class="bp-omni-act">{_BP_STAR}</button>'
     "</form>"
     f'<button id="bp-stop-btn" type="button" hidden aria-label="Stop browser session" title="Stop browser session" data-i18n-title="bp_stop" class="wb-icon-btn bp-nav-btn bp-stop-btn">{_BP_STOP}</button>'

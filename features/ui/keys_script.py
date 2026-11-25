@@ -226,7 +226,7 @@ async function saveAppApiKey(provider, rawKey, inputEl) {
   setSecretVisibility("tts-api-key", "toggle-tts-key-visibility", false);
   syncKeyStatusUI();
   if (typeof provModelsCache === "object" && provModelsCache) { delete provModelsCache[provider]; }
-  if (typeof syncSelectedProviderPanel === "function") { syncSelectedProviderPanel(provider, true); }
+  if (typeof syncSelectedProviderPanel === "function" && PROVIDER_ORDER.includes(provider)) { syncSelectedProviderPanel(provider, true); }
   if ((!localOnly() || isLocalProvider(provider)) && PROVIDER_ORDER.includes(provider)) { verifyAppApiKey(provider); }
   return true;
 }

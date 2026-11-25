@@ -4,7 +4,7 @@ SHELL_SCRIPT: str = r"""
 let activeRailSection = "chat";
 
 function closeShellPopovers() {
-  ["rail-status-popover", "wb-more-menu", "bottom-panel-more-menu", "cp-options-popover", "bp-bm-popover"].forEach(function (id) {
+  ["rail-status-popover", "wb-more-menu", "bottom-panel-more-menu", "cp-options-popover", "bp-bm-popover", "bp-vault-popover", "term-snippets-popover"].forEach(function (id) {
     const el = document.getElementById(id);
     if (el && typeof safeHidePopover === "function") { safeHidePopover(el); }
   });

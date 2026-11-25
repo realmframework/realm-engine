@@ -62,6 +62,8 @@ BROWSER_STYLES_CSS: str = r"""<style id="realm-browser-styles">
 .bp-type-inp:focus { border-color: var(--accent); }
 .bp-status-txt { flex: 1 1 auto; min-width: 0; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(0.72rem * var(--ui-scale, 1)); color: var(--text-subtle); }
 .bp-bm-pop { width: 18.5rem; max-height: 24rem; overflow-y: auto; padding: 0.5rem; }
+.bp-vault-pop { width: min(24.5rem, calc(100vw - 2rem)) !important; max-width: min(24.5rem, calc(100vw - 2rem)) !important; max-height: min(28rem, 72vh); overflow-y: auto; padding: 0.65rem 0.75rem; }
+#bp-vault-popover [hidden] { display: none !important; }
 .bp-pop-sec { display: flex; flex-direction: column; gap: 0.25rem; }
 .bp-pop-sep { margin-top: 0.55rem; padding-top: 0.55rem; border-top: 1px solid var(--border-subtle); }
 .bp-pop-head { padding: 0 0.35rem; font-size: calc(0.69rem * var(--ui-scale, 1)); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-subtle); }

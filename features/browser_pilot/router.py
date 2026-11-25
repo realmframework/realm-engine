@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from core import ai_stream, native_browser
 from core import browser_contracts as bc
 from core.contracts import WorkspaceConfig
-from features.browser_pilot import bridge, pilot, service, stream
+from features.browser_pilot import bridge, pilot, service, stream, vault_routes
 
 build_agent_bridge = bridge.build_agent_bridge
 
@@ -24,6 +24,7 @@ def build_router(
     stream_messages: ai_stream.StreamMessagesFn | None = None,
 ) -> APIRouter:
     router = APIRouter(prefix="/api/browser", tags=["browser"])
+    router.include_router(vault_routes.build_router())
 
     @router.get("")
     def get_overview() -> dict[str, object]:

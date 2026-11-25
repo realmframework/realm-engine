@@ -17,7 +17,7 @@ from core.terminal_contracts import (
     TerminalResizeRequest,
     TerminalSignalRequest,
 )
-from features.terminal import service
+from features.terminal import service, snippet_routes
 
 
 def _sse(event: str, data: dict[str, object]) -> str:
@@ -37,6 +37,7 @@ def _wait_chunks(entry: dict[str, Any], last_seq: int, timeout: float = 0.5) -> 
 
 def build_router(resolve_cwd: Callable[[], Path]) -> APIRouter:
     router = APIRouter()
+    router.include_router(snippet_routes.build_router())
 
     @router.get("/api/terminal/sessions")
     def get_sessions() -> dict[str, object]:

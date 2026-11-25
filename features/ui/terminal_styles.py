@@ -58,4 +58,11 @@ TERMINAL_STYLES_CSS: str = r"""<style id="realm-terminal-styles">
 .term-stage .xterm-viewport::-webkit-scrollbar { display: block; width: 6px; }
 .term-stage .xterm-viewport::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
 @media (max-width: 1060px) { .term-ses-select { max-width: 6.5rem; } }
+.ts-popover { width: min(29rem, calc(100vw - 2rem)) !important; max-width: min(29rem, calc(100vw - 2rem)) !important; max-height: min(28rem, 68vh); padding: 0.78rem 0.85rem; overflow: hidden; }
+.ts-popover:is(:popover-open, .\:popover-open) { display: flex; flex-direction: column; gap: 0.55rem; }
+#term-snippets-popover [hidden] { display: none !important; }
+.ts-list { display: flex; flex-direction: column; gap: 0.42rem; overflow-y: auto; max-height: 17.5rem; padding-right: 0.1rem; }
+.ts-card { display: flex; flex-direction: column; gap: 0.32rem; padding: 0.52rem 0.62rem; border-radius: 0.65rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 88%, transparent); }
+.ts-card:hover { border-color: color-mix(in oklab, var(--accent) 45%, var(--border-subtle)); }
+.ts-cmd-pre { margin: 0; padding: 0.34rem 0.48rem; border-radius: 0.45rem; background: color-mix(in oklab, var(--surface-raised) 70%, #02040a); color: #93C5FD; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.71rem; line-height: 1.4; white-space: pre-wrap; word-break: break-all; max-height: 4.5rem; overflow: hidden; cursor: pointer; }
 </style>"""

@@ -1,6 +1,8 @@
 """Modern Engineering Command Center styles for Programming Studio & REALM v2.0 Autonomy."""
 
-PROG_STYLES_CSS: str = r"""<style id="realm-prog-styles">
+from features.ui.api_lab_styles import API_LAB_STYLES_CSS
+
+PROG_STYLES_CSS: str = API_LAB_STYLES_CSS + r"""<style id="realm-prog-styles">
 #prog-modal[open] { display: flex; flex-direction: column; width: min(74rem, calc(100vw - 2rem)); max-height: min(56rem, 90dvh); padding: 0; overflow: hidden; }
 #prog-modal.is-canvas-page[open] > .mem-body > * { max-inline-size: min(88rem, 100%); }
 #prog-modal .mod-agent-sel { width: 100%; max-width: none; }
