@@ -51,6 +51,8 @@ def load_public_settings() -> dict[str, object]:
         "global_usd": max(0.0, float(os.environ.get("REALM_PUBLIC_DAILY_USD", "1.0"))),
         "trust_proxy": os.environ.get("REALM_PUBLIC_TRUST_PROXY", "0").strip().lower() in {"1", "true", "yes"},
         "trusted_hops": max(1, int(os.environ.get("REALM_PUBLIC_TRUSTED_HOPS", "1"))),
+        "trusted_proxies": [item.strip() for item in os.environ.get("REALM_PUBLIC_TRUSTED_PROXIES", "").split(",") if item.strip()],
+        "quota_db": os.environ.get("REALM_PUBLIC_QUOTA_DB", "").strip(),
     }
 
 
@@ -135,6 +137,6 @@ def build_public_fastapi(
     if isinstance(origins, list) and origins:
         public_app.add_middleware(CORSMiddleware, allow_origins=[str(o) for o in origins], allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Content-Type"])
     public_app.add_api_route("/healthz", lambda: {"status": "ok", "mode": "public", "version": APP_VERSION}, methods=["GET"])
-    limiter = quota_check or public_rate_limit.build_public_limiter(settings)
+    limiter = quota_check or public_rate_limit.build_public_limiter(settings, data_dir=root)
     public_app.include_router(public_routes.build_router(published, snapshot, settings, route_intent, search_fn, embed_fn, tutor_fn, estimate_fn, limiter))
     return public_app

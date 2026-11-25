@@ -87,7 +87,7 @@ def _tg_call(token: str, method: str, payload: dict[str, object], *, timeout: fl
     url = f"{_TG_HOST_BASE}/bot{token}/{method}"
     _, pinned, host_hdr, sni_host = resolve_pinned_url(url, allow_private=False, allowed_ports=frozenset({443}), resolve_dns=True)
     ext = {"sni_hostname": sni_host} if sni_host else {}
-    with httpx.Client(timeout=timeout, follow_redirects=False) as client:
+    with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False) as client:
         resp = client.post(pinned, headers={"Host": host_hdr, "Content-Type": "application/json"}, json=payload, extensions=ext)
         if resp.status_code >= 400:
             raise RuntimeError(f"Telegram API error (HTTP {resp.status_code})")

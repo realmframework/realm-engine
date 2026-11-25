@@ -142,7 +142,7 @@ def attach_native_browser(win: Any, data_dir: Path) -> bool:
         "snapshot": lambda: build_native_snapshot(st, _active()),
         "set_bounds": lambda vis, x, y, w, h, sc: (st.update({"visible": vis, "x": x, "y": y, "w": w, "h": h, "scheme": sc}), app_helper.callAfter(_apply_frames)),
         "interact": lambda k, x, y, txt, key, dx, dy: _eval(native_browser.build_dom_interact_js(k, x, y, txt, key, dx, dy), timeout=2.5),
-        "run_js": lambda js: _eval(js, timeout=1.2),
+        "run_js": lambda js: _eval(js, timeout=1.2), "eval_js": lambda js: _eval(js, timeout=1.5),
         "extract_rendered_dom": lambda: {"url": str(_active()["url"]), "title": str(_active()["title"]), "raw_html": str(_eval("document.documentElement.outerHTML", timeout=3.0) or "")[:350_000]},
         "extract_interactive_elements": lambda: json.loads(raw) if isinstance((raw := _eval(native_browser.A11Y_SNAPSHOT_JS, timeout=3.0)), str) and raw.startswith("{") else {"url": str(_active()["url"]), "title": str(_active()["title"]), "text": "", "targets": []},
     })

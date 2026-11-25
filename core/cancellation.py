@@ -124,7 +124,7 @@ def _run_async_post(req_id: str | None, url: str, payload: dict[str, Any], heade
     async def _send() -> Any:
         detach = attach_current_task(req_id)
         try:
-            async with httpx.AsyncClient(timeout=timeout, trust_env=not is_loopback_url(url)) as client:
+            async with httpx.AsyncClient(timeout=timeout, trust_env=not is_loopback_url(url), follow_redirects=False) as client:
                 return await client.post(url=url, json=payload, headers=headers)
         except asyncio.CancelledError as exc:
             raise InterruptedError("Generation stopped by user.") from exc

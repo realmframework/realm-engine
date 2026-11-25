@@ -22,8 +22,7 @@ def is_alive() -> bool:
     return nb.is_running() if nb.is_available() else (tabs_cdp.proc_alive(_SESSION) and bool(tabs_cdp.active_tab(_SESSION)["running"] and tabs_cdp.active_tab(_SESSION)["ws_url"]))
 def close_session() -> None:
     if nb.is_available():
-        nb.close()
-        return
+        return nb.close()
     with _LOCK:
         cdp_ws.close_cached_sockets()
         launcher.terminate_browser(_SESSION.get("proc"))
@@ -34,33 +33,28 @@ def close_session() -> None:
 atexit.register(close_session)
 def new_tab(*, private: bool = False) -> None:
     if nb.is_available():
-        nb.new_tab("", private=private)
-        return
+        return nb.new_tab("", private=private)
     with _LOCK:
         tabs_cdp.add_blank_tab(_SESSION, private=private)
 def switch_tab(tab_id: str) -> None:
     if nb.is_available():
-        nb.switch_tab(tab_id)
-        return
+        return nb.switch_tab(tab_id)
     with _LOCK:
         tabs_cdp.select_tab(_SESSION, tab_id)
 def close_tab(tab_id: str) -> None:
     if nb.is_available():
-        nb.close_tab(tab_id)
-        return
+        return nb.close_tab(tab_id)
     with _LOCK:
         tabs_cdp.remove_tab(_SESSION, tab_id, cdp_ws)
 def _apply_window_and_metrics(ws_url: str) -> None:
-    from features.browser_pilot import stream
-    stream.apply_window_and_metrics(ws_url, int(_SESSION["viewport_w"]), int(_SESSION["viewport_h"]), float(_SESSION["dpr"]), str(_SESSION["color_scheme"] or "dark"))
+    __import__("features.browser_pilot.stream", fromlist=["stream"]).apply_window_and_metrics(ws_url, int(_SESSION["viewport_w"]), int(_SESSION["viewport_h"]), float(_SESSION["dpr"]), str(_SESSION["color_scheme"] or "dark"))
 def _ensure_tab_ws(root: Path) -> str:
     return tabs_cdp.ensure_tab_ws(_SESSION, root, launcher, cdp_ws, _apply_window_and_metrics)
 def _parse_meta(res_item: dict[str, object]) -> None:
     inner = res_item.get("result")
     val = inner.get("value", "") if isinstance(inner, dict) else ""
     if isinstance(val, str) and val.startswith("{"):
-        meta = json.loads(val)
-        tb = tabs_cdp.active_tab(_SESSION)
+        meta, tb = json.loads(val), tabs_cdp.active_tab(_SESSION)
         tb["url"], tb["title"] = str(meta.get("url") or ""), str(meta.get("title") or "")
         tabs_cdp.sync_session_from_active(_SESSION)
 def _capture_state(ws_url: str) -> None:
@@ -115,11 +109,10 @@ def run_interact(req: bc.BrowserInteractRequest) -> None:
     if nb.is_available():
         nb.interact(req.kind, req.x, req.y, req.text, req.key, req.delta_x, req.delta_y)
         return
-    from features.browser_pilot import stream
     with _LOCK:
         if not is_alive():
             raise ValueError("No active browser session — navigate to a URL first.")
-        ws_url, cmds = str(_SESSION["ws_url"]), stream.build_interact_cmds(req, int(_SESSION["viewport_w"]), int(_SESSION["viewport_h"]))
+        ws_url, cmds = str(_SESSION["ws_url"]), __import__("features.browser_pilot.stream", fromlist=["stream"]).build_interact_cmds(req, int(_SESSION["viewport_w"]), int(_SESSION["viewport_h"]))
         if req.kind == "scroll" and not req.capture and cmds:
             cdp_ws.cdp_send_nowait(ws_url, cmds[0][0], cmds[0][1])
             return
@@ -134,10 +127,17 @@ def run_nav_step(action: bc.BrowserNavAction) -> None:
     with _LOCK:
         if not is_alive():
             raise ValueError("No active browser session.")
-        ws_url = str(_SESSION["ws_url"])
-        tabs_cdp.nav_history_step(ws_url, action, cdp_ws)
+        tabs_cdp.nav_history_step((ws_url := str(_SESSION["ws_url"])), action, cdp_ws)
         time.sleep(0.55)
         _capture_state(ws_url)
+def eval_js(script: str) -> Any:
+    if nb.is_available():
+        return nb.eval_js(script)
+    with _LOCK:
+        if not is_alive() or not (ws_url := str(_SESSION.get("ws_url") or "")):
+            return None
+        res = cdp_ws.cdp_send_batch(ws_url, [("Runtime.evaluate", {"expression": script, "returnByValue": True})])[0]
+        return inner.get("value") if isinstance((inner := res.get("result")), dict) else None
 def run_js(script: str) -> None:
     if nb.is_available():
         nb.run_js(script)

@@ -50,7 +50,7 @@ def _headers(host_hdr: str, auth_env_var: str) -> dict[str, str]:
 def _pinned_request(method: str, raw_url: str, *, auth_env_var: str = "", body: dict[str, object] | None = None, timeout: float = 10.0) -> dict[str, object]:
     _, pinned, host_hdr, sni_host = resolve_pinned_url(raw_url, allow_private=False, allowed_ports=_ALLOWED_PORTS, resolve_dns=True)
     ext = {"sni_hostname": sni_host} if pinned.startswith("https://") and sni_host else {}
-    with httpx.Client(timeout=timeout, follow_redirects=False) as client:
+    with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False) as client:
         resp = client.request(method, pinned, headers=_headers(host_hdr, auth_env_var), json=body, extensions=ext)
         if resp.status_code >= 400:
             raise RuntimeError(f"Remote A2A peer returned HTTP {resp.status_code}")

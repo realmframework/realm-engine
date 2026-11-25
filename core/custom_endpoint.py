@@ -8,10 +8,9 @@ import os
 from pathlib import Path
 from urllib.parse import urlparse
 
+from core.net_security import is_blocked_metadata_host
 from core.policy import load_admin_policy
 from core.runtime import data_root, is_loopback_url
-
-_IMDS_HOSTS = frozenset({"169.254.169.254", "100.100.100.200", "192.0.0.192", "fd00:ec2::254", "metadata.google.internal"})
 
 
 def normalize_custom_base(raw: str) -> str:
@@ -23,8 +22,8 @@ def normalize_custom_base(raw: str) -> str:
     if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
         raise ValueError("Custom endpoint URL must be a valid http:// or https:// URL without embedded credentials.")
     host = parsed.hostname.lower().strip("[]")
-    if host in _IMDS_HOSTS:
-        raise ValueError("Cloud metadata hosts are blocked.")
+    if is_blocked_metadata_host(host):
+        raise ValueError("Cloud metadata, link-local, or non-routable hosts are blocked.")
     try:
         ip = ipaddress.ip_address(host)
         if ip.is_link_local or ip.is_multicast or ip.is_unspecified:

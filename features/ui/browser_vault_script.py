@@ -21,11 +21,14 @@ function renderBrowserVaultList() {
   }
   list.innerHTML = rows.map(function (e) {
     const tag = e.matches_current ? "<span class='ch-badge ch-badge-ok'>This site</span>" : "";
+    const fillAttr = e.matches_current
+      ? "data-bp-v-fill='" + escapeHtml(e.id) + "' class='wb-btn wb-btn-sm wb-btn-primary'"
+      : "disabled title='Open " + escapeHtml(e.origin) + " to autofill' class='wb-btn wb-btn-sm' style='opacity:0.45;cursor:not-allowed'";
     return "<div class='al-suite-row' style='flex-direction:column;align-items:stretch;gap:0.3rem'>"
       + "<div class='flex items-center justify-between gap-1.5'><strong class='text-xs text-[#EEF2F8] truncate'>" + escapeHtml(e.label) + "</strong>" + tag + "</div>"
       + "<div class='text-2xs font-mono text-[#738196] truncate'>" + escapeHtml(e.username || "(no user)") + " · " + escapeHtml(e.origin) + "</div>"
       + "<div class='flex items-center gap-1 flex-wrap'>"
-      + "<button type='button' data-bp-v-fill='" + escapeHtml(e.id) + "' class='wb-btn wb-btn-sm wb-btn-primary'>Autofill</button>"
+      + "<button type='button' " + fillAttr + ">Autofill</button>"
       + "<button type='button' data-bp-v-cu='" + escapeHtml(e.username || "") + "' class='wb-btn wb-btn-sm'>Copy User</button>"
       + "<button type='button' data-bp-v-cp='" + escapeHtml(e.id) + "' class='wb-btn wb-btn-sm'>Copy Pass</button>"
       + "<button type='button' data-bp-v-del='" + escapeHtml(e.id) + "' aria-label='Delete saved login' class='wb-btn wb-btn-sm wb-btn-danger ml-auto'>✕</button>"
@@ -105,6 +108,8 @@ function bindBrowserVaultUX() {
         ["bp-v-label", "bp-v-origin", "bp-v-user", "bp-v-pass"].forEach(function (id) { const el = document.getElementById(id); if (el) { el.value = ""; } });
         setFormVis(false); renderBrowserVaultList();
         if (typeof showToast === "function") { showToast("Saved login: " + body.label, 2000); }
+      } else if (typeof showToast === "function") {
+        showToast((d && d.detail) || "Could not save login — check site origin.", 3000);
       }
     });
   }

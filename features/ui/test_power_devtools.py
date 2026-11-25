@@ -98,8 +98,8 @@ def test_ai_hub_api_lab_browser_vault_and_terminal_snippets(tmp_path: Path, monk
     assert len(v_list) == 1 and v_list[0]["matches_current"] is True and "password" not in v_list[0]
     v_rev = client.get(f"/api/browser/vault/{eid}/reveal")
     assert v_rev.status_code == 200 and v_rev.json()["password"] == "secret-password"
-    js = vault_store.build_autofill_js("admin@local", "secret-password")
-    assert "HTMLInputElement.prototype" in js and "dispatchEvent" in js
+    js = vault_store.build_autofill_js("admin@local", "secret-password", "http://127.0.0.1:3000")
+    assert "HTMLInputElement.prototype" in js and "dispatchEvent" in js and "origin_mismatch" in js
 
     # 4. Terminal Command Bookmarks CRUD
     sn_add = client.post("/api/terminal/snippets", json={"title": "Zutritt Rein", "category": "API", "command": "curl -sS http://127.0.0.1:3000/api/zutritt"})

@@ -137,7 +137,7 @@ def main(argv: list[str] | None = None) -> None:
     if not args.public:
         seed_starter_vault(directory)
         if args.host not in {"127.0.0.1", "localhost", "::1"} and os.environ.get("REALM_ALLOW_NON_LOOPBACK", "").strip() != "1":
-            sys.stderr.write("Warning: binding local admin mode to a non-loopback address; prefer 127.0.0.1 or --public.\n")
+            parser.error("Refusing non-loopback local admin bind without REALM_ALLOW_NON_LOOPBACK=1; use 127.0.0.1 or --public.")
     if args.desktop:
         run_desktop(args.host, args.port, reuse=args.data_dir is None)
     else:

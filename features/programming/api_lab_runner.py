@@ -4,21 +4,18 @@ import base64
 import json
 import re
 import shlex
+import socket
 import time
-from urllib.parse import urlencode, urlparse
+from collections.abc import Callable
+from typing import Any
+from urllib.parse import urlencode
 
 import httpx
 
 from core import api_lab_contracts as ac
-from features.programming import api_lab_store
+from features.programming import api_lab_net, api_lab_store
 
 _VAR_RE = re.compile(r"\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}")
-_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1", "0.0.0.0"}
-
-
-def _is_loopback(url: str) -> bool:
-    host = (urlparse(url).hostname or "").lower()
-    return host in _LOOPBACK_HOSTS or host.endswith(".localhost")
 
 
 def _build_var_map(env: ac.ApiEnvironment | None, user: ac.ApiTestUser | None) -> dict[str, str]:
@@ -101,20 +98,14 @@ def _eval_assertions(assertions: list[ac.ApiAssertion], status: int, body: str, 
     return results
 
 
-def execute_request(req: ac.ApiSendRequest, *, strict_local_only: bool = False) -> dict[str, object]:
+def execute_request(req: ac.ApiSendRequest, *, strict_local_only: bool = False, transport: httpx.BaseTransport | None = None, resolver: Callable[..., list[Any]] = socket.getaddrinfo) -> dict[str, object]:
     st = api_lab_store.load_state()
     env = next((e for e in st.environments if e.id == (req.env_id or st.active_env_id)), None)
     user = next((u for u in st.users if u.id == (req.user_id or st.active_user_id)), None)
     url, headers, params, body = _resolve_request_parts(req.method, req.url, req.headers, req.params, req.body, env, user)
-    parsed_u = urlparse(url)
-    if parsed_u.scheme not in {"http", "https"} or not parsed_u.netloc:
-        raise ValueError("Request URL must start with http:// or https:// (or set an active Environment Base URL).")
-    if strict_local_only and not _is_loopback(url):
-        raise PermissionError("Local-Only Lock is ON — only localhost / 127.0.0.1 API targets are allowed until Cloud APIs are unlocked.")
     curl_str, t0 = build_curl_snippet(req.method, req.url, req.headers, req.params, req.body, env, user), time.perf_counter()
     try:
-        with httpx.Client(timeout=req.timeout_sec, follow_redirects=True) as client:
-            resp = client.request(req.method, url, headers=headers, params=params or None, content=body.encode("utf-8") if body and req.method not in {"GET", "HEAD"} else None)
+        resp, final_url = api_lab_net.send_with_safe_redirects(req.method, url, headers, params, body, timeout_sec=req.timeout_sec, strict_local_only=strict_local_only, transport=transport, resolver=resolver)
     except httpx.HTTPError as exc:
         return {"ok": False, "error": str(exc), "url": url, "method": req.method, "elapsed_ms": int((time.perf_counter() - t0) * 1000), "curl": curl_str, "assertions": []}
     elapsed, raw_text = int((time.perf_counter() - t0) * 1000), resp.text[:250_000]
@@ -127,18 +118,18 @@ def execute_request(req: ac.ApiSendRequest, *, strict_local_only: bool = False) 
     asserts = _eval_assertions(req.assertions, resp.status_code, raw_text, parsed_json)
     return {
         "ok": True, "passed": all(bool(x["passed"]) for x in asserts) if asserts else (200 <= resp.status_code < 400),
-        "method": req.method, "url": str(resp.url), "status": resp.status_code, "reason": resp.reason_phrase,
+        "method": req.method, "url": final_url, "status": resp.status_code, "reason": resp.reason_phrase,
         "elapsed_ms": elapsed, "size_bytes": len(resp.content), "headers": dict(resp.headers),
         "body": pretty, "is_json": is_json, "assertions": asserts, "curl": curl_str,
     }
 
 
-def run_suite(req: ac.ApiSuiteRunRequest, *, strict_local_only: bool = False) -> dict[str, object]:
+def run_suite(req: ac.ApiSuiteRunRequest, *, strict_local_only: bool = False, transport: httpx.BaseTransport | None = None, resolver: Callable[..., list[Any]] = socket.getaddrinfo) -> dict[str, object]:
     st = api_lab_store.load_state()
     cases = [c for c in st.requests if not req.collection or c.collection == req.collection]
     results = []
     for c in cases:
-        out = execute_request(ac.ApiSendRequest(method=c.method, url=c.url, headers=c.headers, params=c.params, body=c.body, env_id=req.env_id or st.active_env_id, user_id=req.user_id or c.user_id or st.active_user_id, assertions=c.assertions), strict_local_only=strict_local_only)
+        out = execute_request(ac.ApiSendRequest(method=c.method, url=c.url, headers=c.headers, params=c.params, body=c.body, env_id=req.env_id or st.active_env_id, user_id=req.user_id or c.user_id or st.active_user_id, assertions=c.assertions), strict_local_only=strict_local_only, transport=transport, resolver=resolver)
         results.append({"id": c.id, "name": c.name, "collection": c.collection, "method": c.method, "status": out.get("status", 0), "elapsed_ms": out.get("elapsed_ms", 0), "passed": bool(out.get("passed")), "error": out.get("error", ""), "assertions": out.get("assertions", [])})
     passed = sum(1 for r in results if r["passed"])
     return {"total": len(results), "passed": passed, "failed": len(results) - passed, "results": results}

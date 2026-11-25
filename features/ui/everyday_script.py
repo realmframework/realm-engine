@@ -13,10 +13,11 @@ async function syncCompanionUI() {
   try {
     const r = await fetch("/api/companion/status"), d = r.ok ? await safeJson(r) : null;
     if (!d || !d.enabled) { box.hidden = true; return; }
-    const qr = document.getElementById("cmp-qr-box"), u = document.getElementById("cmp-lan-url"), tk = document.getElementById("cmp-lan-tok");
-    if (qr) { qr.innerHTML = d.qr_svg || ""; }
+    const qr = document.getElementById("cmp-qr-box"), u = document.getElementById("cmp-lan-url"), tk = document.getElementById("cmp-lan-tok"), note = document.getElementById("cmp-tls-notice");
+    if (qr) { qr.innerHTML = d.qr_svg || ""; qr.hidden = !d.qr_svg; }
     if (u) { u.textContent = d.companion_url || ""; }
     if (tk) { tk.textContent = d.pairing_token || ""; }
+    if (note) { note.textContent = d.tls_notice || ""; note.hidden = !d.tls_notice; }
     box.hidden = false;
   } catch (_e) { box.hidden = true; }
 }

@@ -109,7 +109,7 @@ def _rpc_http(server: McpServerConfig, method: str, params: dict[str, object], *
     pinned, host_hdr, sni_host = validate_server_target(server, local_only=local_only)
     headers = _auth_headers(server, host_hdr)
     ext = {"sni_hostname": sni_host} if pinned.startswith("https://") and sni_host else {}
-    with httpx.Client(timeout=timeout, follow_redirects=False) as client:
+    with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False) as client:
         init_r = client.post(pinned, headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": _INIT_PARAMS}, extensions=ext)
         if init_r.status_code >= 400:
             raise RuntimeError(f"MCP HTTP initialize failed ({init_r.status_code})")

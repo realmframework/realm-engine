@@ -1,17 +1,28 @@
-"""Local-only 0600 Browser Login Vault & React/Vue-safe live webpage autofill JS generator."""
+"""Local-only 0600 Browser Login Vault with strict exact-origin autofill helpers."""
 
 import json
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
-from urllib.parse import urlparse
 
 from pydantic import Field
 
 from core.contracts import StrictModel
 from core.db import atomic_write_text, backup_corrupt_file
 from core.runtime import data_root
+from core.vault_origin import (
+    build_autofill_js,
+    canonical_origin,
+    is_autofill_origin_allowed,
+    require_autofill_origin,
+)
+
+__all__ = [
+    "LoginEntry", "LoginUpsertRequest", "VaultState", "build_autofill_js", "canonical_origin",
+    "delete_entry", "get_entry", "is_autofill_origin_allowed", "list_entries",
+    "matches_url", "normalize_origin", "require_autofill_origin", "upsert_entry",
+]
 
 _LOCK = RLock()
 
@@ -45,25 +56,11 @@ def _vault_path() -> Path:
 
 
 def normalize_origin(raw: str) -> str:
-    s = raw.strip()
-    if not s:
-        return ""
-    if "://" not in s:
-        s = ("http://" if s.startswith(("127.0.0.1", "localhost")) else "https://") + s
-    p = urlparse(s)
-    return f"{p.scheme}://{p.netloc.lower()}" if (p.scheme in {"http", "https"} and p.netloc) else s.lower().rstrip("/")
+    return canonical_origin(raw, allow_bare=True)
 
 
 def matches_url(entry_origin: str, current_url: str) -> bool:
-    if not current_url.strip():
-        return False
-    eo, cu = normalize_origin(entry_origin), normalize_origin(current_url)
-    if not eo or not cu:
-        return False
-    if eo == cu:
-        return True
-    eh, ch = (urlparse(eo).hostname or ""), (urlparse(cu).hostname or "")
-    return bool(eh and ch and (ch == eh or ch.endswith(f".{eh}")))
+    return is_autofill_origin_allowed(entry_origin, current_url)
 
 
 def _load_vault() -> VaultState:
@@ -106,13 +103,16 @@ def get_entry(entry_id: str) -> LoginEntry:
 
 
 def upsert_entry(req: LoginUpsertRequest) -> tuple[dict[str, object], list[dict[str, object]]]:
+    norm = canonical_origin(req.origin, allow_bare=True)
+    if not norm:
+        raise ValueError("Enter a valid http:// or https:// site origin without embedded credentials.")
     with _LOCK:
         st = _load_vault()
         eid = req.id.strip() or f"lgn_{uuid.uuid4().hex[:8]}"
         existing = next((e for e in st.entries if e.id == eid), None)
         item = LoginEntry(
-            id=eid, label=req.label.strip(), origin=normalize_origin(req.origin) or req.origin.strip(),
-            username=req.username.strip(), password=req.password if req.password else (existing.password if existing else ""),
+            id=eid, label=req.label.strip(), origin=norm, username=req.username.strip(),
+            password=req.password if req.password else (existing.password if existing else ""),
             notes=req.notes.strip(), updated_at=datetime.now(UTC).isoformat(timespec="seconds"),
         )
         st.entries = [item if e.id == eid else e for e in st.entries]
@@ -128,19 +128,3 @@ def delete_entry(entry_id: str, current_url: str = "") -> list[dict[str, object]
         st.entries = [e for e in st.entries if e.id != entry_id]
         _save_vault(st)
         return list_entries(current_url)
-
-
-def build_autofill_js(username: str, password: str) -> str:
-    """Generate React/Vue/Angular-safe JS that fills visible username + password inputs in the live browser."""
-    u_js, p_js = json.dumps(username), json.dumps(password)
-    return (
-        "(function(u,p){const setV=(el,v)=>{if(!el)return;const d=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value');"
-        "if(d&&d.set)d.set.call(el,v);else el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));"
-        "el.dispatchEvent(new Event('change',{bubbles:true}));el.style.outline='2px solid #4BB8E8';setTimeout(()=>{el.style.outline='';},900);};"
-        "const vis=el=>{if(!el||el.disabled||el.readOnly)return false;const r=el.getBoundingClientRect();return r.width>10&&r.height>8;};"
-        "const ins=Array.from(document.querySelectorAll('input')).filter(vis);const pwEl=ins.find(i=>i.type==='password');"
-        "let uEl=ins.find(i=>i!==pwEl&&(/user|email|login|account|ausweis/i.test((i.autocomplete||'')+' '+(i.name||'')+' '+(i.id||'')+' '+(i.placeholder||''))||i.type==='email'));"
-        "if(!uEl&&pwEl){for(let k=ins.indexOf(pwEl)-1;k>=0;k--){if(['text','email','tel',''].includes(ins[k].type)){uEl=ins[k];break;}}}"
-        "if(!uEl)uEl=ins.find(i=>i.type==='text'||i.type==='email');"
-        f"if(u&&uEl)setV(uEl,u);if(p&&pwEl)setV(pwEl,p);return Boolean((u&&uEl)||(p&&pwEl));}})({u_js},{p_js});"
-    )

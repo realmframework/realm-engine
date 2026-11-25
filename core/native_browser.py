@@ -109,6 +109,11 @@ def interact(kind: str, x: int = 0, y: int = 0, text: str = "", key: str = "Ente
 def run_js(script: str) -> None:
     if (p := _get()) is not None and "run_js" in p:
         p["run_js"](script)
+def eval_js(script: str) -> Any:
+    if (p := _get()) is None:
+        return None
+    fn = p.get("eval_js") or p.get("run_js")
+    return fn(script) if fn is not None else None
 def refresh_meta() -> tuple[str, str]:
     if (p := _get()) is None:
         return "", ""

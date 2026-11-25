@@ -23,8 +23,7 @@ from core.version import APP_VERSION
 DEFAULT_HOST, DEFAULT_PORT, WINDOW_BG = "127.0.0.1", 8000, "#04060F"
 _ACTIVE_CLOSING: Callable[[], None] | None = None
 def find_available_port(preferred: int = DEFAULT_PORT, host: str = DEFAULT_HOST) -> int:
-    pool = (preferred, *range(preferred + 1, preferred + 10), 0) if preferred > 0 else (0,)
-    for candidate in pool:
+    for candidate in (preferred, *range(preferred + 1, preferred + 10), 0) if preferred > 0 else (0,):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
             try:
                 sock.bind((host, candidate))
@@ -62,8 +61,7 @@ def smoke_check(url: str) -> None:
 def open_native_window(url: str, title: str = "REALM Engine") -> None:
     if sys.platform == "win32" and not desktop_support.has_windows_webview2():
         get_logger("desktop").warning("WebView2 runtime missing; launching browser fallback")
-        desktop_support.run_browser_fallback(url)
-        return
+        return desktop_support.run_browser_fallback(url)
     try:
         webview: Any = importlib.import_module("webview")
         webview.settings["ALLOW_DOWNLOADS"], webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True, True
@@ -88,14 +86,15 @@ def load_asgi_app() -> Any:
     return importlib.import_module("features.ui.app").app
 def run_native_desktop(port: int = DEFAULT_PORT, title: str = "REALM Engine", smoke_only: bool = False, window_runner: Callable[[str, str], None] = open_native_window) -> int:
     global _ACTIVE_CLOSING
-    bind_host = "0.0.0.0" if (not smoke_only and companion.is_companion_enabled(runtime.data_root())) else DEFAULT_HOST
-    bound_port = find_available_port(port, bind_host)
+    asgi_app, bound_port = load_asgi_app(), find_available_port(port, DEFAULT_HOST)
     url = f"http://{DEFAULT_HOST}:{bound_port}"
-    server = uvicorn.Server(uvicorn.Config(load_asgi_app(), host=bind_host, port=bound_port, log_config=None, timeout_graceful_shutdown=3))
+    server = uvicorn.Server(uvicorn.Config(asgi_app, host=DEFAULT_HOST, port=bound_port, log_config=None, timeout_graceful_shutdown=3))
     worker = threading.Thread(target=server.run, name="realm-desktop-server", daemon=True)
     worker.start()
+    cmp_pair = None if smoke_only else companion.start_companion_tls_listener(asgi_app, bound_port, find_available_port, enabled=companion.is_companion_enabled(runtime.data_root()))
     def _on_closing() -> None:
         server.should_exit = True
+        companion.stop_companion_listener(cmp_pair)
         desktop_support.trigger_async_cleanup(runtime.data_root())
     _ACTIVE_CLOSING = _on_closing
     try:
@@ -103,9 +102,9 @@ def run_native_desktop(port: int = DEFAULT_PORT, title: str = "REALM Engine", sm
         desktop_support.record_active_url(runtime.data_root(), url)
         smoke_check(url) if smoke_only else window_runner(url, title)
     finally:
-        _ACTIVE_CLOSING = None
+        _ACTIVE_CLOSING, server.should_exit = None, True
         desktop_support.clear_active_url(runtime.data_root())
-        server.should_exit = True
+        companion.stop_companion_listener(cmp_pair, join=True)
         worker.join(timeout=5)
     return bound_port
 def main(argv: list[str] | None = None) -> None:
@@ -116,15 +115,15 @@ def main(argv: list[str] | None = None) -> None:
         secrets.load_dotenv_files()
         importlib.import_module("core.cli_commands").dispatch_cli_subcommand(cleaned, runtime.data_root)
         return
-    parser = argparse.ArgumentParser(description="REALM Engine Desktop App")
-    parser.add_argument("--version", action="version", version=f"REALM Engine {APP_VERSION}")
-    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
-    parser.add_argument("--data-dir", type=Path, help="Override the local vault and settings folder")
-    parser.add_argument("--title", default="REALM Engine")
-    parser.add_argument("--smoke-test", action="store_true", help="Verify startup and static assets without opening a window")
-    args = parser.parse_args(cleaned)
+    p = argparse.ArgumentParser(description="REALM Engine Desktop App")
+    p.add_argument("--version", action="version", version=f"REALM Engine {APP_VERSION}")
+    p.add_argument("--port", type=int, default=DEFAULT_PORT)
+    p.add_argument("--data-dir", type=Path, help="Override the local vault and settings folder")
+    p.add_argument("--title", default="REALM Engine")
+    p.add_argument("--smoke-test", action="store_true", help="Verify startup and static assets without opening a window")
+    args = p.parse_args(cleaned)
     if not 1 <= args.port <= 65535:
-        parser.error("Port must be between 1 and 65535")
+        p.error("Port must be between 1 and 65535")
     os.environ["REALM_MODE"] = "local"
     if args.data_dir:
         os.environ["REALM_DATA_DIR"] = str(args.data_dir.expanduser().resolve())

@@ -1,8 +1,8 @@
-"""FastAPI sub-router for the Built-In Browser local Password / Login Vault & 1-click Autofill."""
+"""FastAPI sub-router for the Built-In Browser local Password / Login Vault & origin-verified 1-click Autofill."""
 
 from fastapi import APIRouter, HTTPException
 
-from core import vault_store
+from core import audit_log, runtime, vault_store
 from features.browser_pilot import session
 
 
@@ -47,7 +47,22 @@ def build_router() -> APIRouter:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         if not session.is_alive():
             raise HTTPException(status_code=400, detail="Open a webpage in the Built-In Browser first to autofill.")
-        session.run_js(vault_store.build_autofill_js(ent.username, ent.password))
-        return {"ok": True, "label": ent.label, "username": ent.username}
+        live_url, _ = session.refresh_meta()
+        root = runtime.data_root()
+        try:
+            expected_origin = vault_store.require_autofill_origin(ent.origin, live_url)
+            script = vault_store.build_autofill_js(ent.username, ent.password, expected_origin)
+        except PermissionError as exc:
+            live_canon = vault_store.canonical_origin(live_url, allow_bare=False) or "<none>"
+            audit_log.record_audit_event(root, "vault_autofill_blocked", actor="browser_vault", detail=f"Blocked autofill for {ent.id}: saved={ent.origin} active={live_canon}")
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
+        outcome = session.eval_js(script)
+        if outcome == "origin_mismatch":
+            audit_log.record_audit_event(root, "vault_autofill_blocked", actor="browser_vault", detail=f"Aborted autofill race for {ent.id} on {expected_origin}")
+            raise HTTPException(status_code=409, detail="Autofill aborted: page navigated to a different origin during autofill.")
+        if outcome not in {"filled", "no_inputs"}:
+            raise HTTPException(status_code=409, detail="Autofill could not verify the live browser origin.")
+        audit_log.record_audit_event(root, "vault_autofill", actor="browser_vault", detail=f"Autofilled login {ent.id} on {expected_origin} ({outcome})")
+        return {"ok": True, "filled": outcome == "filled", "label": ent.label, "username": ent.username, "origin": expected_origin}
 
     return router
