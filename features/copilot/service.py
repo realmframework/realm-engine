@@ -17,7 +17,7 @@ _VALID_NODES = frozenset({"trigger", "vault_search", "run_agent", "condition", "
 _VALID_PALETTES = frozenset({"realm", "lisbeth", "salander", "wasp", "plague", "blomkvist", "millennium", "erika", "harriet", "milton", "dragon", "hacker", "stieg", "annika", "palmgren"})
 
 
-def _context_block(ctx: cc.CopilotContext) -> str:
+def context_block(ctx: cc.CopilotContext) -> str:
     parts = [f"Active view: {ctx.view}"]
     if ctx.doc_id or ctx.filename:
         ro = " (READ-ONLY — use create_note instead of update_document)" if ctx.doc_readonly else " (editable)"
@@ -31,7 +31,7 @@ def _context_block(ctx: cc.CopilotContext) -> str:
     return "\n".join(parts)
 
 
-def build_copilot_messages(req: cc.CopilotChatRequest, language: str, agent_name: str = "Saga", persona_instruction: str = "", format_instruction: str = "") -> list[dict[str, str]]:
+def build_copilot_messages(req: cc.CopilotChatRequest, language: str, agent_name: str = "Saga", persona_instruction: str = "", format_instruction: str = "", *, include_context: bool = True) -> list[dict[str, str]]:
     lang = _LANG_MAP.get(language, "English")
     extra = "".join(f"\n\n{blk.strip()}" for blk in (persona_instruction, format_instruction) if blk and blk.strip())
     system = (
@@ -49,8 +49,7 @@ def build_copilot_messages(req: cc.CopilotChatRequest, language: str, agent_name
         'create_goal ({"title","why":"","target_hours":20,"start_date":"YYYY-MM-DD","end_date":"YYYY-MM-DD"}), '
         'upsert_agent ({"id?","name","role","tagline":"","palette":"realm|lisbeth|wasp|...","temperature":0.2,"instructions":"## Analytical Lens\\n..."}), '
         'upsert_workflow ({"workflow_id?","name","description":"","trigger_kind":"manual|schedule|file_imported|task_done","nodes":[{"id":"n1","kind":"trigger|vault_search|run_agent|condition|extract_tasks|generate_slides|save_guide|log_impact","label":"...","config":{}}],"edges":[{"id":"e1","source":"n1","target":"n2","branch":"default|true|false"}]}).\n'
-        f"\nLIVE CONTEXT:\n{_context_block(req.context)}"
-    )
+    ) + (f"\nLIVE CONTEXT:\n{context_block(req.context)}" if include_context else "")
     return [{"role": "system", "content": system}, *({"role": m.role, "content": m.content} for m in req.messages[-16:])]
 
 

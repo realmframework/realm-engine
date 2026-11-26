@@ -76,8 +76,8 @@ def build_router(
         eff_temp = max(0.0, min(1.0, float(agent.temperature)))
         eff_provider = cast(ProviderName, eff_prov)
         tcfg = build_workspace_tutor_config(cfg, eff_provider, eff_model, eff_key, temperature=eff_temp)
-        prompt_msgs = service.build_copilot_messages(body, cfg.language, agent.name, persona_instr, fmt_instr)
         use_browser = call_tools is not None and browser_tools.should_use_browser_tools(body.messages[-1].content, browser_bridge)
+        prompt_msgs = service.build_copilot_messages(body, cfg.language, agent.name, persona_instr, fmt_instr, include_context=not use_browser)
         aut_state = await asyncio.to_thread(autonomy.load_autonomy_state, root)
         run_meta: dict[str, object] = {
             "agent_id": agent.id, "agent_name": agent.name, "autonomy_ceiling": autonomy.effective_ceiling(aut_state, agent.id),
@@ -93,7 +93,7 @@ def build_router(
                 await asyncio.to_thread(model_routing.maybe_unload_previous_ollama, eff_prov, eff_model or "")
                 yield _sse("meta", run_meta)
                 ev_stream = (
-                    browser_tools.run_browser_tool_loop(prompt_msgs, tcfg, call_tools, browser_bridge, temperature=eff_temp)
+                    browser_tools.run_browser_tool_loop(prompt_msgs, tcfg, call_tools, browser_bridge, temperature=eff_temp, workspace_context=service.context_block(body.context))
                     if (use_browser and call_tools is not None and browser_bridge is not None)
                     else stream_messages(prompt_msgs, tcfg, temperature=eff_temp, max_tokens=2200)
                 )

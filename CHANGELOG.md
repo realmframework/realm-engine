@@ -61,6 +61,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Added [NOTICE](NOTICE) documenting MIT software licensing, REALM Framework v2.0 (CC BY-SA 4.0) attribution, Health & Vitality non-medical personal-wellness disclaimer (localized EN/DE/ES), and updated GDPR/EU AI Act audit scope text.
 
 ### Fixed
+- Browser Pilot fits Copilot and chat browser steps to the selected model’s context window. Verification screens stop automated browsing and ask the user to continue in the open browser.
 - Agent editing starts at the top with Save Agent visible. Leaving with edits offers Save, Discard, or Keep editing.
 - The Agents and Answer Formats shortcuts show just their labels.
 - **macOS Desktop Window-Close Deadlock & Menu Bar Lifecycle (`core/desktop_tray.py`, `core/desktop_autostart.py`, `desktop_app.py`, `features/ui/unsaved_guard_script.py`):** Eliminated a Cocoa main-thread freeze when clicking the red Close (`×`) button caused by calling `pywebview`'s blocking `evaluate_js` / `create_confirmation_dialog` synchronously inside `windowShouldClose:`; dispatched macOS `NSStatusBar` creation safely onto the Cocoa main thread (`AppHelper.callAfter`), auto-installed the Menu Bar icon on demand before hiding mid-session (never trapping an invisible window), and allowed macOS App Menu Quit (`applicationShouldTerminate_`) to exit cleanly even when Tray mode is enabled.
