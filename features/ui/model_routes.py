@@ -7,6 +7,7 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 
 from core.contracts import WorkspaceConfig
+from core.http_body import request_capped
 from core.runtime import is_loopback_url, ollama_base_url
 from features.ui import workspace
 from features.ui.hardware import physical_ram_gb
@@ -37,7 +38,7 @@ def build_router(config: Callable[[], WorkspaceConfig], refresh: Callable[[], No
         try:
             target_url = pull_url()
             with httpx.Client(trust_env=not is_loopback_url(target_url), follow_redirects=False, timeout=httpx.Timeout(1800, connect=2)) as client:
-                response = client.post(target_url, json={"name": selected, "model": selected, "stream": False})
+                response = request_capped(client, "POST", target_url, json={"name": selected, "model": selected, "stream": False})
                 response.raise_for_status()
                 result = response.json()
                 if not isinstance(result, dict) or result.get("status") != "success":

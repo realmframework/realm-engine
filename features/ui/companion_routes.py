@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import Field
 
-from core import audit_log, companion, contracts, http_guard
+from core import audit_log, companion, companion_tokens, contracts, http_guard
 from features.ui import companion_template, workspace
 
 
@@ -69,9 +69,9 @@ def build_router(get_config: Callable[[], contracts.WorkspaceConfig]) -> APIRout
         if not is_secure and not is_local:
             raise HTTPException(status_code=403, detail="Companion pairing requires HTTPS (TLS) outside loopback.")
         root = workspace.REPO_ROOT
-        if not companion.verify_pairing_token(root, payload.token):
+        val = companion_tokens.pair_session(root, payload.token)
+        if val is None:
             raise HTTPException(status_code=401, detail="Invalid Companion pairing token.")
-        val = companion.sign_session_cookie(root)
         resp = JSONResponse(content={"paired": True, "expires_in": companion.session_ttl_seconds()})
         resp.set_cookie(companion.COOKIE_NAME, val, httponly=True, secure=is_secure, samesite="strict", path="/", max_age=companion.session_ttl_seconds())
         audit_log.record_audit_event(root, "companion_pair", detail="Paired Mobile Companion device")

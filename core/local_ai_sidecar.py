@@ -1,11 +1,11 @@
 """Managed llama-server sidecar supervisor: lazy launch, idle sleep, GPU fallback & shutdown."""
-
 from __future__ import annotations
 
 import atexit
 import secrets
 import socket
 import subprocess
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -53,12 +53,8 @@ def mark_sidecar_busy(delta: int) -> None:
 def _finish_stop(proc: subprocess.Popen[Any] | None, pid_path: Path | None, job: int | None, log_fh: Any) -> None:
     _os.terminate_process(proc, pid_path=pid_path, job_handle=job)
     if log_fh is not None:
-        try:
-            log_fh.close()
-        except OSError:
-            pass
+        log_fh.close()
 def shutdown_sidecar(*, non_blocking: bool = False) -> bool:
-    """Terminate any running llama-server sidecar process and free RAM immediately."""
     with _LOCK:
         proc, pid_path, job, log_fh = _STATE["proc"], _STATE["pid_path"], _STATE["job_handle"], _STATE["log_fh"]
         _STATE.update({"proc": None, "port": 0, "token": "", "status": "stopped", "job_handle": None, "log_fh": None, "pid_path": None})
@@ -99,19 +95,23 @@ def _launch_once(binary: Path, model_path: Path, reasoning: bool, ctx: int, thre
     port, token = _pick_loopback_port(), secrets.token_urlsafe(24)
     log_path, pid_path = root / "logs" / "local-ai.log", _paths.runtime_root(root) / "llama-server.pid"
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    log_fh = log_path.open("wb")
-    args = _cat.build_llama_server_args(str(binary), str(model_path), port, token, ctx, threads, reasoning, use_cpu)
-    try:
-        proc = subprocess.Popen(args, stdout=log_fh, stderr=subprocess.STDOUT, cwd=str(binary.parent), **_os.popen_platform_kwargs())
-    except OSError:
-        log_fh.close()
-        raise
-    _os.lower_process_priority(proc.pid)
-    job = _os.attach_windows_job_object(int(getattr(proc, "_handle", 0))) if hasattr(proc, "_handle") else None
-    _os.write_pid_file(pid_path, proc.pid)
-    with _LOCK:
-        _STATE.update({"proc": proc, "port": port, "token": token, "ctx_size": ctx, "threads": threads, "gpu_active": not use_cpu, "status": "starting", "job_handle": job, "log_fh": log_fh, "pid_path": pid_path, "last_error": ""})
-    if _wait_ready(proc, port, token):
+    with tempfile.TemporaryDirectory(prefix="realm-ai-") as temp_dir:
+        key_file = Path(temp_dir) / "api-key"
+        key_file.write_text(token + "\n", encoding="ascii")
+        args = _cat.build_llama_server_args(str(binary), str(model_path), port, str(key_file), ctx, threads, reasoning, use_cpu)
+        log_fh = log_path.open("wb")
+        try:
+            proc = subprocess.Popen(args, stdout=log_fh, stderr=subprocess.STDOUT, cwd=str(binary.parent), **_os.popen_platform_kwargs())
+        except OSError:
+            log_fh.close()
+            raise
+        _os.lower_process_priority(proc.pid)
+        job = _os.attach_windows_job_object(int(getattr(proc, "_handle", 0))) if hasattr(proc, "_handle") else None
+        _os.write_pid_file(pid_path, proc.pid)
+        with _LOCK:
+            _STATE.update({"proc": proc, "port": port, "token": token, "ctx_size": ctx, "threads": threads, "gpu_active": not use_cpu, "status": "starting", "job_handle": job, "log_fh": log_fh, "pid_path": pid_path, "last_error": ""})
+        ready = _wait_ready(proc, port, token)
+    if ready:
         with _LOCK:
             _STATE.update({"status": "ready", "last_used": time.monotonic()})
             if _STATE["reaper"] is None or not _STATE["reaper"].is_alive():

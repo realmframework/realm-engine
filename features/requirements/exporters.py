@@ -6,6 +6,7 @@ import csv
 import io
 
 from core.req_contracts import RequirementBaseline, RequirementsState
+from core.spreadsheet import safe_cell
 
 
 def _score_for(lint_report: dict[str, object], req_id: str) -> object:
@@ -87,13 +88,14 @@ def build_traceability_csv(state: RequirementsState, lint_report: dict[str, obje
     writer.writeheader()
     for it in state.items:
         sc = _score_for(lint_report, it.id)
-        writer.writerow({
+        values = {
             "id": it.id, "title": it.title, "kind": it.kind, "priority": it.priority,
             "status": it.status, "quality_score": sc, "parent_id": it.parent_id,
             "stakeholder": it.stakeholder, "acceptance_count": len(it.acceptance),
             "linked_docs": "; ".join(it.linked_docs), "linked_tasks": "; ".join(it.linked_tasks),
             "test_ref": it.test_ref,
-        })
+        }
+        writer.writerow({key: safe_cell(value) for key, value in values.items()})
     return buf.getvalue()
 
 

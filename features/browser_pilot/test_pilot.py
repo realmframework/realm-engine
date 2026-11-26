@@ -39,6 +39,7 @@ def test_pilot_plan_and_local_lock_guard(tmp_path: Path) -> None:
 def test_pilot_step_pauses_on_tier3_click_and_resumes_when_approved(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     clicks: list[tuple[str, int, int]] = []
     monkeypatch.setattr(bp_session, "is_alive", lambda: True)
+    monkeypatch.setattr(bp_service, "validate_browser_url", lambda url: url)
     monkeypatch.setattr(
         bp_session,
         "extract_interactive_elements",
@@ -61,6 +62,7 @@ def test_pilot_step_pauses_on_tier3_click_and_resumes_when_approved(tmp_path: Pa
 def test_pilot_tier1_scroll_done_and_policy_block(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     scrolls: list[str] = []
     monkeypatch.setattr(bp_session, "is_alive", lambda: True)
+    monkeypatch.setattr(bp_service, "validate_browser_url", lambda url: url)
     monkeypatch.setattr(bp_session, "extract_interactive_elements", lambda: {"url": "https://example.com", "title": "Home", "text": "Welcome", "targets": []})
     monkeypatch.setattr(bp_session, "run_interact", lambda req: scrolls.append(req.kind) or {"url": "https://example.com", "title": "Home", "screenshot_b64": ""})
     monkeypatch.setattr(bp_service, "get_overview", lambda *_a, **_kw: {"running": True, "url": "https://example.com", "title": "Home"})
@@ -99,51 +101,5 @@ def test_stream_scroll_deltas_immediate_connected_flush_and_socket_pool_close(mo
         return await anext(gen)
 
     assert asyncio.run(_first_chunk()) == ": connected\n\n"
-    cdp_ws.close_cached_sockets()
-    assert cdp_ws._POOL == {}
-
-
-def test_cdp_send_nowait_pipelines_and_subsequent_batch_drains_acks() -> None:
-    import base64
-    import hashlib
-    import socket
-    import struct
-    import threading
-
-    from features.browser_pilot import cdp_ws
-    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    srv.bind(("127.0.0.1", 0))
-    port, seen = int(srv.getsockname()[1]), []
-    srv.listen(1)
-
-    def _serve() -> None:
-        conn, _ = srv.accept()
-        with conn:
-            req = conn.recv(4096).decode("ascii", errors="replace")
-            key = next(ln.split(":", 1)[1].strip() for ln in req.splitlines() if ln.lower().startswith("sec-websocket-key:"))
-            acc = base64.b64encode(hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
-            conn.sendall(f"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {acc}\r\n\r\n".encode("ascii"))
-            for _ in range(3):
-                _, b2 = conn.recv(2)
-                ln = b2 & 0x7F
-                if ln == 126:
-                    ln = int(struct.unpack("!H", conn.recv(2))[0])
-                mask = conn.recv(4)
-                msg = json.loads(bytes(b ^ mask[i % 4] for i, b in enumerate(conn.recv(ln))).decode("utf-8"))
-                seen.append(str(msg["method"]))
-                rep = json.dumps({"id": msg["id"], "result": {"ok": msg["method"]}}).encode("utf-8")
-                conn.sendall(bytes([0x81, len(rep)]) + rep)
-
-    t = threading.Thread(target=_serve, daemon=True)
-    t.start()
-    try:
-        ws = f"ws://127.0.0.1:{port}/devtools/page/1"
-        cdp_ws.cdp_send_nowait(ws, "Input.dispatchMouseEvent", {"type": "mouseWheel", "deltaY": 40})
-        cdp_ws.cdp_send_nowait(ws, "Input.dispatchMouseEvent", {"type": "mouseWheel", "deltaY": 40})
-        out = cdp_ws.cdp_send_batch(ws, [("Page.enable", {})])
-        assert out == [{"ok": "Page.enable"}]
-        assert seen == ["Input.dispatchMouseEvent", "Input.dispatchMouseEvent", "Page.enable"]
-    finally:
-        cdp_ws.close_cached_sockets()
-        t.join(timeout=3.0)
-        srv.close()
+    cdp_ws.close_channels()
+    assert cdp_ws._CHANNELS == {}

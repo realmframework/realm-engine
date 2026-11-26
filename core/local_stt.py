@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 from core import macos_speech
+from core.media_inputs import local_media_options
 from core.runtime import data_root
 from core.subprocess_utils import hidden_popen_kwargs, run_utf8
 
@@ -63,12 +64,17 @@ def detect_local_stt(base: Path | None = None) -> dict[str, object]:
 
 def _to_wav_if_needed(src: Path, dst_wav: Path) -> Path:
     if src.suffix.lower() == ".wav":
-        return src
+        with src.open("rb") as audio:
+            header = audio.read(12)
+        if header[:4] == b"RIFF" and header[8:] == b"WAVE":
+            return src
     ff = shutil.which("ffmpeg")
     if not ff:
-        return src
-    proc = subprocess.run([ff, "-y", "-i", str(src), "-ar", "16000", "-ac", "1", str(dst_wav)], shell=False, capture_output=True, timeout=30, check=False, **hidden_popen_kwargs())
-    return dst_wav if proc.returncode == 0 and dst_wav.is_file() else src
+        raise ValueError("FFmpeg is required to convert this audio container.")
+    proc = subprocess.run([ff, "-y", *local_media_options(src), "-i", str(src), "-ar", "16000", "-ac", "1", str(dst_wav)], shell=False, capture_output=True, timeout=30, check=False, **hidden_popen_kwargs())
+    if proc.returncode or not dst_wav.is_file():
+        raise ValueError("Unsupported or invalid audio data.")
+    return dst_wav
 
 
 def _run_whisper_cli(binary: str, src: Path, tdir: Path, lang: str) -> str:
@@ -108,10 +114,10 @@ def transcribe_audio_bytes(
                 if txt:
                     return txt, "apple-speech"
                 if cli := shutil.which("whisper"):
-                    return _run_whisper_cli(cli, src, tdir, lang), "whisper-cli"
+                    return _run_whisper_cli(cli, _to_wav_if_needed(src, tdir / "input_16k.wav"), tdir, lang), "whisper-cli"
                 return "", "apple-speech"
+            wav = _to_wav_if_needed(src, tdir / "input_16k.wav")
             if engine == "whisper-cpp":
-                wav = _to_wav_if_needed(src, tdir / "input_16k.wav")
                 out_prefix = tdir / "out"
                 cmd = [binary, "-m", str(info["model_path"]), "-f", str(wav), "-otxt", "-of", str(out_prefix), "-np"]
                 if lang in {"en", "de", "es"}:
@@ -120,12 +126,12 @@ def transcribe_audio_bytes(
                 txt_p = tdir / "out.txt"
                 return (txt_p.read_text(encoding="utf-8", errors="replace").strip() if txt_p.is_file() else ""), engine
             if engine == "mlx-whisper":
-                cmd = [binary, str(src), "--output-format", "txt", "--output-dir", str(tdir)]
+                cmd = [binary, str(wav), "--output-format", "txt", "--output-dir", str(tdir)]
                 if lang in {"en", "de", "es"}:
                     cmd += ["--language", lang]
                 run_utf8(cmd, timeout=_STT_TIMEOUT, check=False)
-                txt_p = tdir / f"{src.stem}.txt"
+                txt_p = tdir / f"{wav.stem}.txt"
                 return (txt_p.read_text(encoding="utf-8", errors="replace").strip() if txt_p.is_file() else ""), engine
-            return _run_whisper_cli(binary, src, tdir, lang), engine
-    except (OSError, subprocess.SubprocessError):
+            return _run_whisper_cli(binary, wav, tdir, lang), engine
+    except (OSError, ValueError, subprocess.SubprocessError):
         return "", engine

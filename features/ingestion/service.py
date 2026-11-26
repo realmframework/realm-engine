@@ -64,7 +64,8 @@ def _walk_supported_files(dir_path: Path, resolved_root: Path) -> list[Path]:
 
 def ingest_directory(dir_path: Path, *, read_only: bool = False) -> list[KnowledgeChunk]:
     """Recursively parse all supported files under ``dir_path``, pruning dot/build/secret dirs."""
-    resolved_root = dir_path.resolve()
+    resolved_root = dir_path.absolute()
+    dir_path = resolved_root
     all_files = _walk_supported_files(dir_path, resolved_root)
     md_stems = {p.relative_to(dir_path).with_suffix("").as_posix().casefold() for p in all_files if p.suffix.lower() == ".md"}
     non_md_counts = Counter(p.relative_to(dir_path).with_suffix("").as_posix().casefold() for p in all_files if p.suffix.lower() != ".md")

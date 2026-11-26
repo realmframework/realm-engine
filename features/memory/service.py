@@ -28,6 +28,10 @@ def _recent_daily_dates(root: Path) -> list[str]:
     return sorted((p.stem for p in ddir.iterdir() if p.is_file() and not p.is_symlink() and p.suffix == ".md"), reverse=True)[:14]
 
 
+def get_companion_briefings(root: Path) -> dict[str, object]:
+    entries = [b for b in lm.load_memory_state(root).briefings if not b.dismissed][:12]
+    return {"briefings": [b.model_dump(include={"title", "summary"}) for b in entries]}
+
 def get_memory_overview(root: Path, area: str = "") -> dict[str, object]:
     """Return current USER.md, workspace MEMORY.md, today's daily log, proposals & briefings."""
     state, today = lm.load_memory_state(root), today_iso()

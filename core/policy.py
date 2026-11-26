@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
+from fastapi import Depends, HTTPException
 from pydantic import Field
 
 from core.audit_log import record_audit_event
@@ -102,6 +104,13 @@ def enforce_autonomy_ceiling(new_ceiling: PolicyCeiling, root: Path | None = Non
 def is_module_policy_disabled(module_id: str, root: Path | None = None) -> bool:
     pol = load_admin_policy(root)
     return pol.active and module_id in set(pol.disabled_modules)
+
+
+def module_access(module: str, root: Callable[[], Path] | None = None):
+    def require_module() -> None:
+        if is_module_policy_disabled(module, root() if root else None):
+            raise HTTPException(status_code=403, detail="This module is disabled by your organization.")
+    return Depends(require_module)
 
 
 def is_provider_allowed(provider: str, root: Path | None = None) -> bool:

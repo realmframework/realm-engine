@@ -11,6 +11,7 @@ from starlette.datastructures import UploadFile
 
 from core import local_stt, local_tts
 from core.contracts import WorkspaceConfig
+from core.http_body import request_capped
 from core.runtime import is_loopback_url, ollama_base_url
 from core.secrets import get_api_key
 from features.ui.audio_text import truncate_speech_text as _truncate_speech_text
@@ -39,7 +40,7 @@ def _local_req(method: str, url: str, timeout: float, payload: dict[str, object]
         return httpx.post(url, json=payload, timeout=timeout)
     live_url = url.replace(OLLAMA_BASE_URL, ollama_base_url(), 1) if url.startswith(OLLAMA_BASE_URL) else url
     with httpx.Client(trust_env=not is_loopback_url(live_url), follow_redirects=False, timeout=timeout) as client:
-        return client.get(live_url) if method == "GET" else client.post(live_url, json=payload)
+        return request_capped(client, method, live_url, limit=16 * 1024 * 1024, json=payload)
 def _speech_error_detail(status: int) -> str:
     if status in {401, 403}:
         return f"Speech provider rejected credentials (HTTP {status}). Check your API key in Settings."

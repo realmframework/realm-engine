@@ -6,12 +6,14 @@ import json
 import os
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import httpx
 
 from core import a2a_peer_contracts as pc
 from core import audit_log, autonomy_rules
 from core import json_store as js
+from core.http_body import request_capped
 from core.net_security import resolve_pinned_url, scrub_secrets
 
 _ENV_RE = re.compile(r"^[A-Z_][A-Z0-9_]{0,63}$")
@@ -48,10 +50,12 @@ def _headers(host_hdr: str, auth_env_var: str) -> dict[str, str]:
 
 
 def _pinned_request(method: str, raw_url: str, *, auth_env_var: str = "", body: dict[str, object] | None = None, timeout: float = 10.0) -> dict[str, object]:
+    if auth_env_var and urlsplit(raw_url).scheme != "https":
+        raise ValueError("Authenticated A2A peers must use HTTPS.")
     _, pinned, host_hdr, sni_host = resolve_pinned_url(raw_url, allow_private=False, allowed_ports=_ALLOWED_PORTS, resolve_dns=True)
     ext = {"sni_hostname": sni_host} if pinned.startswith("https://") and sni_host else {}
     with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False) as client:
-        resp = client.request(method, pinned, headers=_headers(host_hdr, auth_env_var), json=body, extensions=ext)
+        resp = request_capped(client, method, pinned, headers=_headers(host_hdr, auth_env_var), json=body, extensions=ext)
         if resp.status_code >= 400:
             raise RuntimeError(f"Remote A2A peer returned HTTP {resp.status_code}")
         data = resp.json()
@@ -102,6 +106,11 @@ def delete_peer(root: Path, peer_id: str, *, local_only: bool = False) -> dict[s
     return list_peers_overview(root, local_only=local_only)
 
 
+def _origin(url: str) -> tuple[str, str | None, int]:
+    parts = urlsplit(url)
+    return parts.scheme, parts.hostname, parts.port or (443 if parts.scheme == "https" else 80)
+
+
 def send_peer_task(root: Path, peer_id: str, req: pc.A2APeerSendRequest, *, local_only: bool = False) -> dict[str, object]:
     if local_only:
         raise PermissionError("External A2A peer calls are blocked while Local-Only Lock is ON.")
@@ -119,6 +128,8 @@ def send_peer_task(root: Path, peer_id: str, req: pc.A2APeerSendRequest, *, loca
     }
     status_val: str = "completed"
     try:
+        if _origin(target) != _origin(peer.base_url):
+            raise ValueError("The peer card advertised a different origin. Configure that origin explicitly before sending a task.")
         res = _pinned_request("POST", target, auth_env_var=peer.auth_env_var, body=rpc_body, timeout=12.0)
         out = scrub_secrets(json.dumps(res.get("result", res), ensure_ascii=False, indent=2))[:12_000]
         audit_log.record_audit_event(root, "external_a2a_send", actor=req.from_agent or "a2a", external_egress=True, detail=f"Sent Tier 3 task to {peer.name}")

@@ -92,6 +92,10 @@ class WorkflowState(StrictModel):
     runs: list[WorkflowRun] = Field(default_factory=list, max_length=60)
 
 
+def inactive_import(workflow: WorkflowDefinition) -> WorkflowDefinition:
+    return workflow.model_copy(update={"enabled": False, "catch_up_missed": False, "last_slot_key": ""})
+
+
 class WorkflowCreateBody(StrictModel):
     name: str = Field(..., min_length=1, max_length=140)
     description: str = Field(default="", max_length=600)

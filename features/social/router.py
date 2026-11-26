@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 
 from core import ai_stream, audit_log, autonomy, pdf_fonts, policy
@@ -49,8 +49,11 @@ def build_router(
         return {"path": rel, "url": f"/api/social/exports/{fname}", "job": job.model_dump(), "overview": _overview(root, area)}
     router.include_router(media_routes.build_media_router(_guard, _overview))
     @router.get("")
-    def get_overview() -> dict[str, object]:
+    def get_overview(request: Request) -> dict[str, object]:
         root, _, area = _guard()
+        if request.scope.get("realm_companion_request"):
+            posts = store.load_state(root, area).posts[:10]
+            return {"posts": [p.model_dump(include={"id", "title", "hook_score", "content"}) for p in posts]}
         return _overview(root, area)
     @router.put("/brand-voice")
     def put_brand_voice(payload: sc.BrandVoice) -> dict[str, object]:

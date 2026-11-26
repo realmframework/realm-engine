@@ -14,6 +14,15 @@ from core.workflow_contracts import WorkflowNode
 def _render(raw: str, user_input: str, prev_output: str) -> str:
     return raw.replace("{{input}}", user_input).replace("{{prev}}", prev_output)
 
+def _render_json_values(value: object, user_input: str, prev_output: str) -> object:
+    if isinstance(value, str):
+        return _render(value, user_input, prev_output)
+    if isinstance(value, list):
+        return [_render_json_values(item, user_input, prev_output) for item in value]
+    if isinstance(value, dict):
+        return {str(key): _render_json_values(item, user_input, prev_output) for key, item in value.items()}
+    return value
+
 
 def _web_pilot_read_sync(url: str) -> tuple[str, str]:
     title, md = web_clipper.clip_url_to_markdown(url)
@@ -31,7 +40,6 @@ async def execute_extra_node(
     root: Path | None,
 ) -> tuple[str, str, bool | None]:
     """Execute web_pilot_read, social_atomize, or mcp_tool workflow nodes."""
-    _ = root
     kind = node.kind
     if kind == "decision":
         q_kind = str(node.config.get("decision_kind") or "yes_no").strip().lower()
@@ -41,6 +49,7 @@ async def execute_extra_node(
         match_val = str(node.config.get("match_value") or "").strip()
         prov = str(node.config.get("decision_provider") or "").strip()
         mdl = str(node.config.get("decision_model") or "").strip()
+        decision_guard = callbacks.get("decision_guard")
         res = await asyncio.to_thread(
             decision_models.run_decision,
             (prev_output or user_input).strip() or "empty",
@@ -52,6 +61,7 @@ async def execute_extra_node(
             model=mdl,
             strict_local_only=cfg.strict_local_only,
             root=root,
+            admit_cloud=decision_guard if callable(decision_guard) else None,
         )
         passed = bool(res.get("passed"))
         conf_pct = round(float(str(res.get("confidence") or 0)) * 100)
@@ -85,14 +95,14 @@ async def execute_extra_node(
     # mcp_tool (Tier 3 gated in engine before reaching execute_node)
     server_id = str(node.config.get("server_id") or "").strip()
     tool_name = str(node.config.get("tool_name") or "").strip()
-    raw_args = _render(str(node.config.get("arguments_json") or "{}"), user_input, prev_output).strip() or "{}"
+    raw_args = str(node.config.get("arguments_json") or "{}").strip() or "{}"
     if not server_id or not tool_name:
         raise ValueError("MCP Tool node requires both server_id and tool_name.")
     try:
-        parsed_args = json.loads(raw_args)
+        parsed_args = _render_json_values(json.loads(raw_args), user_input, prev_output)
         if not isinstance(parsed_args, dict):
             raise ValueError("arguments_json must be a JSON object")
-    except ValueError as exc:
+    except (ValueError, RecursionError) as exc:
         raise ValueError(f"Invalid MCP arguments JSON: {exc}") from exc
     fn = callbacks.get("mcp_tool")
     if callable(fn):

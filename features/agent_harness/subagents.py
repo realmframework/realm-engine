@@ -7,13 +7,12 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any
 
-from core import agent_personas, contracts, harness_context
+from core import agent_personas, ai_stream, contracts, harness_context
 from features.agent_harness import tools_exec, tools_fs
 
 CallToolsFn = Callable[..., Awaitable[dict[str, Any]]]
 
 _SUBAGENT_READ_TOOLS = {t["function"]["name"]: t for t in [*tools_fs.FS_TOOL_SCHEMAS, *tools_exec.EXEC_TOOL_SCHEMAS] if t["function"]["name"] in {"list_files", "read_file", "grep_search", "vault_search", "git_status", "git_diff"}}
-_SUBAGENT_VERIFY_TOOLS = {**_SUBAGENT_READ_TOOLS, **{t["function"]["name"]: t for t in tools_exec.EXEC_TOOL_SCHEMAS if t["function"]["name"] == "run_verification"}}
 
 
 def resolve_utility_tutor_config(
@@ -26,11 +25,12 @@ def resolve_utility_tutor_config(
     u_mod = (cfg.utility_model or "").strip()
     if not u_prov or not u_mod:
         return primary_cfg, "primary"
-    if cfg.strict_local_only and u_prov not in {"builtin", "ollama", "custom"}:
+    if not ai_stream.is_local_policy_satisfied(cfg, u_prov, u_mod):
         return primary_cfg, "primary"
-    u_key = api_key_lookup(u_prov) if api_key_lookup else primary_cfg.api_key
     valid_prov: contracts.ProviderName = u_prov if u_prov in {"builtin", "ollama", "custom", "kimi", "deepseek", "openai", "gemini", "anthropic", "xai", "mistral"} else primary_cfg.provider  # type: ignore[assignment]
-    return primary_cfg.model_copy(update={"provider": valid_prov, "model": u_mod, "api_key": u_key, "reasoning_effort": "low"}), f"utility:{valid_prov}/{u_mod}"
+    u_key = api_key_lookup(u_prov) if api_key_lookup else (primary_cfg.api_key if valid_prov == primary_cfg.provider else None)
+    utility = ai_stream.build_workspace_tutor_config(cfg, valid_prov, u_mod, u_key)
+    return utility.model_copy(update={"reasoning_effort": "low"}), f"utility:{valid_prov}/{u_mod}"
 
 
 async def run_isolated_subagent(
@@ -50,13 +50,14 @@ async def run_isolated_subagent(
 ) -> str:
     """Run a bounded read/verify specialist subagent in a fresh isolated context window."""
     sub_cfg, route_lbl = resolve_utility_tutor_config(cfg, primary_cfg, api_key_lookup)
+    ai_stream.require_local_policy(cfg, sub_cfg.provider, sub_cfg.model)
     default_aid = "lisbeth" if role == "research" else "plague"
-    ag, persona = agent_personas.active_persona_prompt(root, agent_id or default_aid, cfg.agent_name, area=area, query=prompt)
-    tool_map = _SUBAGENT_VERIFY_TOOLS if role == "verify" else _SUBAGENT_READ_TOOLS
+    ag, persona = agent_personas.active_persona_prompt(root, agent_id or default_aid, cfg.agent_name, area=area, query=prompt, is_local_model=ai_stream.is_local_model_call(cfg, sub_cfg.provider, sub_cfg.model))
+    tool_map = _SUBAGENT_READ_TOOLS
     sys_msg = (
         f"{persona}\n\n"
         f"You are an isolated REALM {role.upper()} subagent ({ag.name}). "
-        "Inspect the workspace using read-only/verification tools and return a crisp, factual report (< 250 words) "
+        "Inspect the workspace using read-only tools. Recommend any tests the parent should request approval to run. Return a factual report (< 250 words) "
         "citing exact file paths and line numbers. Never modify files."
     )
     messages: list[dict[str, Any]] = [{"role": "system", "content": sys_msg}, {"role": "user", "content": prompt.strip()[:2500]}]
@@ -101,9 +102,6 @@ def _exec_subagent_tool(name: str, args: dict[str, object], cwd: Path, callbacks
         return out
     if name == "git_diff":
         _, out, _ = tools_exec.tool_git_diff(cwd, str(args.get("path") or ""))
-        return out
-    if name == "run_verification":
-        _, out, _ = tools_exec.tool_run_verification(cwd, str(args.get("preset_id") or ""))
         return out
     _, out, _ = tools_exec.run_callback_tool(name, args, callbacks)
     return out

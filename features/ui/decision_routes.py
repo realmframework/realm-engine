@@ -27,7 +27,7 @@ class DecisionEvalBody(StrictModel):
     model: str = Field(default="", max_length=120)
 
 
-def build_router(get_config: Callable[[], WorkspaceConfig]) -> APIRouter:
+def build_router(get_config: Callable[[], WorkspaceConfig], cloud_guard: Callable[[str, str, str], None]) -> APIRouter:
     router = APIRouter(prefix="/api/decisions", tags=["decisions"])
 
     @router.get("/status")
@@ -56,10 +56,15 @@ def build_router(get_config: Callable[[], WorkspaceConfig]) -> APIRouter:
                 provider=body.provider,
                 model=body.model,
                 strict_local_only=get_config().strict_local_only,
+                admit_cloud=cloud_guard,
             )
         except ValueError as exc:
             status = 403 if "Local-Only Privacy Lock" in str(exc) else 400
             raise HTTPException(status_code=status, detail=str(exc)) from exc
+        except HTTPException:
+            raise
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"Decision endpoint unreachable: {str(exc)[:140]}") from exc
 

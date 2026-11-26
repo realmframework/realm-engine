@@ -17,6 +17,8 @@ _NPM_PRIORITY = ("dev", "start", "serve", "preview", "dev:ui", "dev:web", "dev:c
 _DB_PORTS = frozenset({3306, 5432, 5433, 6379, 27017, 9200, 5672, 1433, 1521})
 _PORT_RE = re.compile(r"""["']?(?:(?:127\.0\.0\.1|0\.0\.0\.0|localhost):)?(\d{2,5}):(\d{2,5})["']?""")
 _MAC_DOCKER = "/Applications/Docker.app/Contents/Resources/bin/docker"
+_SERVICE_NAME = re.compile(r"[a-zA-Z0-9_][a-zA-Z0-9_.:-]{0,79}")
+_TERMINAL_FOLDER = re.compile(r"[\w. -]{1,80}")
 
 
 def docker_compose_prefix() -> list[str]:
@@ -59,7 +61,7 @@ def parse_compose_services(path: Path) -> list[tuple[str, str]]:
         if svc_indent < 0 and key_txt.endswith(":") and not key_txt.startswith("-"):
             svc_indent = indent
         if indent == svc_indent and key_txt.endswith(":") and not key_txt.startswith("-"):
-            if (name := key_txt[:-1].strip().strip("\"'")) and name not in out:
+            if (name := key_txt[:-1].strip().strip("\"'")) and _SERVICE_NAME.fullmatch(name) and name not in out:
                 out.append(name)
                 current = name
         elif current and indent > svc_indent and (m := _PORT_RE.search(key_txt)):
@@ -73,7 +75,7 @@ def _scan_dirs(cwd: Path) -> list[tuple[Path, str]]:
     found: list[tuple[Path, str]] = [(cwd, "")]
     try:
         for ch in sorted(cwd.iterdir(), key=lambda p: p.name.lower()):
-            if ch.is_dir() and not ch.is_symlink() and ch.name not in _SKIP_DIRS and not ch.name.startswith("."):
+            if ch.is_dir() and not ch.is_symlink() and _TERMINAL_FOLDER.fullmatch(ch.name) and ch.name not in _SKIP_DIRS and not ch.name.startswith((".", "-")):
                 found.append((ch, ch.name))
     except OSError:
         pass
@@ -113,10 +115,12 @@ def detect_workspace_services(cwd: Path) -> list[DevServiceDef]:
         pkg = folder / "package.json"
         if pkg.is_file() and not pkg.is_symlink():
             try:
-                scripts = json.loads(pkg.read_text(encoding="utf-8")).get("scripts", {})
+                package = json.loads(pkg.read_text(encoding="utf-8"))
+                scripts = package.get("scripts", {}) if isinstance(package, dict) else {}
             except (OSError, ValueError):
                 scripts = {}
             if isinstance(scripts, dict):
+                scripts = {name: body for name, body in scripts.items() if _SERVICE_NAME.fullmatch(name)}
                 pm = _detect_pkg_mgr(folder)
                 ordered = [k for k in _NPM_PRIORITY if k in scripts] + [k for k in scripts if k not in _NPM_PRIORITY and any(w in k.lower() for w in ("dev", "start", "serve", "ui", "web", "api", "db", "docker"))]
                 for sname in list(dict.fromkeys(ordered))[:8]:

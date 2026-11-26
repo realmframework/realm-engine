@@ -10,9 +10,9 @@ from pathlib import Path
 
 from core.json_store import store_lock, utc_now
 from core.net_security import scrub_secrets
+from core.spreadsheet import safe_cell
 
 _MAX_AUDIT_BYTES = 10 * 1024 * 1024
-_CSV_PREFIX_GUARD = ("=", "+", "-", "@", "\t", "\r")
 _COLUMNS = ("timestamp", "event", "area", "actor", "provider", "model", "external_egress", "detail")
 
 
@@ -22,11 +22,6 @@ def audit_log_path(root: Path) -> Path:
     if root.is_symlink() or logs_dir.is_symlink() or path.is_symlink():
         raise ValueError("Audit log path cannot be a symbolic link.")
     return path
-
-
-def _safe_csv_cell(val: object) -> str:
-    txt = str(val if val is not None else "")
-    return "'" + txt if txt and txt[0] in _CSV_PREFIX_GUARD else txt
 
 
 def record_audit_event(
@@ -109,5 +104,5 @@ def export_audit_csv(root: Path) -> str:
     writer = csv.writer(buf)
     writer.writerow(_COLUMNS)
     for ev in events:
-        writer.writerow([_safe_csv_cell(ev.get(col, "")) for col in _COLUMNS])
+        writer.writerow([safe_cell(ev.get(col, "")) for col in _COLUMNS])
     return buf.getvalue()

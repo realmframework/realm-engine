@@ -114,3 +114,21 @@ def test_f06_server_enforced_session_expiry_tamper_and_per_session_logout(tmp_pa
     # Rotating secrets revokes all remaining sessions (c2)
     companion_tokens.rotate_secrets(tmp_path)
     assert companion.verify_session_cookie(tmp_path, c2) is False
+
+
+def test_logout_authenticates_sessions_and_does_not_evict_live_revocations(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(companion_tokens, "_MAX_REVOKED", 1)
+    first = companion.sign_session_cookie(tmp_path)
+    second = companion.sign_session_cookie(tmp_path)
+    assert companion.revoke_session_cookie(tmp_path, first)
+    state = tmp_path / ".companion_secrets.json"
+    before = state.read_bytes()
+    invalid = second[:-1] + ("1" if second[-1] == "0" else "0")
+    assert not companion.revoke_session_cookie(tmp_path, invalid)
+    assert state.read_bytes() == before
+    assert not companion.verify_session_cookie(tmp_path, first)
+    assert companion.verify_session_cookie(tmp_path, second)
+    assert companion.revoke_session_cookie(tmp_path, second)
+    assert not companion.verify_session_cookie(tmp_path, first)
+    assert not companion.verify_session_cookie(tmp_path, second)
+    assert companion.verify_session_cookie(tmp_path, companion.sign_session_cookie(tmp_path))

@@ -6,11 +6,8 @@ import re
 from pathlib import Path
 
 from core import person_card
-from core.autonomy import AutonomyState
 from core.browser_contracts import BrowserPilotState
-from core.db import atomic_write_bytes
 from core.impact_contracts import FocusState, ImpactLedgerState
-from core.module_contracts import ModulesState
 from core.person_contracts import PersonCardState
 from core.programming_contracts import ProgrammingState
 from core.req_contracts import RequirementsState
@@ -86,23 +83,11 @@ def collect_portable_meta(root: Path, area: str) -> dict[str, bytes]:
     return out
 
 
-def restore_portable_meta(entries: dict[str, bytes], root: Path) -> int:
-    """Non-destructively restore missing portable metadata snapshots without clobbering existing files."""
-    restored = 0
-    for name, raw in entries.items():
-        if not is_backup_meta_path(name):
-            continue
-        rel = Path(*name.split("/")[1:])
-        target = (root / rel).resolve()
-        if not target.is_relative_to(root.resolve()) or target.is_symlink() or target.exists():
-            continue
-        if name == "realm_meta/modules.json":
-            ModulesState.model_validate_json(raw.decode("utf-8"))
-        elif name == "realm_meta/autonomy.json":
-            AutonomyState.model_validate_json(raw.decode("utf-8"))
-        elif name == "realm_meta/memory/person_card.json":
-            PersonCardState.model_validate_json(raw.decode("utf-8"))
-        target.parent.mkdir(parents=True, exist_ok=True)
-        atomic_write_bytes(target, raw)
-        restored += 1
-    return restored
+def plan_portable_meta(entries: dict[str, bytes], root: Path) -> list[tuple[Path, bytes]]:
+    """Restore portable data. Instructions and authority stay in the backup for manual review."""
+    raw = entries.get("realm_meta/memory/person_card.json")
+    target = root / "memory" / "person_card.json"
+    if raw is None or target.exists() or target.is_symlink() or target.parent.is_symlink():
+        return []
+    card = person_card.strip_local_only_facets(PersonCardState.model_validate_json(raw))
+    return [(target, card.model_dump_json(indent=2).encode("utf-8"))]

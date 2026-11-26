@@ -2,19 +2,16 @@
 
 from __future__ import annotations
 
-import json
 import os
 import shutil
 import signal
-import socket
 import subprocess
 import sys
-import time
 from contextlib import suppress
 from pathlib import Path
 
-from core import runtime
-from core.subprocess_utils import hidden_popen_kwargs, win_creationflags
+from core.subprocess_utils import hidden_popen_kwargs
+from features.browser_pilot import cdp_channel, cdp_ws
 
 VIEWPORT_W, VIEWPORT_H = 1280, 800
 
@@ -61,29 +58,6 @@ def detect_browser_binary() -> tuple[str, str] | None:
     return None
 
 
-def _free_loopback_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
-
-
-def fetch_page_ws_url(port: int, timeout: float = 8.0) -> str:
-    """Wait for local CDP /json/list and return the primary page webSocketDebuggerUrl."""
-    deadline = time.monotonic() + timeout
-    url = f"http://127.0.0.1:{port}/json/list"
-    while time.monotonic() < deadline:
-        try:
-            with runtime.urlopen_loopback(url, timeout=1.0) as res:
-                targets = json.loads(res.read(256_000).decode("utf-8", errors="replace"))
-            if isinstance(targets, list):
-                for t in targets:
-                    if isinstance(t, dict) and t.get("type") == "page" and isinstance(t.get("webSocketDebuggerUrl"), str):
-                        return t["webSocketDebuggerUrl"]
-        except Exception:
-            time.sleep(0.15)
-    raise RuntimeError("Isolated browser started but did not expose a local CDP page target.")
-
-
 def launch_isolated_browser(root: Path) -> tuple[subprocess.Popen[bytes], int, str, str]:
     """Launch installed Chrome/Edge/Brave in a dedicated isolated profile under data_root."""
     detected = detect_browser_binary()
@@ -95,32 +69,33 @@ def launch_isolated_browser(root: Path) -> tuple[subprocess.Popen[bytes], int, s
     profile_dir = root / ".browser_profile"
     if profile_dir.is_symlink():
         raise ValueError("Browser profile directory cannot be a symbolic link.")
-    profile_dir.mkdir(parents=True, exist_ok=True)
-    port = _free_loopback_port()
+    profile_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     args = [
-        exe, "--headless=new", "--remote-debugging-address=127.0.0.1", f"--remote-debugging-port={port}",
+        exe, "--headless=new", "--remote-debugging-pipe",
         f"--user-data-dir={profile_dir}", f"--window-size={VIEWPORT_W},{VIEWPORT_H}",
         "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync",
-        "--disable-background-networking", "--mute-audio", "--hide-scrollbars", "about:blank",
+        "--disable-background-networking", "--mute-audio", "--hide-scrollbars",
     ]
-    proc = subprocess.Popen(
-        args,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-        start_new_session=(sys.platform != "win32"),
-        creationflags=win_creationflags(),
-    )
+    if sys.platform != "win32":
+        args.append("about:blank")
+    proc, reader, writer = cdp_channel.start_process(args)
     try:
-        ws_url = fetch_page_ws_url(port)
+        control = cdp_ws.register(proc.pid, reader, writer)
+        results = cdp_ws.cdp_send_batch(control, [("Target.getTargets", {})], timeout=8.0)
+        targets = results[0].get("targetInfos")
+        target = next((str(t["targetId"]) for t in targets if isinstance(t, dict) and t.get("type") == "page"), "") if isinstance(targets, list) else ""
+        if not target:
+            target = str(cdp_ws.cdp_send_batch(control, [("Target.createTarget", {"url": "about:blank"})])[0]["targetId"])
+        return proc, proc.pid, cdp_ws.page_channel(proc.pid, target), name
     except Exception:
         terminate_browser(proc)
         raise
-    return proc, port, ws_url, name
 
 
 def terminate_browser(proc: subprocess.Popen[bytes] | None) -> None:
     if proc is None:
         return
+    cdp_ws.unregister(proc.pid)
     try:
         if proc.poll() is None:
             if sys.platform == "win32":

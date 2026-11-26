@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
-from typing import Any
 
 import httpx
 import pytest
@@ -35,39 +35,31 @@ def test_decision_models_config_and_all_four_providers(tmp_path: Path, monkeypat
     with pytest.raises(ValueError, match="Local-Only Privacy Lock"):
         decision_models.run_decision("hello", "Is urgent?", provider="typesafe", strict_local_only=True, root=tmp_path)
 
-    captured: list[tuple[str, dict[str, str], dict[str, Any]]] = []
+    captured: list[tuple[str, httpx.Headers, dict[str, object]]] = []
 
-    class _FakeClient:
-        def __init__(self, **_kw: object) -> None:
-            pass
+    def handle(req: httpx.Request) -> httpx.Response:
+        captured.append((str(req.url), req.headers, json.loads(req.content)))
+        if req.url.host == "api.openai.com":
+            return httpx.Response(200, json={"answers": {"result": {"type": "predicate", "probability": 0.91}}})
+        if req.url.host == "generativelanguage.googleapis.com":
+            return httpx.Response(200, json={"answers": {"result": {"type": "noul", "noul": 0.88, "confidence": 0.88}}})
+        return httpx.Response(200, json={"answers": {"result": {"type": "choice", "choice": "technical", "probabilities": {"billing": 0.05, "technical": 0.95}, "confidence": 0.95}}})
 
-        def __enter__(self) -> _FakeClient:
-            return self
+    client_cls = httpx.Client
+    monkeypatch.setattr(decision_models.httpx, "Client", lambda **kw: client_cls(transport=httpx.MockTransport(handle), **kw))
+    reservations: list[str] = []
 
-        def __exit__(self, *_a: object) -> bool:
-            return False
-
-        def post(self, url: str, *, json: dict[str, Any], headers: dict[str, str]) -> httpx.Response:
-            captured.append((url, dict(headers), dict(json)))
-            if "api.openai.com" in url:
-                return httpx.Response(200, json={"answers": {"result": {"type": "predicate", "probability": 0.91}}})
-            if "generativelanguage.googleapis.com" in url:
-                return httpx.Response(200, json={"answers": {"result": {"type": "noul", "noul": 0.88, "confidence": 0.88}}})
-            return httpx.Response(200, json={"answers": {"result": {"type": "choice", "choice": "technical", "probabilities": {"billing": 0.05, "technical": 0.95}, "confidence": 0.95}}})
-
-    monkeypatch.setattr(decision_models.httpx, "Client", _FakeClient)
-
-    r_ts = decision_models.run_decision("500 error", "Team?", kind="choice", options=["billing", "technical"], match_value="technical", provider="typesafe", strict_local_only=False, root=tmp_path)
+    r_ts = decision_models.run_decision("500 error", "Team?", kind="choice", options=["billing", "technical"], match_value="technical", provider="typesafe", strict_local_only=False, root=tmp_path, admit_cloud=lambda provider, *_: reservations.append(provider))
     assert r_ts["answer"] == "technical" and r_ts["passed"] is True
     assert captured[-1][0] == "https://api.typesafe.ai/v1/systemone"
     assert captured[-1][1]["Authorization"] == "Bearer ts-test-secret-123456"
 
-    r_oai = decision_models.run_decision("refund please", "Refund?", kind="yes_no", provider="openai", strict_local_only=False, root=tmp_path)
+    r_oai = decision_models.run_decision("refund please", "Refund?", kind="yes_no", provider="openai", strict_local_only=False, root=tmp_path, admit_cloud=lambda provider, *_: reservations.append(provider))
     assert r_oai["answer"] is True and r_oai["passed"] is True
     assert captured[-1][0] == "https://api.openai.com/v1/decisions"
     assert captured[-1][2]["model"] == "gpt-6-luna"
 
-    r_gem = decision_models.run_decision("deadline Friday", "Has deadline?", kind="yes_no", provider="gemini", strict_local_only=False, root=tmp_path)
+    r_gem = decision_models.run_decision("deadline Friday", "Has deadline?", kind="yes_no", provider="gemini", strict_local_only=False, root=tmp_path, admit_cloud=lambda provider, *_: reservations.append(provider))
     assert r_gem["answer"] is True and r_gem["passed"] is True
     assert captured[-1][0] == "https://generativelanguage.googleapis.com/v1beta/decisions"
     assert "x-goog-api-key" in captured[-1][1]

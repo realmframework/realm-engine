@@ -1,6 +1,7 @@
 """Pure-Python RFC 5545 iCalendar (.ics) exporter and importer with zero external dependencies."""
 
 import re
+from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta
 
 from core.json_store import validate_iso_date
@@ -11,10 +12,8 @@ from features.work_board.store import done_column_ids, new_id
 def _ics_escape(value: str) -> str:
     return value.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\r\n", "\\n").replace("\r", "\\n").replace("\n", "\\n")
 
-
 def _ics_unescape(value: str) -> str:
     return value.replace("\\n", "\n").replace("\\N", "\n").replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\")
-
 
 def _fold_line(line: str) -> str:
     encoded = line.encode("utf-8")
@@ -32,14 +31,11 @@ def _fold_line(line: str) -> str:
         out.append(current)
     return "\r\n".join(out)
 
-
 def _date_compact(iso_date: str) -> str:
     return iso_date.replace("-", "")
 
-
 def _next_day_compact(iso_date: str) -> str:
     return (date.fromisoformat(iso_date) + timedelta(days=1)).strftime("%Y%m%d")
-
 
 def _event_lines(uid: str, summary: str, date_iso: str, start_t: str, end_t: str, description: str, stamp: str, category: str) -> list[str]:
     lines = ["BEGIN:VEVENT", f"UID:{_ics_escape(uid)}", f"DTSTAMP:{stamp}", f"SUMMARY:{_ics_escape(summary)}"]
@@ -57,7 +53,6 @@ def _event_lines(uid: str, summary: str, date_iso: str, start_t: str, end_t: str
         lines.append(f"CATEGORIES:{_ics_escape(category.upper())}")
     lines.append("END:VEVENT")
     return lines
-
 
 def export_ics(state: WorkBoardState, calendar_name: str = "REALM Engine") -> str:
     """Serialize calendar events and open tasks with due dates to a valid RFC 5545 .ics string."""
@@ -82,17 +77,21 @@ def export_ics(state: WorkBoardState, calendar_name: str = "REALM Engine") -> st
     lines.append("END:VCALENDAR")
     return "\r\n".join(_fold_line(line) for line in lines) + "\r\n"
 
-
-def _unfold_ics(raw_text: str) -> list[str]:
-    normalized = raw_text.replace("\r\n", "\n").replace("\r", "\n")
-    unfolded: list[str] = []
-    for line in normalized.split("\n"):
-        if line.startswith((" ", "\t")) and unfolded:
-            unfolded[-1] += line[1:]
+def _unfold_ics(raw_text: str) -> Iterator[str]:
+    fragments: list[str] = []
+    size = 0
+    for line in raw_text.splitlines():
+        if line.startswith((" ", "\t")) and fragments:
+            fragments.append(line[1:])
+            size += len(line) - 1
         elif line.strip():
-            unfolded.append(line)
-    return unfolded
-
+            if fragments:
+                yield "".join(fragments)
+            fragments, size = [line], len(line)
+        if size > 32768:
+            raise ValueError("Calendar data contains an oversized logical line.")
+    if fragments:
+        yield "".join(fragments)
 
 def _parse_dt(raw_val: str) -> tuple[str, str]:
     val = raw_val.strip()
@@ -111,7 +110,6 @@ def _parse_dt(raw_val: str) -> tuple[str, str]:
         except ValueError:
             return "", ""
     return "", ""
-
 
 def import_ics(raw_text: str, existing_uids: set[str] | None = None) -> list[CalendarEvent]:
     """Parse VEVENT items from an RFC 5545 .ics file, skipping duplicate UIDs."""
@@ -141,4 +139,6 @@ def import_ics(raw_text: str, existing_uids: set[str] | None = None) -> list[Cal
             prop_name = key_part.split(";", 1)[0].strip().upper()
             if prop_name in {"SUMMARY", "DESCRIPTION", "DTSTART", "DTEND", "UID", "CATEGORIES"}:
                 block[prop_name] = val_part
+            if len(events) >= 2000:
+                raise ValueError("Calendar data exceeds the event limit.")
     return events

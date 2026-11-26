@@ -62,7 +62,7 @@ def _doc_diff(before: str, after: str) -> tuple[str, str]:
     return "\n".join(rem)[:3500], "\n".join(add)[:3500]
 def _norm_doc(payload: dict[str, object], ctx: cc.CopilotContext) -> tuple[dict[str, object], str, str] | None:
     doc_id = str(payload.get("doc_id") or ctx.doc_id).strip()
-    if ctx.doc_readonly or not doc_id:
+    if ctx.doc_readonly or not doc_id or doc_id != ctx.doc_id:
         return None
     base, find_t, repl_t = ctx.doc_content, str(payload.get("find_text") or ""), str(payload.get("replace_text") or "")
     append_t, full_c = str(payload.get("append_text") or "").strip(), str(payload.get("content") or "")

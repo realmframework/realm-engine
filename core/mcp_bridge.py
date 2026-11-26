@@ -24,7 +24,6 @@ def load_cfg(root: Path) -> WorkspaceConfig:
         except (ValueError, OSError):
             pass
     return WorkspaceConfig()
-
 def resolve_area(root: Path, name: str) -> Path:
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", name) or name in _RESERVED:
         raise ValueError("Invalid workspace area name")
@@ -62,7 +61,8 @@ def list_area_names(root: Path) -> list[dict[str, object]]:
         for child in root.iterdir():
             if child.is_dir() and not child.is_symlink() and re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", child.name) and child.name not in _RESERVED and ((child / ".knowledge-area.json").is_file() or (child / "index.json").is_file() or child.name == "knowledge_base"):
                 names.add(child.name)
-    return [{"name": n, "linked": n in linked} for n in sorted(names)]
+    allowed = _allowed_mcp_areas()
+    return [{"name": n, "linked": n in linked} for n in sorted(names if allowed is None else names & allowed)]
 
 def load_chunks_for_area(root: Path, area_name: str, excluded: list[str] | None = None) -> list[KnowledgeChunk]:
     target, excl = resolve_area(root, area_name), excluded or []
@@ -92,9 +92,9 @@ MCP_TOOLS = [
     {"name": "realm_read_guide", "description": "Read a Markdown guide inside a REALM workspace.", "inputSchema": {"type": "object", "properties": {"doc_id": {"type": "string"}, "area": {"type": "string"}}, "required": ["doc_id"]}},
 ]
 def _call_mcp_tool(name: str, args: dict[str, object], root: Path) -> str:
-    cfg = load_cfg(root)
     if name == "realm_list_areas":
         return json.dumps(list_area_names(root), indent=2)
+    cfg = load_cfg(root)
     if name == "realm_list_agents":
         return json.dumps([{"id": a.id, "name": a.name, "role": a.role, "tagline": a.tagline} for a in list_agents(root, cfg.agent_name)], indent=2)
     if name == "realm_search":

@@ -19,7 +19,7 @@ from core.json_store import (
 from core.module_contracts import ModulePreference, ModulesState
 from core.module_registry import MODULE_CATALOG, READY_MODULE_IDS
 from core.pack_contracts import BlueprintPackManifest, PackExportRequest
-from core.workflow_contracts import WorkflowDefinition, WorkflowState
+from core.workflow_contracts import WorkflowDefinition, WorkflowState, inactive_import
 from features.creator_packs import codec
 
 
@@ -112,10 +112,14 @@ def import_pack_bytes(root: Path, area: str, raw_bytes: bytes) -> dict[str, obje
     skills = cast(list[SkillSpec], parsed["skills"])
     workflows = cast(list[WorkflowDefinition], parsed["workflows"])
 
-    for ag in agents:
+    existing_agents = {ag.id for ag in agent_personas.list_agents(root)}
+    existing_skills = {sk.slug for sk in skills_store.list_skills(root)}
+    new_agents = {ag.id: ag for ag in agents if ag.id not in existing_agents}
+    new_skills = {sk.slug: sk for sk in skills if sk.slug not in existing_skills}
+    for ag in new_agents.values():
         agent_personas.save_agent(root, agent_id=ag.id, raw_markdown=persona_codec.render_persona_md(ag))
-    for sk in skills:
-        skills_store.write_skill(root, sk)
+    for sk in new_skills.values():
+        skills_store.write_skill(root, sk.model_copy(update={"enabled": False}))
     wf_added = 0
     if workflows and area:
         wf_path = area_store_path(area, "workflows.json", root)
@@ -124,7 +128,7 @@ def import_pack_bytes(root: Path, area: str, raw_bytes: bytes) -> dict[str, obje
             existing_ids = {w.id for w in wf_state.workflows}
             for wf in workflows:
                 if wf.id not in existing_ids:
-                    wf_state.workflows.append(wf)
+                    wf_state.workflows.append(inactive_import(wf))
                     existing_ids.add(wf.id)
                     wf_added += 1
             if wf_added:
@@ -133,8 +137,8 @@ def import_pack_bytes(root: Path, area: str, raw_bytes: bytes) -> dict[str, obje
     enabled_mods = _enable_modules_safe(root, manifest.modules)
     return {
         "imported": {
-            "agents": len(agents),
-            "skills": len(skills),
+            "agents": len(new_agents),
+            "skills": len(new_skills),
             "workflows": wf_added,
             "modules": enabled_mods,
         },

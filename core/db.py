@@ -102,14 +102,19 @@ def save_chunks(
     atomic_write_text(db_path, json.dumps(payload))
 
 
-def load_chunks_meta(db_path: Path) -> tuple[list[KnowledgeChunk], dict[str, object]]:
+def load_chunks_meta(db_path: Path, *, repair: bool = True) -> tuple[list[KnowledgeChunk], dict[str, object]]:
     """Load chunks plus cache metadata, backing up corrupt cache files cleanly."""
     if not db_path.is_file() or db_path.is_symlink():
         return [], {}
     try:
-        payload = json.loads(db_path.read_text(encoding="utf-8"))
+        if repair:
+            payload = json.loads(db_path.read_text(encoding="utf-8"))
+        else:
+            from core.contained_io import read_contained_file
+            payload = json.loads(read_contained_file(db_path.parent.absolute(), Path(db_path.name), 64 * 1024 * 1024))
         if not isinstance(payload, dict) or not isinstance(payload.get("chunks"), list):
-            backup_corrupt_file(db_path)
+            if repair:
+                backup_corrupt_file(db_path)
             return [], {}
         meta: dict[str, object] = {
             "schema_version": int(payload.get("schema_version") or 1),
@@ -119,7 +124,8 @@ def load_chunks_meta(db_path: Path) -> tuple[list[KnowledgeChunk], dict[str, obj
         }
         return [KnowledgeChunk.model_validate(chunk) for chunk in payload["chunks"]], meta
     except (ValueError, TypeError):
-        backup_corrupt_file(db_path)
+        if repair:
+            backup_corrupt_file(db_path)
         return [], {}
     except OSError:
         return [], {}

@@ -65,7 +65,7 @@ def test_local_stt_prefers_apple_speech_and_uses_fast_whisper_base(tmp_path: Pat
 
     monkeypatch.setattr(macos_speech, "transcribe_file", lambda _p, language="en": "")
     monkeypatch.setattr(local_stt, "run_utf8", _fake_run)
-    txt2, eng2 = local_stt.transcribe_audio_bytes(b"RIFFdata", filename="clip.mp4", language="de", base=tmp_path)
+    txt2, eng2 = local_stt.transcribe_audio_bytes(b"RIFF\x24\x00\x00\x00WAVE", filename="clip.wav", language="de", base=tmp_path)
     assert txt2 == "fallback ok" and eng2 == "whisper-cli"
     assert captured and "--model" in captured[0] and "base" in captured[0] and "--fp16" in captured[0] and "False" in captured[0]
 

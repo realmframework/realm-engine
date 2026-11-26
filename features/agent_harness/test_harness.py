@@ -9,7 +9,13 @@ from typing import Any
 
 from core import autonomy, contracts, harness_hooks
 from core import harness_contracts as hc
-from features.agent_harness import checkpoints, engine, subagents, tools_fs, worktrees
+from features.agent_harness import (
+    checkpoints,
+    engine,
+    subagents,
+    tools_fs,
+    worktrees,
+)
 
 
 def test_secret_path_and_symlink_guards(tmp_path: Path) -> None:

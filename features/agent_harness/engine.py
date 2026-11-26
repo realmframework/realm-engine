@@ -35,28 +35,19 @@ def resolve_approval(run_id: str, approved: bool) -> bool:
     pend[0].set()
     return True
 
-async def _await_approval(run_id: str, ev: asyncio.Event, holder: dict[str, bool]) -> bool:
-    try:
-        await asyncio.wait_for(ev.wait(), timeout=180.0)
-    except TimeoutError:
-        holder["approved"] = False
-    finally:
-        _PENDING_APPROVALS.pop(run_id, None)
-    return holder["approved"]
-
 async def run_harness_stream(
     req: hc.HarnessRunRequest, root: Path, area: str, workspace_dir: Path, cfg: contracts.WorkspaceConfig,
     tutor_cfg: contracts.TutorConfig, call_tools: CallToolsFn, callbacks: dict[str, Callable[..., object]],
     api_key_lookup: Callable[[str], str | None] | None = None,
 ) -> AsyncIterator[dict[str, object]]:
-    """Run bounded multi-step agent loop yielding live SSE events with checkpoints, hooks & verify loop."""
     run_id, cancel_ev = js.new_id("hrun"), asyncio.Event()
     _CANCEL_FLAGS[run_id] = cancel_ev
     snaps: dict[str, hc.CheckpointFileSnap] = {}
     edited_files: list[str] = []
     verified_ok, repair_cycles, wt_meta, active_cwd = False, 0, None, workspace_dir
     hook_rules = harness_hooks.load_hooks(root).rules
-    ag, persona = agent_personas.active_persona_prompt(root, req.agent_id or cfg.active_agent, cfg.agent_name, area=area, query=req.goal)
+    ag, persona = agent_personas.active_persona_prompt(root, req.agent_id or cfg.active_agent, cfg.agent_name, area=area, query=req.goal, is_local_model=dispatch.is_local_model(cfg, tutor_cfg))
+    tools = dispatch.scoped_tools(root, req.goal, ag.realm_class)
     if req.use_worktree and worktrees.is_git_repo(workspace_dir):
         wt_meta = await asyncio.to_thread(worktrees.create_worktree, root, workspace_dir, run_id)
         active_cwd = Path(wt_meta["path"])
@@ -70,27 +61,19 @@ async def run_harness_stream(
                 yield {"event": "run_done", "run_id": run_id, "status": "cancelled", "answer": final_answer}
                 return
             messages = harness_context.trim_agent_messages(messages)
-            res = await call_tools(messages, dispatch.ALL_TOOLS, tutor_cfg, temperature=0.2, max_tokens=2048)
+            res = await call_tools(messages, list(tools.values()), tutor_cfg, temperature=0.2, max_tokens=2048)
             raw_u = res.get("usage")
             usage: dict[str, Any] = raw_u if isinstance(raw_u, dict) else {}
             total_cache_read += int(usage.get("cache_read_tokens") or 0)
             if think := str(res.get("thinking") or "").strip():
                 yield {"event": "thinking", "run_id": run_id, "step": step, "delta": think}
             text = str(res.get("text") or "").strip()
-            raw_c = res.get("tool_calls")
-            calls: list[dict[str, Any]] = [c for c in raw_c if isinstance(c, dict)] if isinstance(raw_c, list) else []
+            calls: list[dict[str, Any]] = [c for c in raw_c if isinstance(c, dict)] if isinstance(raw_c := res.get("tool_calls"), list) else []
+            if not calls and req.auto_verify and "run_verification" in tools and edited_files and not verified_ok and repair_cycles < 3 and dispatch.detect_verify_presets(active_cwd):
+                repair_cycles += 1
+                calls = [{"id": f"auto_verify_{step}", "name": "run_verification", "arguments": {}}]
             if not calls:
-                stop_note = harness_hooks.requires_stop_verification(hook_rules, edited_files, verified_ok)
-                if req.auto_verify and edited_files and not verified_ok and repair_cycles < 3 and dispatch.detect_verify_presets(active_cwd):
-                    repair_cycles += 1
-                    ok_v, out_v, _ = await asyncio.to_thread(dispatch.tool_run_verification, active_cwd)
-                    yield {"event": "verify_cycle", "run_id": run_id, "cycle": repair_cycles, "ok": ok_v, "output": out_v[:1200]}
-                    if ok_v:
-                        verified_ok = True
-                    else:
-                        messages.extend([{"role": "assistant", "content": text}, {"role": "user", "content": f"Auto-verification failed (cycle {repair_cycles}/3). Fix:\n{out_v[:2800]}"}])
-                        continue
-                elif stop_note and repair_cycles < 2:
+                if (stop_note := harness_hooks.requires_stop_verification(hook_rules, edited_files, verified_ok)) and repair_cycles < 2:
                     repair_cycles += 1
                     messages.extend([{"role": "assistant", "content": text}, {"role": "user", "content": stop_note}])
                     continue
@@ -105,6 +88,9 @@ async def run_harness_stream(
                 cname, cid = str(call.get("name") or ""), str(call.get("id") or f"tc_{step}")
                 raw_args = call.get("arguments")
                 cargs: dict[str, object] = dict(raw_args) if isinstance(raw_args, dict) else {}
+                if cname not in tools:
+                    messages.append({"role": "tool", "tool_call_id": cid, "content": "This tool is unavailable in the current scope."})
+                    continue
                 tier = dispatch.TOOL_TIERS.get(cname, "tier_3")
                 if cname == "update_plan" and isinstance(cargs.get("steps"), list):
                     steps_val: list[object] = cargs["steps"]  # type: ignore[assignment]
@@ -116,17 +102,30 @@ async def run_harness_stream(
                     messages.append({"role": "tool", "tool_call_id": cid, "content": str(pre["reason"])})
                     continue
                 gate = autonomy.evaluate_action(autonomy.load_autonomy_state(root), tier, agent_id=ag.id, explicit_approval=False)
+                approved = False
+                if cname in {"run_command", "git_commit", "mcp_tool"}:
+                    gate.update(allowed=False, needs_approval=True, reason="This action requires explicit approval.")
+                if cname == "run_verification":
+                    preset = dispatch.verification_preset(active_cwd, str(cargs.get("preset_id") or ""))
+                    if preset is None:
+                        messages.append({"role": "tool", "tool_call_id": cid, "content": "Verification preset is unavailable."})
+                        continue
+                    cargs = {"preset_id": preset["id"], "command": preset["command"], "workspace": str(active_cwd)}
+                    gate.update(allowed=False, needs_approval=True, reason="Verification runs code from this workspace.")
                 if gate["needs_approval"]:
                     ev, holder = asyncio.Event(), {"approved": False}
                     _PENDING_APPROVALS[run_id] = (ev, holder)
                     yield {"event": "approval_required", "run_id": run_id, "call_id": cid, "name": cname, "tier": tier, "arguments": cargs, "gate": gate}
-                    if not await _await_approval(run_id, ev, holder):
+                    approved = await dispatch.await_approval(_PENDING_APPROVALS, run_id, ev, holder)
+                    if not approved or cancel_ev.is_set():
+                        if cname == "run_verification":
+                            repair_cycles = 3
                         msg = f"Player denied Tier {tier[-1]} tool '{cname}'."
                         yield {"event": "tool_done", "run_id": run_id, "result": hc.ToolResult(call_id=cid, name=cname, tier=tier, ok=False, output=msg).model_dump()}
                         messages.append({"role": "tool", "tool_call_id": cid, "content": msg})
                         continue
                 yield {"event": "tool_start", "run_id": run_id, "call_id": cid, "name": cname, "tier": tier, "arguments": cargs}
-                tr, ed_p, ver_now = await dispatch.execute_checked_tool(run_id=run_id, step=step, cid=cid, cname=cname, cargs=cargs, root=root, area=area, active_cwd=active_cwd, cfg=cfg, tutor_cfg=tutor_cfg, call_tools=call_tools, snaps=snaps, callbacks=callbacks, hook_rules=hook_rules, api_key_lookup=api_key_lookup)
+                tr, ed_p, ver_now = await dispatch.execute_checked_tool(run_id=run_id, step=step, cid=cid, cname=cname, cargs=cargs, root=root, area=area, active_cwd=active_cwd, cfg=cfg, tutor_cfg=tutor_cfg, call_tools=call_tools, snaps=snaps, callbacks=callbacks, hook_rules=hook_rules, api_key_lookup=api_key_lookup, approved=approved)
                 if ed_p:
                     verified_ok = False
                     if ed_p not in edited_files:

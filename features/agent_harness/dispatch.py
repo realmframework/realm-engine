@@ -8,7 +8,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from core import contracts, harness_context, harness_hooks
+from core import ai_stream, contracts, harness_context, harness_hooks, skills_store
 from core import harness_contracts as hc
 from features.agent_harness import subagents, tools_exec, tools_fs
 
@@ -16,7 +16,30 @@ CallToolsFn = subagents.CallToolsFn
 ALL_TOOLS: list[dict[str, Any]] = [*tools_fs.FS_TOOL_SCHEMAS, *tools_exec.EXEC_TOOL_SCHEMAS]
 TOOL_TIERS = tools_exec.TOOL_TIERS
 detect_verify_presets = tools_exec.detect_verify_presets
-tool_run_verification = tools_exec.tool_run_verification
+verification_preset = tools_exec.verification_preset
+
+
+def scoped_tools(root: Path, query: str, realm_class: str) -> dict[str, dict[str, Any]]:
+    available = {tool["function"]["name"]: tool for tool in ALL_TOOLS}
+    _, active = skills_store.match_skills(root, query=query, realm_class=realm_class)
+    for skill in active:
+        names = set(skill.allowed_tools) or {name for name in available if TOOL_TIERS.get(name) == "tier_1" and name != "spawn_subagent"}
+        available = {name: tool for name, tool in available.items() if name in names}
+    return available
+
+
+def is_local_model(cfg: contracts.WorkspaceConfig, tutor_cfg: contracts.TutorConfig) -> bool:
+    return ai_stream.is_local_model_call(cfg, tutor_cfg.provider, tutor_cfg.model)
+
+
+async def await_approval(pending: dict[str, tuple[asyncio.Event, dict[str, bool]]], run_id: str, ev: asyncio.Event, holder: dict[str, bool]) -> bool:
+    try:
+        await asyncio.wait_for(ev.wait(), timeout=180.0)
+    except TimeoutError:
+        return False
+    finally:
+        pending.pop(run_id, None)
+    return holder["approved"]
 
 
 def dispatch_sync_tool(
@@ -25,6 +48,8 @@ def dispatch_sync_tool(
     cwd: Path,
     snaps: dict[str, hc.CheckpointFileSnap],
     cbs: dict[str, Callable[..., object]],
+    *,
+    approved: bool = False,
 ) -> tuple[bool, str, str]:
     """Execute one synchronous filesystem, Git, verify, command, or callback tool."""
     if name == "list_files":
@@ -44,7 +69,7 @@ def dispatch_sync_tool(
     if name == "git_commit":
         return tools_exec.tool_git_commit(cwd, str(args.get("message") or ""))
     if name == "run_verification":
-        return tools_exec.tool_run_verification(cwd, str(args.get("preset_id") or ""))
+        return tools_exec.tool_run_verification(cwd, str(args.get("preset_id") or ""), approved=approved)
     if name == "run_command":
         return tools_exec.tool_run_command(cwd, str(args.get("command") or ""))
     return tools_exec.run_callback_tool(name, args, cbs)
@@ -66,6 +91,7 @@ async def execute_checked_tool(
     snaps: dict[str, hc.CheckpointFileSnap],
     callbacks: dict[str, Callable[..., object]],
     hook_rules: list[hc.HarnessHookRule],
+    approved: bool = False,
     api_key_lookup: Callable[[str], str | None] | None,
 ) -> tuple[hc.ToolResult, str, bool]:
     """Run one approved tool call, fire PostTool hooks, truncate+spool output, return (ToolResult, edited_path, verified_now)."""
@@ -79,13 +105,12 @@ async def execute_checked_tool(
         )
         ok, out, diff = True, sub_out, ""
     else:
-        ok, out, diff = await asyncio.to_thread(dispatch_sync_tool, cname, cargs, active_cwd, snaps, callbacks)
+        ok, out, diff = await asyncio.to_thread(dispatch_sync_tool, cname, cargs, active_cwd, snaps, callbacks, approved=approved)
     edited_path = ""
     if ok and cname in {"edit_file", "write_file"} and (p := str(cargs.get("path") or "")):
         edited_path = p
-        for pid in harness_hooks.matching_post_tool_presets(hook_rules, cname, cargs):
-            _, pout, _ = await asyncio.to_thread(tools_exec.tool_run_verification, active_cwd, pid)
-            out += f"\n[PostTool Hook {pid}]\n{pout[:1000]}"
+        if presets := harness_hooks.matching_post_tool_presets(hook_rules, cname, cargs):
+            out += f"\nA hook requested verification ({', '.join(presets)}). Use run_verification to request approval."
     trunc = harness_context.truncate_tool_output(out, run_id, step, root=root)
     tr = hc.ToolResult(
         call_id=cid, name=cname, tier=tier, ok=ok, output=str(trunc["text"]),

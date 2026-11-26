@@ -48,7 +48,6 @@ COMPANION_API_ROUTES = frozenset({
     ("GET", "/api/search"), ("GET", "/api/social"),
 })
 
-
 def is_companion_enabled(root: Path | None = None) -> bool:
     """Return True ONLY when user explicitly opted in and organization policy allows it."""
     base = root or data_root()
@@ -64,7 +63,6 @@ def is_companion_enabled(root: Path | None = None) -> bool:
     except (OSError, ValueError):
         return False
 
-
 def is_companion_route_allowed(method: str, path: str, query_string: bytes = b"") -> tuple[str, str]:
     """Default-deny method-aware allowlist for Mobile Companion endpoints."""
     pair = (method.upper(), path)
@@ -75,7 +73,7 @@ def is_companion_route_allowed(method: str, path: str, query_string: bytes = b""
     if pair == ("GET", "/api/search"):
         qs = parse_qs(query_string.decode("latin-1", errors="ignore"), keep_blank_values=False)
         for flag in ("ask_tutor", "use_web_search"):
-            if any(v.strip().lower() in {"1", "true", "yes", "on"} for v in qs.get(flag, [])):
+            if any(v.strip().lower() not in {"0", "false", "f", "off", "no", "n"} for v in qs.get(flag, [])):
                 return "denied", "Companion vault search is read-only (tutor & web search disabled)."
         for prov in qs.get("provider", []):
             if prov.strip().lower() not in {"", "ollama", "builtin"}:
@@ -141,10 +139,12 @@ def validate_companion_request(scope: Scope, headers: dict[bytes, bytes], host_n
             if ctype and ctype != "application/json":
                 return 415, "Unsupported Content-Type for Companion API request."
     if tier == "open":
+        scope["realm_companion_request"] = True
         return None
     jar = SimpleCookie()
     with suppress(Exception):
         jar.load(headers.get(b"cookie", b"").decode("latin-1"))
     if COOKIE_NAME in jar and verify_session_cookie(root, jar[COOKIE_NAME].value):
+        scope["realm_companion_request"] = True
         return None
     return 401, "Companion device pairing required."

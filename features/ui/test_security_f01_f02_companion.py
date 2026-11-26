@@ -75,13 +75,13 @@ def test_f01_cli_and_desktop_refuse_insecure_nonloopback_admin_bind(tmp_path: Pa
         def __init__(self, cfg: object) -> None:
             seen_hosts.append(str(getattr(cfg, "host", "")))
             self.should_exit = False
-        def run(self) -> None:
+        def run(self, **_kwargs: object) -> None:
             return None
 
     monkeypatch.setattr(desktop_app, "load_asgi_app", lambda: object())
     monkeypatch.setattr(desktop_app, "find_available_port", lambda p, h="127.0.0.1": p)
     monkeypatch.setattr(desktop_app.uvicorn, "Server", _FakeServer)
-    monkeypatch.setattr(desktop_app, "wait_for_health", lambda *_a, **_kw: None)
+    monkeypatch.setattr(desktop_app, "wait_for_owned_server", lambda *_a, **_kw: None)
     monkeypatch.setattr(desktop_app, "smoke_check", lambda *_a, **_kw: None)
     monkeypatch.setattr(desktop_app.companion, "start_companion_tls_listener", lambda *_a, **_kw: None)
     desktop_app.run_native_desktop(port=8123, smoke_only=False, window_runner=lambda *_a: None)

@@ -77,10 +77,12 @@ def test_f04_legitimate_loopback_redirect_cross_origin_header_strip_and_suite_gu
 
     seen_x: list[httpx.Request] = []
     tr_x = _redir_transport("http://127.0.0.1:9001/next", status=307, seen=seen_x)
-    req_x = ac.ApiSendRequest(method="GET", url="http://127.0.0.1:9000/start", headers={"Authorization": "Bearer topsecret", "Cookie": "sid=abc"})
+    req_x = ac.ApiSendRequest(method="GET", url="http://127.0.0.1:9000/start", headers={"Authorization": "Bearer topsecret", "Cookie": "sid=abc", "X-Fixture-Credential": "example"})
     out_x = api_lab_runner.execute_request(req_x, strict_local_only=True, transport=tr_x)
     assert out_x["ok"] is True and len(seen_x) == 2
     assert "authorization" not in {k.lower() for k in seen_x[1].headers} and "cookie" not in {k.lower() for k in seen_x[1].headers}
+    assert seen_x[0].headers["x-fixture-credential"] == "example"
+    assert "x-fixture-credential" not in seen_x[1].headers
 
     for bad in ("http://169.254.169.254/latest", "http://metadata.google.internal/", "http://0.0.0.0:9000/"):
         seen_m: list[httpx.Request] = []

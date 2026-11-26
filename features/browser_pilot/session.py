@@ -14,7 +14,7 @@ from features.browser_pilot import cdp_ws, launcher, tabs_cdp
 
 _LOCK = threading.RLock()
 _SESSION: dict[str, Any] = {
-    "proc": None, "port": 0, "ws_url": "", "browser_name": "", "url": "", "title": "",
+    "proc": None, "browser_pid": 0, "ws_url": "", "browser_name": "", "url": "", "title": "",
     "screenshot_b64": "", "viewport_w": 960, "viewport_h": 820, "dpr": 1.0, "color_scheme": "dark",
     "seq": 1, "active_id": "bt_1", "tabs": [tabs_cdp.blank_tab(1)],
 }
@@ -24,11 +24,11 @@ def close_session() -> None:
     if nb.is_available():
         return nb.close()
     with _LOCK:
-        cdp_ws.close_cached_sockets()
+        cdp_ws.close_channels()
         launcher.terminate_browser(_SESSION.get("proc"))
         _SESSION["seq"] = int(_SESSION["seq"]) + 1
         fresh = tabs_cdp.blank_tab(int(_SESSION["seq"]))
-        _SESSION.update({"proc": None, "port": 0, "tabs": [fresh], "active_id": fresh["id"]})
+        _SESSION.update({"proc": None, "browser_pid": 0, "tabs": [fresh], "active_id": fresh["id"]})
         tabs_cdp.sync_session_from_active(_SESSION)
 atexit.register(close_session)
 def new_tab(*, private: bool = False) -> None:

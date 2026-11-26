@@ -30,7 +30,9 @@ async function restoreWorkspaceBackup(event) {
     if (!response.ok) { throw new Error(data.detail || "Backup could not be restored."); }
     version = ++areaVersion; abortActiveRequest(); stopActiveAudio(); resetHome(); clearRedactionPreview();
     allGuides = []; applyWorkspacePayload(data); await Promise.all([loadGuidesCatalog(null), loadRecentChats(), loadModels(), refreshBudget()]);
-    status.textContent = "Restored " + data.restored_files + " guide(s). Your Library and chats are ready.";
+    const held = Number(data.skipped_review_required || 0);
+    status.textContent = "Restored " + data.restored_files + " guide(s). Your Library and chats are ready."
+      + (held > 0 ? " " + held + " settings or instruction files stayed in the ZIP for review." : "");
   } catch (error) { if (version === areaVersion) { status.textContent = error.message; } }
   finally { input.value = ""; button.disabled = false; backupBusy = false; }
 }

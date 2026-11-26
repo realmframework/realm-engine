@@ -33,6 +33,10 @@ def build_router(
 
     @router.get("/api/search")
     def search_api(request: Request, q: str = "", tag: str | None = None, ask_tutor: bool = False, use_web_search: bool = False, provider: str | None = None, model: str | None = None, top_k: int = 5, retrieval_mode: str = "hybrid", rrf_k: int = 60, temperature: float = 0.2, subfolder: str | None = None, doc_id: str | None = None, x_api_key: str | None = Header(default=None, alias="x-api-key"), x_request_id: str | None = Header(default=None, alias="x-request-id")) -> dict[str, object]:
+        if request.scope.get("realm_companion_request"):
+            if ask_tutor or use_web_search:
+                raise HTTPException(status_code=403, detail="Companion offers local search only.")
+            provider, model, retrieval_mode, x_api_key = None, None, "lexical", None
         token = cancellation.begin_request(x_request_id)
         try:
             with workspace.STATE_LOCK:

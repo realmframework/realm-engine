@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core import audit_log, autonomy_rules
+from core import audit_log, autonomy_rules, policy
 from core import channel_contracts as cc
 from core import json_store as js
 from features.channels import applier, parser, telegram
@@ -69,20 +69,30 @@ def save_telegram_token(root: Path, raw_token: str, *, local_only: bool = True, 
 
 def ingest_message(
     root: Path, area: str, req: cc.ChannelCaptureRequest, *, local_only: bool = True, base_url: str = "http://127.0.0.1:8000",
+    capture_only: bool = False,
 ) -> dict[str, object]:
-    st = load_state(root)
+    if policy.is_module_policy_disabled("channels_bridge", root):
+        raise PermissionError("Channels Bridge is disabled by your organization.")
     parsed = parser.parse_capture_message(req.text)
     item = cc.ChannelCaptureItem(
-        id=js.new_id("cap"), channel=req.channel, sender=req.sender.strip()[:80] or "Mobile",
+        id=js.new_id("cap"), channel="companion" if capture_only else req.channel, sender=req.sender.strip()[:80] or "Mobile",
         chat_id=req.chat_id.strip()[:80], raw_text=req.text.strip()[:4000],
         parsed_actions=parsed, status="pending", external_reach=True, created_at=js.utc_now(),
     )
-    gate = autonomy_rules.check_action_gate(root, "tier_1")
-    if st.config.auto_apply_captures and gate.get("allowed"):
-        item.result_note = applier.apply_capture_item(root, area, item, subfolder=st.config.inbox_subfolder)
-        item.status = "applied"
-    st.items = [item, *st.items][:120]
-    _save_state(root, st)
+    with js.store_lock(_store_path(root)):
+        st = load_state(root)
+        if len(st.items) >= 120:
+            remove = next((i for i in reversed(st.items) if i.status != "pending"), None)
+            if remove is None:
+                raise ValueError("Capture inbox is full. Review pending items on the desktop.")
+            st.items.remove(remove)
+        if st.config.auto_apply_captures and not capture_only and autonomy_rules.check_action_gate(root, "tier_1").get("allowed"):
+            item.result_note = applier.apply_capture_item(root, area, item, subfolder=st.config.inbox_subfolder)
+            item.status = "applied"
+        st.items.insert(0, item)
+        _save_state(root, st)
+    if capture_only:
+        return {"item": {"id": item.id, "status": item.status}}
     return {"item": item.model_dump(), "overview": get_overview(root, local_only=local_only, base_url=base_url)}
 
 

@@ -8,6 +8,7 @@ from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
+from core import policy
 from core.net_security import is_safe_loopback_url, resolve_pinned_url
 
 UA_SAFARI = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
@@ -15,6 +16,9 @@ _PORTS = frozenset({80, 443, 8080, 8443})
 
 
 def is_local_only(data_dir: Path) -> bool:
+    admin = policy.load_admin_policy(data_dir)
+    if admin.active and admin.enforce_local_only:
+        return True
     p = data_dir / "workspace.json"
     try:
         raw = json.loads(p.read_text(encoding="utf-8")) if p.is_file() and not p.is_symlink() else {}

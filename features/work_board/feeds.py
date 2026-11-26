@@ -13,9 +13,10 @@ from pydantic import Field
 
 from core import json_store
 from core.contracts import StrictModel, WorkspaceConfig
+from core.http_body import identity_headers, read_capped
 from core.net_security import resolve_pinned_url
 from core.version import APP_VERSION
-from core.work_contracts import CalendarFeed, WorkBoardState
+from core.work_contracts import CalendarEvent, CalendarFeed, WorkBoardState
 from features.work_board import ics_codec, store
 
 _FEED_PORTS = frozenset({80, 443})
@@ -45,29 +46,21 @@ def fetch_ics_feed_text(raw_url: str, timeout: float = 12.0) -> str:
         current, pinned, host_hdr, sni_host = resolve_pinned_url(current, allow_private=False, allowed_ports=_FEED_PORTS, resolve_dns=True, resolver=socket.getaddrinfo)
         ext = {"sni_hostname": sni_host} if current.startswith("https://") else {}
         with httpx.Client(trust_env=False, follow_redirects=False, timeout=timeout) as client:
-            with client.stream("GET", pinned, headers={**headers, "Host": host_hdr}, extensions=ext) as resp:
+            with client.stream("GET", pinned, headers=identity_headers({**headers, "Host": host_hdr}), extensions=ext) as resp:
                 if resp.status_code in {301, 302, 303, 307, 308} and (loc := resp.headers.get("location")):
                     current = urljoin(current, loc)
                     continue
                 if resp.status_code >= 400:
                     raise RuntimeError(f"Calendar feed returned HTTP {resp.status_code}")
-                chunks: list[bytes] = []
-                total = 0
-                for chunk in resp.iter_bytes():
-                    total += len(chunk)
-                    if total > _MAX_ICS_BYTES:
-                        raise ValueError("Calendar feed exceeds the 4 MiB safety limit.")
-                    chunks.append(chunk)
-                return b"".join(chunks).decode("utf-8", errors="replace")
+                return read_capped(resp, _MAX_ICS_BYTES).decode("utf-8", errors="replace")
     raise RuntimeError("Calendar feed redirected too many times.")
 
 
-def sync_feed_into_state(state: WorkBoardState, feed: CalendarFeed, ics_text: str) -> tuple[WorkBoardState, int]:
+def sync_feed_into_state(state: WorkBoardState, feed: CalendarFeed, parsed: list[CalendarEvent]) -> tuple[WorkBoardState, int]:
     """Replace read-only events for feed.id with freshly parsed VEVENTs (never touches local events)."""
     kept = [e for e in state.events if e.feed_id != feed.id]
     existing_uids = {e.uid for e in kept if e.uid}
-    parsed = ics_codec.import_ics(ics_text, existing_uids)
-    tagged = [e.model_copy(update={"read_only": True, "feed_id": feed.id}) for e in parsed[:500]]
+    tagged = [e.model_copy(update={"read_only": True, "feed_id": feed.id}) for e in parsed if not e.uid or e.uid not in existing_uids][:500]
     now = json_store.utc_now()
     next_feeds = [f.model_copy(update={"last_synced_at": now}) if f.id == feed.id else f for f in state.feeds]
     return state.model_copy(update={"events": [*kept, *tagged][:2000], "feeds": next_feeds}), len(tagged)
@@ -80,6 +73,11 @@ def register_feed_routes(
 ) -> None:
     """Attach read-only external .ics feed CRUD & sync endpoints to the Work Board router."""
 
+    def verify_scope(request: Request, path: Path) -> None:
+        now_cfg, now_path = area_and_path(request)
+        if now_path != path or now_cfg.strict_local_only:
+            raise HTTPException(status_code=409, detail="Workspace or network policy changed during calendar sync.")
+
     @router.post("/api/work-board/calendar/feeds")
     def add_feed(request: Request, body: CalendarFeedCreateBody) -> dict[str, object]:
         cfg, path = area_and_path(request)
@@ -87,6 +85,12 @@ def register_feed_routes(
             url = normalize_feed_url(body.url, resolve_dns=False)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        parsed: list[CalendarEvent] | None = None
+        if not cfg.strict_local_only:
+            try:
+                parsed = ics_codec.import_ics(fetch_ics_feed_text(url))
+            except (ValueError, RuntimeError, httpx.HTTPError):
+                pass
         with json_store.store_lock(path):
             state = store.load_board(path)
             if len(state.feeds) >= 24:
@@ -94,12 +98,9 @@ def register_feed_routes(
             feed = CalendarFeed(id=store.new_id("feed"), name=body.name.strip(), url=url, color=body.color)
             next_state = state.model_copy(update={"feeds": [*state.feeds, feed]})
             synced = 0
-            if not cfg.strict_local_only:
-                try:
-                    ics = fetch_ics_feed_text(url)
-                    next_state, synced = sync_feed_into_state(next_state, feed, ics)
-                except (ValueError, RuntimeError, httpx.HTTPError):
-                    pass
+            if parsed is not None:
+                verify_scope(request, path)
+                next_state, synced = sync_feed_into_state(next_state, feed, parsed)
             saved = store.save_board(next_state, path)
             return payload_fn(saved, cfg.knowledge_dir, {"feed": feed.model_dump(), "synced_count": synced})
 
@@ -113,11 +114,16 @@ def register_feed_routes(
             feed = next((f for f in state.feeds if f.id == feed_id), None)
             if feed is None:
                 raise HTTPException(status_code=404, detail="Calendar feed not found")
-            try:
-                ics = fetch_ics_feed_text(feed.url)
-                next_state, count = sync_feed_into_state(state, feed, ics)
-            except (ValueError, RuntimeError, httpx.HTTPError) as exc:
-                raise HTTPException(status_code=400, detail=str(exc)) from exc
+        try:
+            parsed = ics_codec.import_ics(fetch_ics_feed_text(feed.url))
+        except (ValueError, RuntimeError, httpx.HTTPError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        verify_scope(request, path)
+        with json_store.store_lock(path):
+            state = store.load_board(path)
+            if not any(f.id == feed.id and f.url == feed.url for f in state.feeds):
+                raise HTTPException(status_code=409, detail="Calendar feed changed during sync.")
+            next_state, count = sync_feed_into_state(state, feed, parsed)
             saved = store.save_board(next_state, path)
             return payload_fn(saved, cfg.knowledge_dir, {"synced_count": count})
 

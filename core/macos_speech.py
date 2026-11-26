@@ -106,8 +106,9 @@ def transcribe_file(audio_path: Path, language: str = "en", timeout: float = 14.
         url = ns["NSURL"].fileURLWithPath_(str(audio_path.resolve()))
         req = req_cls.alloc().initWithURL_(url)
         req.setShouldReportPartialResults_(True)
-        if recognizer.supportsOnDeviceRecognition():
-            req.setRequiresOnDeviceRecognition_(True)
+        if not recognizer.supportsOnDeviceRecognition():
+            return ""
+        req.setRequiresOnDeviceRecognition_(True)
         done, best = threading.Event(), [""]
 
         def _on_result(result: Any, error: Any) -> None:

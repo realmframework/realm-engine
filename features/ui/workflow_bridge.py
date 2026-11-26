@@ -40,7 +40,6 @@ def build_workflow_callbacks(
     mcp_tool: Callable[[str, str, dict[str, object]], str] | None = None,
 ) -> dict[str, object]:
     area = cfg.knowledge_dir
-    _ = cloud_guard
 
     def _vault_search(query: str, top_k: int) -> str:
         chunks = get_index()
@@ -91,6 +90,7 @@ def build_workflow_callbacks(
         "vault_search": _vault_search,
         "stream_messages": stream_messages,
         "cloud_guard": _guard,
+        "decision_guard": cloud_guard,
         "extract_tasks": lambda txt, pid: add_tasks_from_text(area, txt, pid, workspace.REPO_ROOT),
         "generate_slides": _generate_slides,
         "save_guide": _save_guide,

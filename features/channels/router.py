@@ -46,7 +46,9 @@ def build_router(get_root: Callable[[], Path], get_area: Callable[[], str], is_l
     @router.post("/capture")
     def post_local_capture(payload: cc.ChannelCaptureRequest, request: Request) -> dict[str, object]:
         try:
-            return service.ingest_message(get_root(), get_area(), payload, local_only=is_local_only(), base_url=str(request.base_url))
+            return service.ingest_message(get_root(), get_area(), payload, local_only=is_local_only(), base_url=str(request.base_url), capture_only=bool(request.scope.get("realm_companion_request")))
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -59,6 +61,8 @@ def build_router(get_root: Callable[[], Path], get_area: Callable[[], str], is_l
             raise HTTPException(status_code=401, detail="Invalid or missing Channels Bridge Bearer token.")
         try:
             return service.ingest_message(get_root(), get_area(), payload, local_only=is_local_only(), base_url=str(request.base_url))
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc)) from exc
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

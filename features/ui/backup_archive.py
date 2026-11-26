@@ -2,14 +2,15 @@
 
 import io
 import stat
-import struct
 import unicodedata
 import zipfile
 from pathlib import Path, PurePosixPath
 
 from fastapi import HTTPException
 
+from core.archive_limits import check_zip_member_count
 from core.file_types import EDITABLE_TEXT_EXTENSIONS, is_ignored_relpath
+from core.workspace_rules import is_workspace_instruction_path
 
 MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 MAX_FILE_BYTES = 15 * 1024 * 1024
@@ -25,7 +26,7 @@ def is_backup_meta_member(name: str) -> bool:
     parts = name.split("/")
     if len(parts) < 2 or parts[0] != "realm_meta":
         return False
-    if parts in (["realm_meta", "modules.json"], ["realm_meta", "autonomy.json"]):
+    if parts in (["realm_meta", "modules.json"], ["realm_meta", "autonomy.json"], ["realm_meta", "memory", "person_card.json"]):
         return True
     if len(parts) == 3 and parts[1] in {"memory", "agents"} and parts[2].endswith(".md"):
         return True
@@ -34,6 +35,10 @@ def is_backup_meta_member(name: str) -> bool:
 
 def is_backup_doc_path(name: str) -> bool:
     return not name.endswith("/") and name not in BACKUP_STORE_FILES and not name.startswith("realm_meta/") and Path(name).suffix.lower() in EDITABLE_TEXT_EXTENSIONS and not is_ignored_relpath(Path(name))
+
+
+def is_restorable_guide(name: str) -> bool:
+    return is_backup_doc_path(name) and not is_workspace_instruction_path(Path(name))
 
 
 def member_path(name: str) -> PurePosixPath:
@@ -58,25 +63,10 @@ def bounded_bytes(path: Path, limit: int = MAX_FILE_BYTES) -> bytes:
 
 def preflight_archive(raw: bytes) -> None:
     """Bound central-directory work before ZipFile allocates a record for every member."""
-    end = raw.rfind(b"PK\x05\x06", max(0, len(raw) - 65557))
-    if end < 0 or end + 22 > len(raw):
-        raise ValueError("Missing ZIP directory")
-    disk, start_disk, on_disk, count, size, offset, comment = struct.unpack_from("<4H2IH", raw, end + 4)
-    if disk or start_disk or on_disk != count or end + 22 + comment != len(raw) or offset + size != end:
-        raise ValueError("Use a standard, single-part ZIP backup")
-    if count > MAX_MEMBERS:
-        raise HTTPException(status_code=413, detail="Backup contains too many items (maximum 2,048).")
-    position, actual = offset, 0
-    while position < end:
-        if actual >= MAX_MEMBERS:
-            raise HTTPException(status_code=413, detail="Backup contains too many items (maximum 2,048).")
-        if position + 46 > end or raw[position:position + 4] != b"PK\x01\x02":
-            raise ValueError("Invalid ZIP directory")
-        name, extra, note = struct.unpack_from("<3H", raw, position + 28)
-        position += 46 + name + extra + note
-        actual += 1
-    if position != end or actual != count:
-        raise ValueError("Invalid ZIP directory size")
+    try:
+        check_zip_member_count(raw, MAX_MEMBERS)
+    except OverflowError as exc:
+        raise HTTPException(status_code=413, detail="Backup contains too many items (maximum 2,048).") from exc
 
 
 def read_archive(raw: bytes) -> dict[str, bytes]:

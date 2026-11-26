@@ -134,10 +134,10 @@ def compute_runtime_limits(ram_gb: int, profile: LocalAiProfile, preset: LocalAi
     return threads, preset.default_ctx_eco, 5
 
 
-def build_llama_server_args(binary: str, model: str, port: int, token: str, ctx: int, threads: int, reasoning: bool, use_cpu: bool) -> list[str]:
+def build_llama_server_args(binary: str, model: str, port: int, key_file: str, ctx: int, threads: int, reasoning: bool, use_cpu: bool) -> list[str]:
     """Build hardened, loopback-only llama-server launch arguments."""
     args = [
-        binary, "--model", model, "--host", "127.0.0.1", "--port", str(port), "--api-key", token,
+        binary, "--model", model, "--host", "127.0.0.1", "--port", str(port), "--api-key-file", key_file,
         "--ctx-size", str(ctx), "--threads", str(threads), "--threads-batch", str(threads),
         "--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "--jinja", "--no-webui", "--parallel", "1",
         "--n-gpu-layers", "0" if use_cpu else "99",

@@ -132,7 +132,9 @@ def build_router(
                 for act in raw_actions:
                     tier = autonomy_rules.copilot_action_tier(act.kind)
                     gate = autonomy.evaluate_action(aut_state, tier, agent_id=agent.id)
-                    actions.append(act.model_copy(update={"action_tier": tier, "needs_approval": bool(gate["needs_approval"]), "autonomy_reason": str(gate["reason"])[:240]}))
+                    review_document = act.kind == "update_document"
+                    reason = "Review the proposed edit before applying changes to your document." if review_document else str(gate["reason"])
+                    actions.append(act.model_copy(update={"action_tier": tier, "needs_approval": review_document or bool(gate["needs_approval"]), "autonomy_reason": reason[:240]}))
                 telemetry = {
                     "model": str(run_meta.get("model") or ""), "provider": eff_prov, "agent_name": agent.name,
                     "prompt_tokens": max(1, prompt_chars // 4), "completion_tokens": max(1, (len(raw_buf) + thinking_chars) // 4),

@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlparse
-from urllib.request import ProxyHandler, build_opener
+from urllib.request import ProxyHandler, Request, build_opener
 
 AppMode = Literal["local", "public"]
 APP_DIR_NAME = "REALM Engine"
@@ -102,7 +102,7 @@ def is_loopback_url(url: str) -> bool:
     host = (urlparse(url).hostname or "").lower().strip("[]")
     return host in {"127.0.0.1", "localhost", "::1"}
 
-def urlopen_loopback(url: str, timeout: float = 0.5) -> Any:
+def urlopen_loopback(url: str | Request, timeout: float = 0.5) -> Any:
     """Open a loopback HTTP URL bypassing system/environment HTTP_PROXY variables."""
     return build_opener(ProxyHandler({})).open(url, timeout=timeout)
 

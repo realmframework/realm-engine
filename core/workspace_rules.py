@@ -17,6 +17,11 @@ _CANDIDATES: tuple[tuple[str, ...], ...] = (
 )
 
 
+def is_workspace_instruction_path(relative_path: Path) -> bool:
+    parts = tuple(part.casefold() for part in relative_path.parts)
+    return any(parts[-len(candidate):] == tuple(part.casefold() for part in candidate) for candidate in _CANDIDATES)
+
+
 def _read_trusted_areas(root: Path) -> set[str]:
     cfg_p = root / "workspace.json"
     if not cfg_p.is_file() or cfg_p.is_symlink():

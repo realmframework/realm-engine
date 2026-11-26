@@ -8,6 +8,7 @@ from pathlib import Path
 from core import channel_contracts as cc
 from core import health_contracts as hc
 from core import json_store as js
+from core import policy
 from core import work_contracts as wc
 from core.db import atomic_write_text
 
@@ -118,8 +119,12 @@ def apply_capture_item(root: Path, area: str, item: cc.ChannelCaptureItem, *, su
     receipts: list[str] = []
     for act in item.parsed_actions:
         if act.target == "health":
+            if policy.is_module_policy_disabled("health_vitality", root):
+                continue
             receipts.append(_apply_health(root, act.data))
         elif act.target == "work_task":
+            if policy.is_module_policy_disabled("work_os", root):
+                continue
             receipts.append(_apply_work_task(root, area, act.data))
         else:
             receipts.append(_apply_codex_note(root, area, subfolder, item, act.data))

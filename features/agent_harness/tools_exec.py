@@ -16,7 +16,7 @@ EXEC_TOOL_SCHEMAS: list[dict[str, Any]] = [
     {"type": "function", "function": {"name": "vault_search", "description": "Search indexed workspace knowledge passages using Hybrid RAG.", "parameters": {"type": "object", "properties": {"query": {"type": "string"}, "top_k": {"type": "integer", "default": 5}}, "required": ["query"]}}},
     {"type": "function", "function": {"name": "git_status", "description": "Show current Git branch and modified/untracked files.", "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {"name": "git_diff", "description": "Show unstaged/staged Git diff (optionally for one file path).", "parameters": {"type": "object", "properties": {"path": {"type": "string", "default": ""}}}}},
-    {"type": "function", "function": {"name": "run_verification", "description": "Run an auto-detected safe project lint, typecheck, or test preset (pytest/ruff/pyright/npm test/etc.).", "parameters": {"type": "object", "properties": {"preset_id": {"type": "string", "default": ""}}}}},
+    {"type": "function", "function": {"name": "run_verification", "description": "Request approval to run a project lint, typecheck, or test preset.", "parameters": {"type": "object", "properties": {"preset_id": {"type": "string", "default": ""}}}}},
     {"type": "function", "function": {"name": "update_plan", "description": "Update the live step-by-step plan checklist shown to the user.", "parameters": {"type": "object", "properties": {"steps": {"type": "array", "items": {"type": "object", "properties": {"title": {"type": "string"}, "status": {"type": "string", "enum": ["pending", "in_progress", "done", "skipped", "failed"]}}, "required": ["title", "status"]}}}, "required": ["steps"]}}},
     {"type": "function", "function": {"name": "spawn_subagent", "description": "Delegate a focused read-only research or verification task to a context-isolated specialist subagent.", "parameters": {"type": "object", "properties": {"role": {"type": "string", "enum": ["research", "verify"], "default": "research"}, "prompt": {"type": "string"}, "agent_id": {"type": "string", "default": ""}}, "required": ["prompt"]}}},
     {"type": "function", "function": {"name": "run_command", "description": "Run a bounded shell command inside the workspace (Tier 3 — requires Player approval).", "parameters": {"type": "object", "properties": {"command": {"type": "string"}}, "required": ["command"]}}},
@@ -35,7 +35,7 @@ TOOL_TIERS: dict[str, ActionTier] = {
     "spawn_subagent": "tier_1",
     "edit_file": "tier_2",
     "write_file": "tier_2",
-    "run_verification": "tier_2",
+    "run_verification": "tier_3",
     "run_command": "tier_3",
     "git_commit": "tier_3",
     "mcp_tool": "tier_3",
@@ -52,7 +52,7 @@ _PRESET_SPECS: tuple[tuple[str, str, list[str], tuple[str, ...]], ...] = (
 
 
 def detect_verify_presets(cwd: Path) -> list[dict[str, object]]:
-    """Auto-detect safe shell=False verification presets for the active workspace."""
+    """List project verification presets without starting a process."""
     if not cwd.is_dir():
         return []
     found: list[dict[str, object]] = []
@@ -99,11 +99,17 @@ def tool_git_commit(cwd: Path, message: str) -> tuple[bool, str, str]:
     return ok_c, out_c, ""
 
 
-def tool_run_verification(cwd: Path, preset_id: str = "") -> tuple[bool, str, str]:
+def verification_preset(cwd: Path, preset_id: str = "") -> dict[str, object] | None:
     presets = detect_verify_presets(cwd)
-    if not presets:
-        return True, "No standard lint/test toolchain markers detected in this workspace.", ""
-    chosen = next((p for p in presets if p["id"] == preset_id), presets[0]) if preset_id else presets[0]
+    return next((p for p in presets if p["id"] == preset_id), None) if preset_id else next(iter(presets), None)
+
+
+def tool_run_verification(cwd: Path, preset_id: str, *, approved: bool = False) -> tuple[bool, str, str]:
+    if not approved:
+        return False, "Project verification requires explicit approval.", ""
+    chosen = verification_preset(cwd, preset_id) if preset_id else None
+    if chosen is None:
+        return False, "The approved verification preset is unavailable.", ""
     argv = chosen["argv"]
     ok, out = _run_argv(argv if isinstance(argv, list) else [], cwd, timeout=60.0)
     return ok, f"[{chosen['label']}] {out}", ""

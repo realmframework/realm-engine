@@ -8,7 +8,7 @@ from threading import RLock
 import httpx
 from fastapi import HTTPException, Request
 
-from core import contracts, policy
+from core import ai_stream, contracts, policy
 from core.db import atomic_write_text, backup_corrupt_file
 from core.file_types import SUPPORTED_EXTENSIONS, UPLOAD_MEDIA_EXTENSIONS
 from core.runtime import data_root, is_loopback_url, ollama_base_url
@@ -60,14 +60,14 @@ def _get_ollama_tags() -> httpx.Response:
         return httpx.get(url, timeout=1.0)
     with httpx.Client(trust_env=not is_loopback_url(url), follow_redirects=False, timeout=1.0) as client:
         return client.get(url)
-
 def probe_system_status(chunks: list[contracts.KnowledgeChunk], workspace_file: Path | None = None) -> dict[str, object]:
     target_ws, ollama_online, ollama_models = workspace_file or WORKSPACE_FILE, False, []
     try:
+        ai_stream.require_local_policy(load_workspace_config(workspace_file), "ollama")
         res = _get_ollama_tags()
         if res.status_code == 200 and isinstance((raw := res.json()), dict):
             ollama_online, ollama_models = True, [str(m.get("name", "")) for m in (raw.get("models") or []) if isinstance(m, dict) and m.get("name")]
-    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+    except (HTTPException, httpx.HTTPError, ValueError, KeyError, TypeError):
         ollama_online = False
     has_nomic = any(m.startswith("nomic-embed-text") for m in ollama_models)
     embedded = sum(1 for c in chunks if c.embedding)

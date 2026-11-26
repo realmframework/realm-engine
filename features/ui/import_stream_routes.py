@@ -95,19 +95,17 @@ def build_router(config: Callable[[], WorkspaceConfig], reindex: Callable[[Path]
                             return
                         rel = item.relative_to(resolved)
                         try:
-                            if item.stat().st_size > upload_guard.MAX_UPLOAD_BYTES:
-                                skipped += 1
-                            else:
-                                stem, _ = workspace.validate_upload_filename(item.name)
-                                rel_sub = safe_segments((resolved.name, *rel.parts[:-1]))
-                                item_dest = folders.resolve_subfolder(destination, rel_sub, create=True) if rel_sub else destination
-                                raw, final_stem = item.read_bytes(), (slug(item.name, stem) if do_anon else stem)
-                                text = convert(item.name, raw, workspace.auto_tags_for_filename(item.name))
-                                report = AnonymizationReport.model_validate(inspect(text, item.name)) if do_anon else None
-                                out_path = guide_edit_routes._unique_md_path(item_dest, final_stem) if (do_anon and final_stem != stem) else (item_dest / f"{final_stem}.md")
-                                atomic_write_text(out_path, report.scrubbed_text if report else text)
-                                imported += 1
-                                total_redacted += report.total_redacted if report else 0
+                            stem, _ = workspace.validate_upload_filename(item.name)
+                            raw = native_import_routes.read_contained_file(resolved, rel, upload_guard.MAX_UPLOAD_BYTES)
+                            rel_sub = safe_segments((resolved.name, *rel.parts[:-1]))
+                            item_dest = folders.resolve_subfolder(destination, rel_sub, create=True) if rel_sub else destination
+                            final_stem = slug(item.name, stem) if do_anon else stem
+                            text = convert(item.name, raw, workspace.auto_tags_for_filename(item.name))
+                            report = AnonymizationReport.model_validate(inspect(text, item.name)) if do_anon else None
+                            out_path = guide_edit_routes._unique_md_path(item_dest, final_stem) if (do_anon and final_stem != stem) else (item_dest / f"{final_stem}.md")
+                            atomic_write_text(out_path, report.scrubbed_text if report else text)
+                            imported += 1
+                            total_redacted += report.total_redacted if report else 0
                         except (ValueError, OSError, BadZipFile, ParseError, PdfReadError, EOFError, KeyError):
                             skipped += 1
                         if idx == total or idx % max(1, total // 40) == 0 or total <= 40:

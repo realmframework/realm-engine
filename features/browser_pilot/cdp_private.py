@@ -2,27 +2,15 @@
 
 from __future__ import annotations
 
-import json
 from contextlib import suppress
 from typing import Any
 
-from core import runtime
+from features.browser_pilot.cdp_ws import browser_channel, page_channel
 
 
-def _browser_ws_url(port: int) -> str:
-    if port <= 0:
-        return ""
-    with suppress(Exception):
-        with runtime.urlopen_loopback(f"http://127.0.0.1:{port}/json/version", timeout=2.0) as res:
-            data = json.loads(res.read(65_536).decode("utf-8", errors="replace"))
-        if isinstance(data, dict) and isinstance(data.get("webSocketDebuggerUrl"), str):
-            return str(data["webSocketDebuggerUrl"])
-    return ""
-
-
-def create_private_cdp_target(port: int, cdp_mod: Any) -> tuple[str, str, str]:
+def create_private_cdp_target(browser_pid: int, cdp_mod: Any) -> tuple[str, str, str]:
     """Create an isolated incognito BrowserContext + blank page target; returns (ws_url, target_id, ctx_id)."""
-    bws = _browser_ws_url(port)
+    bws = browser_channel(browser_pid)
     if not bws:
         return "", "", ""
     with suppress(Exception):
@@ -33,14 +21,14 @@ def create_private_cdp_target(port: int, cdp_mod: Any) -> tuple[str, str, str]:
         tgt_res = cdp_mod.cdp_send_batch(bws, [("Target.createTarget", {"url": "about:blank", "browserContextId": ctx_id})])[0]
         tid = str(tgt_res.get("targetId") or "")
         if tid:
-            return f"ws://127.0.0.1:{port}/devtools/page/{tid}", tid, ctx_id
+            return page_channel(browser_pid, tid), tid, ctx_id
         cdp_mod.cdp_send_batch(bws, [("Target.disposeBrowserContext", {"browserContextId": ctx_id})])
     return "", "", ""
 
 
-def dispose_private_cdp_context(port: int, ctx_id: str, cdp_mod: Any) -> None:
-    if port <= 0 or not ctx_id:
+def dispose_private_cdp_context(browser_pid: int, ctx_id: str, cdp_mod: Any) -> None:
+    if browser_pid <= 0 or not ctx_id:
         return
-    if bws := _browser_ws_url(port):
+    if bws := browser_channel(browser_pid):
         with suppress(Exception):
             cdp_mod.cdp_send_batch(bws, [("Target.disposeBrowserContext", {"browserContextId": ctx_id})], timeout=3.0)

@@ -11,6 +11,7 @@ import httpx
 from core import secrets
 from core.cancellation import check_cancelled, post_cancellable
 from core.contracts import KnowledgeChunk, SearchResult, WorkspaceConfig
+from core.http_body import identity_headers, read_capped
 from core.net_security import is_blocked_metadata_host, resolve_pinned_url
 from core.runtime import is_loopback_url
 from core.version import APP_VERSION
@@ -58,12 +59,7 @@ def _build_results(items: list[tuple[str, str, str]], max_results: int) -> list[
 _is_blocked_metadata_host = is_blocked_metadata_host
 
 def _read_stream_capped(res: httpx.Response, limit: int = MAX_SEARCH_BYTES) -> bytes:
-    buf = bytearray()
-    for chunk in res.iter_bytes():
-        buf.extend(chunk)
-        if len(buf) > limit:
-            break
-    return bytes(buf[:limit])
+    return read_capped(res, limit)
 
 def _search_ollama_web(query: str, max_results: int) -> list[SearchResult]:
     if not (api_key := secrets.get_api_key("ollama_web")):
@@ -87,7 +83,7 @@ def _search_searxng(query: str, base_url: str, max_results: int) -> list[SearchR
         raw_payload = response.json()
     else:
         with httpx.Client(timeout=WEB_TIMEOUT_SECONDS, follow_redirects=False, trust_env=not is_loopback_url(clean_url)) as client:
-            req = client.build_request("GET", f"{pinned_base.rstrip('/')}/search", params={"q": query, "format": "json"}, headers={"User-Agent": f"REALM-Engine/{APP_VERSION}", "Host": host_hdr}, extensions={"sni_hostname": sni_host})
+            req = client.build_request("GET", f"{pinned_base.rstrip('/')}/search", params={"q": query, "format": "json"}, headers=identity_headers({"User-Agent": f"REALM-Engine/{APP_VERSION}", "Host": host_hdr}), extensions={"sni_hostname": sni_host})
             res = client.send(req, stream=True)
             try:
                 if res.status_code >= 400:
@@ -105,7 +101,7 @@ def _fetch_ddg_page(start_url: str, query: str, headers: dict[str, str]) -> str:
         return "" if response.status_code != 200 else response.text[:MAX_SEARCH_BYTES]
     target = start_url
     for _ in range(3):
-        with httpx.Client(timeout=WEB_TIMEOUT_SECONDS, follow_redirects=False) as client, client.stream("POST", target, data={"q": query}, headers=headers) as res:
+        with httpx.Client(timeout=WEB_TIMEOUT_SECONDS, follow_redirects=False, trust_env=False) as client, client.stream("POST", target, data={"q": query}, headers=identity_headers(headers)) as res:
             if res.is_redirect and (loc := res.headers.get("location")):
                 nxt = urljoin(target, loc)
                 host = (urlparse(nxt).hostname or "").lower()

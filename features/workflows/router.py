@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
+from core import policy
 from core.ai_stream import build_workspace_tutor_config, require_local_policy
 from core.contracts import WorkspaceConfig
 from core.json_store import require_area_header, store_lock
@@ -34,7 +35,7 @@ def build_router(
     callbacks_provider: Callable[[WorkspaceConfig], dict[str, object]],
     root_provider: Callable[[], Path] | None = None,
 ) -> APIRouter:
-    router = APIRouter()
+    router = APIRouter(dependencies=[policy.module_access("workflows", root_provider)])
 
     def _area_path(request: Request | None = None) -> tuple[WorkspaceConfig, Path]:
         cfg = get_config()

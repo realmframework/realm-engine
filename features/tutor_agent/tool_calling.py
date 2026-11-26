@@ -13,11 +13,14 @@ from core import tool_payloads as _tp
 from core.audit_log import record_audit_event
 from core.cancellation import check_cancelled
 from core.contracts import TutorConfig
+from core.http_body import post_capped
 from core.model_routing import async_ollama_slot
 from core.runtime import data_root, is_loopback_url
 from features.tutor_agent import budget as _budget
 from features.tutor_agent import providers as _prov
 
+_MAX_TOOL_CALLS = 32
+_MAX_RESPONSE_CHARS = 128_000
 _FALLBACK_CALL_RE = re.compile(r"<tool_call>\s*(\{[\s\S]*?\})\s*</tool_call>", re.IGNORECASE)
 _to_anthropic_tools, _to_anthropic_messages = _tp.to_anthropic_tools, _tp.to_anthropic_messages
 
@@ -25,11 +28,21 @@ _to_anthropic_tools, _to_anthropic_messages = _tp.to_anthropic_tools, _tp.to_ant
 def parse_fallback_tool_calls(text: str) -> tuple[str, list[dict[str, Any]]]:
     """Extract inline <tool_call>{...}</tool_call> JSON invocations emitted by compact local models."""
     calls: list[dict[str, Any]] = []
-    for m in _FALLBACK_CALL_RE.finditer(text or ""):
+    for index, m in enumerate(_FALLBACK_CALL_RE.finditer(text or "")):
+        if index >= _MAX_TOOL_CALLS:
+            raise ValueError("Model returned too many tool calls.")
         obj = _tp.parse_json_args(m.group(1))
         if str(obj.get("name") or "").strip():
             calls.append({"id": f"tc_{uuid4().hex[:8]}", "name": str(obj["name"]).strip(), "arguments": _tp.parse_json_args(obj.get("arguments"))})
     return (_FALLBACK_CALL_RE.sub("", text or "").strip() if calls else (text or "")), calls
+
+
+def _bounded_blocks(value: object) -> list[Any]:
+    if not isinstance(value, list):
+        return []
+    if len(value) > _MAX_TOOL_CALLS:
+        raise ValueError("Model returned too many response blocks.")
+    return value
 
 
 def _parse_response(provider: str, data: dict[str, Any]) -> dict[str, Any]:
@@ -40,7 +53,7 @@ def _parse_response(provider: str, data: dict[str, Any]) -> dict[str, Any]:
         if isinstance((u := data.get("usage")), dict):
             usage = {"prompt_tokens": int(u.get("input_tokens") or 0), "completion_tokens": int(u.get("output_tokens") or 0), "cache_read_tokens": int(u.get("cache_read_input_tokens") or 0)}
         raw_blks = data.get("content")
-        for blk in (raw_blks if isinstance(raw_blks, list) else []):
+        for blk in _bounded_blocks(raw_blks):
             if not isinstance(blk, dict):
                 continue
             if blk.get("type") == "text":
@@ -54,7 +67,7 @@ def _parse_response(provider: str, data: dict[str, Any]) -> dict[str, Any]:
         text, thinking = str(msg.get("content") or ""), str(msg.get("thinking") or "")
         usage = {"prompt_tokens": int(data.get("prompt_eval_count") or 0), "completion_tokens": int(data.get("eval_count") or 0), "cache_read_tokens": 0}
         raw_tcs = msg.get("tool_calls")
-        for tc in (raw_tcs if isinstance(raw_tcs, list) else []):
+        for tc in _bounded_blocks(raw_tcs):
             fn: dict[str, Any] = tc["function"] if isinstance(tc, dict) and isinstance(tc.get("function"), dict) else {}
             if fn.get("name"):
                 calls.append({"id": f"tc_{uuid4().hex[:8]}", "name": str(fn["name"]), "arguments": _tp.parse_json_args(fn.get("arguments"))})
@@ -67,10 +80,12 @@ def _parse_response(provider: str, data: dict[str, Any]) -> dict[str, Any]:
         msg = first["message"] if isinstance(first.get("message"), dict) else {}
         text, thinking = str(msg.get("content") or ""), str(msg.get("reasoning_content") or msg.get("reasoning") or "")
         raw_tcs = msg.get("tool_calls")
-        for tc in (raw_tcs if isinstance(raw_tcs, list) else []):
+        for tc in _bounded_blocks(raw_tcs):
             fn = tc["function"] if isinstance(tc, dict) and isinstance(tc.get("function"), dict) else {}
             if fn.get("name"):
                 calls.append({"id": str((tc.get("id") if isinstance(tc, dict) else "") or f"tc_{uuid4().hex[:8]}"), "name": str(fn["name"]), "arguments": _tp.parse_json_args(fn.get("arguments"))})
+    if len(calls) > _MAX_TOOL_CALLS or len(text) + len(thinking) > _MAX_RESPONSE_CHARS:
+        raise ValueError("Agent response exceeded the output limit.")
     if not calls and "<tool_call>" in text.lower():
         text, calls = parse_fallback_tool_calls(text)
     return {"text": text.strip(), "thinking": thinking.strip(), "tool_calls": calls, "usage": usage}
@@ -113,7 +128,7 @@ async def call_model_with_tools(messages: list[dict[str, Any]], tools: list[dict
                 headers = {"Authorization": f"Bearer {api_key}"}
             timeout = _prov.OLLAMA_TIMEOUT_SECONDS if config.provider == _prov.BUILTIN_PROVIDER else _prov.REQUEST_TIMEOUT_SECONDS
         async with httpx.AsyncClient(timeout=timeout, trust_env=not is_loopback_url(url), follow_redirects=False) as client:
-            resp = await client.post(url, json=body, headers=headers)
+            resp = await post_capped(client, url, json=body, headers=headers)
             for attempt in range(3):
                 delay = _tp.retry_delay_for_status(resp, attempt)
                 if delay is None:
@@ -122,7 +137,7 @@ async def call_model_with_tools(messages: list[dict[str, Any]], tools: list[dict
                 for _ in range(steps):
                     check_cancelled()
                     await asyncio.sleep(delay / steps)
-                resp = await client.post(url, json=body, headers=headers)
+                resp = await post_capped(client, url, json=body, headers=headers)
         if resp.status_code >= 400:
             _budget.reconcile_budget(config.provider, est_tokens, cost, 0, 0.0, refund_request=True)
             raise ValueError(f"AI provider returned HTTP {resp.status_code} during agent step{_tp.extract_provider_error_detail(resp)}.")

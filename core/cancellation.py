@@ -11,6 +11,7 @@ from typing import Any
 
 import httpx
 
+from core.http_body import post_capped
 from core.runtime import is_loopback_url
 
 _LOCK = Lock()
@@ -125,7 +126,7 @@ def _run_async_post(req_id: str | None, url: str, payload: dict[str, Any], heade
         detach = attach_current_task(req_id)
         try:
             async with httpx.AsyncClient(timeout=timeout, trust_env=not is_loopback_url(url), follow_redirects=False) as client:
-                return await client.post(url=url, json=payload, headers=headers)
+                return await post_capped(client, url, json=payload, headers=headers)
         except asyncio.CancelledError as exc:
             raise InterruptedError("Generation stopped by user.") from exc
         finally:

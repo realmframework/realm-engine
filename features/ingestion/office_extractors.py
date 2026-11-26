@@ -6,13 +6,15 @@ import posixpath
 import re
 import xml.etree.ElementTree as ET
 import zipfile
+from itertools import islice
+
+from core.archive_limits import check_zip_member_count, read_zip_xml
 
 MAX_OFFICE_XML_BYTES = 20 * 1024 * 1024
 MAX_CUMULATIVE_OFFICE_XML_BYTES = 40 * 1024 * 1024
 MAX_XLSX_COLS, MAX_XLSX_ROWS, ROWS_PER_SECTION = 128, 2000, 40
 _COL_RE = re.compile(r"^([A-Z]+)")
 _SLIDE_NUM_RE = re.compile(r"slide(\d+)\.xml$", re.IGNORECASE)
-
 
 def _escape_cell(value: str) -> str:
     return re.sub(r"\s+", " ", value).replace("|", "\\|").strip()
@@ -26,15 +28,7 @@ def _rows_to_markdown(rows: list[list[str]]) -> str:
     return "\n".join(["| " + " | ".join(padded[0]) + " |", "| " + " | ".join(["---"] * width) + " |", *("| " + " | ".join(r) + " |" for r in padded[1:])])
 
 def _read_zip_xml(archive: zipfile.ZipFile, member: str, budget: list[int] | None = None) -> ET.Element:
-    with archive.open(member) as handle:
-        raw = handle.read(MAX_OFFICE_XML_BYTES + 1)
-    if len(raw) > MAX_OFFICE_XML_BYTES:
-        raise ValueError("Office XML exceeds the 20 MiB decompression limit")
-    if budget is not None:
-        budget[0] += len(raw)
-        if budget[0] > MAX_CUMULATIVE_OFFICE_XML_BYTES:
-            raise ValueError("Office archive exceeds cumulative 40 MiB XML decompression limit")
-    return ET.fromstring(raw)
+    return read_zip_xml(archive, member, MAX_OFFICE_XML_BYTES, budget, MAX_CUMULATIVE_OFFICE_XML_BYTES)
 
 def _col_index(cell_ref: str) -> int:
     if not (match := _COL_RE.match(cell_ref.upper())):
@@ -58,12 +52,13 @@ def _chunk_table_sections(prefix: str, rows: list[list[str]]) -> list[tuple[str,
 
 
 def extract_csv(raw_bytes: bytes, fallback_title: str, delimiter: str = ",") -> tuple[str, list[tuple[str, str]]]:
-    """Convert CSV or TSV bytes into chunked Markdown table sections."""
     try:
-        rows = [row for row in csv.reader(io.StringIO(raw_bytes.decode("utf-8-sig", errors="replace")), delimiter=delimiter) if any(c.strip() for c in row)]
+        reader = csv.reader(io.StringIO(raw_bytes.decode("utf-8-sig", errors="replace")), delimiter=delimiter)
+        populated = (row[:MAX_XLSX_COLS] for row in reader if any(cell.strip() for cell in row))
+        rows = list(islice(populated, MAX_XLSX_ROWS))
     except csv.Error as exc:
         raise ValueError("Malformed CSV/TSV file or oversized field") from exc
-    return fallback_title, _chunk_table_sections("Overview", rows[:MAX_XLSX_ROWS]) if rows else [("Overview", "No extractable tabular content.")]
+    return fallback_title, _chunk_table_sections("Overview", rows) if rows else [("Overview", "No extractable tabular content.")]
 
 
 def _resolve_xlsx_sheets(archive: zipfile.ZipFile, names: set[str]) -> list[tuple[str, str]]:
@@ -92,6 +87,7 @@ def _resolve_xlsx_sheets(archive: zipfile.ZipFile, names: set[str]) -> list[tupl
 def extract_xlsx(raw_bytes: bytes, fallback_title: str) -> tuple[str, list[tuple[str, str]]]:
     """Extract sheets from an .xlsx workbook with bounded sparse columns & rel-mapped names."""
     budget = [0]
+    check_zip_member_count(raw_bytes, 4096)
     with zipfile.ZipFile(io.BytesIO(raw_bytes)) as archive:
         names = set(archive.namelist())
         shared = [
@@ -132,6 +128,7 @@ def extract_xlsx(raw_bytes: bytes, fallback_title: str) -> tuple[str, list[tuple
 def extract_pptx(raw_bytes: bytes, fallback_title: str) -> tuple[str, list[tuple[str, str]]]:
     """Extract slide text in presentation order from a .pptx archive."""
     budget = [0]
+    check_zip_member_count(raw_bytes, 4096)
     with zipfile.ZipFile(io.BytesIO(raw_bytes)) as archive:
         slide_files = sorted(
             (n for n in archive.namelist() if _SLIDE_NUM_RE.search(n) and n.startswith("ppt/slides/")),

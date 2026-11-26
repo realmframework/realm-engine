@@ -9,6 +9,7 @@ from urllib.parse import urljoin, urlparse, urlunsplit
 
 import httpx
 
+from core.http_body import identity_headers, read_capped
 from core.net_security import (
     is_blocked_metadata_host,
     is_loopback_ip,
@@ -18,7 +19,6 @@ from core.net_security import (
 
 MAX_REDIRECTS = 5
 _REDIRECT_CODES = frozenset({301, 302, 303, 307, 308})
-_CROSS_ORIGIN_STRIP = frozenset({"authorization", "cookie", "proxy-authorization"})
 
 
 def _canonical_origin(scheme: str, host: str, port: int) -> str:
@@ -79,8 +79,8 @@ def validate_and_pin_api_url(
     return pinned_url, parsed.netloc, host, origin
 
 
-def _next_hop_headers(base: dict[str, str], host_hdr: str, *, pin_host: bool, cross_origin: bool) -> dict[str, str]:
-    out = {k: v for k, v in base.items() if k.lower() != "host" and not (cross_origin and k.lower() in _CROSS_ORIGIN_STRIP)}
+def _next_hop_headers(base: dict[str, str], host_hdr: str, *, pin_host: bool) -> httpx.Headers:
+    out = identity_headers({k: v for k, v in base.items() if k.lower() != "host"})
     if pin_host:
         out["Host"] = host_hdr
     return out
@@ -111,22 +111,25 @@ def send_with_safe_redirects(
             )
             cross = bool(prev_origin and origin != prev_origin)
             if cross:
-                cur_headers = {k: v for k, v in cur_headers.items() if k.lower() not in _CROSS_ORIGIN_STRIP}
+                if cur_method not in {"GET", "HEAD"} or cur_body is not None:
+                    raise ValueError("A cross-origin redirect cannot replay an API Lab request body or action.")
+                cur_headers.clear()
+                client.cookies.clear()
             target_url = cur_url if transport is not None else pinned_url
-            hop_hdrs = _next_hop_headers(cur_headers, host_hdr, pin_host=(transport is None and pinned_url != cur_url), cross_origin=False)
+            hop_hdrs = _next_hop_headers(cur_headers, host_hdr, pin_host=(transport is None and pinned_url != cur_url))
             ext = {"sni_hostname": sni_host} if target_url.startswith("https://") and target_url != cur_url and sni_host else {}
-            resp = client.request(cur_method, target_url, headers=hop_hdrs, params=cur_params, content=cur_body, extensions=ext)
-            if resp.status_code not in _REDIRECT_CODES or "location" not in resp.headers:
-                return resp, cur_url
+            with client.stream(cur_method, target_url, headers=hop_hdrs, params=cur_params, content=cur_body, extensions=ext) as resp:
+                status = resp.status_code
+                loc = resp.headers.get("location", "").strip() if status in _REDIRECT_CODES else ""
+                if not loc:
+                    content = read_capped(resp, 2 * 1024 * 1024)
+                    return httpx.Response(status, headers=resp.headers, content=content, request=resp.request), cur_url
             if hop >= MAX_REDIRECTS:
                 raise ValueError(f"Too many redirects (exceeded {MAX_REDIRECTS} hops).")
-            loc = resp.headers["location"].strip()
-            if not loc:
-                return resp, cur_url
             cur_url = urljoin(cur_url, loc)
             prev_origin = origin
             cur_params = None
-            if resp.status_code == 303 or (resp.status_code in {301, 302} and cur_method == "POST"):
+            if status == 303 or (status in {301, 302} and cur_method == "POST"):
                 if cur_method not in {"GET", "HEAD"}:
                     cur_method = "GET"
                 cur_body = None

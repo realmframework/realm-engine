@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import time
@@ -100,7 +101,7 @@ async def execute_pilot_step(
         return _step_resp(step, root, area, strict_local_only=strict_local_only, done=req.max_steps <= 1)
 
     # 3. Inspect DOM Accessibility map & decide next bounded action
-    snap = session.extract_interactive_elements()
+    snap = await asyncio.to_thread(service.read_agent_page)
     dec = await _decide_next_action(root, area, cfg, req, snap, stream_messages)
     action = str(dec.get("action") or "done").lower()
     raw_t = snap.get("targets")
@@ -122,8 +123,8 @@ async def execute_pilot_step(
         tier = "tier_2" if action == "clip" else "tier_3"
         gate = autonomy_rules.check_action_gate(root, tier, agent_id=req.agent_id)  # type: ignore[arg-type]
         label = str((tgt or {}).get("label") or dec.get("reason") or action)[:140]
-        step = bc.BrowserPilotStep(step_index=req.step_index, action=action, target_label=label, detail=str(dec.get("reason") or f"Proposes {action} on '{label}'")[:380], tier=tier, status="needs_approval" if gate.get("needs_approval") else "completed", x=int((tgt or {}).get("x") or 0), y=int((tgt or {}).get("y") or 0), text=str(dec.get("text") or "")[:400], duration_ms=ms)  # type: ignore[arg-type]
-        if gate.get("needs_approval"):
+        step = bc.BrowserPilotStep(step_index=req.step_index, action=action, target_label=label, detail=str(dec.get("reason") or f"Proposes {action} on '{label}'")[:380], tier=tier, status="needs_approval" if action != "clip" or gate.get("needs_approval") else "completed", x=int((tgt or {}).get("x") or 0), y=int((tgt or {}).get("y") or 0), text=str(dec.get("text") or "")[:400], duration_ms=ms)  # type: ignore[arg-type]
+        if action != "clip" or gate.get("needs_approval"):
             return _step_resp(step, root, area, strict_local_only=strict_local_only, needs_approval=True, gate=gate)
         if action == "clip":
             clip = service.clip_current_page(root, area, step.text)

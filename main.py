@@ -1,6 +1,7 @@
 """Local web server and optional Chromium desktop app window launcher."""
 
 import argparse
+import importlib
 import os
 import shutil
 import subprocess
@@ -9,12 +10,13 @@ import threading
 import time
 import webbrowser
 from pathlib import Path
-from urllib.error import URLError
 
 import uvicorn
 
 from core import secrets
-from core.runtime import data_root, seed_starter_vault, urlopen_loopback
+from core.desktop_access import prepare_browser_handoff, protect_desktop
+from core.desktop_listener import reserve_listener, wait_for_owned_server
+from core.runtime import data_root, instance_lock, seed_starter_vault
 from core.version import APP_VERSION
 
 
@@ -48,38 +50,29 @@ def open_desktop_window(url: str) -> bool:
     return webbrowser.open(url, new=1)
 
 
-def server_ready(url: str) -> bool:
-    try:
-        with urlopen_loopback(url, timeout=0.5) as response:
-            return response.status == 200 and b"REALM Engine" in response.read(4096)
-    except (OSError, URLError):
-        return False
-
-
-def run_desktop(host: str, port: int, reuse: bool = True) -> None:
-    url = f"http://{host if host in {'127.0.0.1', 'localhost'} else '127.0.0.1'}:{port}"
-    if reuse and server_ready(url):
-        open_desktop_window(url)
-        print(f"Opened existing local server at {url}")
-        return
-    server = uvicorn.Server(uvicorn.Config("features.ui.app:app", host=host, port=port, timeout_graceful_shutdown=3))
-    worker = threading.Thread(target=server.run, name="realm-web-server", daemon=True)
-    worker.start()
-    try:
-        deadline = time.monotonic() + 30
-        while not server_ready(url):
-            if not worker.is_alive() or time.monotonic() >= deadline:
-                raise RuntimeError("The local server could not start; check the port and server output")
-            time.sleep(0.1)
-        open_desktop_window(url)
-        print(f"Desktop UI: {url}. Press Ctrl+C here to stop the server.")
-        while worker.is_alive():
-            time.sleep(0.2)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        server.should_exit = True
-        worker.join(timeout=5)
+def run_desktop(host: str, port: int) -> None:
+    with instance_lock(data_root()) as owned, reserve_listener(port) as listener:
+        if not owned:
+            raise RuntimeError("REALM Engine is already running for this data folder.")
+        bound_port = listener.getsockname()[1]
+        app, owner_url, _ = protect_desktop(importlib.import_module("features.ui.app").app, bound_port)
+        url, handoff = prepare_browser_handoff(owner_url)
+        server = uvicorn.Server(uvicorn.Config(app, host=host, port=bound_port, timeout_graceful_shutdown=3, proxy_headers=False, access_log=False))
+        worker = threading.Thread(target=server.run, kwargs={"sockets": [listener.dup()]}, name="realm-web-server", daemon=True)
+        worker.start()
+        try:
+            wait_for_owned_server(server, worker)
+            open_desktop_window(url)
+            print("REALM Engine started. Press Ctrl+C here to stop the server.")
+            while worker.is_alive():
+                time.sleep(0.2)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.should_exit = True
+            worker.join(timeout=5)
+            if handoff is not None:
+                handoff.cleanup()
 
 
 def build_indexes(root: Path, area_names: list[str], embed_provider: str = "none") -> int:
@@ -118,7 +111,8 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     if not 1 <= args.port <= 65535:
         parser.error("Port must be between 1 and 65535")
-    if args.desktop and args.public:
+    public_mode = args.public or os.environ.get("REALM_MODE", "").strip().lower() == "public"
+    if args.desktop and public_mode:
         parser.error("Cannot combine --desktop and --public modes")
     if args.desktop and args.host not in {"127.0.0.1", "localhost"}:
         parser.error("Desktop mode uses the local loopback interface")
@@ -134,14 +128,14 @@ def main(argv: list[str] | None = None) -> None:
         count = build_indexes(directory, raw, embed_provider=args.embed_provider)
         print(f"Indexed {count} chunks under {directory}")
         return
-    if not args.public:
+    if not public_mode:
         seed_starter_vault(directory)
         if args.host not in {"127.0.0.1", "localhost", "::1"} and os.environ.get("REALM_ALLOW_NON_LOOPBACK", "").strip() != "1":
             parser.error("Refusing non-loopback local admin bind without REALM_ALLOW_NON_LOOPBACK=1; use 127.0.0.1 or --public.")
     if args.desktop:
-        run_desktop(args.host, args.port, reuse=args.data_dir is None)
+        run_desktop(args.host, args.port)
     else:
-        uvicorn.run("features.ui.app:app", host=args.host, port=args.port)
+        uvicorn.run("features.ui.app:app", host=args.host, port=args.port, proxy_headers=False)
 
 
 if __name__ == "__main__":

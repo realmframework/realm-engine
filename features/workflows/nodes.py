@@ -77,6 +77,8 @@ def check_node_autonomy(node: WorkflowNode, root: Path | None, approved: bool = 
     if tier is None:
         return None
     gate = autonomy_rules.check_action_gate(root or data_root(), tier, agent_id=str(node.config.get("agent_id") or ""), approved=approved)
+    if node.kind == "mcp_tool" and not approved:
+        gate.update(allowed=False, needs_approval=True, reason="An MCP workflow action requires explicit approval.")
     return gate if gate.get("needs_approval") else None
 
 

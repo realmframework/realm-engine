@@ -7,6 +7,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+from core import policy
 from core.ai_stream import (
     StreamMessagesFn,
     build_workspace_tutor_config,
@@ -57,7 +58,7 @@ def build_router(
     project_names: ProjectNamesFn | None = None,
     root_provider: Callable[[], Path] | None = None,
 ) -> APIRouter:
-    router = APIRouter()
+    router = APIRouter(dependencies=[policy.module_access("work_os", root_provider)])
 
     def _area_and_path(request: Request | None = None) -> tuple[WorkspaceConfig, Path]:
         cfg = get_config()

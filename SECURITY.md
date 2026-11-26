@@ -22,6 +22,16 @@ REALM Knowledge Engine is designed as a **local-first desktop / single-node appl
 
 See [docs/PRIVACY_AND_COMPLIANCE.md](docs/PRIVACY_AND_COMPLIANCE.md) and [NOTICE](NOTICE) for full security architecture, compliance boundaries, and disclaimers.
 
+## Required Security Properties
+
+- A local listener must authenticate access to administrative actions and verify ownership of the server before opening the desktop UI. A loopback address is shared by local accounts. Mobile Companion and the Public API have separate, narrower authority.
+- Opening or importing a document, project, backup, skill, or workflow grants no new permissions. Treat their contents as untrusted data. Enforce current user consent and administrative restrictions where processes, tools, scheduled jobs, file changes, and external calls execute.
+- External reads and writes require permitted destinations. Keep credentials bound to the destination they were supplied for. Preserve Local-Only Lock across startup, fallback, redirects, and background work.
+- Public responses may contain only explicitly published content that passes the current exclusions. Apply secret and path checks before reading and publishing. Preserve exclusions on errors and prevent stale indexes from restoring access.
+- Bound network responses, imports, queues, and parser work before buffering or expansion. Keep revocation, quotas, and authorization effective across retries, restarts, and concurrent operations.
+
+Changes at these boundaries require tests for denied and legitimate use. A passing suite, a signed build, and a review of the exact candidate establish different parts of release readiness. See the repository's [security change and release gates](AGENTS.md).
+
 ## Reporting a Vulnerability
 
 **Please do not report security vulnerabilities in public GitHub issues.**

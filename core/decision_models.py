@@ -4,12 +4,16 @@ from __future__ import annotations
 
 import json
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import httpx
 
+from core import policy
 from core.db import atomic_write_text
+from core.decision_request import build_request
+from core.http_body import request_capped
 from core.runtime import data_root, is_loopback_url, ollama_base_url
 from core.secrets import get_api_key, key_status_map
 
@@ -64,33 +68,6 @@ def decision_status(strict_local_only: bool = True, root: Path | None = None) ->
     return {"config": cfg, "strict_local_only": strict_local_only, "providers": providers, "ollama_models": ol_models}
 
 
-def _build_request(provider: str, model: str, state: str, kind: str, instructions: str, options: list[str], api_key: str) -> tuple[str, dict[str, str], dict[str, Any]]:
-    opts = [o.strip() for o in options if o.strip()] or (["low", "medium", "high"] if kind == "score" else ["yes", "no"])
-    if provider == "openai":
-        q: dict[str, Any] = {"type": "predicate" if kind == "yes_no" else kind, "instructions": instructions}
-        if kind == "choice":
-            q["choices"] = opts
-        elif kind == "score":
-            q["levels"] = opts
-        return "https://api.openai.com/v1/decisions", {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}, {"model": model, "input": state, "questions": {"result": q}}
-    if provider == "gemini":
-        q = {"type": "noul" if kind == "yes_no" else kind, "instructions": instructions}
-        if kind == "choice":
-            q["criteria"] = {o: o for o in opts}
-        elif kind == "score":
-            q["criteria"] = opts
-        return "https://generativelanguage.googleapis.com/v1beta/decisions", {"x-goog-api-key": api_key, "Content-Type": "application/json"}, {"model": model, "input": state, "questions": {"result": q}}
-    q_type = ("noul" if provider == "typesafe" else "yes_no") if kind == "yes_no" else kind
-    q = {"type": q_type, "instructions": instructions}
-    if kind == "choice":
-        q["criteria"] = {o: o for o in opts}
-    elif kind == "score":
-        q["criteria"] = opts
-    url = "https://api.typesafe.ai/v1/systemone" if provider == "typesafe" else f"{ollama_base_url()}/v1/systemone"
-    hdrs = {"Content-Type": "application/json", **({"Authorization": f"Bearer {api_key}"} if provider == "typesafe" else {})}
-    return url, hdrs, {"model": model, "state": state, "questions": {"result": q}}
-
-
 def _parse_answer(kind: str, raw: dict[str, Any], match_value: str = "") -> tuple[object, float, dict[str, float], bool]:
     ans = raw.get("answers", {}).get("result") if isinstance(raw.get("answers"), dict) else {}
     if not isinstance(ans, dict):
@@ -124,23 +101,32 @@ def run_decision(
     model: str = "",
     strict_local_only: bool = True,
     root: Path | None = None,
+    admit_cloud: Callable[[str, str, str], object] | None = None,
 ) -> dict[str, object]:
     """Evaluate text with a System One decision model and return typed answer, probabilities & pass bool."""
     cfg = load_decision_config(root)
     prov = (provider or cfg["provider"]).strip().lower()
     if prov not in DECISION_PROVIDERS:
         raise ValueError(f"Unsupported decision provider: {prov}")
-    if strict_local_only and prov != "ollama":
-        raise ValueError(f"Local-Only Privacy Lock blocks cloud decision provider '{prov}'. Switch to Ollama Local or allow Cloud APIs in Settings.")
+    admin = policy.load_admin_policy(root)
+    if admin.active and admin.allowed_providers and prov not in admin.allowed_providers:
+        raise PermissionError("The organization policy blocks this decision provider.")
+    local = prov == "ollama" and is_loopback_url(ollama_base_url())
+    if (strict_local_only or admin.active and admin.enforce_local_only) and not local:
+        raise ValueError("Local-Only Privacy Lock requires a loopback Ollama decision provider.")
     mdl = (model or (cfg["model"] if prov == cfg["provider"] else DEFAULT_MODELS[prov])).strip() or DEFAULT_MODELS[prov]
     key = "" if prov == "ollama" else (get_api_key(prov) or "")
     if prov != "ollama" and not key:
         raise ValueError(f"Missing API key for decision provider '{prov}'. Save it in Settings → AI & Models.")
     safe_kind = kind if kind in {"yes_no", "choice", "score"} else "yes_no"
-    url, headers, body = _build_request(prov, mdl, state[:16000], safe_kind, instructions[:1200], options or [], key)
+    url, headers, body = build_request(prov, mdl, state[:16000], safe_kind, instructions[:1200], options or [], key)
+    if not local:
+        if admit_cloud is None:
+            raise PermissionError("Cloud decision requires the workspace budget guard.")
+        admit_cloud(prov, json.dumps(body), "decision")
     t0 = time.monotonic()
     with httpx.Client(trust_env=not is_loopback_url(url), follow_redirects=False, timeout=_TIMEOUT) as client:
-        res = client.post(url, json=body, headers=headers)
+        res = request_capped(client, "POST", url, limit=256_000, json=body, headers=headers)
     ms = max(1, int((time.monotonic() - t0) * 1000))
     if res.status_code >= 400:
         raise ValueError(f"Decision model ({prov}/{mdl}) returned HTTP {res.status_code}: {res.text[:160]}")

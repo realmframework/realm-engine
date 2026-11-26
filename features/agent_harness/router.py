@@ -67,8 +67,7 @@ def build_router(
     async def post_run_stream(body: hc.HarnessRunRequest, x_api_key: str | None = Header(default=None, alias="x-api-key")) -> StreamingResponse:
         root, cfg, cwd = get_root(), get_config(), resolve_cwd()
         area, prov, mod = (cfg.knowledge_dir or "knowledge_base"), (body.provider or "ollama"), (body.model or "")
-        if cfg.strict_local_only and not ai_stream.is_local_policy_satisfied(cfg, prov, mod):
-            raise HTTPException(status_code=403, detail="Strict Local-Only Lock blocks cloud models in Agent Mode.")
+        ai_stream.require_local_policy(cfg, prov, mod)
         safe_prov: contracts.ProviderName = prov if prov in {"builtin", "ollama", "custom", "kimi", "deepseek", "openai", "gemini", "anthropic", "xai", "mistral"} else "ollama"  # type: ignore[assignment]
         t_cfg = ai_stream.build_workspace_tutor_config(cfg, safe_prov, mod, x_api_key, temperature=0.2)
 

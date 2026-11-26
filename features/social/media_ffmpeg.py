@@ -7,6 +7,7 @@ from pathlib import Path
 from core import autonomy_rules
 from core import social_contracts as sc
 from core.db import atomic_write_bytes
+from core.media_inputs import local_media_options
 from core.subprocess_utils import run_utf8
 from features.social import media_assets, reel_overlays
 
@@ -91,7 +92,7 @@ def _render_scene_segment(
         cap_png = tdir / f"cap_{idx:02d}.png"
         cap_png.write_bytes(reel_overlays.render_caption_overlay_rgba(scene.caption, style=req.caption_style, pos=req.caption_pos, accent_hex=accent_hex, aspect_ratio=req.aspect_ratio))
     if kind == "video" and media_path is not None:
-        cmd = [ffmpeg_bin, "-y", "-ss", f"{max(0.0, float(scene.trim_start)):.2f}", "-t", f"{dur_f * max(0.5, float(scene.speed)):.2f}", "-i", str(media_path)]
+        cmd = [ffmpeg_bin, "-y", "-ss", f"{max(0.0, float(scene.trim_start)):.2f}", "-t", f"{dur_f * max(0.5, float(scene.speed)):.2f}", *local_media_options(media_path), "-i", str(media_path)]
         clip_has_a = with_audio and media_assets.has_audio_stream(media_path)
     else:
         src_img = media_path if (kind == "image" and media_path is not None) else (tdir / f"card_{idx:02d}.png")

@@ -48,7 +48,7 @@ def build_agent_bridge(
         service.navigate(root, area, url, strict_local_only=is_local_only())
         _fx("navigate", 0, 0, f"Opened {url.replace('https://', '').replace('http://', '')[:34]}", cursor)
         audit_log.record_audit_event(root, "agent_browser_open", area=area, detail=f"Agent opened {url[:180]}")
-        return session.extract_interactive_elements()
+        return service.read_agent_page()
 
     def _read() -> dict[str, object]:
         if is_local_only():
@@ -57,59 +57,27 @@ def build_agent_bridge(
             return {"url": "", "title": "", "text": "No page is currently open in the Built-In Browser. Call browser_open(url) first.", "targets": []}
         _fx("read", 0, 0, "Analyzing page…", cursor)
         session.refresh_meta()
-        return session.extract_interactive_elements()
+        return service.read_agent_page()
 
     def _act(action: str, target_index: int = 0, text: str = "", key: str = "Enter", delta_y: int = 520) -> dict[str, object]:
         if is_local_only():
             raise PermissionError("Built-In Browser is blocked while Local-Only Lock is ON.")
         if not session.is_alive():
             raise ValueError("No active browser page — call browser_open(url) first.")
-        x, y, tlabel = 0, 0, ""
-        if target_index > 0:
-            snap = session.extract_interactive_elements()
-            raw_t = snap.get("targets")
-            targets = [t for t in raw_t if isinstance(t, dict)] if isinstance(raw_t, list) else []
-            if (tgt := next((t for t in targets if int(str(t.get("index") or 0)) == target_index), None)) is not None:
-                x, y, tlabel = int(str(tgt.get("x") or 0)), int(str(tgt.get("y") or 0)), str(tgt.get("label") or "")[:24]
-        if action == "fill_and_submit":
-            if x > 0 or y > 0:
-                _fx("fill_and_submit", x, y, f"Clicking {tlabel}" if tlabel else "Focusing input", cursor)
-                time.sleep(0.62)
-                session.run_interact(bc.BrowserInteractRequest(kind="click", x=x, y=y, initiator="user", capture=False))
-                time.sleep(0.16)
-            if text:
-                _fx("type", x, y, f"Typing “{text[:24]}”", cursor)
-                time.sleep(0.28)
-                session.run_interact(bc.BrowserInteractRequest(kind="type", text=text[:1000], initiator="user", capture=False))
-                time.sleep(0.14)
-            session.run_interact(bc.BrowserInteractRequest(kind="key", key="Enter", initiator="user", capture=False))
-            time.sleep(1.1)
-            _fx("read", 0, 0, "Reading results…", cursor)
-        elif action == "click":
-            _fx("click", x, y, f"Clicking {tlabel}" if tlabel else "Clicking", cursor)
-            time.sleep(0.62)
-            session.run_interact(bc.BrowserInteractRequest(kind="click", x=x, y=y, initiator="user", capture=False))
-            time.sleep(0.65)
-        elif action == "type":
-            if x > 0 or y > 0:
-                _fx("click", x, y, f"Focusing {tlabel}" if tlabel else "Focusing input", cursor)
-                time.sleep(0.55)
-                session.run_interact(bc.BrowserInteractRequest(kind="click", x=x, y=y, initiator="user", capture=False))
-                time.sleep(0.12)
-            _fx("type", x, y, f"Typing “{text[:24]}”", cursor)
-            session.run_interact(bc.BrowserInteractRequest(kind="type", text=text[:1000], initiator="user", capture=False))
-            time.sleep(0.2)
-        elif action == "key":
-            _fx("type", x, y, f"Pressing {key or 'Enter'}", cursor)
-            session.run_interact(bc.BrowserInteractRequest(kind="key", key=key or "Enter", initiator="user", capture=False))
-            time.sleep(0.75)
-        else:
-            _fx("scroll", 0, 0, "Scrolling page", cursor)
-            session.run_interact(bc.BrowserInteractRequest(kind="scroll", delta_y=max(-1600, min(1600, delta_y or 520)), initiator="user", capture=False))
-            time.sleep(0.25)
+        if action != "scroll":
+            return {"needs_approval": True, "text": "Tell the user what action is needed and ask them to perform it in the Built-In Browser."}
+        _fx("scroll", 0, 0, "Scrolling page", cursor)
+        outcome = service.interact(
+            get_root(), get_area(),
+            bc.BrowserInteractRequest(kind="scroll", delta_y=max(-1600, min(1600, delta_y or 520)), initiator="agent", capture=False),
+            strict_local_only=is_local_only(),
+        )
+        if outcome["needs_approval"]:
+            return outcome
+        time.sleep(0.25)
         session.refresh_meta()
         audit_log.record_audit_event(get_root(), "agent_browser_act", area=get_area(), detail=f"Agent {action} idx={target_index}")
-        return session.extract_interactive_elements()
+        return service.read_agent_page()
 
     def _clip(filename: str = "") -> dict[str, object]:
         if is_local_only():

@@ -41,6 +41,15 @@ def close_session() -> None:
     session.close_session()
 def extract_rendered_dom() -> dict[str, str]:
     return session.extract_rendered_dom()
+def read_agent_page() -> dict[str, object]:
+    snap = session.extract_interactive_elements()
+    url = str(snap.get("url") or "")
+    if url and url != "about:blank":
+        try:
+            validate_browser_url(url)
+        except ValueError as exc:
+            raise PermissionError("The current browser page cannot be shared with the agent.") from exc
+    return snap
 def get_overview(root: Path, area: str, *, strict_local_only: bool = False) -> dict[str, object]:
     safe_area = area or "knowledge_base"
     st, det, snap = load_state(root, safe_area), launcher.detect_browser_binary(), session.snapshot()

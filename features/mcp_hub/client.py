@@ -7,10 +7,12 @@ import os
 import re
 import subprocess
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
 from core.agentic_contracts import McpServerConfig, McpToolInfo
+from core.http_body import identity_headers, request_capped
 from core.net_security import resolve_pinned_url, scrub_secrets
 from core.runtime import is_loopback_url
 from core.subprocess_utils import hidden_popen_kwargs, resolve_command_argv
@@ -31,11 +33,12 @@ def validate_server_target(server: McpServerConfig, *, local_only: bool = False)
     url = server.url.strip()
     if not url:
         raise ValueError("Enter an http:// or https:// MCP server URL")
+    if server.auth_env_var and urlsplit(url).scheme != "https" and not is_loopback_url(url):
+        raise PermissionError("Authenticated remote MCP servers must use HTTPS.")
     if local_only and not is_loopback_url(url):
         raise PermissionError("Remote HTTP MCP servers are blocked while Local-Only Lock is ON")
     _, pinned, host_hdr, sni_host = resolve_pinned_url(url, allow_private=True, resolve_dns=True)
     return pinned, host_hdr, sni_host
-
 
 def _auth_headers(server: McpServerConfig, host_hdr: str) -> dict[str, str]:
     headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", "Host": host_hdr}
@@ -43,7 +46,6 @@ def _auth_headers(server: McpServerConfig, host_hdr: str) -> dict[str, str]:
     if env_var and _ENV_NAME_RE.fullmatch(env_var) and (tok := os.environ.get(env_var, "").strip()):
         headers["Authorization"] = f"Bearer {tok}"
     return headers
-
 
 def _read_stdio_messages(stdout: str) -> dict[int, dict[str, Any]]:
     by_id: dict[int, dict[str, Any]] = {}
@@ -58,7 +60,6 @@ def _read_stdio_messages(stdout: str) -> dict[int, dict[str, Any]]:
         if isinstance(obj, dict) and isinstance(obj.get("id"), int):
             by_id[int(obj["id"])] = obj
     return by_id
-
 
 def _rpc_stdio(server: McpServerConfig, method: str, params: dict[str, object], timeout: float) -> dict[str, Any]:
     frames = [
@@ -110,12 +111,12 @@ def _rpc_http(server: McpServerConfig, method: str, params: dict[str, object], *
     headers = _auth_headers(server, host_hdr)
     ext = {"sni_hostname": sni_host} if pinned.startswith("https://") and sni_host else {}
     with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False) as client:
-        init_r = client.post(pinned, headers=headers, json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": _INIT_PARAMS}, extensions=ext)
-        if init_r.status_code >= 400:
-            raise RuntimeError(f"MCP HTTP initialize failed ({init_r.status_code})")
-        if sid := init_r.headers.get("mcp-session-id"):
-            headers["Mcp-Session-Id"] = sid
-        call_r = client.post(pinned, headers=headers, json={"jsonrpc": "2.0", "id": 2, "method": method, "params": params}, extensions=ext)
+        with client.stream("POST", pinned, headers=identity_headers(headers), json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": _INIT_PARAMS}, extensions=ext) as init_r:
+            if init_r.status_code >= 400:
+                raise RuntimeError(f"MCP HTTP initialize failed ({init_r.status_code})")
+            if sid := init_r.headers.get("mcp-session-id"):
+                headers["Mcp-Session-Id"] = sid
+        call_r = request_capped(client, "POST", pinned, headers=headers, json={"jsonrpc": "2.0", "id": 2, "method": method, "params": params}, extensions=ext)
         if call_r.status_code >= 400:
             raise RuntimeError(f"MCP HTTP {method} failed ({call_r.status_code})")
         reply = _parse_http_json(call_r)

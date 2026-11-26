@@ -6,8 +6,14 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+from starlette.testclient import TestClient
 
 import desktop_app
+from core.desktop_access import protect_desktop
 
 
 def test_find_available_port_falls_back_when_preferred_is_busy() -> None:
@@ -19,13 +25,33 @@ def test_find_available_port_falls_back_when_preferred_is_busy() -> None:
         assert chosen != busy_port and 1 <= chosen <= 65535
 
 
+def test_admin_listener_requires_owner_session(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def admin(_request: Request) -> JSONResponse:
+        return JSONResponse({"allowed": True})
+
+    monkeypatch.setenv("REALM_DATA_DIR", str(tmp_path))
+    monkeypatch.delenv("REALM_COMPANION_PUBLIC_URL", raising=False)
+    inner = Starlette(routes=[Route("/api/admin", admin)])
+    app, bootstrap, _ = protect_desktop(inner, 8123)
+    client = TestClient(app, base_url="http://127.0.0.1:8123")
+    entry, key = bootstrap.split("#", 1)
+    assert client.get("/api/admin").status_code == 401
+    assert client.post(entry, content="invalid").status_code == 403
+    assert client.post(entry, content=key, headers={"origin": "http://127.0.0.1:8124"}).status_code == 403
+    assert client.post(entry, content=key).status_code == 204
+    assert client.get("/api/admin").json() == {"allowed": True}
+    assert client.get("/api/admin", headers={"Host": "localhost:8123"}).status_code == 401
+    restarted, _, _ = protect_desktop(inner, 8123)
+    other = TestClient(restarted, base_url="http://127.0.0.1:8123", cookies=client.cookies)
+    assert other.get("/api/admin").status_code == 401
+
+
 def test_run_native_desktop_opens_window_and_stops_server_cleanly(monkeypatch: pytest.MonkeyPatch) -> None:
     events: list[str] = []
     server = SimpleNamespace(run=lambda: events.append("run"), should_exit=False)
-    monkeypatch.setattr(desktop_app, "find_available_port", lambda *_a, **_kw: 8765)
     monkeypatch.setattr(desktop_app, "load_asgi_app", lambda: object())
     monkeypatch.setattr(desktop_app.uvicorn, "Server", lambda _cfg: server)
-    monkeypatch.setattr(desktop_app, "wait_for_health", lambda url, _worker: events.append(f"health:{url}"))
+    monkeypatch.setattr(desktop_app, "wait_for_owned_server", lambda *_args: events.append("owned"))
 
     def fake_thread(**_kw: object) -> SimpleNamespace:
         return SimpleNamespace(
@@ -37,12 +63,12 @@ def test_run_native_desktop_opens_window_and_stops_server_cleanly(monkeypatch: p
     monkeypatch.setattr(desktop_app.threading, "Thread", fake_thread)
 
     def fake_window(url: str, title: str) -> None:
-        events.append(f"window:{title}@{url}")
+        events.append(f"window:{title}@{url.split('#', 1)[0]}")
 
-    port = desktop_app.run_native_desktop(port=8000, title="REALM Engine", window_runner=fake_window)
-    assert port == 8765
+    port = desktop_app.run_native_desktop(port=0, title="REALM Engine", window_runner=fake_window)
+    assert 1 <= port <= 65535
     assert server.should_exit is True
-    assert events == ["start", "health:http://127.0.0.1:8765", "window:REALM Engine@http://127.0.0.1:8765", "join:5"]
+    assert events == ["start", "owned", f"window:REALM Engine@http://127.0.0.1:{port}/_realm_desktop_access", "join:5"]
 
 
 def test_main_ignores_macos_psn_arg_and_seeds_starter_vault(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

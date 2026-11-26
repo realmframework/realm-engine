@@ -55,8 +55,8 @@ def test_web_clipper_non_global_ips_streaming_cap_and_dangling_symlink(area_clie
     seen: list[tuple[str, str, object]] = []
 
     class _FakeResp:
-        is_redirect, status_code, headers = False, 200, {"content-type": "text/html"}
-        def iter_bytes(self):
+        is_redirect, status_code, headers, is_stream_consumed = False, 200, {"content-type": "text/html"}, False
+        def iter_raw(self):
             yield b"a" * (web_clipper.MAX_CLIP_BYTES // 2 + 1)
             yield b"b" * (web_clipper.MAX_CLIP_BYTES // 2 + 1)
         def close(self) -> None:

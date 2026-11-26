@@ -6,14 +6,16 @@ from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Response, UploadFile
+from starlette.concurrency import run_in_threadpool
 
 from core import health_contracts as hc
+from core import policy
 from core.json_store import today_iso
 from features.health import exporters, importers, service, store
 
 
 def build_router(get_root: Callable[[], Path], get_area: Callable[[], str]) -> APIRouter:
-    router = APIRouter(prefix="/api/health", tags=["health"])
+    router = APIRouter(prefix="/api/health", tags=["health"], dependencies=[policy.module_access("health_vitality", get_root)])
 
     @router.get("")
     def get_overview(month: str = "") -> dict[str, object]:
@@ -121,7 +123,7 @@ def build_router(get_root: Callable[[], Path], get_area: Callable[[], str]) -> A
             raw = await file.read(importers.MAX_IMPORT_BYTES + 1)
             if len(raw) > importers.MAX_IMPORT_BYTES:
                 raise HTTPException(status_code=413, detail="Health import exceeds 50 MiB limit.")
-            return importers.import_health_bytes(get_root(), file.filename or "health.csv", raw)
+            return await run_in_threadpool(importers.import_health_bytes, get_root(), file.filename or "health.csv", raw)
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 

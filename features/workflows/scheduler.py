@@ -81,7 +81,8 @@ async def tick_scheduled_workflows(
 ) -> int:
     """Run any locally scheduled workflows that are due for the active workspace."""
     base = root or data_root()
-    if policy.load_admin_policy(base).disable_scheduled_routines:
+    admin = policy.load_admin_policy(base)
+    if admin.disable_scheduled_routines or (admin.active and "workflows" in admin.disabled_modules):
         return 0
     path = store.workflows_path(cfg.knowledge_dir, base)
     with store_lock(path):

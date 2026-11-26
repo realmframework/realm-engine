@@ -1,15 +1,12 @@
 """Multi-tab state, CDP target management & plain-text clip fallback for Built-In Browser."""
 from __future__ import annotations
 
-import json
 import subprocess
 from contextlib import suppress
 from datetime import UTC, datetime
 from typing import Any
-from urllib.request import ProxyHandler, Request, build_opener
 
-from core import runtime
-from features.browser_pilot import cdp_private
+from features.browser_pilot import cdp_private, cdp_ws
 
 
 def blank_tab(seq: int, *, private: bool = False) -> dict[str, Any]:
@@ -29,23 +26,18 @@ def sync_session_from_active(sess: dict[str, Any]) -> dict[str, Any]:
     return tb
 
 
-def create_cdp_target(port: int) -> tuple[str, str]:
+def create_cdp_target(browser_pid: int) -> tuple[str, str]:
     """Open a new blank page target inside an already-running local CDP Chromium instance."""
-    if port <= 0:
-        return "", ""
-    opener = build_opener(ProxyHandler({}))
-    for method in ("PUT", "GET"):
-        with suppress(Exception):
-            with opener.open(Request(f"http://127.0.0.1:{port}/json/new?about:blank", method=method), timeout=2.0) as res:
-                data = json.loads(res.read(65_536).decode("utf-8", errors="replace"))
-            if isinstance(data, dict) and isinstance(data.get("webSocketDebuggerUrl"), str):
-                return str(data["webSocketDebuggerUrl"]), str(data.get("id") or "")
+    if channel := cdp_ws.browser_channel(browser_pid):
+        target = cdp_ws.cdp_send_batch(channel, [("Target.createTarget", {"url": "about:blank"})])[0].get("targetId")
+        if isinstance(target, str):
+            return cdp_ws.page_channel(browser_pid, target), target
     return "", ""
-def close_cdp_target(port: int, target_id: str) -> None:
-    if port > 0 and target_id:
-        with suppress(Exception):
-            with runtime.urlopen_loopback(f"http://127.0.0.1:{port}/json/close/{target_id}", timeout=1.5):
-                pass
+def close_cdp_target(browser_pid: int, target_id: str) -> None:
+    if channel := cdp_ws.browser_channel(browser_pid):
+        with suppress(OSError, RuntimeError):
+            cdp_ws.cdp_send_batch(channel, [("Target.closeTarget", {"targetId": target_id})], timeout=2.0)
+        cdp_ws.forget_target(browser_pid, target_id)
 def add_blank_tab(sess: dict[str, Any], *, private: bool = False) -> None:
     sess["seq"] = int(sess["seq"]) + 1
     tb = blank_tab(int(sess["seq"]), private=private)
@@ -62,9 +54,9 @@ def remove_tab(sess: dict[str, Any], tab_id: str, cdp_mod: Any = None) -> None:
         return
     removed = tabs.pop(idx)
     if removed.get("target_id") and proc_alive(sess):
-        close_cdp_target(int(sess["port"]), str(removed["target_id"]))
+        close_cdp_target(int(sess["browser_pid"]), str(removed["target_id"]))
     if removed.get("ctx_id") and proc_alive(sess) and cdp_mod is not None:
-        cdp_private.dispose_private_cdp_context(int(sess["port"]), str(removed["ctx_id"]), cdp_mod)
+        cdp_private.dispose_private_cdp_context(int(sess["browser_pid"]), str(removed["ctx_id"]), cdp_mod)
     if not tabs:
         sess["seq"] = int(sess["seq"]) + 1
         tabs.append(blank_tab(int(sess["seq"])))
@@ -97,16 +89,16 @@ def ensure_tab_ws(sess: dict[str, Any], root: Any, launcher_mod: Any, cdp_mod: A
     if proc_alive(sess) and tb["ws_url"]:
         return str(tb["ws_url"])
     if not proc_alive(sess):
-        proc, port, ws_url, bname = launcher_mod.launch_isolated_browser(root)
-        sess.update({"proc": proc, "port": port, "browser_name": bname})
+        proc, browser_pid, ws_url, bname = launcher_mod.launch_isolated_browser(root)
+        sess.update({"proc": proc, "browser_pid": browser_pid, "browser_name": bname})
         if not tb.get("private"):
             tb.update({"ws_url": ws_url, "target_id": ws_url.rsplit("/", 1)[-1], "running": True})
             cdp_mod.cdp_send_batch(ws_url, [("Page.enable", {})])
             apply_metrics(ws_url)
             sync_session_from_active(sess)
             return ws_url
-    port = int(sess["port"])
-    ws_url, tid, ctx_id = cdp_private.create_private_cdp_target(port, cdp_mod) if tb.get("private") else (*create_cdp_target(port), "")
+    browser_pid = int(sess["browser_pid"])
+    ws_url, tid, ctx_id = cdp_private.create_private_cdp_target(browser_pid, cdp_mod) if tb.get("private") else (*create_cdp_target(browser_pid), "")
     if not ws_url:
         raise RuntimeError("Could not open browser tab target.")
     tb.update({"ws_url": ws_url, "target_id": tid, "ctx_id": ctx_id, "running": True})

@@ -17,13 +17,28 @@ def test_app_mode_uses_detected_chromium_browser(monkeypatch: pytest.MonkeyPatch
     assert calls == [["/browser/chrome", "--app=http://127.0.0.1:8123"]]
 
 
-def test_browser_fallback_and_existing_server_reuse(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_browser_fallback_never_reuses_an_occupied_port(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import socket
+    from urllib.parse import unquote, urlsplit
+
     opened: list[str] = []
+    def open_handoff(uri: str, **_kw: object) -> bool:
+        assert uri.startswith("file:")
+        opened.append(Path(unquote(urlsplit(uri).path)).read_text())
+        return True
+    monkeypatch.setattr(launcher, "data_root", lambda: tmp_path)
     monkeypatch.setattr(launcher, "find_app_browser", lambda: None)
-    monkeypatch.setattr(launcher.webbrowser, "open", lambda url, **_kw: opened.append(url) or True)
-    monkeypatch.setattr(launcher, "server_ready", lambda _url: True)
-    launcher.run_desktop("127.0.0.1", 8123)
-    assert opened == ["http://127.0.0.1:8123"]
+    monkeypatch.setattr(launcher.webbrowser, "open", open_handoff)
+    monkeypatch.setattr(launcher.uvicorn, "Server", lambda _cfg: SimpleNamespace(run=lambda **_kw: None, should_exit=False))
+    monkeypatch.setattr(launcher.threading, "Thread", lambda **_kw: SimpleNamespace(start=lambda: None, is_alive=lambda: False, join=lambda **_kw: None))
+    monkeypatch.setattr(launcher, "wait_for_owned_server", lambda *_args: None)
+    with socket.socket() as occupied:
+        occupied.bind(("127.0.0.1", 0))
+        occupied.listen()
+        port = occupied.getsockname()[1]
+        launcher.run_desktop("127.0.0.1", port)
+    assert len(opened) == 1 and "http://127.0.0.1:" in opened[0]
+    assert f"http://127.0.0.1:{port}/" not in opened[0]
 
 
 def test_failed_app_launch_uses_browser_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -35,7 +50,8 @@ def test_failed_app_launch_uses_browser_fallback(monkeypatch: pytest.MonkeyPatch
     assert launcher.open_desktop_window("http://127.0.0.1:8123")
 
 
-def test_desktop_stops_its_owned_server_on_interrupt(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_desktop_stops_its_owned_server_on_interrupt(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(launcher, "data_root", lambda: tmp_path)
     state: dict[str, Any] = {"started": False, "joins": []}
     server = SimpleNamespace(run=lambda: None, should_exit=False)
     monkeypatch.setattr(launcher.uvicorn, "Server", lambda _cfg: server)
@@ -47,7 +63,7 @@ def test_desktop_stops_its_owned_server_on_interrupt(monkeypatch: pytest.MonkeyP
         raise KeyboardInterrupt
     monkeypatch.setattr(launcher.time, "sleep", interrupted)
     monkeypatch.setattr(launcher.threading, "Thread", thread)
-    monkeypatch.setattr(launcher, "server_ready", lambda _url: state["started"])
+    monkeypatch.setattr(launcher, "wait_for_owned_server", lambda *_args: None)
     monkeypatch.setattr(launcher, "open_desktop_window", lambda _url: True)
     launcher.run_desktop("127.0.0.1", 8123)
     assert server.should_exit and state["joins"] == [5]
@@ -59,7 +75,7 @@ def test_main_places_runtime_data_outside_application_source(tmp_path: Path, mon
     monkeypatch.setenv("REALM_DATA_DIR", str(tmp_path))
     launcher.main(["--data-dir", str(tmp_path), "--port", "8123"])
     assert (tmp_path / "knowledge_base").is_dir()
-    assert calls == [{"host": "127.0.0.1", "port": 8123}]
+    assert calls == [{"host": "127.0.0.1", "port": 8123, "proxy_headers": False}]
 
 
 @pytest.mark.parametrize("arguments", [["--port", "0"], ["--desktop", "--host", "0.0.0.0"], ["--desktop", "--public"]])
@@ -74,7 +90,7 @@ def test_public_flag_sets_public_mode_without_creating_knowledge_base(tmp_path: 
     monkeypatch.delenv("REALM_MODE", raising=False)
     launcher.main(["--public", "--data-dir", str(tmp_path), "--port", "8124"])
     assert not (tmp_path / "knowledge_base").exists()
-    assert calls == [{"host": "127.0.0.1", "port": 8124}]
+    assert calls == [{"host": "127.0.0.1", "port": 8124, "proxy_headers": False}]
 
 
 def test_build_index_cli_prebuilds_json_without_starting_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

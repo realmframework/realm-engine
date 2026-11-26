@@ -8,6 +8,7 @@ from pathlib import Path
 
 from core import local_tts
 from core.db import atomic_write_bytes
+from core.media_inputs import local_media_options
 from core.subprocess_utils import run_utf8
 from features.social import store
 
@@ -66,7 +67,7 @@ def probe_duration(path: Path) -> float:
     if not ffprobe or path.suffix.lower() in IMAGE_EXTS:
         return 0.0
     try:
-        proc = run_utf8([ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(path)], timeout=5.0, check=False)
+        proc = run_utf8([ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", *local_media_options(path), str(path)], timeout=5.0, check=False)
         return round(max(0.0, float(proc.stdout.strip())), 2) if proc.returncode == 0 and proc.stdout.strip() else 0.0
     except (OSError, ValueError):
         return 0.0
@@ -78,7 +79,7 @@ def has_audio_stream(path: Path) -> bool:
     if not ffprobe or path.suffix.lower() in IMAGE_EXTS:
         return False
     try:
-        proc = run_utf8([ffprobe, "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_type", "-of", "default=noprint_wrappers=1:nokey=1", str(path)], timeout=5.0, check=False)
+        proc = run_utf8([ffprobe, "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_type", "-of", "default=noprint_wrappers=1:nokey=1", *local_media_options(path), str(path)], timeout=5.0, check=False)
         return proc.returncode == 0 and "audio" in proc.stdout.lower()
     except OSError:
         return False

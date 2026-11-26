@@ -137,5 +137,5 @@ def build_ui_routers(
         power_routes.build_router(get_config, get_index, reindex),
         study_routes.build_router(get_config, get_index, deps["stream_messages"]),  # type: ignore[arg-type]
         companion_routes.build_router(get_config),
-        decision_routes.build_router(get_config),
+        decision_routes.build_router(get_config, cloud_guard),  # type: ignore[arg-type]
     )

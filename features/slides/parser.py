@@ -8,6 +8,7 @@ _TABLE_SPLIT_RE = re.compile(r"(?<!\\)\|")
 _HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 _NOTE_RE = re.compile(r"^(?:>\s*)?(?:speaker\s*notes?|presenter\s*notes?|notizen|notas)\s*:\s*(.*)$", re.IGNORECASE)
 _MAX_BULLETS_PER_SLIDE = 6
+_MAX_SLIDES = 60
 
 
 def clean_slide_text(text: str) -> str:
@@ -21,7 +22,7 @@ def clean_slide_text(text: str) -> str:
 
 def _flush_slide(out: list[SlideItem], title: str, bullets: list[str], table_rows: list[list[str]], notes: list[str]) -> None:
     clean_title = clean_slide_text(title)[:140] or "Overview"
-    clean_bullets = [clean_slide_text(b)[:220] for b in bullets if clean_slide_text(b)]
+    clean_bullets = [clean[:220] for b in bullets if (clean := clean_slide_text(b))]
     clean_notes = "\n".join(n.strip() for n in notes if n.strip())[:1800]
     if not clean_bullets and not table_rows and not clean_notes:
         return
@@ -33,7 +34,7 @@ def _flush_slide(out: list[SlideItem], title: str, bullets: list[str], table_row
         if clean_notes and not table_rows:
             out.append(SlideItem(title=clean_title, bullets=[clean_notes[:220]], speaker_notes=clean_notes))
         return
-    for chunk_idx in range(0, len(clean_bullets), _MAX_BULLETS_PER_SLIDE):
+    for chunk_idx in range(0, min(len(clean_bullets), (_MAX_SLIDES - len(out)) * _MAX_BULLETS_PER_SLIDE), _MAX_BULLETS_PER_SLIDE):
         suffix = "" if chunk_idx == 0 else " (cont.)"
         out.append(
             SlideItem(
@@ -73,9 +74,11 @@ def markdown_to_deck(
     glow = glow_hex if _HEX_RE.fullmatch(glow_hex or "") else "#6366F1"
     slides: list[SlideItem] = [SlideItem(title=safe_title, bullets=[safe_sub] if safe_sub else [], is_title_slide=True)]
     cur_title, bullets, table_rows, notes = "", [], [], []
-    lines, i, in_code = markdown.replace("\r\n", "\n").splitlines(), 0, False
+    lines, i, in_code = markdown[:300_000].splitlines(), 0, False
 
-    while i < len(lines):
+    while i < len(lines) and len(slides) < _MAX_SLIDES:
+        if len(bullets) >= (_MAX_SLIDES - len(slides)) * _MAX_BULLETS_PER_SLIDE:
+            break
         raw, stripped = lines[i], lines[i].strip()
         if stripped.startswith("```"):
             in_code, i = not in_code, i + 1
@@ -93,7 +96,7 @@ def markdown_to_deck(
             cur_title, bullets, table_rows, notes, i = "", [], [], [], i + 1
             continue
         if note_m := _NOTE_RE.match(stripped):
-            if note_m.group(1).strip():
+            if len(notes) < 24 and note_m.group(1).strip():
                 notes.append(clean_slide_text(note_m.group(1)))
             i += 1
             continue
@@ -110,7 +113,7 @@ def markdown_to_deck(
         if stripped.startswith("|") and "|" in stripped[1:]:
             while i < len(lines) and lines[i].strip().startswith("|"):
                 cells = [clean_slide_text(c.replace("\\|", "|"))[:70] for c in _TABLE_SPLIT_RE.split(lines[i].strip().removeprefix("|").removesuffix("|"))]
-                if cells and not all(re.fullmatch(r"[:\- ]+", c or "-") for c in cells):
+                if len(table_rows) < 12 and cells and not all(re.fullmatch(r"[:\- ]+", c or "-") for c in cells):
                     table_rows.append(cells[:6])
                 i += 1
             continue
@@ -119,7 +122,8 @@ def markdown_to_deck(
         elif stripped.startswith(">"):
             q_text = stripped.lstrip(">").strip()
             if q_text:
-                notes.append(clean_slide_text(q_text))
+                if len(notes) < 24:
+                    notes.append(clean_slide_text(q_text))
                 bullets.append(q_text)
         else:
             bullets.extend(_split_long_paragraph(raw))
@@ -127,8 +131,8 @@ def markdown_to_deck(
 
     _flush_slide(slides, cur_title or safe_title, bullets, table_rows, notes)
     if len(slides) == 1:
-        slides.append(SlideItem(title=safe_title, bullets=[clean_slide_text(markdown)[:220] or "No content available."]))
+        slides.append(SlideItem(title=safe_title, bullets=[clean_slide_text(markdown[:500])[:220] or "No content available."]))
     unique_cites = [clean_slide_text(c)[:180] for c in dict.fromkeys(citations or []) if clean_slide_text(c)]
     if unique_cites:
         slides.append(SlideItem(title="Sources & References", bullets=[f"[{idx}] {c}" for idx, c in enumerate(unique_cites[:10], 1)]))
-    return DeckSpec(title=slides[0].title, subtitle=safe_sub, accent_hex=accent, glow_hex=glow, slides=slides[:60])
+    return DeckSpec(title=slides[0].title, subtitle=safe_sub, accent_hex=accent, glow_hex=glow, slides=slides[:_MAX_SLIDES])

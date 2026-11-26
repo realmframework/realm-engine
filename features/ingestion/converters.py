@@ -9,9 +9,8 @@ from contextlib import suppress
 from html.parser import HTMLParser
 from pathlib import Path
 
-from pypdf import PdfReader
-
 from core import file_types as ft
+from core.contained_io import read_contained_file
 from core.contracts import KnowledgeChunk
 from core.db import atomic_write_text
 from core.file_types import SUPPORTED_EXTENSIONS
@@ -20,6 +19,7 @@ from features.ingestion import vision_ocr
 from features.ingestion.code_extractor import extract_code
 from features.ingestion.office_extractors import extract_csv, extract_pptx, extract_xlsx
 from features.ingestion.parser import parse_markdown_text
+from features.ingestion.pdf_extractor import extract_pdf
 from features.ingestion.topics import infer_document_tags, repair_directory_topics
 
 __all__ = ["SUPPORTED_EXTENSIONS", "convert_bytes_to_markdown", "convert_file_to_chunks", "infer_document_tags", "repair_directory_topics"]
@@ -90,12 +90,6 @@ def _extract_docx(raw_bytes: bytes, fallback_title: str) -> tuple[str, list[tupl
     return title, sections
 
 
-def _extract_pdf(raw_bytes: bytes, fallback_title: str) -> tuple[str, list[tuple[str, str]]]:
-    reader = PdfReader(io.BytesIO(raw_bytes))
-    sections = [(f"Page {idx + 1}", text) for idx, page in enumerate(reader.pages) if (text := (page.extract_text() or "").strip())] or vision_ocr.ocr_scanned_pdf(reader)
-    return fallback_title, sections or [("Page 1", "No extractable text content.")]
-
-
 def convert_bytes_to_markdown(filename: str, raw_bytes: bytes, tags: list[str] | None = None) -> str:
     """Convert raw document, image (OCR), audio (Whisper), or source-code bytes into structured Markdown."""
     ext = Path(filename).suffix.lower()
@@ -127,21 +121,21 @@ def convert_bytes_to_markdown(filename: str, raw_bytes: bytes, tags: list[str] |
     elif ext == ".pptx":
         title, sections = extract_pptx(raw_bytes, fb)
     else:
-        title, sections = _extract_pdf(raw_bytes, fb)
+        title, sections = extract_pdf(raw_bytes, fb)
     sec_blocks = "\n\n".join(f"## {heading}\n{body}" for heading, body in sections)
     return _topics.normalize_document_tags(f"# {title}\n\n{sec_blocks}\n", filename, tags)
 
 
 def convert_file_to_chunks(file_path: Path, tags: list[str] | None = None, knowledge_dir: Path | None = None, *, read_only: bool = False, stem_override: str | None = None) -> list[KnowledgeChunk]:
     """Parse any supported document file into KnowledgeChunks without mutating read-only vaults."""
-    if file_path.stat().st_size > MAX_LOCAL_INGEST_BYTES:
-        raise ValueError("Document exceeds the 15 MiB indexing size limit")
-    stem = stem_override or (file_path.relative_to(knowledge_dir).with_suffix("").as_posix() if knowledge_dir else file_path.stem)
+    relative = file_path.relative_to(knowledge_dir) if knowledge_dir else Path(file_path.name)
+    raw = read_contained_file(knowledge_dir or file_path.parent.resolve(), relative, MAX_LOCAL_INGEST_BYTES)
+    stem = stem_override or relative.with_suffix("").as_posix()
     if file_path.suffix.lower() == ".md":
-        original = file_path.read_text(encoding="utf-8", errors="replace")
+        original = raw.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
         normalized = _topics.normalize_document_tags(original, file_path.name)
         if not read_only and _topics.has_placeholder_tags(original) and normalized != original:
             with suppress(OSError, ValueError):
                 atomic_write_text(file_path, normalized)
         return parse_markdown_text(normalized, stem, str(file_path))
-    return parse_markdown_text(convert_bytes_to_markdown(file_path.name, file_path.read_bytes(), tags=tags), stem, str(file_path))
+    return parse_markdown_text(convert_bytes_to_markdown(file_path.name, raw, tags=tags), stem, str(file_path))

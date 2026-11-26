@@ -7,6 +7,7 @@ from urllib.parse import urljoin, urlparse
 
 import httpx
 
+from core.http_body import identity_headers, read_capped
 from core.net_security import resolve_pinned_url
 from core.seo_contracts import AiBotRule
 from core.version import APP_VERSION
@@ -28,19 +29,14 @@ def _safe_get_text(raw_url: str, timeout: float = 10.0, max_bytes: int = MAX_FET
     current = raw_url
     for _ in range(4):
         current, pinned_url, host_hdr, sni_host = resolve_pinned_url(current, allow_private=False, allowed_ports=_PORTS, resolve_dns=True, resolver=socket.getaddrinfo)
-        with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False, headers=headers) as client:
+        with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False, headers=identity_headers(headers)) as client:
             req = client.build_request("GET", pinned_url, headers={"Host": host_hdr}, extensions={"sni_hostname": sni_host})
             res = client.send(req, stream=True)
             try:
                 if res.is_redirect and res.headers.get("location"):
                     current = urljoin(current, res.headers["location"])
                     continue
-                buf = bytearray()
-                for chunk in res.iter_bytes():
-                    buf.extend(chunk)
-                    if len(buf) > max_bytes:
-                        break
-                return current, res.status_code, bytes(buf).decode("utf-8", errors="replace")
+                return current, res.status_code, read_capped(res, max_bytes).decode("utf-8", errors="replace")
             finally:
                 res.close()
     raise ValueError("Too many redirects while fetching URL")

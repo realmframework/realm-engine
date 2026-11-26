@@ -12,13 +12,14 @@ from contextlib import suppress
 from pathlib import Path
 
 from core.db import atomic_write_text
+from core.json_store import store_lock
 
 COOKIE_NAME = "realm_companion"
 _SECRETS_FILE = ".companion_secrets.json"
 DEFAULT_SESSION_TTL_SECONDS = 7 * 24 * 3600
 MAX_SESSION_TTL_SECONDS = 14 * 24 * 3600
 MAX_CLOCK_SKEW_SECONDS = 60
-_MAX_REVOKED = 256
+_MAX_REVOKED = 4096
 
 
 def session_ttl_seconds() -> int:
@@ -51,24 +52,20 @@ def _read_store(root: Path) -> dict[str, object]:
         with suppress(OSError, ValueError):
             data = json.loads(p.read_text(encoding="utf-8"))
             if isinstance(data, dict) and data.get("pairing_token") and data.get("cookie_secret"):
-                rev = data.get("revoked_sessions")
-                return {
-                    "pairing_token": str(data["pairing_token"]),
-                    "cookie_secret": str(data["cookie_secret"]),
-                    "revoked_sessions": [str(x) for x in rev if isinstance(x, str)][-_MAX_REVOKED:] if isinstance(rev, list) else [],
-                }
-    fresh = rotate_secrets(root)
-    return {**fresh, "revoked_sessions": []}
+                return data
+    return {**rotate_secrets(root), "revoked_sessions": {}}
 
 
 def load_or_create_secrets(root: Path) -> dict[str, str]:
-    st = _read_store(root)
+    with store_lock(_secrets_path(root)):
+        st = _read_store(root)
     return {"pairing_token": str(st["pairing_token"]), "cookie_secret": str(st["cookie_secret"])}
 
 
 def rotate_secrets(root: Path) -> dict[str, str]:
     fresh = {"pairing_token": secrets.token_urlsafe(18), "cookie_secret": secrets.token_urlsafe(32)}
-    _write_store(root, {**fresh, "revoked_sessions": []})
+    with store_lock(_secrets_path(root)):
+        _write_store(root, {**fresh, "revoked_sessions": {}})
     return fresh
 
 
@@ -86,48 +83,66 @@ def sign_session_cookie(root: Path, *, now: float | None = None, ttl_seconds: in
     return f"v2.{sid}.{iat}.{exp}.{_sign_v2(sec, sid, iat, exp)}"
 
 
-def extract_session_id(raw_value: str) -> str:
-    parts = (raw_value or "").strip().split(".")
-    return parts[1] if len(parts) == 5 and parts[0] == "v2" and parts[1] else ""
+def _authenticated_session(raw_value: str, st: dict[str, object], now: float) -> tuple[str, int] | None:
+    parts = raw_value.strip().split(".") if len(raw_value) <= 256 and raw_value.isascii() else []
+    if len(parts) != 5 or parts[0] != "v2":
+        return None
+    _, sid, iat_s, exp_s, sig = parts
+    if not sid or len(sig) != 64 or not iat_s.isdecimal() or not exp_s.isdecimal():
+        return None
+    iat, exp = int(iat_s), int(exp_s)
+    if not 0 < exp - iat <= MAX_SESSION_TTL_SECONDS or iat > now + MAX_CLOCK_SKEW_SECONDS or now >= exp:
+        return None
+    expected = _sign_v2(str(st["cookie_secret"]).encode("utf-8"), sid, iat, exp)
+    return (sid, exp) if hmac.compare_digest(sig, expected) else None
+
+
+def _active_revocations(st: dict[str, object], now: float) -> dict[str, int]:
+    revoked = st.get("revoked_sessions")
+    if isinstance(revoked, list):
+        # Earlier releases did not record expiry. Keep each SID for at least the maximum signed lifetime.
+        legacy_expiry = int(now) + MAX_SESSION_TTL_SECONDS + MAX_CLOCK_SKEW_SECONDS + 1
+        return {sid: legacy_expiry for sid in revoked if isinstance(sid, str)}
+    if isinstance(revoked, dict):
+        return {sid: exp for sid, exp in revoked.items() if isinstance(sid, str) and type(exp) is int and exp > now}
+    return {}
 
 
 def verify_session_cookie(root: Path, raw_value: str, *, now: float | None = None) -> bool:
-    """Verify HMAC-SHA256 integrity, server-side iat/exp lifetime, clock skew, and revocation list."""
-    parts = (raw_value or "").strip().split(".")
-    if len(parts) != 5 or parts[0] != "v2":
-        return False
-    _, sid, iat_s, exp_s, sig = parts
-    if not sid or not sig or not iat_s.isdigit() or not exp_s.isdigit():
-        return False
-    iat, exp = int(iat_s), int(exp_s)
-    if exp <= iat or (exp - iat) > MAX_SESSION_TTL_SECONDS:
-        return False
-    cur = time.time() if now is None else float(now)
-    if iat > cur + MAX_CLOCK_SKEW_SECONDS or cur >= exp:
-        return False
-    st = _read_store(root)
-    revoked = st.get("revoked_sessions")
-    if isinstance(revoked, list) and sid in revoked:
-        return False
-    expected = _sign_v2(str(st["cookie_secret"]).encode("utf-8"), sid, iat, exp)
-    return hmac.compare_digest(sig, expected)
+    """Accept only a live, authenticated session that has not logged out."""
+    cur = time.time() if now is None else now
+    with store_lock(_secrets_path(root)):
+        st = _read_store(root)
+        session = _authenticated_session(raw_value, st, cur)
+        return session is not None and session[0] not in _active_revocations(st, cur)
 
 
 def revoke_session_cookie(root: Path, raw_value: str) -> bool:
     """Persistently revoke a single Companion session ID (used on logout)."""
-    sid = extract_session_id(raw_value)
-    if not sid:
-        return False
-    st = _read_store(root)
-    raw_rev = st.get("revoked_sessions")
-    revoked = list(raw_rev) if isinstance(raw_rev, list) else []
-    if sid not in revoked:
-        revoked.append(sid)
-        st["revoked_sessions"] = revoked[-_MAX_REVOKED:]
+    with store_lock(_secrets_path(root)):
+        st = _read_store(root)
+        now = time.time()
+        session = _authenticated_session(raw_value, st, now)
+        if session is None:
+            return False
+        sid, expiry = session
+        revoked = _active_revocations(st, now)
+        if sid in revoked:
+            return True
+        revoked[sid] = expiry
+        if len(revoked) > _MAX_REVOKED:
+            # Never make a revoked cookie valid again to keep the store bounded.
+            st["cookie_secret"] = secrets.token_urlsafe(32)
+            revoked.clear()
+        st["revoked_sessions"] = revoked
         _write_store(root, st)
-    return True
+        return True
 
 
 def verify_pairing_token(root: Path, token: str) -> bool:
     clean = (token or "").strip()
     return bool(clean) and hmac.compare_digest(clean, load_or_create_secrets(root)["pairing_token"])
+
+def pair_session(root: Path, token: str) -> str | None:
+    with store_lock(_secrets_path(root)):
+        return sign_session_cookie(root) if verify_pairing_token(root, token) else None

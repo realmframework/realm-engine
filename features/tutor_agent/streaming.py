@@ -12,6 +12,7 @@ from fastapi import HTTPException
 from core.audit_log import record_audit_event
 from core.cancellation import attach_current_task, check_cancelled
 from core.contracts import SearchResult, TutorConfig
+from core.http_body import identity_headers, lines_capped
 from core.logging_config import get_logger
 from core.model_routing import async_ollama_slot
 from core.runtime import data_root, is_loopback_url
@@ -21,7 +22,6 @@ from features.tutor_agent import providers as _prov
 from features.tutor_agent.service import fallback_tutor_response
 
 MAX_STREAM_SECONDS, MAX_STREAM_CHARS, _LOG = 300.0, 131_072, get_logger("streaming")
-
 def _build_stream_request(messages: list[dict[str, str]], config: TutorConfig, temperature: float, max_tokens: int = 2048) -> tuple[str, dict[str, Any], dict[str, str], float, str]:
     url, model, api_key = _prov.resolve_endpoint(config)
     if config.provider == _prov.OLLAMA_PROVIDER:
@@ -61,7 +61,7 @@ async def stream_messages_events(messages: list[dict[str, str]], config: TutorCo
     try:
         async with async_ollama_slot(config.provider, config.model):
             url, body, headers, timeout, resolved_model = await asyncio.to_thread(_build_stream_request, messages, config, active_temp, max_tokens) if config.provider == _prov.BUILTIN_PROVIDER else _build_stream_request(messages, config, active_temp, max_tokens=max_tokens)
-            async with httpx.AsyncClient(timeout=timeout, trust_env=not is_loopback_url(url), follow_redirects=False) as client, client.stream("POST", url, json=body, headers=headers) as response:
+            async with httpx.AsyncClient(timeout=timeout, trust_env=not is_loopback_url(url), follow_redirects=False) as client, client.stream("POST", url, json=body, headers=identity_headers(headers)) as response:
                 if response.status_code in {401, 403}:
                     yield {"type": "error", "code": response.status_code, "detail": f"AI provider rejected credentials (HTTP {response.status_code}). Check your API key in Settings or switch to Local AI."}
                     return
@@ -76,9 +76,9 @@ async def stream_messages_events(messages: list[dict[str, str]], config: TutorCo
                         yield {"type": "error", "code": response.status_code, "detail": f"AI provider returned HTTP {response.status_code}. Check model settings or try again."}
                         return
                 else:
-                    async for raw_line in response.aiter_lines():
+                    async for raw_line in lines_capped(response, timeout=MAX_STREAM_SECONDS):
                         check_cancelled()
-                        if time.perf_counter() - started > MAX_STREAM_SECONDS or emitted_chars + think_chars >= MAX_STREAM_CHARS:
+                        if emitted_chars + think_chars >= MAX_STREAM_CHARS:
                             break
                         line = raw_line.strip()
                         if not line:
@@ -115,7 +115,7 @@ async def stream_messages_events(messages: list[dict[str, str]], config: TutorCo
         failed = True
         yield {"type": "error", "code": exc.status_code, "detail": str(exc.detail)}
         return
-    except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
+    except (httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError) as exc:
         _LOG.warning("Provider stream interrupted (%s/%s): %s", config.provider, resolved_model, type(exc).__name__)
         if emitted_chars == 0 and fallback_text:
             emitted_chars, used_fallback = len(fallback_text), True

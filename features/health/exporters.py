@@ -7,6 +7,7 @@ import io
 from datetime import date, timedelta
 
 from core.health_contracts import HealthState
+from core.spreadsheet import safe_cell
 from features.health import analytics
 
 
@@ -69,5 +70,5 @@ def build_daily_csv(state: HealthState) -> str:
     writer = csv.DictWriter(buf, fieldnames=cols)
     writer.writeheader()
     for lg in sorted(state.daily_logs, key=lambda x: x.date):
-        writer.writerow({k: getattr(lg, k) for k in cols})
+        writer.writerow({k: safe_cell(getattr(lg, k)) for k in cols})
     return buf.getvalue()

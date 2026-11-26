@@ -23,7 +23,6 @@ from core.subprocess_utils import hidden_popen_kwargs
 _MAX_IMAGE_DIM, _OCR_TIMEOUT = 3600, 30
 _VISION_HINTS = ("vl", "vision", "llava", "gemma3", "minicpm-v", "moondream", "pixtral")
 
-
 def _tesseract_bin() -> str | None:
     if found := shutil.which("tesseract"):
         return found
@@ -44,6 +43,8 @@ def detect_ocr_engine() -> str:
 
 def _normalize_png_bytes(raw_bytes: bytes) -> bytes:
     with Image.open(io.BytesIO(raw_bytes)) as img:
+        if img.width * img.height > 25_000_000:
+            raise ValueError("Image dimensions exceed the local OCR limit.")
         rgb = img.convert("RGB")
         if max(rgb.size) > _MAX_IMAGE_DIM:
             rgb.thumbnail((_MAX_IMAGE_DIM, _MAX_IMAGE_DIM))
@@ -76,7 +77,6 @@ def _ocr_tesseract(png_bytes: bytes) -> str:
         return proc.stdout.decode("utf-8", errors="replace").strip() if proc.returncode == 0 else ""
     except (OSError, subprocess.SubprocessError):
         return ""
-
 
 def describe_with_local_vision(png_bytes: bytes) -> str:
     """Optionally enrich sparse/diagram images using an already-installed loopback Ollama vision model."""

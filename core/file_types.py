@@ -85,7 +85,7 @@ IGNORED_FILENAMES: frozenset[str] = frozenset(
     }
 )
 _SECRET_TOKENS: tuple[str, ...] = ("id_rsa", "id_ed25519", "id_ecdsa", ".pem", ".key", ".p12", ".pfx", ".secret", ".sqlite", ".db", "credentials.")
-_SECRET_FILENAMES: frozenset[str] = frozenset({"credentials.json", "service-account.json", "client_secret.json"})
+_SECRET_FILENAMES: frozenset[str] = frozenset({"secrets.json", "credentials.json", "service-account.json", "client_secret.json"})
 REALM_RESERVED_ROOT_DIRS: frozenset[str] = frozenset(
     {
         "agents", "ai_forge", "build", "core", "dist", "docs", "features", "logs",

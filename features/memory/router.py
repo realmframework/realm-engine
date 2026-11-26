@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 
 from core import agent_personas, audit_log, person_card
 from core.memory_contracts import (
@@ -27,10 +27,11 @@ def build_router(
 ) -> APIRouter:
     router = APIRouter(prefix="/api/memory", tags=["memory"])
     health_on = is_health_enabled or (lambda: False)
-
     @router.get("")
-    def get_overview() -> dict[str, object]:
+    def get_overview(request: Request) -> dict[str, object]:
         try:
+            if request.scope.get("realm_companion_request"):
+                return service.get_companion_briefings(get_root())
             return service.get_memory_overview(get_root(), get_area())
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc

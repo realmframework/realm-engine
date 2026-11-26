@@ -7,6 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from core.contained_io import read_contained_file
 from core.contracts import (
     KnowledgeArea,
     KnowledgeChunk,
@@ -16,7 +17,7 @@ from core.contracts import (
     TutorResponse,
     WorkspaceConfig,
 )
-from core.db import load_chunks
+from core.db import load_chunks_meta
 from core.http_guard import install_safe_error_handlers
 from core.runtime import data_root
 from core.scope import resolve_chunk_url
@@ -57,24 +58,26 @@ def load_public_settings() -> dict[str, object]:
     }
 
 
-def _load_readonly_area(directory: Path, ingest: Callable[[Path], list[KnowledgeChunk]]) -> list[KnowledgeChunk]:
-    cache = directory / "index.json"
-    if cache.is_file() and not cache.is_symlink():
-        try:
-            if cached := load_chunks(cache):
-                return cached
-        except (ValueError, OSError, TypeError, AttributeError):
-            pass
-    return ingest(directory)
+def _load_readonly_area(directory: Path, ingest: Callable[[Path], list[KnowledgeChunk]], hydrate: Callable[[list[KnowledgeChunk], list[KnowledgeChunk]], list[KnowledgeChunk]] | None) -> list[KnowledgeChunk]:
+    fresh = ingest(directory)
+    if not fresh or hydrate is None:
+        return fresh
+    cached, _meta = load_chunks_meta(directory / "index.json", repair=False)
+    return hydrate(fresh, cached)
 
-def _load_exclusions(root: Path) -> dict[str, list[str]]:
+def _load_exclusions(root: Path) -> dict[str, list[str]] | None:
     ws_path = root / "workspace.json"
-    if ws_path.is_file() and not ws_path.is_symlink():
-        try:
-            return WorkspaceConfig.model_validate_json(ws_path.read_text(encoding="utf-8")).excluded_subfolders
-        except (ValueError, OSError):
-            pass
-    return {}
+    try:
+        ws_path.lstat()
+    except FileNotFoundError:
+        return {}
+    except OSError:
+        return None
+    try:
+        raw = read_contained_file(root, Path("workspace.json"), 1024 * 1024)
+        return WorkspaceConfig.model_validate_json(raw).excluded_subfolders
+    except (ValueError, OSError):
+        return None
 
 
 def load_public_snapshot(
@@ -82,14 +85,14 @@ def load_public_snapshot(
     configured_areas: list[str],
     url_template: str,
     ingest: Callable[[Path], list[KnowledgeChunk]],
+    hydrate: Callable[[list[KnowledgeChunk], list[KnowledgeChunk]], list[KnowledgeChunk]] | None = None,
 ) -> tuple[list[KnowledgeArea], list[KnowledgeChunk]]:
     """Pre-load explicitly configured vaults read-only into memory (fail-closed if none configured)."""
     if not configured_areas:
         return [], []
-    root.mkdir(parents=True, exist_ok=True)
-    discovered = areas.list_areas(root, configured_areas[0])
     exclusions = _load_exclusions(root)
-    color_by_name = {a.name: a.color for a in discovered}
+    if exclusions is None:
+        return [], []
     published_areas: list[KnowledgeArea] = []
     all_chunks: list[KnowledgeChunk] = []
 
@@ -98,19 +101,21 @@ def load_public_snapshot(
             directory = areas.area_path(name, root, create=False)
         except ValueError:
             continue
-        raw_chunks = _load_readonly_area(directory, ingest)
+        raw_chunks = _load_readonly_area(directory, ingest, hydrate)
         excl = exclusions.get(name, [])
         enriched: list[KnowledgeChunk] = []
         for chunk in raw_chunks:
             if excl and selection.is_excluded(chunk.subfolder, excl):
                 continue
             local_doc = chunk.doc_id or Path(chunk.file_path).stem
+            if Path(local_doc).name.casefold() == "secrets":
+                continue
             tagged = chunk.model_copy(update={"area": name, "id": f"{name}::{chunk.id}", "doc_id": local_doc, "file_path": ""})
             url = public_routes.safe_public_url(resolve_chunk_url(tagged, url_template))
             enriched.append(tagged.model_copy(update={"url": url}))
         all_chunks.extend(enriched)
         doc_count = len({c.doc_id for c in enriched})
-        color = color_by_name.get(name, areas.AREA_COLORS[idx % len(areas.AREA_COLORS)])
+        color = areas.AREA_COLORS[idx % len(areas.AREA_COLORS)]
         published_areas.append(KnowledgeArea(name=name, doc_count=doc_count, color=color, can_delete=False))
     return published_areas, all_chunks
 
@@ -124,13 +129,14 @@ def build_public_fastapi(
     estimate_fn: Callable[..., tuple[int, float]],
     data_dir: Path | None = None,
     quota_check: public_rate_limit.QuotaChecker | None = None,
+    hydrate: Callable[[list[KnowledgeChunk], list[KnowledgeChunk]], list[KnowledgeChunk]] | None = None,
 ) -> FastAPI:
     """Create a stateless, read-only public API FastAPI app without local admin/write routes."""
     settings = load_public_settings()
     root = (data_dir or data_root()).expanduser().resolve()
     raw_areas = settings.get("areas")
     configured = [str(a) for a in raw_areas] if isinstance(raw_areas, list) else []
-    published, snapshot = load_public_snapshot(root, configured, str(settings["url_template"]), ingest)
+    published, snapshot = load_public_snapshot(root, configured, str(settings["url_template"]), ingest, hydrate)
     public_app = FastAPI(title="REALM Engine — Public API", version=APP_VERSION)
     install_safe_error_handlers(public_app)
     public_app.add_middleware(public_body_guard)

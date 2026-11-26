@@ -1,12 +1,9 @@
-"""Tests for Built-In Browser: Local-Only Lock, SSRF, stdlib CDP WS, REALM Tier 3 & Clip-to-Codex."""
+"""Tests for Built-In Browser: Local-Only Lock, SSRF, private CDP pipe, REALM Tier 3 & Clip-to-Codex."""
 
 from __future__ import annotations
 
-import base64
-import hashlib
 import json
-import socket
-import struct
+import os
 import threading
 from pathlib import Path
 
@@ -36,43 +33,48 @@ def test_local_only_lock_and_ssrf_scheme_guards(tmp_path: Path) -> None:
     for bad in ("file:///etc/passwd", "chrome://settings", "javascript:alert(1)", "http://127.0.0.1:8000/", "http://169.254.169.254/latest/meta-data/"):
         assert unlocked.post("/api/browser/navigate", json={"url": bad}).status_code == 400, f"SSRF allowed: {bad}"
 
-    with pytest.raises(ValueError, match="loopback"):
+    with pytest.raises(ValueError, match="inherited pipe"):
         cdp_ws.cdp_send_batch("ws://evil.example:9222/devtools/page/1", [("Page.enable", {})])
 
 
-def test_stdlib_cdp_websocket_handshake_and_json_rpc_roundtrip() -> None:
-    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    srv.bind(("127.0.0.1", 0))
-    port = int(srv.getsockname()[1])
-    srv.listen(1)
+def test_cdp_private_pipe_roundtrip_and_nowait() -> None:
+    control_in, browser_out = os.pipe()
+    browser_in, control_out = os.pipe()
+    seen: list[str] = []
 
-    def _serve_once() -> None:
-        conn, _ = srv.accept()
-        with conn:
-            req = conn.recv(4096).decode("ascii", errors="replace")
-            key_line = next(ln for ln in req.splitlines() if ln.lower().startswith("sec-websocket-key:"))
-            key = key_line.split(":", 1)[1].strip()
-            acc = base64.b64encode(hashlib.sha1((key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()).digest()).decode()
-            conn.sendall(f"HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: {acc}\r\n\r\n".encode("ascii"))
-            # Read masked client frame
-            b1, b2 = conn.recv(2)
-            ln = b2 & 0x7F
-            if ln == 126:
-                ln = struct.unpack("!H", conn.recv(2))[0]
-            mask = conn.recv(4)
-            raw = bytes(b ^ mask[i % 4] for i, b in enumerate(conn.recv(ln)))
-            msg = json.loads(raw.decode("utf-8"))
-            reply = json.dumps({"id": msg["id"], "result": {"ok": True, "echo": msg["method"]}}).encode("utf-8")
-            conn.sendall(bytes([0x81, len(reply)]) + reply)
+    def serve() -> None:
+        with os.fdopen(browser_in, "rb") as reader, os.fdopen(browser_out, "wb") as writer:
+            frame = bytearray()
+            while byte := reader.read(1):
+                if byte != b"\0":
+                    frame.extend(byte)
+                    continue
+                message = json.loads(frame)
+                frame.clear()
+                method = message["method"]
+                seen.append(method)
+                if method == "Target.attachToTarget":
+                    result = {"sessionId": "test-page"}
+                else:
+                    assert message["sessionId"] == "test-page"
+                    result = {"echo": method}
+                writer.write(json.dumps({"id": message["id"], "result": result}).encode() + b"\0")
+                writer.flush()
 
-    t = threading.Thread(target=_serve_once, daemon=True)
-    t.start()
+    thread = threading.Thread(target=serve, daemon=True)
+    thread.start()
+    pid = 9182
+    cdp_ws.register(pid, os.fdopen(control_in, "rb", buffering=0), os.fdopen(control_out, "wb", buffering=0))
     try:
-        out = cdp_ws.cdp_send_batch(f"ws://127.0.0.1:{port}/devtools/page/1", [("Page.enable", {})], timeout=5.0)
-        assert out == [{"ok": True, "echo": "Page.enable"}]
+        page = cdp_ws.page_channel(pid, "test-target")
+        cdp_ws.cdp_send_nowait(page, "Input.dispatchMouseEvent", {"type": "mouseWheel", "deltaY": 40})
+        out = cdp_ws.cdp_send_batch(page, [("Page.enable", {})], timeout=3.0)
+        assert out == [{"echo": "Page.enable"}]
+        assert seen == ["Target.attachToTarget", "Input.dispatchMouseEvent", "Page.enable"]
     finally:
-        t.join(timeout=3.0)
-        srv.close()
+        cdp_ws.unregister(pid)
+        thread.join(timeout=3.0)
+    assert not cdp_ws.browser_channel(pid)
 
 
 def test_navigate_realm_tier3_interact_clip_dom_bookmarks_and_symlink_guard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

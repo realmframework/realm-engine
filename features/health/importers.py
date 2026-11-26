@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import math
 import re
 import xml.etree.ElementTree as ET
 import zipfile
@@ -12,17 +13,17 @@ from pathlib import Path
 
 from core import health_contracts as hc
 from core import json_store as js
+from core.archive_limits import check_zip_member_count, iter_bounded_xml
 from features.health import service, store
 
 MAX_IMPORT_BYTES = 50 * 1024 * 1024
 _DATE_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
-_XML_UNSAFE_RE = re.compile(rb"<!(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
 
 
 def _f(raw: object) -> float | None:
     try:
         v = float(str(raw or "").strip().replace(",", "."))
-        return v if v == v else None
+        return v if math.isfinite(v) else None
     except ValueError:
         return None
 def _i(raw: object) -> int | None:
@@ -33,6 +34,10 @@ def _iso_date(raw: str) -> str:
 
 def _extract_xml_bytes(filename: str, raw: bytes) -> bytes:
     if filename.lower().endswith(".zip") or raw[:4] == b"PK\x03\x04":
+        try:
+            check_zip_member_count(raw, 4096)
+        except OverflowError as exc:
+            raise ValueError("Apple Health ZIP contains too many members.") from exc
         with zipfile.ZipFile(io.BytesIO(raw)) as zf:
             xmls = [n for n in zf.namelist() if n.lower().endswith("export.xml") and not n.startswith("__MACOSX")]
             if not xmls:
@@ -40,19 +45,18 @@ def _extract_xml_bytes(filename: str, raw: bytes) -> bytes:
             info = zf.getinfo(xmls[0])
             if info.file_size > MAX_IMPORT_BYTES:
                 raise ValueError("Apple Health export.xml exceeds the 50 MiB local import limit.")
-            return zf.read(info)[: MAX_IMPORT_BYTES + 1]
+            with zf.open(info) as handle:
+                return handle.read(MAX_IMPORT_BYTES + 1)
     return raw
 
 
 def _parse_apple_xml(xml_bytes: bytes, unit: hc.WeightUnit) -> tuple[dict[str, dict[str, object]], list[hc.WorkoutEntry]]:
     if len(xml_bytes) > MAX_IMPORT_BYTES:
         raise ValueError("Apple Health export.xml exceeds the 50 MiB local import limit.")
-    if _XML_UNSAFE_RE.search(xml_bytes[:4096]):
-        raise ValueError("XML DTD/ENTITY declarations are blocked for safety.")
     days: dict[str, dict[str, object]] = {}
     workouts: list[hc.WorkoutEntry] = []
     try:
-        for _ev, elem in ET.iterparse(io.BytesIO(xml_bytes), events=("end",)):
+        for elem in iter_bounded_xml(xml_bytes):
             tag = elem.tag.rsplit("}", 1)[-1]
             if tag == "Record":
                 rtype, d = elem.attrib.get("type", ""), _iso_date(elem.attrib.get("startDate", ""))
@@ -76,17 +80,15 @@ def _parse_apple_xml(xml_bytes: bytes, unit: hc.WeightUnit) -> tuple[dict[str, d
                             b["sleep_hours"] = round(min(24.0, (_f(b.get("sleep_hours")) or 0.0) + hrs), 2)
                         except ValueError:
                             pass
-                elem.clear()
             elif tag == "Workout":
                 d, dur = _iso_date(elem.attrib.get("startDate", "")), _i(elem.attrib.get("duration"))
-                if d and dur and 1 <= dur <= 720:
+                if len(workouts) < 1000 and d and dur and 1 <= dur <= 720:
                     clean = elem.attrib.get("workoutActivityType", "Workout").removeprefix("HKWorkoutActivityType") or "Workout"
                     pretty = re.sub(r"(?<!^)([A-Z])", r" \1", clean).strip()[:60]
                     workouts.append(hc.WorkoutEntry(id=js.new_id("wrk"), date=d, activity=pretty, duration_min=dur, intensity="moderate", notes="Imported from Apple Health", created_at=js.utc_now()))
-                elem.clear()
     except ET.ParseError as exc:
         raise ValueError(f"Could not parse Apple Health XML: {exc}") from exc
-    return days, workouts[:1000]
+    return days, workouts
 
 
 def _parse_csv(raw: bytes) -> dict[str, dict[str, object]]:

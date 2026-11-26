@@ -69,7 +69,12 @@ def autonomy_store_path(root: Path) -> Path:
 def load_autonomy_state(root: Path) -> AutonomyState:
     path = autonomy_store_path(root)
     with js.store_lock(path):
-        return js.load_model_json(path, AutonomyState, AutonomyState)
+        state = js.load_model_json(path, AutonomyState, AutonomyState)
+    ceiling = policy.load_admin_policy(root).max_autonomy_ceiling
+    if ceiling is not None:
+        state.workspace_ceiling = min(state.workspace_ceiling, ceiling, key=_CEILING_RANK.__getitem__)
+        state.agent_ceilings = {agent: min(value, ceiling, key=_CEILING_RANK.__getitem__) for agent, value in state.agent_ceilings.items()}
+    return state
 
 
 def effective_ceiling(state: AutonomyState, agent_id: str = "") -> AutonomyCeiling:

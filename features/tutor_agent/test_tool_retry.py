@@ -19,40 +19,32 @@ def test_call_model_with_tools_retries_http_429_and_succeeds(
     calls = {"n": 0}
     sleeps: list[float] = []
 
-    class _FakeAsyncClient:
-        def __init__(self, **_kw: object) -> None:
-            pass
-
-        async def __aenter__(self) -> _FakeAsyncClient:
-            return self
-
-        async def __aexit__(self, *_a: object) -> bool:
-            return False
-
-        async def post(self, _url: str, **_kw: object) -> httpx.Response:
-            calls["n"] += 1
-            if calls["n"] == 1:
-                return httpx.Response(
-                    429,
-                    text="request reached organization max RPM: 3, please try again after 1 seconds",
-                )
+    def reply(_request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if calls["n"] == 1:
             return httpx.Response(
-                200,
-                json={
-                    "choices": [
-                        {
-                            "message": {"role": "assistant", "content": "Niflheim Records is an independent music label."},
-                            "finish_reason": "stop",
-                        }
-                    ],
-                    "usage": {"prompt_tokens": 120, "completion_tokens": 24},
-                },
+                429,
+                text="request reached organization max RPM: 3, please try again after 1 seconds",
             )
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {"role": "assistant", "content": "Niflheim Records is an independent music label."},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {"prompt_tokens": 120, "completion_tokens": 24},
+            },
+        )
+
 
     async def _fake_sleep(dt: float) -> None:
         sleeps.append(float(dt))
 
-    monkeypatch.setattr(tool_calling.httpx, "AsyncClient", _FakeAsyncClient)
+    async_client = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: async_client(transport=httpx.MockTransport(reply), **kw))
     monkeypatch.setattr(tool_calling.asyncio, "sleep", _fake_sleep)
 
     cfg = TutorConfig(provider="kimi", model="kimi-k2", api_key="sk-test")
@@ -74,18 +66,8 @@ def test_call_model_with_tools_respects_cancel_during_429_sleep(
 ) -> None:
     monkeypatch.setenv("REALM_ENGINE_DATA_DIR", str(tmp_path))
 
-    class _Always429AsyncClient:
-        def __init__(self, **_kw: object) -> None:
-            pass
-
-        async def __aenter__(self) -> _Always429AsyncClient:
-            return self
-
-        async def __aexit__(self, *_a: object) -> bool:
-            return False
-
-        async def post(self, _url: str, **_kw: object) -> httpx.Response:
-            return httpx.Response(429, headers={"Retry-After": "3"}, text="rate limit")
+    def reply(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(429, headers={"Retry-After": "3"}, text="rate limit")
 
     checks = {"n": 0}
 
@@ -97,7 +79,8 @@ def test_call_model_with_tools_respects_cancel_during_429_sleep(
     async def _noop_sleep(_dt: float) -> None:
         return None
 
-    monkeypatch.setattr(tool_calling.httpx, "AsyncClient", _Always429AsyncClient)
+    async_client = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient", lambda **kw: async_client(transport=httpx.MockTransport(reply), **kw))
     monkeypatch.setattr(tool_calling.asyncio, "sleep", _noop_sleep)
     monkeypatch.setattr(tool_calling, "check_cancelled", _cancel_mid_sleep)
 
