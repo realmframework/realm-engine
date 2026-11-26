@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -34,8 +35,25 @@ def test_windows_inno_setup_mutex_and_autostart_uninstall_cleanup() -> None:
     assert "Flags: uninsdeletevalue" in iss
 
 
-def test_ci_and_release_workflows_cover_desktop_group_and_intel_mac() -> None:
-    ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-    rel = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-    assert "--group desktop" in ci and "macos-15-intel" in ci
-    assert "--group desktop" in rel and "macos-15-intel" in rel
+def test_workflows_use_supported_runners_and_read_only_pinned_actions() -> None:
+    for path in sorted((ROOT / ".github" / "workflows").glob("*.y*ml")):
+        source = path.read_text(encoding="utf-8")
+        grants = re.findall(r"(?m)^[ \t]*permissions:[^\n]*\n(?:[ \t]+[^\n]*\n)*", source)
+        assert grants == ["permissions:\n  contents: read\n"], path
+        assert "secrets." not in source, path
+        for runner in re.findall(r"(?m)^[ \t]*runs-on:[ \t]*(.+)$", source):
+            assert runner in {"ubuntu-latest", "windows-latest"}, (path, runner)
+        for action in re.findall(r"(?m)^\s*(?:- )?uses:\s*([^\s#]+)", source):
+            assert re.fullmatch(r"[\w./-]+@[a-f0-9]{40}", action), (path, action)
+        assert source.count("actions/checkout@") == source.count("persist-credentials: false"), path
+
+
+def test_windows_candidate_workflow_requires_manual_dispatch_and_only_stages() -> None:
+    workflows = ROOT / ".github" / "workflows"
+    ci = (workflows / "ci.yml").read_text(encoding="utf-8")
+    release = (workflows / "release.yml").read_text(encoding="utf-8")
+    assert "--group desktop" in ci and "--group desktop" in release
+    assert re.search(r"(?m)^on: workflow_dispatch\n\n\S", release)
+    assert "runs-on: windows-latest" in release
+    assert "./packaging/build_windows.ps1 -RequireInstaller" in release
+    assert "actions/upload-artifact@" in release and "windows-test-only-x64-" in release

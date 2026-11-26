@@ -1,76 +1,36 @@
-# Release & Code-Signing Guide (Maintainers)
+# Release and code signing
 
-This document explains how to build, sign, notarize, and publish desktop installers for **REALM Engine** safely — both locally on macOS and automatically across **macOS (Apple Silicon + Intel)** and **Windows (x64)** via GitHub Actions.
+GitHub Actions can build a Windows x64 test candidate at a manually selected ref. The workflow has read-only repository access and uploads short-lived, unsigned test artifacts. Build and sign macOS packages on a trusted local Mac. The repository owner authorizes publication after reviewing the exact candidate and its evidence. [Windows candidate workflow](../.github/workflows/release.yml)
 
----
+## Local macOS candidate
 
-## 1. Local macOS Signed & Notarized Build (One-Time Setup)
+Install the Developer ID Application certificate in the trusted Mac's Keychain. Keep Apple signing and notarization credentials there. Build the signed app for manual testing:
 
-1. Install a **Developer ID Application** certificate in your macOS `login` Keychain (from [developer.apple.com/account](https://developer.apple.com/account) → *Certificates*).
-   Verify it appears as valid:
+```bash
+./packaging/build_macos.sh --auto-sign --require-signed --skip-dmg
+```
+
+Open `dist/REALM Engine.app` on the target architecture and verify startup, the changed behavior, and any affected security boundaries using disposable test data. Record the source commit, architecture, and result.
+
+## Prepare distribution installers
+
+Work from a clean checkout of the release revision with locked dependencies. Run the local verification gate and check that the package version and intended tag agree. Follow the repository owner's version and release authorization rules. [Repository instructions](../AGENTS.md)
+
+- **macOS:** Build on each supported Mac architecture. On the trusted Mac, set up a Keychain notarization profile using `xcrun notarytool store-credentials`. When authorized to prepare distribution installers, run `./packaging/build_macos.sh --auto-sign --require-signed --notarize-profile realm-notary`. The script verifies signing, runs a Hardened Runtime smoke test, and notarizes and staples the resulting app and disk image. Open each final disk image with Gatekeeper active and test the packaged app. [Apple notarization documentation](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
+- **Windows:** Run native tests and use `./packaging/build_windows.ps1 -RequireInstaller` on a trusted Windows system. Verify installation and removal as a standard user, and verify the portable package if offered. Sign the app executable before assembling distributable packages, sign the setup executable, and verify the final delivered binaries with `Get-AuthenticodeSignature`. Require `Valid` and the expected publisher. The current build script produces unsigned candidates. Hold the Windows assets until signing and testing of the final packages are available. [Microsoft Authenticode documentation](https://learn.microsoft.com/powershell/module/microsoft.powershell.security/get-authenticodesignature)
+
+## Verify and publish the approved artifacts
+
+1. Put only the final assets in a fresh staging directory. Run the following from the release checkout, substituting the release version:
+
    ```bash
-   security find-identity -v -p codesigning
+   uv export --frozen --no-dev --group desktop --no-hashes --no-emit-project -o release-requirements.txt
+   uvx --from 'cyclonedx-bom==9.0.0' cyclonedx-py requirements release-requirements.txt \
+     --of JSON -o release-assets/REALM-Engine-VERSION-sbom.cdx.json
+   (cd release-assets && shasum -a 256 REALM-Engine-* > SHA256SUMS.txt && shasum -a 256 -c SHA256SUMS.txt)
    ```
-2. Create an **App Store Connect API Key** (*Users & Access → Integrations → App Store Connect API*, role **Developer**) and save your `notarytool` profile once in Keychain:
-   ```bash
-   xcrun notarytool store-credentials "realm-notary" \
-     --key /path/to/AuthKey_XXXXXXXXXX.p8 \
-     --key-id XXXXXXXXXX \
-     --issuer XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX
-   ```
-3. Build, smoke-test (pre-sign & post-sign Hardened Runtime), sign, notarize, staple, and Gatekeeper-verify in one command:
-   ```bash
-   ./packaging/build_macos.sh --auto-sign --require-signed --notarize-profile "realm-notary"
-   ```
-   Output on Apple Silicon: `dist/REALM-Engine-<version>-macos-apple-silicon.dmg`.
-   Output on Intel Mac: `dist/REALM-Engine-<version>-macos-intel.dmg`.
 
----
+   The SBOM describes the locked Python dependencies. Keep the temporary requirements export outside the asset list. [CycloneDX Python tool](https://github.com/CycloneDX/cyclonedx-python)
 
-## 2. Automated Multi-OS GitHub Releases (macOS Apple Silicon + macOS Intel + Windows x64)
-
-The release workflow [`.github/workflows/release.yml`](../.github/workflows/release.yml) runs automatically whenever you push a tag matching `v*.*.*` (and checks that the tag matches `project.version` in `pyproject.toml`).
-
-### Configuring Apple Signing & Notarization Secrets in GitHub (Recommended)
-
-Without these secrets, `release.yml` creates a **Draft** release so unsigned macOS DMGs are never accidentally published as final. To enable automatic Developer ID signing + Apple notarization for **both Apple Silicon and Intel Macs**:
-
-1. **Export your Developer ID Application certificate from Keychain Access:**
-   - Open **Keychain Access → `login` → My Certificates**.
-   - Right-click **`Developer ID Application: ...`** → **Export** → save as `DeveloperID.p12` with a strong export password.
-2. **Base64-encode the `.p12` and your App Store Connect `.p8` key** (copy straight to clipboard without writing plaintext to the repo):
-   ```bash
-   base64 -i DeveloperID.p12 | pbcopy
-   base64 -i AuthKey_XXXXXXXXXX.p8 | pbcopy
-   ```
-   *(Delete temporary `.p12` exports from disk afterward.)*
-3. **Add 5 Repository Secrets** in GitHub under **Settings → Secrets and variables → Actions → New repository secret**:
-
-| Secret Name | Value |
-|---|---|
-| `MACOS_CERT_P12_BASE64` | Base64 output of `DeveloperID.p12` |
-| `MACOS_CERT_PASSWORD` | Password used when exporting `DeveloperID.p12` |
-| `APPLE_ASC_KEY_P8_BASE64` | Base64 output of `AuthKey_XXXXXXXXXX.p8` |
-| `APPLE_ASC_KEY_ID` | 10-character Key ID (e.g. `AB12CD34EF`) |
-| `APPLE_ASC_ISSUER_ID` | App Store Connect Issuer UUID |
-
-During CI runs, credentials are imported into an ephemeral `$RUNNER_TEMP` Keychain and deleted unconditionally in an `if: always()` cleanup step.
-
----
-
-## 3. Cutting a New Release
-
-1. Update `version` in `pyproject.toml` and refresh `uv.lock`:
-   ```bash
-   uv lock
-   ```
-2. Run the full verification gate locally:
-   ```bash
-   uv run ruff check . && uv run pyright && uv run pytest
-   ```
-3. Commit on `main`, tag the exact matching version, and push:
-   ```bash
-   git tag -a v0.2.0 -m "REALM Engine v0.2.0"
-   git push origin main --follow-tags
-   ```
-4. Watch **GitHub → Actions → Release Desktop Installers** complete. It will verify tests, build & smoke-test all 3 platforms, generate `SHA256SUMS.txt`, and create the GitHub Release.
+2. Record the revision, tested operating systems and architectures, signing and notarization results, SBOM, checksums, and any withheld platforms. Hold the affected assets when a required check fails. Retesting and fresh owner approval are required if the approved source or asset bytes change.
+3. After the owner's explicit release approval, publish the verified assets with the matching version tag. Upload the SBOM and checksum manifest alongside them. Read back the live release tag and verify the downloadable assets against the recorded hashes. Keep credentials, test data, and details of unresolved vulnerabilities out of public release assets and notes.

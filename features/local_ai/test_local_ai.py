@@ -8,6 +8,7 @@ import json
 import tarfile
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -41,7 +42,8 @@ def test_local_ai_routes_setup_config_unload_and_uninstall(tmp_path: Path, monke
     monkeypatch.setattr(local_ai_catalog, "detect_platform_key", lambda: pkey)
     monkeypatch.setattr(local_ai_paths, "detect_platform_key", lambda: pkey)
     monkeypatch.setattr(local_ai_service, "physical_ram_gb", lambda: 16)
-    monkeypatch.setattr(local_ai_paths, "check_disk_space", lambda *_a, **_k: None)
+    free_bytes = 2 * 1024**3
+    monkeypatch.setattr(local_ai_paths.shutil, "disk_usage", lambda _path: SimpleNamespace(free=free_bytes))
 
     st0 = client.get("/api/local-ai/status")
     assert st0.status_code == 200
@@ -64,16 +66,37 @@ def test_local_ai_routes_setup_config_unload_and_uninstall(tmp_path: Path, monke
         preset.model_copy(update={"sha256": hashlib.sha256(model_bytes).hexdigest(), "size_bytes": len(model_bytes)}),
     )
 
+    downloads: list[str] = []
+    free_after_runtime = 256 * 1024**2 + 5
+
     def respond(req: httpx.Request) -> httpx.Response:
+        nonlocal free_bytes
         if asset.archive_name in str(req.url):
+            downloads.append("runtime")
+            free_bytes = free_after_runtime
             return httpx.Response(200, content=rt_bytes)
+        downloads.append("model")
         return httpx.Response(200, content=model_bytes)
 
     orig_client = httpx.Client
     monkeypatch.setattr(local_ai_installer.httpx, "Client", lambda **_kw: orig_client(transport=httpx.MockTransport(respond)))
 
-    setup_res = client.post("/api/local-ai/setup/stream", json={"model_id": "ultra-qwen35-2b"})
+    payload = {"model_id": "ultra-qwen35-2b"}
+    blocked = client.post("/api/local-ai/setup/stream", json=payload)
+    assert "event: error" in blocked.text and "Not enough free disk space" in blocked.text
+    assert downloads == ["runtime"] and local_ai_paths.runtime_binary_path(tmp_path) is None
+    assert not (local_ai_paths.runtime_root(tmp_path) / "downloads" / asset.archive_name).exists()
+
+    free_bytes, free_after_runtime = 2 * 1024**3, 256 * 1024**2 + 50
+    blocked = client.post("/api/local-ai/setup/stream", json=payload)
+    assert "event: error" in blocked.text and "Not enough free disk space" in blocked.text
+    assert downloads == ["runtime", "runtime"] and not local_ai_paths.model_file_path(preset.id, tmp_path).exists()
+    assert local_ai_paths.runtime_binary_path(tmp_path) is not None
+
+    free_bytes = 2 * 1024**3
+    setup_res = client.post("/api/local-ai/setup/stream", json=payload)
     assert setup_res.status_code == 200 and "event: progress" in setup_res.text and "event: done" in setup_res.text
+    assert downloads == ["runtime", "runtime", "model"]
     done_line = [ln for ln in setup_res.text.splitlines() if ln.startswith("data:")][-1][5:].strip()
     done_payload = json.loads(done_line)
     assert done_payload["offline_ready"] is True and done_payload["active_model_id"] == "ultra-qwen35-2b"
@@ -86,6 +109,16 @@ def test_local_ai_routes_setup_config_unload_and_uninstall(tmp_path: Path, monke
     unloaded = client.post("/api/local-ai/unload")
     assert unloaded.status_code == 200 and unloaded.json()["status"]["state"] == "sleeping"
 
+    with local_ai_service.SETUP_LOCK:
+        assert client.delete("/api/local-ai/runtime").status_code == 409
+        assert local_ai_paths.runtime_binary_path(tmp_path) is not None
+    remove_files = local_ai_paths.remove_local_ai_files
+
+    def remove_with_setup_blocked(root: Path | None = None) -> int:
+        assert local_ai_service.SETUP_LOCK.locked()
+        return remove_files(root)
+
+    monkeypatch.setattr(local_ai_paths, "remove_local_ai_files", remove_with_setup_blocked)
     removed = client.delete("/api/local-ai/runtime")
     assert removed.status_code == 200 and removed.json()["status"]["offline_ready"] is False
     local_ai_sidecar.shutdown_sidecar()

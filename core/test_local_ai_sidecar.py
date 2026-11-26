@@ -69,10 +69,6 @@ def test_installer_resume_sha256_host_allowlist_and_zip_slip(tmp_path: Path, mon
             local_ai_installer.download_verified_file(hf_url, bad_dest, "0" * 64, len(payload), "model", client=client)
         assert not bad_dest.exists() and not (bad_dest.parent / "bad_hash.gguf.part").exists()
 
-    monkeypatch.setattr(local_ai_paths.shutil, "disk_usage", lambda _p: SimpleNamespace(free=100))
-    with pytest.raises(ValueError, match="Not enough free disk space"):
-        local_ai_paths.check_disk_space(10**9, tmp_path)
-
     evil_zip = tmp_path / "evil.zip"
     with zipfile.ZipFile(evil_zip, "w") as zf:
         zf.writestr("../escape.txt", "boom")
@@ -84,6 +80,10 @@ def test_installer_resume_sha256_host_allowlist_and_zip_slip(tmp_path: Path, mon
         info = tarfile.TarInfo("build/bin/llama-server")
         info.size, info.mode = 10, 0o755
         tf.addfile(info, io.BytesIO(b"#!/bin/sh\n"))
+    with monkeypatch.context() as low_disk, pytest.raises(ValueError, match="Not enough free disk space"):
+        low_disk.setattr(local_ai_paths.shutil, "disk_usage", lambda _p: SimpleNamespace(free=256 * 1024**2 + 5))
+        local_ai_installer.safe_extract_archive(good_tar, tmp_path / "out_tar", "llama-server")
+    assert not (tmp_path / "out_tar").exists() and not (tmp_path / ".extract_out_tar").exists()
     assert local_ai_installer.safe_extract_archive(good_tar, tmp_path / "out_tar", "llama-server").name == "llama-server"
 
 

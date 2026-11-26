@@ -85,9 +85,13 @@ def stream_setup_events(req: LocalAiSetupRequest, root: Path | None = None, *, c
                 dl_archive = _paths.runtime_root(base) / "downloads" / asset.archive_name
                 _inst.download_verified_file(asset.url, dl_archive, asset.sha256, asset.size_bytes, "runtime", on_progress=_emit, cancel_event=_CANCEL_EVENT, client=client)
                 _emit("extract", 100, round(asset.size_bytes / 1048576, 1), round(asset.size_bytes / 1048576, 1))
-                _inst.safe_extract_archive(dl_archive, _paths.bin_dir(base, asset.release_tag), asset.binary_name)
-                dl_archive.unlink(missing_ok=True)
+                try:
+                    _inst.safe_extract_archive(dl_archive, _paths.bin_dir(base, asset.release_tag), asset.binary_name)
+                finally:
+                    dl_archive.unlink(missing_ok=True)
             if need_model:
+                if need_rt:
+                    _paths.check_disk_space(preset.size_bytes, m_path.parent)
                 _inst.download_verified_file(preset.url, m_path, preset.sha256, preset.size_bytes, "model", on_progress=_emit, cancel_event=_CANCEL_EVENT, client=client)
             cur = _paths.load_local_ai_state(base)
             prof = req.profile or cur.profile
@@ -128,8 +132,12 @@ def update_config(upd: LocalAiConfigUpdate, root: Path | None = None) -> LocalAi
 
 
 def uninstall_runtime(root: Path | None = None) -> dict[str, object]:
-    if SETUP_LOCK.locked():
-        raise HTTPException(status_code=409, detail="Cancel the active download before removing Built-in Private AI.")
     base = root or data_root()
-    shutdown_sidecar()
-    return {"freed_mb": _paths.remove_local_ai_files(base), "status": get_status(base).model_dump(mode="json")}
+    if not SETUP_LOCK.acquire(blocking=False):
+        raise HTTPException(status_code=409, detail="Cancel the active download before removing Built-in Private AI.")
+    try:
+        shutdown_sidecar()
+        freed_mb = _paths.remove_local_ai_files(base)
+    finally:
+        SETUP_LOCK.release()
+    return {"freed_mb": freed_mb, "status": get_status(base).model_dump(mode="json")}

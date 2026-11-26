@@ -1,5 +1,4 @@
 """Resumable SHA-256 verified downloader & zip-slip safe archive extractor for Built-in AI."""
-
 from __future__ import annotations
 
 import os
@@ -18,7 +17,7 @@ import httpx
 from core.db import replace_with_retry
 from core.http_body import identity_headers, iter_raw
 from core.local_ai_catalog import is_allowed_download_url
-from core.local_ai_paths import safe_member_path, sha256_file
+from core.local_ai_paths import check_disk_space, safe_member_path, sha256_file
 from core.net_security import resolve_pinned_url
 
 ProgressFn = Callable[[str, int, float, float], None]
@@ -44,10 +43,9 @@ def download_verified_file(
     if part.is_symlink():
         raise ValueError("Partial download file cannot be a symbolic link.")
     existing = part.stat().st_size if part.is_file() else 0
-    if existing > expected_size > 0:
+    if existing > expected_size:
         part.unlink(missing_ok=True)
         existing = 0
-    own_client = client is None
     http = client or httpx.Client(follow_redirects=False, timeout=httpx.Timeout(60.0, connect=15.0))
     try:
         current = _validate_download_url(url)
@@ -66,7 +64,6 @@ def download_verified_file(
                     raise ValueError(f"Download server returned HTTP {resp.status_code}.")
                 append = resp.status_code == 206 and existing > 0
                 downloaded = existing if append else 0
-                total = expected_size or (downloaded + int(resp.headers.get("content-length") or 0))
                 last_emit, last_pct = 0.0, -1
                 with part.open("ab" if append else "wb") as out:
                     for chunk in iter_raw(resp):
@@ -76,16 +73,16 @@ def download_verified_file(
                             raise ValueError("Download exceeded its pinned size.")
                         out.write(chunk)
                         downloaded += len(chunk)
-                        pct = min(100, int(downloaded * 100 / max(1, total)))
+                        pct = downloaded * 100 // expected_size
                         now = time.monotonic()
                         if on_progress and (pct != last_pct and (now - last_emit >= 0.2 or pct == 100)):
-                            on_progress(stage, pct, round(downloaded / 1048576, 1), round(total / 1048576, 1))
+                            on_progress(stage, pct, round(downloaded / 1048576, 1), round(expected_size / 1048576, 1))
                             last_emit, last_pct = now, pct
                 break
         else:
             raise ValueError("Too many redirects while downloading local AI asset.")
     finally:
-        if own_client:
+        if client is None:
             http.close()
     if on_progress:
         on_progress(f"verify_{stage}", 100, round(expected_size / 1048576, 1), round(expected_size / 1048576, 1))
@@ -97,7 +94,6 @@ def download_verified_file(
     replace_with_retry(part, dest)
     return dest
 
-
 def safe_extract_archive(archive_path: Path, target_dir: Path, binary_name: str) -> Path:
     """Safely unpack tar.gz or zip runtime archive, rejecting zip-slip and outside symlinks."""
     staging = target_dir.parent / f".extract_{target_dir.name}"
@@ -107,7 +103,9 @@ def safe_extract_archive(archive_path: Path, target_dir: Path, binary_name: str)
     try:
         if archive_path.name.endswith(".zip"):
             with zipfile.ZipFile(archive_path) as zf:
-                for info in zf.infolist():
+                members = zf.infolist()
+                check_disk_space(sum(info.file_size for info in members if not info.is_dir()), staging)
+                for info in members:
                     if info.is_dir():
                         safe_member_path(root, info.filename).mkdir(parents=True, exist_ok=True)
                         continue
@@ -119,7 +117,9 @@ def safe_extract_archive(archive_path: Path, target_dir: Path, binary_name: str)
                         shutil.copyfileobj(src, dst)
         else:
             with tarfile.open(archive_path, "r:*") as tf:
-                for mem in tf.getmembers():
+                members = tf.getmembers()
+                check_disk_space(sum(mem.size for mem in members if mem.isfile()), staging)
+                for mem in members:
                     if mem.isdev() or mem.islnk():
                         raise ValueError(f"Unsupported archive entry: {mem.name}")
                     out = safe_member_path(root, mem.name)
