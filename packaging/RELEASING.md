@@ -12,6 +12,33 @@ Install the Developer ID Application certificate in the trusted Mac's Keychain. 
 
 Open `dist/REALM Engine.app` on the target architecture and verify startup, the changed behavior, and any affected security boundaries using disposable test data. Record the source commit, architecture, and result.
 
+## Prepare a signed and notarized Mac release
+
+From the repository root on a trusted Mac, check the Keychain configuration and tag availability:
+
+```bash
+./packaging/release_macos.sh doctor
+```
+
+An existing Developer ID Application identity and an authenticated `realm-notary` Keychain profile cover the Apple setup. If the profile needs to be configured on another Mac, run `xcrun notarytool store-credentials realm-notary` interactively. Apple Developer Program membership provides Developer ID for direct Mac distribution. Keep the certificate, private key, and notarization credentials on trusted Macs. [Apple Developer ID](https://developer.apple.com/developer-id/) · [Apple notarization credentials](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)
+
+After the owner manually tests the local app and explicitly authorizes releasing, set and commit the approved version and refresh
+the lockfile. Use a fresh candidate directory outside the checkout:
+
+```bash
+./packaging/release_macos.sh prepare "$HOME/Downloads/REALM-Engine-Candidate"
+```
+
+The helper builds on the current Mac architecture from the exact Git commit in a temporary worktree. It runs the local verification gate, submits the signed app and disk image to Apple for notarization, verifies the result, and stages the installer, SBOM, and checksums. Install and test the exact final disk image with Gatekeeper active. Record the required platform and security evidence.
+
+Once the owner has approved the tested disk image, run the tag step and enter the displayed confirmation. It checks the installer signature, notarization, manifest, Git revision, and local and remote tag availability.
+
+```bash
+./packaging/release_macos.sh tag "$HOME/Downloads/REALM-Engine-Candidate"
+```
+
+This creates a local annotated Git tag pointing to the exact source commit, with the approved manifest's SHA-256 in the tag message. The Apple signature is on the app and installer. Publication remains a separate owner-authorized step. The helper supports a Mac release for the current architecture. To ship other platforms in the same release, also verify each final installer and include it in the release evidence.
+
 ## Prepare distribution installers
 
 Work from a clean checkout of the release revision with locked dependencies. Run the local verification gate and check that the package version and intended tag agree. Follow the repository owner's version and release authorization rules. [Repository instructions](../AGENTS.md)
@@ -33,4 +60,9 @@ Work from a clean checkout of the release revision with locked dependencies. Run
    The SBOM describes the locked Python dependencies. Keep the temporary requirements export outside the asset list. [CycloneDX Python tool](https://github.com/CycloneDX/cyclonedx-python)
 
 2. Record the revision, tested operating systems and architectures, signing and notarization results, SBOM, checksums, and any withheld platforms. Hold the affected assets when a required check fails. Retesting and fresh owner approval are required if the approved source or asset bytes change.
-3. After the owner's explicit release approval, publish the verified assets with the matching version tag. Upload the SBOM and checksum manifest alongside them. Read back the live release tag and verify the downloadable assets against the recorded hashes. Keep credentials, test data, and details of unresolved vulnerabilities out of public release assets and notes.
+3. After explicit release approval, push the approved integration revision and its annotated tag. Substitute the full approved commit for `APPROVED_COMMIT` and the exact approved version tag for `vX.Y.Z`. Verify the remote tag resolves to that commit before creating a draft with `gh release create` and `--verify-tag --draft`. Upload the approved DMG, SBOM, checksum manifest, and the `RELEASE-CANDIDATE.txt` receipt if it is in the manifest. Compare the downloadable draft assets to the approved hashes before publication. Keep credentials, test data, and details of unresolved vulnerabilities out of public assets and notes. [GitHub CLI release documentation](https://cli.github.com/manual/gh_release_create)
+
+   ```bash
+   git push --atomic origin APPROVED_COMMIT:refs/heads/main refs/tags/vX.Y.Z
+   git ls-remote origin 'refs/tags/vX.Y.Z^{}'
+   ```

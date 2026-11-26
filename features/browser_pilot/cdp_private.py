@@ -13,15 +13,14 @@ from features.browser_pilot.cdp_ws import (
 )
 
 
-def create_private_cdp_target(browser_pid: int, cdp_mod: Any, *, proxy: str = "", verify_proxy: Callable[[Callable[[str], object]], None] | None = None) -> tuple[str, str, str]:
-    """Create an isolated incognito BrowserContext + blank page target; returns (ws_url, target_id, ctx_id)."""
+def create_protected_cdp_target(browser_pid: int, cdp_mod: Any, *, proxy: str, verify_proxy: Callable[[Callable[[str], object]], None]) -> tuple[str, str, str]:
+    """Create and verify a BrowserContext with a fixed proxy before loading user pages."""
     bws = browser_channel(browser_pid)
-    if not bws:
+    if not bws or not proxy:
         return "", "", ""
-    params: dict[str, object] = {"disposeOnDetach": False}
-    if proxy:
-        params.update(proxyServer=proxy, proxyBypassList="<-loopback>")
-    with suppress(Exception):
+    params: dict[str, object] = {"disposeOnDetach": True, "proxyServer": proxy, "proxyBypassList": "<-loopback>"}
+    ctx_id = ""
+    try:
         ctx_res = cdp_mod.cdp_send_batch(bws, [("Target.createBrowserContext", params)])[0]
         ctx_id = str(ctx_res.get("browserContextId") or "")
         if not ctx_id:
@@ -30,14 +29,11 @@ def create_private_cdp_target(browser_pid: int, cdp_mod: Any, *, proxy: str = ""
         tgt_res = cdp_mod.cdp_send_batch(bws, [("Target.createTarget", page_args)])[0]
         tid = str(tgt_res.get("targetId") or "")
         if tid:
-            if verify_proxy is not None:
-                try:
-                    tid = verify_tab_proxy(browser_pid, tid, page_args, verify_proxy)
-                except (OSError, RuntimeError):
-                    cdp_mod.cdp_send_batch(bws, [("Target.disposeBrowserContext", {"browserContextId": ctx_id})])
-                    return "", "", ""
+            tid = verify_tab_proxy(browser_pid, tid, page_args, verify_proxy)
             return page_channel(browser_pid, tid), tid, ctx_id
-        cdp_mod.cdp_send_batch(bws, [("Target.disposeBrowserContext", {"browserContextId": ctx_id})])
+    except (OSError, RuntimeError, ValueError, KeyError, IndexError):
+        pass
+    dispose_private_cdp_context(browser_pid, ctx_id, cdp_mod)
     return "", "", ""
 
 

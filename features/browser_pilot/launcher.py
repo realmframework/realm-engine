@@ -13,7 +13,7 @@ from pathlib import Path
 
 from core.native_browser_store import is_local_only
 from core.subprocess_utils import hidden_popen_kwargs
-from features.browser_pilot import browser_proxy, cdp_channel, cdp_ws
+from features.browser_pilot import browser_proxy, cdp_channel, cdp_private, cdp_ws
 
 VIEWPORT_W, VIEWPORT_H = 1280, 800
 _PROXIES: dict[int, Callable[[], None]] = {}
@@ -61,8 +61,8 @@ def detect_browser_binary() -> tuple[str, str] | None:
     return None
 
 
-def launch_isolated_browser(root: Path) -> tuple[subprocess.Popen[bytes], int, str, str]:
-    """Launch installed Chrome/Edge/Brave in a dedicated isolated profile under data_root."""
+def launch_isolated_browser(root: Path) -> tuple[subprocess.Popen[bytes], str, str, str, browser_proxy.Proxy]:
+    """Launch Chromium and verify the shared browsing context before handing out a tab."""
     detected = detect_browser_binary()
     if detected is None:
         raise RuntimeError("No local Chrome, Edge, Brave, or Chromium binary detected. Install any Chromium browser to use Built-In Browser.")
@@ -73,7 +73,8 @@ def launch_isolated_browser(root: Path) -> tuple[subprocess.Popen[bytes], int, s
     if profile_dir.is_symlink():
         raise ValueError("Browser profile directory cannot be a symbolic link.")
     profile_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-    proxy, close_proxy, verify_proxy = browser_proxy.start_proxy(lambda: is_local_only(root))
+    relay = browser_proxy.start_proxy(lambda: is_local_only(root))
+    proxy, close_proxy, verify_proxy = relay
     args = [
         exe, "--headless=new", "--remote-debugging-pipe",
         f"--user-data-dir={profile_dir}", f"--window-size={VIEWPORT_W},{VIEWPORT_H}",
@@ -92,14 +93,11 @@ def launch_isolated_browser(root: Path) -> tuple[subprocess.Popen[bytes], int, s
         raise
     _PROXIES[proc.pid] = close_proxy
     try:
-        control = cdp_ws.register(proc.pid, reader, writer)
-        results = cdp_ws.cdp_send_batch(control, [("Target.getTargets", {})], timeout=8.0)
-        targets = results[0].get("targetInfos")
-        target = next((str(t["targetId"]) for t in targets if isinstance(t, dict) and t.get("type") == "page"), "") if isinstance(targets, list) else ""
-        if not target:
-            target = str(cdp_ws.cdp_send_batch(control, [("Target.createTarget", {"url": "about:blank"})])[0]["targetId"])
-        target = cdp_ws.verify_tab_proxy(proc.pid, target, {"url": "about:blank"}, verify_proxy)
-        return proc, proc.pid, cdp_ws.page_channel(proc.pid, target), name
+        cdp_ws.register(proc.pid, reader, writer)
+        ws_url, _, context = cdp_private.create_protected_cdp_target(proc.pid, cdp_ws, proxy=proxy, verify_proxy=verify_proxy)
+        if not ws_url:
+            raise RuntimeError("Could not verify REALM's required network proxy.")
+        return proc, name, ws_url, context, relay
     except Exception:
         terminate_browser(proc)
         raise

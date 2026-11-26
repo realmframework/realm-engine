@@ -25,13 +25,6 @@ def sync_session_from_active(sess: dict[str, Any]) -> dict[str, Any]:
     sess.update({"ws_url": tb["ws_url"], "url": tb["url"], "title": tb["title"], "screenshot_b64": tb["screenshot_b64"]})
     return tb
 
-def create_cdp_target(browser_pid: int) -> tuple[str, str]:
-    """Open a new blank page target inside an already-running local CDP Chromium instance."""
-    if channel := cdp_ws.browser_channel(browser_pid):
-        target = cdp_ws.cdp_send_batch(channel, [("Target.createTarget", {"url": "about:blank"})])[0].get("targetId")
-        if isinstance(target, str):
-            return cdp_ws.page_channel(browser_pid, target), target
-    return "", ""
 def close_cdp_target(browser_pid: int, target_id: str) -> None:
     if channel := cdp_ws.browser_channel(browser_pid):
         with suppress(OSError, RuntimeError):
@@ -102,21 +95,25 @@ def ensure_tab_ws(sess: dict[str, Any], root: Any, launcher_mod: Any, cdp_mod: A
             launcher_mod.terminate_browser(old_process)
             for tab in sess["tabs"]:
                 dispose_tab(sess, tab, cdp_mod)
-        proc, browser_pid, ws_url, bname = launcher_mod.launch_isolated_browser(root)
-        sess.update({"proc": proc, "browser_pid": browser_pid, "browser_name": bname})
+        proc, bname, ws_url, context, relay = launcher_mod.launch_isolated_browser(root)
+        sess.update({"proc": proc, "browser_pid": proc.pid, "browser_name": bname, "public_context": context, "public_relay": relay})
         if not tb.get("private") and dev is None:
             tb.update({"ws_url": ws_url, "target_id": ws_url.rsplit("/", 1)[-1], "running": True})
             cdp_mod.cdp_send_batch(ws_url, [("Page.enable", {})])
             apply_metrics(ws_url)
             sync_session_from_active(sess)
             return ws_url
+        close_cdp_target(proc.pid, ws_url.rsplit("/", 1)[-1])
     browser_pid = int(sess["browser_pid"])
-    proxy, verify_proxy = "", None
+    proxy, _, verify_proxy = sess["public_relay"]
     if dev is not None:
         if sum(bool(tab.get("close_proxy")) for tab in sess["tabs"]) >= 12:
             raise ValueError("Close a development preview before opening another.")
         proxy, tb["close_proxy"], verify_proxy = browser_proxy.start_proxy(lambda: True, dev)
-    ws_url, tid, ctx_id = cdp_private.create_private_cdp_target(browser_pid, cdp_mod, proxy=proxy, verify_proxy=verify_proxy) if tb.get("private") or dev is not None else (*create_cdp_target(browser_pid), "")
+    if tb.get("private") or dev is not None:
+        ws_url, tid, ctx_id = cdp_private.create_protected_cdp_target(browser_pid, cdp_mod, proxy=proxy, verify_proxy=verify_proxy)
+    else:
+        ws_url, tid, ctx_id = *cdp_ws.create_context_tab(browser_pid, str(sess["public_context"])), ""
     if not ws_url:
         dispose_tab(sess, tb, cdp_mod)
         raise RuntimeError("Could not open browser tab target.")

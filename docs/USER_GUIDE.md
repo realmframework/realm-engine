@@ -107,7 +107,7 @@ Open **Memory** in the left rail (or `⌘K`) to inspect and curate persistent fi
 - **Dual-Speed Utility Model:** In **Settings → AI & Voice**, optionally assign a fast local model (`utility_provider` / `utility_model`) to handle mechanical compaction and read-only research subagents while your primary model focuses on planning and edits.
 
 ### Built-In Browser & Autonomous Web Pilot (`Hunter`)
-- **Isolated Local Engine:** Drives your existing Chrome, Brave, Edge, or Chromium inside `<data_dir>/.browser_profile` (zero personal cookies or logins, zero app bloat).
+- **Isolated Local Engine:** Drives your existing Chrome, Brave, Edge, or Chromium inside `<data_dir>/.browser_profile`, separate from your personal browser cookies and logins. Standard tabs share site sign-ins for the current Chromium session. Private tabs have separate sign-ins, and site sign-ins clear when the Chromium session closes.
 - **Autonomous Web Pilot Goal Bar:** Enter a natural-language goal (e.g., *"Inspect pricing page and summarize the 3 tiers"*). Hunter extracts a compact interactive DOM Accessibility map wrapped in `<untrusted_reach_webpage>`, runs **Tier 1** navigation and scrolling automatically, and **pauses for your explicit Tier 3 Step-In Approval** (*Approve Once as Player*) before clicking, typing, or submitting anything.
 - **Bookmarks, Clip & SEO Audit:** Save per-area bookmarks, click **Clip to Codex** to archive rendered pages as Markdown (`<area>/clips/`), or click **Audit in SEO Studio** for instant live-DOM scoring.
 

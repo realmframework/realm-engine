@@ -177,12 +177,12 @@ if [[ ${#NOTARY_ARGS[@]} -gt 0 ]]; then
     echo "Error: Notarization requires --sign or --auto-sign with a Developer ID Application certificate." >&2
     exit 1
   fi
-  APP_NOTARY_ZIP="$(mktemp "${TMPDIR:-/tmp}/realm-app-notary.XXXXXX").zip"
-  rm -f "$APP_NOTARY_ZIP"
+  APP_NOTARY_DIR="$(mktemp -d "${TMPDIR:-/tmp}/realm-app-notary.XXXXXX")"
+  APP_NOTARY_ZIP="$APP_NOTARY_DIR/REALM-Engine.zip"
+  trap 'rm -f -- "$APP_NOTARY_ZIP"; rmdir -- "$APP_NOTARY_DIR"' EXIT
   echo "==> Notarizing & stapling inner .app bundle for offline Gatekeeper verification"
   ditto -c -k --keepParent "$APP_BUNDLE" "$APP_NOTARY_ZIP"
   xcrun notarytool submit "$APP_NOTARY_ZIP" "${NOTARY_ARGS[@]}" --wait
-  rm -f "$APP_NOTARY_ZIP"
   xcrun stapler staple "$APP_BUNDLE"
   xcrun stapler validate "$APP_BUNDLE"
 fi
@@ -196,7 +196,8 @@ else
   uv run --group desktop python "$ROOT/packaging/make_dmg_background.py" "$BG_PNG"
 
   if [[ -d "/Volumes/$VOL_NAME" ]]; then
-    hdiutil detach "/Volumes/$VOL_NAME" -force >/dev/null 2>&1 || true
+    echo "Error: Eject the mounted '$VOL_NAME' disk image before preparing a new one." >&2
+    exit 1
   fi
 
   rm -f "$DMG_PATH"

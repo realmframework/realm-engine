@@ -104,10 +104,22 @@ def cdp_screencast_iter(address: str, max_w: int, max_h: int, stop_event: thread
 def verify_tab_proxy(pid: int, probe_id: str, create_params: dict[str, object], verify: Callable[[Callable[[str], object]], None]) -> str:
     """Probe in a disposable target so proxy checks never enter user tab history."""
     probe, browser = page_channel(pid, probe_id), browser_channel(pid)
-    verify(lambda url: cdp_send_batch(probe, [("Page.navigate", {"url": url})], timeout=8.0))
-    result = cdp_send_batch(browser, [("Target.createTarget", create_params)])[0].get("targetId")
-    cdp_send_batch(browser, [("Target.closeTarget", {"targetId": probe_id})])
-    forget_target(pid, probe_id)
+    try:
+        verify(lambda url: cdp_send_batch(probe, [("Page.navigate", {"url": url})], timeout=8.0))
+        result = cdp_send_batch(browser, [("Target.createTarget", create_params)])[0].get("targetId")
+    finally:
+        with suppress(OSError, RuntimeError):
+            cdp_send_batch(browser, [("Target.closeTarget", {"targetId": probe_id})], timeout=2.0)
+        forget_target(pid, probe_id)
     if not isinstance(result, str) or not result:
         raise RuntimeError("Could not open a protected browser tab.")
     return result
+
+
+def create_context_tab(pid: int, context: str) -> tuple[str, str]:
+    """Open a blank page in an existing, verified browsing context."""
+    if context and (channel := browser_channel(pid)):
+        target = cdp_send_batch(channel, [("Target.createTarget", {"url": "about:blank", "browserContextId": context})])[0].get("targetId")
+        if isinstance(target, str) and target:
+            return page_channel(pid, target), target
+    return "", ""

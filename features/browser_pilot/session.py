@@ -28,7 +28,7 @@ def close_session() -> None:
             tabs_cdp.dispose_tab(_SESSION, tab, cdp_ws)
         _SESSION["seq"] = int(_SESSION["seq"]) + 1
         fresh = tabs_cdp.blank_tab(int(_SESSION["seq"]))
-        _SESSION.update({"proc": None, "browser_pid": 0, "tabs": [fresh], "active_id": fresh["id"]})
+        _SESSION.update({"proc": None, "browser_pid": 0, "tabs": [fresh], "active_id": fresh["id"], "public_context": "", "public_relay": None})
         tabs_cdp.sync_session_from_active(_SESSION)
 atexit.register(close_session)
 def new_tab(*, private: bool = False) -> None:

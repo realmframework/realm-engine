@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes as ct
 import errno
+import ntpath
 import os
 import re
 import struct
@@ -19,6 +20,7 @@ _DIRECTORY, _REPARSE_POINT = 0x10, 0x400
 _FILE_ATTRIBUTE_TAG_INFO, _DISK = 9, 1
 _DRIVE_ROOT = re.compile(r"[a-zA-Z]:\\\Z")
 _INVALID_COMPONENT = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+_is_reserved = getattr(ntpath, "isreserved", lambda name: PureWindowsPath(name).is_reserved())
 
 
 class _UnicodeString(ct.Structure):
@@ -62,7 +64,7 @@ def windows_components(root: PureWindowsPath, relative: PureWindowsPath) -> tupl
     if not _DRIVE_ROOT.fullmatch(root.anchor) or relative.anchor:
         raise ValueError("Choose a folder on a local Windows drive.")
     parts = (*root.parts[1:], *relative.parts)
-    if any(part in {".", ".."} or part.endswith((" ", ".")) or _INVALID_COMPONENT.search(part) or PureWindowsPath(part).is_reserved() for part in parts):
+    if any(part in {".", ".."} or part.endswith((" ", ".")) or _INVALID_COMPONENT.search(part) or _is_reserved(part) for part in parts):
         raise ValueError("The selected folder or filename is unsupported.")
     return root.anchor, parts
 

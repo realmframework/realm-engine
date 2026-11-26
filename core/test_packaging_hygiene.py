@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -57,3 +60,32 @@ def test_windows_candidate_workflow_requires_manual_dispatch_and_only_stages() -
     assert "runs-on: windows-latest" in release
     assert "./packaging/build_windows.ps1 -RequireInstaller" in release
     assert "actions/upload-artifact@" in release and "windows-test-only-x64-" in release
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Exercises the trusted Mac's Bash release helper")
+@pytest.mark.parametrize(("remote_status", "message"), [(0, "already exists on origin"), (128, "Could not verify tag availability")])
+def test_macos_release_prepare_checks_remote_before_staging(tmp_path: Path, remote_status: int, message: str) -> None:
+    program = ROOT / "packaging" / "release_macos.sh"
+    calls = tmp_path / "git-calls.txt"
+    fixtures = {
+        "uname": "echo Darwin",
+        "uv": "echo 9.8.7",
+        "git": f'''printf '%s\\n' "$1" >> "$REALM_TEST_GIT_CALLS"
+case "$1" in
+    rev-parse) echo abcdef0123456789 ;;
+    status) exit 0 ;;
+    show-ref) exit 1 ;;
+    ls-remote) exit {remote_status} ;;
+    *) exit 70 ;;
+esac''',
+    }
+    for name, source in fixtures.items():
+        path = tmp_path / name
+        path.write_text(f"#!/bin/sh\n{source}\n", encoding="utf-8")
+        path.chmod(0o700)
+    output = tmp_path / "candidate"
+    env = {**os.environ, "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"], "REALM_TEST_GIT_CALLS": str(calls)}
+    result = subprocess.run(["bash", str(program), "prepare", str(output)], env=env, text=True, capture_output=True, check=False)
+    assert result.returncode == 1 and message in result.stderr
+    assert not output.exists()
+    assert calls.read_text().splitlines() == ["rev-parse", "status", "show-ref", "ls-remote"]

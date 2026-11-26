@@ -1,5 +1,7 @@
 """The pathname is opened component-wise and checked before it can be used."""
 
+import os
+import subprocess
 from pathlib import Path, PureWindowsPath
 from typing import Any
 
@@ -47,3 +49,28 @@ def test_local_windows_walk_and_read_from_the_same_selected_root(tmp_path: Path)
     (root / "docs" / "guide.md").write_bytes(b"# Guide")
     assert list(walk_folders(root))[-1][2] == ["guide.md"]
     assert read_contained_file(root, Path("docs/guide.md"), 64) == b"# Guide"
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Requires native Windows junctions and file handles")
+def test_native_junction_is_excluded_from_selection_walk_and_read(tmp_path: Path) -> None:
+    from core.contained_io import approved_directory, read_contained_file
+    from core.contained_walk import walk_folders
+
+    tmp_path = tmp_path.resolve()
+    root, outside = tmp_path / "vault", tmp_path / "unselected"
+    root.mkdir()
+    outside.mkdir()
+    (root / "guide.md").write_bytes(b"# Selected")
+    (outside / "guide.md").write_bytes(b"# Unselected")
+    junction = root / "junction"
+    subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(junction), str(outside)], check=True, capture_output=True)
+    try:
+        assert approved_directory(root) == root
+        assert list(walk_folders(root)) == [(str(root), [], ["guide.md"])]
+        assert read_contained_file(root, Path("guide.md"), 64) == b"# Selected"
+        with pytest.raises(ValueError, match="Reparse points"):
+            approved_directory(junction)
+        with pytest.raises(ValueError, match="Reparse points"):
+            read_contained_file(root, Path("junction/guide.md"), 64)
+    finally:
+        junction.rmdir()
