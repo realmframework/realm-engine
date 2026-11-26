@@ -98,6 +98,7 @@ if [[ "$1" == prepare ]]; then
   )
   cd -- "$output"
   uvx --from 'cyclonedx-bom==9.0.0' cyclonedx-py requirements "$scratch/requirements.txt" --of JSON -o "$sbom"
+  uv run --project "$scratch/source" --frozen python "$scratch/source/packaging/stage_browser_runtime.py" --sbom "$sbom"
   write_receipt > RELEASE-CANDIDATE.txt
   shasum -a 256 "$dmg" "$sbom" RELEASE-CANDIDATE.txt > SHA256SUMS.txt
   verify_assets

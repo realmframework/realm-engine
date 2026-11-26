@@ -6,7 +6,7 @@ import queue
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import suppress
-from typing import IO, Any
+from typing import Any
 from urllib.parse import urlsplit
 
 from features.browser_pilot import cdp_channel
@@ -14,7 +14,7 @@ from features.browser_pilot import cdp_channel
 _CHANNELS: dict[int, dict[str, Any]] = {}
 
 
-def register(pid: int, reader: IO[bytes], writer: IO[bytes]) -> str:
+def register(pid: int, reader: cdp_channel.ControlStream, writer: cdp_channel.ControlStream) -> str:
     _CHANNELS[pid] = cdp_channel.open_channel(reader, writer)
     return browser_channel(pid)
 
@@ -42,7 +42,7 @@ def close_channels() -> None:
 def _channel(address: str) -> tuple[dict[str, Any], str]:
     url = urlsplit(address)
     if url.scheme != "pipe" or not url.netloc.isdecimal():
-        raise ValueError("Browser control requires an inherited pipe.")
+        raise ValueError("Browser control requires the private process pipe.")
     state = _CHANNELS.get(int(url.netloc))
     if state is None:
         raise ConnectionError("The browser control channel is closed.")

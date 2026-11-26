@@ -57,7 +57,13 @@ Work from a clean checkout of the release revision with locked dependencies. Run
    (cd release-assets && shasum -a 256 REALM-Engine-* > SHA256SUMS.txt && shasum -a 256 -c SHA256SUMS.txt)
    ```
 
-   The SBOM describes the locked Python dependencies. Keep the temporary requirements export outside the asset list. [CycloneDX Python tool](https://github.com/CycloneDX/cyclonedx-python)
+   The Mac release helper adds the pinned Electron runtime and its upstream archive hash to the Python SBOM. For other locally assembled assets, run this on the native build host before creating checksums:
+
+   ~~~bash
+   uv run --frozen python packaging/stage_browser_runtime.py --sbom release-assets/REALM-Engine-VERSION-sbom.cdx.json
+   ~~~
+
+   Keep the temporary requirements export outside the asset list. [CycloneDX Python tool](https://github.com/CycloneDX/cyclonedx-python)
 
 2. Record the revision, tested operating systems and architectures, signing and notarization results, SBOM, checksums, and any withheld platforms. Hold the affected assets when a required check fails. Retesting and fresh owner approval are required if the approved source or asset bytes change.
 3. After explicit release approval, push the approved integration revision and its annotated tag. Substitute the full approved commit for `APPROVED_COMMIT` and the exact approved version tag for `vX.Y.Z`. Verify the remote tag resolves to that commit before creating a draft with `gh release create` and `--verify-tag --draft`. Upload the approved DMG, SBOM, checksum manifest, and the `RELEASE-CANDIDATE.txt` receipt if it is in the manifest. Compare the downloadable draft assets to the approved hashes before publication. Keep credentials, test data, and details of unresolved vulnerabilities out of public assets and notes. [GitHub CLI release documentation](https://cli.github.com/manual/gh_release_create)
@@ -66,3 +72,17 @@ Work from a clean checkout of the release revision with locked dependencies. Run
    git push --atomic origin APPROVED_COMMIT:refs/heads/main refs/tags/vX.Y.Z
    git ls-remote origin 'refs/tags/vX.Y.Z^{}'
    ```
+
+
+## Maintain the Browser Pilot runtime
+
+Native desktop builds stage the Electron version and platform archive pinned in `features/browser_pilot/runtime_manifest.json`. A source checkout can stage it at `build/browser-runtime/Electron.app` on macOS or `build/browser-runtime` on Windows and Linux using `uv run --frozen python packaging/stage_browser_runtime.py DESTINATION`. For a macOS source-only test, sign the staged bundle locally with `codesign --force --deep --sign - build/browser-runtime/Electron.app`. Use the regular Developer ID build for a distributable app.
+
+Browser Pilot starts the companion only when needed. Keep it current by reviewing upstream stable security releases and updating the entire platform manifest in a reviewed change. Follow the existing signing path for the patched app and repeat the browser containment and native installer checks on the new build. Keep separate browser contexts for public browsing, private tabs, and exact-destination development previews. Verify that each compartment continues to use its assigned relay after the network process is recreated. [Electron release support](https://www.electronjs.org/docs/latest/tutorial/electron-timelines)
+
+## GitHub publication checklist
+
+- Protect `main` with a branch ruleset, reviewed pull requests, applicable required checks, and blocked force pushes. Use a separate `v*` tag ruleset with release-tag creation limited to the release owner. Verify current CI check names before making them required. [GitHub rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository)
+- Build locally from the approved revision, exercise the final packaged app and its installer, and preserve the same bytes from test through publication. Keep Actions read-only and Apple signing on the trusted Mac.
+- Attach the completed signed installers, checksums, SBOM, and release receipt to a draft. Verify the draft downloads, then publish an immutable release. Use a new version for subsequent fixes. [Immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
+- Start each release note with the user-visible changes and supported platforms. Label the platform downloads clearly, include upgrade or backup instructions when they matter, and link the installation guide and security policy. The README should lead with a short explanation, a current screenshot, and one official Downloads link.

@@ -10,6 +10,7 @@ import time
 from collections.abc import Callable
 from contextlib import suppress
 
+from core.desktop_listener import reserve_listener
 from features.browser_pilot.browser_network import connect_destination
 from features.browser_pilot.socks_handshake import read_destination
 
@@ -39,9 +40,8 @@ def _relay(client: socket.socket, upstream: socket.socket, stopping: threading.E
                 del peers[conn]
 
 def start_proxy(is_local_only: Callable[[], bool], dev: tuple[str, int] | None = None) -> Proxy:
-    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener = reserve_listener()
     try:
-        listener.bind(("127.0.0.1", 0))
         listener.listen(32)
         listener.settimeout(0.5)
     except BaseException:

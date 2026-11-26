@@ -30,6 +30,10 @@ if ($LASTEXITCODE -ne 0) {
 if (-not (Test-Path $ExePath)) {
     throw "Expected built executable not found: $ExePath"
 }
+uv run --frozen python "$Root\packaging\stage_browser_runtime.py" (Join-Path $DistAppDir "browser-runtime")
+if ($LASTEXITCODE -ne 0) {
+    throw "Staging the Browser Pilot runtime failed with exit code $LASTEXITCODE"
+}
 
 Write-Host "==> Running headless smoke test on built Windows executable"
 $SmokeDir = Join-Path ([System.IO.Path]::GetTempPath()) ("realm-smoke-" + [System.Guid]::NewGuid().ToString("N"))

@@ -86,7 +86,14 @@ def run_native_desktop(port: int = DEFAULT_PORT, title: str = "REALM Engine", sm
         if not smoke_only:
             cmp_pair = companion.start_companion_tls_listener(asgi_app, bound_port, find_available_port, enabled=companion.is_companion_enabled(runtime.data_root()))
         desktop_support.record_active_url(runtime.data_root(), url)
-        smoke_check(url, cookie) if smoke_only else window_runner(owner_url, title)
+        if smoke_only:
+            smoke_check(url, cookie)
+            if runtime.is_frozen():
+                browser = importlib.import_module("features.browser_pilot.launcher")
+                process, *_ = browser.launch_isolated_browser(runtime.data_root())
+                browser.terminate_browser(process)
+        else:
+            window_runner(owner_url, title)
     finally:
         _ACTIVE_CLOSING, server.should_exit = None, True
         desktop_support.clear_active_url(runtime.data_root())

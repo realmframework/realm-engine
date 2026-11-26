@@ -73,6 +73,7 @@ esac
 
 VOL_NAME="REALM Engine"
 APP_BUNDLE="$ROOT/dist/REALM Engine.app"
+BROWSER_RUNTIME="$APP_BUNDLE/Contents/Helpers/Electron.app"
 DMG_PATH="$ROOT/dist/REALM-Engine-${VERSION}-macos-${ARCH_LABEL}.dmg"
 ENTITLEMENTS="$ROOT/packaging/entitlements.plist"
 ICON_SRC="$ROOT/features/ui/static/logo-512.png"
@@ -102,6 +103,8 @@ fi
 echo "==> Building REALM Engine.app (${VERSION}, ${ARCH_LABEL} / ${RAW_ARCH}) with PyInstaller"
 uv run --group desktop pyinstaller "${PYI_FLAGS[@]}" "$ROOT/packaging/realm-engine.spec"
 rm -rf "$ROOT/dist/REALM Engine"
+uv run --frozen python packaging/stage_browser_runtime.py "$BROWSER_RUNTIME"
+codesign --force --deep --sign - "$BROWSER_RUNTIME"
 
 run_smoke_test() {
   local smoke_dir
@@ -157,8 +160,9 @@ fi
 
 if [[ -n "$SIGN_IDENTITY" ]]; then
   echo "==> Code-signing bundle with: $SIGN_IDENTITY"
+  "$ROOT/packaging/sign_browser_runtime.sh" "$BROWSER_RUNTIME" "$SIGN_IDENTITY" "$ROOT/packaging/browser_runtime_entitlements.plist"
   # Sign nested Mach-O binaries bottom-up for Apple Notary compliance (avoiding deprecated --deep)
-  find "$APP_BUNDLE/Contents" -type f \( -name "*.dylib" -o -name "*.so" -o -perm +111 \) ! -path "$APP_BUNDLE/Contents/MacOS/REALM Engine" -print0 \
+  find "$APP_BUNDLE/Contents" -path "$BROWSER_RUNTIME" -prune -o -type f \( -name "*.dylib" -o -name "*.so" -o -perm +111 \) ! -path "$APP_BUNDLE/Contents/MacOS/REALM Engine" -print0 \
     | while IFS= read -r -d '' bin; do
         if file "$bin" | grep -q "Mach-O"; then
           codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$bin"

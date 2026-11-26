@@ -26,7 +26,7 @@ def build_pilot_plan(goal: str, start_url: str, agent_id: str, root: Path) -> di
         "agent_id": ag.id, "agent_name": ag.name, "realm_class": ag.realm_class,
         "tier_3_paused": bool(t3_gate.get("needs_approval")),
         "steps": [
-            {"label": "Open / Inspect Page", "tier": "tier_1", "detail": "SSRF-pinned public HTTPS in isolated .browser_profile (zero cookies)"},
+            {"label": "Open / Inspect Page", "tier": "tier_1", "detail": "SSRF-pinned public HTTPS in an isolated Browser Pilot session"},
             {"label": "Read & Scroll", "tier": "tier_1", "detail": "Extract visible text & interactive element map (treated as Reach data)"},
             {"label": "Click / Type / Submit", "tier": "tier_3", "detail": "Pauses for your explicit Step-In Approval before interacting"},
             {"label": "Summarize / Clip to Codex", "tier": "tier_2", "detail": "Return findings and optionally archive clean Markdown clip"},

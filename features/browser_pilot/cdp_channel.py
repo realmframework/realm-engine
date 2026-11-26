@@ -1,4 +1,4 @@
-"""Private, inherited Chromium DevTools pipes with bounded response dispatch."""
+"""Private companion pipes with bounded DevTools response dispatch."""
 
 from __future__ import annotations
 
@@ -11,45 +11,40 @@ import sys
 import threading
 from collections.abc import Iterable
 from contextlib import suppress
+from io import RawIOBase
 from typing import IO, Any
 
 from core.subprocess_utils import win_creationflags
 
+ControlStream = IO[bytes] | RawIOBase
 _MAX_FRAME = 8 * 1024 * 1024
-_LAUNCH_LOCK = threading.Lock()
+_OS_ENV = frozenset({
+    "APPDATA", "COMSPEC", "DBUS_SESSION_BUS_ADDRESS", "DISPLAY", "HOME", "HOMEDRIVE", "HOMEPATH", "LANG", "LC_ALL", "LC_CTYPE",
+    "LOCALAPPDATA", "LOGNAME", "PATH", "PATHEXT", "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "SYSTEMDRIVE", "SYSTEMROOT",
+    "TEMP", "TMP", "TMPDIR", "USER", "USERPROFILE", "WAYLAND_DISPLAY", "WINDIR", "XAUTHORITY", "XDG_CACHE_HOME", "XDG_CONFIG_HOME",
+    "XDG_DATA_HOME", "XDG_RUNTIME_DIR", "__CF_USER_TEXT_ENCODING",
+})
 
 
-def start_process(args: list[str]) -> tuple[subprocess.Popen[bytes], IO[bytes], IO[bytes]]:
-    if sys.platform != "win32":
-        argv = ["/bin/sh", "-c", 'exec 3<&0 4>&1; exec "$@" 0</dev/null 1>/dev/null', "realm-browser", *args]
-        proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True, bufsize=0)
-        assert proc.stdin is not None and proc.stdout is not None
-        return proc, proc.stdout, proc.stdin
+def start_process(args: list[str]) -> tuple[subprocess.Popen[bytes], ControlStream, ControlStream]:
+    env = {key: value for key, value in os.environ.items() if key.upper() in _OS_ENV}
+    if sys.platform == "win32":
+        from features.browser_pilot import win_control_pipe
 
-    import msvcrt
-
-    child_in, parent_out = os.pipe()
-    parent_in, child_out = os.pipe()
-    try:
-        with _LAUNCH_LOCK:
-            handles = [msvcrt.get_osfhandle(fd) for fd in (child_in, child_out)]
-            for handle in handles:
-                os.set_handle_inheritable(handle, True)  # type: ignore[attr-defined]
-            startup = subprocess.STARTUPINFO(lpAttributeList={"handle_list": handles})
-            argv = [*args, f"--remote-debugging-io-pipes={handles[0]},{handles[1]}"]
-            argv.append("about:blank")
-            proc = subprocess.Popen(argv, startupinfo=startup, close_fds=True, stderr=subprocess.DEVNULL, creationflags=win_creationflags())
-    except BaseException:
-        os.close(parent_in)
-        os.close(parent_out)
-        raise
-    finally:
-        os.close(child_in)
-        os.close(child_out)
-    return proc, os.fdopen(parent_in, "rb", buffering=0), os.fdopen(parent_out, "wb", buffering=0)
+        return win_control_pipe.start(lambda pipe: subprocess.Popen(
+            [*args, f"--realm-browser-control={pipe}"], cwd=os.path.dirname(args[0]), env=env,
+            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            creationflags=win_creationflags(),
+        ))
+    proc = subprocess.Popen(
+        args, cwd=os.path.dirname(args[0]), env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        start_new_session=True, bufsize=0,
+    )
+    assert proc.stdin is not None and proc.stdout is not None
+    return proc, proc.stdout, proc.stdin
 
 
-def _frames(reader: IO[bytes]) -> Iterable[dict[str, Any]]:
+def _frames(reader: ControlStream) -> Iterable[dict[str, Any]]:
     pending = bytearray()
     while chunk := reader.read(64 * 1024):
         for index, part in enumerate(chunk.split(b"\0")):
@@ -64,7 +59,7 @@ def _frames(reader: IO[bytes]) -> Iterable[dict[str, Any]]:
                 raise ValueError("Browser control message exceeded the size limit.")
 
 
-def _read_loop(state: dict[str, Any], reader: IO[bytes]) -> None:
+def _read_loop(state: dict[str, Any], reader: ControlStream) -> None:
     try:
         with reader:
             for msg in _frames(reader):
@@ -87,7 +82,7 @@ def _read_loop(state: dict[str, Any], reader: IO[bytes]) -> None:
                     reply.put_nowait(None)
 
 
-def open_channel(reader: IO[bytes], writer: IO[bytes]) -> dict[str, Any]:
+def open_channel(reader: ControlStream, writer: ControlStream) -> dict[str, Any]:
     state = {
         "writer": writer, "lock": threading.Lock(), "writer_lock": threading.Lock(),
         "seq": itertools.count(1), "pending": {}, "events": {}, "targets": {},
@@ -111,7 +106,7 @@ def send(state: dict[str, Any], method: str, params: dict[str, object], session_
             state["pending"][seq] = reply
     try:
         with state["writer_lock"]:
-            writer: IO[bytes] = state["writer"]
+            writer: ControlStream = state["writer"]
             offset = 0
             while offset < len(data):
                 count = writer.write(data[offset:])

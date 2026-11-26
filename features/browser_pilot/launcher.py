@@ -1,14 +1,14 @@
-"""Cross-platform isolated Chromium/Chrome/Edge CDP launcher (zero bundle bloat)."""
+"""Start the bundled, private Browser Pilot renderer and verify its relay."""
 
 from __future__ import annotations
 
+import json
 import os
-import shutil
 import signal
 import subprocess
 import sys
 from collections.abc import Callable
-from contextlib import suppress
+from contextlib import ExitStack, suppress
 from pathlib import Path
 
 from core.native_browser_store import is_local_only
@@ -18,54 +18,27 @@ from features.browser_pilot import browser_proxy, cdp_channel, cdp_private, cdp_
 VIEWPORT_W, VIEWPORT_H = 1280, 800
 _PROXIES: dict[int, Callable[[], None]] = {}
 
-_MAC_CANDIDATES: tuple[tuple[str, str], ...] = (
-    ("Google Chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
-    ("Brave Browser", "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"),
-    ("Microsoft Edge", "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge"),
-    ("Chromium", "/Applications/Chromium.app/Contents/MacOS/Chromium"),
-)
-_WIN_REL_CANDIDATES: tuple[tuple[str, str], ...] = (
-    ("Google Chrome", r"Google\Chrome\Application\chrome.exe"),
-    ("Microsoft Edge", r"Microsoft\Edge\Application\msedge.exe"),
-    ("Brave Browser", r"BraveSoftware\Brave-Browser\Application\brave.exe"),
-)
-_CLI_CANDIDATES: tuple[tuple[str, str], ...] = (
-    ("Google Chrome", "google-chrome"),
-    ("Google Chrome", "chrome"),
-    ("Chromium", "chromium"),
-    ("Chromium", "chromium-browser"),
-    ("Brave Browser", "brave-browser"),
-    ("Microsoft Edge", "microsoft-edge"),
-    ("Microsoft Edge", "msedge"),
-)
+
+def browser_runtime_path() -> Path:
+    if getattr(sys, "frozen", False):
+        application = Path(sys.executable).parent
+        root = application.parent / "Helpers" if sys.platform == "darwin" else application / "browser-runtime"
+    else:
+        root = Path(__file__).resolve().parents[2] / "build/browser-runtime"
+    name = {"darwin": "Electron.app/Contents/MacOS/Electron", "win32": "electron.exe"}.get(sys.platform, "electron")
+    return root / name
 
 
 def detect_browser_binary() -> tuple[str, str] | None:
-    """Detect an installed local Chromium-based browser without downloading any runtime."""
-    if sys.platform == "darwin":
-        home_apps = Path.home() / "Applications"
-        for name, path in _MAC_CANDIDATES:
-            for cand in (Path(path), home_apps / Path(path).relative_to("/Applications")):
-                if cand.is_file():
-                    return name, str(cand)
-    elif sys.platform == "win32":
-        roots = [Path(p) for k in ("LOCALAPPDATA", "PROGRAMFILES", "PROGRAMFILES(X86)") if (p := os.environ.get(k))]
-        roots.extend([Path(r"C:\Program Files"), Path(r"C:\Program Files (x86)")])
-        for name, rel in _WIN_REL_CANDIDATES:
-            for base in roots:
-                if (cand := base / rel).is_file():
-                    return name, str(cand)
-    for name, exe in _CLI_CANDIDATES:
-        if found := shutil.which(exe):
-            return name, found
-    return None
+    executable = browser_runtime_path()
+    return ("REALM Browser", str(executable)) if executable.is_file() and not executable.is_symlink() else None
 
 
 def launch_isolated_browser(root: Path) -> tuple[subprocess.Popen[bytes], str, str, str, browser_proxy.Proxy]:
     """Launch Chromium and verify the shared browsing context before handing out a tab."""
     detected = detect_browser_binary()
     if detected is None:
-        raise RuntimeError("No local Chrome, Edge, Brave, or Chromium binary detected. Install any Chromium browser to use Built-In Browser.")
+        raise RuntimeError("The Browser Pilot companion is missing. Reinstall the complete desktop package or stage the runtime for a source checkout.")
     name, exe = detected
     if root.is_symlink():
         raise ValueError("Data directory cannot be a symbolic link.")
@@ -73,27 +46,26 @@ def launch_isolated_browser(root: Path) -> tuple[subprocess.Popen[bytes], str, s
     if profile_dir.is_symlink():
         raise ValueError("Browser profile directory cannot be a symbolic link.")
     profile_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-    relay = browser_proxy.start_proxy(lambda: is_local_only(root))
-    proxy, close_proxy, verify_proxy = relay
-    args = [
-        exe, "--headless=new", "--remote-debugging-pipe",
-        f"--user-data-dir={profile_dir}", f"--window-size={VIEWPORT_W},{VIEWPORT_H}",
-        "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync",
-        "--disable-background-networking", "--mute-audio", "--hide-scrollbars",
-        f"--proxy-server={proxy}", "--proxy-bypass-list=<-loopback>", "--disable-quic",
-        "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
-        "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
-    ]
-    if sys.platform != "win32":
-        args.append("about:blank")
-    try:
+    with ExitStack() as cleanup:
+        relay = browser_proxy.start_proxy(lambda: is_local_only(root))
+        proxy, close_proxy, verify_proxy = relay
+        cleanup.callback(close_proxy)
+        denied, close_denied, _ = browser_proxy.start_proxy(lambda: True)
+        cleanup.callback(close_denied)
+        args = [
+            exe, f"--realm-browser-profile={profile_dir.resolve()}", f"--proxy-server={denied}",
+            "--proxy-bypass-list=<-loopback>", "--disable-quic", "--disable-background-networking",
+            "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+            "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
+        ]
         proc, reader, writer = cdp_channel.start_process(args)
-    except BaseException:
-        close_proxy()
-        raise
-    _PROXIES[proc.pid] = close_proxy
+        _PROXIES[proc.pid] = cleanup.pop_all().close
     try:
-        cdp_ws.register(proc.pid, reader, writer)
+        control = cdp_ws.register(proc.pid, reader, writer)
+        manifest = json.loads(Path(__file__).with_name("runtime_manifest.json").read_text(encoding="utf-8"))
+        product = cdp_ws.cdp_send_batch(control, [("Browser.getVersion", {})], timeout=10.0)[0].get("product")
+        if product != f"REALM Electron/{manifest['version']}":
+            raise RuntimeError("The Browser Pilot companion is not the version built for this app.")
         ws_url, _, context = cdp_private.create_protected_cdp_target(proc.pid, cdp_ws, proxy=proxy, verify_proxy=verify_proxy)
         if not ws_url:
             raise RuntimeError("Could not verify REALM's required network proxy.")

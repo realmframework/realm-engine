@@ -33,7 +33,7 @@ def test_local_only_lock_and_ssrf_scheme_guards(tmp_path: Path) -> None:
     for bad in ("file:///etc/passwd", "chrome://settings", "javascript:alert(1)", "http://127.0.0.1:8000/", "http://169.254.169.254/latest/meta-data/"):
         assert unlocked.post("/api/browser/navigate", json={"url": bad}).status_code == 400, f"SSRF allowed: {bad}"
 
-    with pytest.raises(ValueError, match="inherited pipe"):
+    with pytest.raises(ValueError, match="private process pipe"):
         cdp_ws.cdp_send_batch("ws://evil.example:9222/devtools/page/1", [("Page.enable", {})])
 
 
