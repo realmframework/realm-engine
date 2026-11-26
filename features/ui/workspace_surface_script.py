@@ -88,7 +88,7 @@ function injectCanvasBackButton(dlg) {
 }
 
 const CANVAS_KEEP_DRAWER_IDS = new Set([
-  "agent-studio-modal", "format-studio-modal", "modules-modal",
+  "agent-studio-modal", "format-studio-modal",
   "guide-modal", "study-modal", "briefing-modal", "cross-examine-modal", "gap-analysis-modal",
 ]);
 

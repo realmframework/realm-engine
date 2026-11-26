@@ -33,17 +33,12 @@ _A11Y_JS = (
 
 
 def apply_window_and_metrics(ws_url: str, w: int, h: int, dpr: float, scheme: str) -> None:
-    """Sync headless Chrome OS window bounds AND CDP device/theme emulation 1:1 with split pane."""
+    """Match both the companion content bounds and CSS viewport to the split pane."""
     try:
-        res = cdp_ws.cdp_send_batch(ws_url, [
-            ("Browser.getWindowForTarget", {}),
-            ("Runtime.evaluate", {"expression": "Math.max(0, Math.min(180, (window.outerHeight || 0) - (window.innerHeight || 0)))", "returnByValue": True}),
-        ])
-        wid = res[0].get("windowId")
-        raw_dh = r.get("value") if isinstance((r := res[1].get("result")), dict) else 0
-        dh = int(raw_dh) if isinstance(raw_dh, (int, float)) and raw_dh > 0 else 87
+        window = cdp_ws.cdp_send_batch(ws_url, [("Browser.getWindowForTarget", {})])[0]
+        wid = window.get("windowId")
         if wid is not None:
-            cdp_ws.cdp_send_batch(ws_url, [("Browser.setWindowBounds", {"windowId": wid, "bounds": {"width": w, "height": h + dh, "windowState": "normal"}})])
+            cdp_ws.cdp_send_batch(ws_url, [("Browser.setWindowBounds", {"windowId": wid, "bounds": {"width": w, "height": h}})])
     except Exception:
         pass
     cdp_ws.cdp_send_batch(ws_url, [("Emulation.setDeviceMetricsOverride", {"width": w, "height": h, "deviceScaleFactor": dpr, "mobile": False}), ("Emulation.setEmulatedMedia", {"features": [{"name": "prefers-color-scheme", "value": scheme}]})])

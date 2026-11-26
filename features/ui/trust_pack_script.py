@@ -47,10 +47,11 @@ function syncTrustPackUI(ws) {
   const lockLocal = active && Boolean(adminPolicy.enforce_local_only);
   const govChk = document.getElementById("governance-local-only");
   const cloudBtn = document.getElementById("toggle-cloud-access-btn");
-  if (govChk && lockLocal) { govChk.checked = true; govChk.disabled = true; }
-  else if (govChk) { govChk.disabled = false; }
-  if (cloudBtn && lockLocal) { cloudBtn.disabled = true; cloudBtn.title = t("pol_locked_local"); }
-  else if (cloudBtn) { cloudBtn.disabled = false; cloudBtn.title = ""; }
+  if (govChk) {
+    if (lockLocal) { govChk.checked = true; }
+    govChk.disabled = lockLocal || privacyPolicyPending;
+  }
+  if (cloudBtn) { cloudBtn.disabled = lockLocal || privacyPolicyPending; cloudBtn.title = lockLocal ? t("pol_locked_local") : ""; }
   if (active && Array.isArray(adminPolicy.allowed_providers) && adminPolicy.allowed_providers.length) {
     const allow = new Set(adminPolicy.allowed_providers.map(function (p) { return String(p).toLowerCase(); }));
     for (const id of ["provider", "onboarding-provider"]) {

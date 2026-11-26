@@ -8,11 +8,11 @@ COMPLIANCE_HTML = f"""<div class="flex flex-col gap-5">
 <section class="rounded-xl border border-white/10 p-4" aria-labelledby="vault-heading">
 <h3 id="vault-heading" data-i18n="priv_vault_title" class="text-sm font-medium">Data Sovereignty &amp; GDPR Workspace Status</h3>
 <p data-i18n="priv_vault_sub" class="text-xs text-[#738196] mt-2">GDPR Art. 25 &amp; 32 · pattern-based Markdown scan</p>
-<form id="governance-lock-form" action="/api/workspace" method="post" aria-label="Local execution policy" class="my-4">
-<div class="flex flex-wrap items-center gap-3"><input id="governance-local-only" name="strict_local_only" type="checkbox" switch role="switch" checked aria-describedby="governance-lock-state"/>
-<label for="governance-local-only" data-i18n="priv_strict_lock" class="text-sm">Strict Local-Only Lock (GDPR Safe Mode)</label>
-<button type="submit" data-i18n="priv_save_policy" class="rounded-lg border border-white/15 px-3 py-1.5 text-xs">Save policy</button></div>
-<p id="governance-lock-state" class="text-xs text-[#A0B0C8] mt-2"></p></form>
+<div class="my-4">
+<div class="flex flex-wrap items-center gap-3"><input id="governance-local-only" type="checkbox" switch role="switch" checked disabled aria-describedby="governance-lock-state governance-lock-feedback"/>
+<label for="governance-local-only" data-i18n="priv_strict_lock" class="text-sm">Strict Local-Only Lock (GDPR Safe Mode)</label></div>
+<p id="governance-lock-state" class="text-xs text-[#A0B0C8] mt-2"></p>
+<p id="governance-lock-feedback" role="status" class="text-xs text-[#EEF2F8] empty:mt-0 mt-2"></p></div>
 <div id="vault-metrics" data-i18n="priv_run_hint" class="text-sm text-[#A0B0C8]">Run Live Audit to inspect this workspace.</div>
 <button id="scrub-vault-btn" hidden type="button" data-i18n="priv_scrub_btn" class="mt-4 rounded-lg border border-[#EF4444]/40 px-3 py-2 text-sm text-[#FCA5A5]">Scrub Entire Workspace Now</button>
 </section>

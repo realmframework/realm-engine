@@ -21,6 +21,7 @@ dialog.is-canvas-page.keeps-drawer[open] {
   inline-size: calc(100% - var(--shell-left, 300px)) !important;
   z-index: 44 !important;
 }
+body:has(#modules-modal[open]) #sidebar { visibility: hidden; }
 html.is-embed dialog.is-canvas-page[open] { inset: 0 !important; inline-size: 100% !important; border-inline-start: 0 !important; }
 dialog.is-canvas-page::backdrop { display: none; }
 

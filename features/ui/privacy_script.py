@@ -1,6 +1,7 @@
 """Explicit privacy policy controls and cloud/browser speech admission."""
 
 PRIVACY_SCRIPT: str = r"""
+let privacyPolicyPending = false;
 function localOnly() { return workspaceConfig.strict_local_only !== false; }
 function cloudSpeech(model) { return /^(openai|elevenlabs)|cloud/i.test(model); }
 function applyLocalPolicy() {
@@ -34,7 +35,11 @@ function applyLocalPolicy() {
   if (typeof syncTrustPackUI === "function") { syncTrustPackUI(); }
 }
 async function setCloudAccess(allowCloud) {
+  if (privacyPolicyPending) { return; }
   const version = areaVersion;
+  privacyPolicyPending = true;
+  document.getElementById("governance-lock-feedback").textContent = "";
+  syncTrustPackUI();
   try {
     const response = await areaFetch("/api/workspace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({}, workspaceConfig, { strict_local_only: !allowCloud, run_mode: allowCloud ? "cloud" : "local" })) });
     const data = await safeJson(response);
@@ -47,23 +52,50 @@ async function setCloudAccess(allowCloud) {
     syncProviderPrivacyUI(document.getElementById("onboarding-provider").value, "onboarding-privacy-notice", "onboarding-api-key-group");
     syncKeyStatusUI(); await loadModels(); await refreshBudget(); invalidateAudit();
   } catch (error) { if (version === areaVersion) { areaStatus(error.message || t("st_policy_err")); } }
+  finally { privacyPolicyPending = false; syncTrustPackUI(); }
+}
+function applyGovernancePolicy(data) {
+  if (data.config.strict_local_only !== localOnly()) {
+    abortActiveRequest(); stopActiveAudio();
+    if (activeRecognition) { activeRecognition.abort(); activeRecognition = null; }
+    invalidateAudit();
+  }
+  applyWorkspacePayload(data);
+  loadModels();
+  loadBrowserOverview();
 }
 async function saveGovernancePolicy(event) {
-  event.preventDefault();
-  const button = event.submitter, version = areaVersion, status = document.getElementById("compliance-status");
-  if (button) { button.disabled = true; }
+  const toggle = event.currentTarget, enabled = toggle.checked, version = areaVersion;
+  const status = document.getElementById("governance-lock-feedback");
+  if (privacyPolicyPending) { toggle.checked = localOnly(); return; }
+  const hadFocus = document.activeElement === toggle;
+  privacyPolicyPending = true;
+  syncTrustPackUI();
+  status.textContent = t("priv_policy_saving");
   try {
-    const enabled = document.getElementById("governance-local-only").checked;
     const response = await areaFetch("/api/workspace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({}, workspaceConfig, { strict_local_only: enabled })) });
     const data = await safeJson(response);
     if (version !== areaVersion) { return; }
-    if (!response.ok) { throw new Error(data.detail || "Policy could not be saved."); }
-    abortActiveRequest(); stopActiveAudio();
-    if (activeRecognition) { activeRecognition.abort(); activeRecognition = null; }
-    applyWorkspacePayload(data); await loadModels(); invalidateAudit();
-    status.textContent = "Privacy policy saved. Run a new audit for current evidence.";
-  } catch (error) { if (version === areaVersion) { status.textContent = error.message; } }
-  finally { if (button) { button.disabled = false; } }
+    if (!response.ok || typeof data?.config?.strict_local_only !== "boolean") { throw new Error("Unconfirmed privacy policy"); }
+    applyGovernancePolicy(data);
+    status.textContent = t(localOnly() === enabled ? "priv_policy_saved" : "priv_policy_error");
+  } catch (_error) {
+    if (version !== areaVersion) { return; }
+    toggle.checked = localOnly();
+    status.textContent = t("priv_policy_unknown");
+    try {
+      const response = await areaFetch("/api/workspace"), data = await safeJson(response);
+      if (version === areaVersion && response.ok && typeof data?.config?.strict_local_only === "boolean") {
+        applyGovernancePolicy(data);
+        status.textContent = t(localOnly() === enabled ? "priv_policy_saved" : "priv_policy_error");
+      }
+    } catch (_recoveryError) {}
+  } finally {
+    privacyPolicyPending = false;
+    syncTrustPackUI();
+    if (version !== areaVersion) { status.textContent = ""; }
+    else if (hadFocus && !toggle.disabled && document.activeElement === document.body) { toggle.focus({ preventScroll: true }); }
+  }
 }
-document.getElementById("governance-lock-form").addEventListener("submit", saveGovernancePolicy);
+document.getElementById("governance-local-only").addEventListener("change", saveGovernancePolicy);
 """

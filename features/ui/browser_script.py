@@ -3,7 +3,7 @@
 BROWSER_SCRIPT: str = r"""
 let browserOverview = null, bpPendingApproval = null;
 let bpWheelRaf = 0, bpWheelInFlight = false, bpWheelAccX = 0, bpWheelAccY = 0, bpWheelPt = { x: 0, y: 0 };
-let bpResizeTimer = null, bpLastSizeKey = "", bpLastNativeKey = "", bpStream = null, bpStreamOpen = false, bpStreamRetryTimer = null;
+let bpResizeTimer = null, bpLastSizeKey = "", bpLastNativeKey = "", bpStream = null, bpLastFrameAt = 0, bpStreamRetryTimer = null;
 let bpPendingFrame = null, bpFrameRaf = 0, bpTypeTimer = null, bpTypeBuf = "";
 const BP_SPECIAL_KEYS = new Set(["Enter", "Backspace", "Tab", "Escape", "Delete", "ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", "Home", "End", "PageUp", "PageDown"]);
 
@@ -17,11 +17,11 @@ function getBrowserStageMetrics() {
   return { viewport_w: w, viewport_h: h, dpr: dpr, color_scheme: document.documentElement.dataset.theme === "light" ? "light" : "dark" };
 }
 function stopBrowserStream(retry) {
-  bpStreamOpen = false;
+  bpLastFrameAt = 0;
   if (bpStreamRetryTimer) { clearTimeout(bpStreamRetryTimer); bpStreamRetryTimer = null; }
   if (bpFrameRaf) { cancelAnimationFrame(bpFrameRaf); bpFrameRaf = 0; bpPendingFrame = null; }
   if (bpStream) { try { bpStream.close(); } catch (_e) {} bpStream = null; }
-  if (retry && browserOverview && browserOverview.running && !browserOverview.native_mode) {
+  if (retry && browserOverview && browserOverview.running && !browserOverview.native_mode && !browserOverview.strict_local_only) {
     const pane = document.getElementById("browser-modal");
     if (pane && !pane.hidden) { bpStreamRetryTimer = setTimeout(function () { bpStreamRetryTimer = null; startBrowserStream(); }, 900); }
   }
@@ -30,19 +30,17 @@ function bpPaintFrame(msg) {
   const img = document.getElementById("bp-viewport-img"), vp = document.getElementById("bp-viewport-wrap"), emp = document.getElementById("bp-empty-state");
   if (vp) { vp.hidden = false; } if (emp) { emp.hidden = true; }
   if (img) { img.hidden = false; img.src = "data:image/jpeg;base64," + msg.data; }
-  if (browserOverview && msg.w && msg.h) { browserOverview.viewport_w = Math.round(msg.w); browserOverview.viewport_h = Math.round(msg.h); }
+  bpLastFrameAt = performance.now();
 }
 function startBrowserStream() {
-  if (bpStream || typeof EventSource === "undefined" || !browserOverview || !browserOverview.running || browserOverview.native_mode) { return; }
+  if (bpStream || typeof EventSource === "undefined" || !browserOverview || !browserOverview.running || browserOverview.native_mode || browserOverview.strict_local_only) { return; }
   const pane = document.getElementById("browser-modal");
   if (!pane || pane.hidden) { return; }
   if (bpStreamRetryTimer) { clearTimeout(bpStreamRetryTimer); bpStreamRetryTimer = null; }
   try {
     const es = new EventSource("/api/browser/stream");
     bpStream = es;
-    es.onopen = function () { bpStreamOpen = true; };
     es.onmessage = function (ev) {
-      bpStreamOpen = true;
       let msg = null;
       try { msg = JSON.parse(ev.data || "{}"); } catch (_e) { return; }
       if (msg.type === "frame" && msg.data) {
@@ -133,7 +131,7 @@ function renderBrowserHub(ov) {
   if (ctrl) { ctrl.hidden = !hasShot; }
   if (dock) { dock.hidden = isNative; }
   if (isNative) { stopBrowserStream(false); requestAnimationFrame(function () { syncNativeBrowserBounds(true); }); }
-  else if (ov.running) { startBrowserStream(); } else { stopBrowserStream(false); }
+  else if (ov.running && !ov.strict_local_only) { startBrowserStream(); } else { stopBrowserStream(false); }
   const bms = ov.bookmarks || [], hist = ov.history || [];
   const bmBtn = document.getElementById("bp-bm-btn");
   if (bmBtn) { bmBtn.classList.toggle("is-saved", Boolean(ov.url && bms.some(function (b) { return b.url === ov.url; }))); }
@@ -179,7 +177,8 @@ async function browserNavigate(rawUrl, allowLoopback) {
 async function browserInteract(payload) {
   if (payload.kind !== "scroll") { hideBpApproval(); }
   const aid = typeof activeAgentId !== "undefined" ? activeAgentId : "";
-  const body = Object.assign({ agent_id: aid, approved: false, initiator: "user", capture: !bpStreamOpen }, payload);
+  const live = bpLastFrameAt && performance.now() - bpLastFrameAt < 500;
+  const body = Object.assign({ agent_id: aid, approved: false, initiator: "user", capture: !live }, payload);
   const r = await fetch("/api/browser/interact", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const d = await safeJson(r);
   if (d && d.needs_approval) { showBpApproval(t("bp_app_t3"), (d.gate && d.gate.reason) || "", function () { browserInteract(Object.assign({}, payload, { approved: true })); }); setBrowserStatus(t("bp_app_t3")); return; }
@@ -242,7 +241,12 @@ function bpEventCoords(img, ev) {
   const rect = img.getBoundingClientRect();
   if (!rect.width || !rect.height) { return null; }
   const vw = (browserOverview && browserOverview.viewport_w) || Math.round(rect.width), vh = (browserOverview && browserOverview.viewport_h) || Math.round(rect.height);
-  return { x: Math.min(vw, Math.max(0, Math.round((ev.clientX - rect.left) * (vw / rect.width)))), y: Math.min(vh, Math.max(0, Math.round((ev.clientY - rect.top) * (vh / rect.height)))) };
+  const imageWidth = img.naturalWidth || vw, imageHeight = img.naturalHeight || vh;
+  const scale = Math.min(rect.width / imageWidth, rect.height / imageHeight);
+  const width = imageWidth * scale, height = imageHeight * scale;
+  const x = ev.clientX - rect.left - (rect.width - width) / 2, y = ev.clientY - rect.top;
+  if (x < 0 || x >= width || y < 0 || y >= height) { return null; }
+  return { x: Math.min(vw - 1, Math.floor(x * vw / width)), y: Math.min(vh - 1, Math.floor(y * vh / height)) };
 }
 function bindBrowserUX() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
@@ -280,11 +284,12 @@ function bindBrowserUX() {
   if (vp) {
     vp.addEventListener("wheel", function (ev) {
       if (!browserOverview || !browserOverview.running || browserOverview.native_mode) { return; }
+      const pt = img ? bpEventCoords(img, ev) : null;
+      if (!pt) { return; }
       ev.preventDefault();
       const sc = ev.deltaMode === 1 ? 24 : (ev.deltaMode === 2 ? 400 : 1);
       bpWheelAccX += ev.deltaX * sc; bpWheelAccY += ev.deltaY * sc;
-      const pt = img ? bpEventCoords(img, ev) : null;
-      if (pt) { bpWheelPt = pt; }
+      bpWheelPt = pt;
       if (!bpWheelInFlight && !bpWheelRaf) { bpWheelRaf = requestAnimationFrame(bpFlushWheel); }
     }, { passive: false });
     vp.addEventListener("keydown", function (ev) {

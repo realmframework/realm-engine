@@ -13,6 +13,7 @@ configureBrowser(profile);
 const contexts = new Map();
 const windows = new Map();
 const attached = new Map();
+const useOffscreen = process.platform === 'darwin' || process.platform === 'win32';
 const frameLimit = 8 * 1024 * 1024;
 const forwardedEvents = new Set(['Page.screencastFrame', 'Page.frameNavigated', 'Page.navigatedWithinDocument', 'Page.loadEventFired']);
 let output;
@@ -72,7 +73,7 @@ async function browserCommand(method, params) {
         show: false, width: 1280, height: 800,
         webPreferences: {
           session: context, sandbox: true, contextIsolation: true, nodeIntegration: false,
-          webSecurity: true, offscreen: process.platform === 'win32',
+          webSecurity: true, offscreen: useOffscreen,
         },
       });
       if (window.webContents.isOffscreen()) window.webContents.setFrameRate(24);
@@ -115,11 +116,11 @@ async function browserCommand(method, params) {
 }
 
 async function pageCommand(window, method, params) {
-  if (method === 'Browser.getWindowForTarget') return { windowId: window.id, bounds: window.getBounds() };
+  if (method === 'Browser.getWindowForTarget') return { windowId: window.id, bounds: window.getContentBounds() };
   if (method === 'Browser.setWindowBounds') {
     if (window.id !== params.windowId) throw new Error('Invalid browser window.');
     const { width, height } = params.bounds;
-    window.setSize(Math.min(4096, Math.max(280, width)), Math.min(4096, Math.max(240, height)));
+    window.setContentSize(Math.min(4096, Math.max(280, width)), Math.min(4096, Math.max(240, height)));
     return {};
   }
   if (method === 'Page.navigate' && typeof params.url === 'string' &&
