@@ -20,3 +20,4 @@ class ModelVoicePrefs(BaseModel):
     preferred_model: str = Field(default="", max_length=160)
     preferred_tts_model: str = Field(default="", max_length=120)
     preferred_tts_voice: str = Field(default="", max_length=120)
+    default_answer_format: str = Field(default="", max_length=64)

@@ -273,7 +273,7 @@ function bindMarkdownLinks(root, currentDocId, previousTag) {
       const target = findGuideForMarkdownLink(list, currentDocId, rawHref);
       if (target) {
         if (typeof openFileInCenterTab === "function" && (typeof IS_EMBED === "undefined" || !IS_EMBED)) {
-          if (typeof closeAllCanvasSurfaces === "function") { closeAllCanvasSurfaces(); }
+          if (typeof closeAllCanvasSurfaces === "function" && !await closeAllCanvasSurfaces()) { return; }
           await openFileInCenterTab(target.doc_id, { pin: true });
         } else {
           await renderGuideReader(target, previousTag);

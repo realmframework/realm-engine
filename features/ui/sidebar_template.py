@@ -109,8 +109,8 @@ SIDEBAR_HTML: str = (
     "</div>"
     '<div id="drawer-panel-studio" hidden class="drawer-panel">'
     '<span data-i18n="sh_rail_studio" class="drawer-heading">Customize</span>'
-    f'<button id="sidebar-agents-btn" type="button" class="drawer-item"><span data-i18n-span="agents_nav" class="drawer-item-lead">{ic.ICON_AGENTS}<span>Agents</span></span><span id="sidebar-agent-badge" class="drawer-badge text-[#4BB8E8]">Saga</span></button>'
-    f'<button id="sidebar-formats-btn" type="button" class="drawer-item"><span data-i18n-span="formats_nav" class="drawer-item-lead">{ic.ICON_FORMATS}<span>Answer Formats</span></span><span id="sidebar-format-badge" class="drawer-badge">Studio</span></button>'
+    f'<button id="sidebar-agents-btn" type="button" class="drawer-item"><span data-i18n-span="agents_nav" class="drawer-item-lead">{ic.ICON_AGENTS}<span>Agents</span></span></button>'
+    f'<button id="sidebar-formats-btn" type="button" class="drawer-item"><span data-i18n-span="formats_nav" class="drawer-item-lead">{ic.ICON_FORMATS}<span>Answer Formats</span></span></button>'
     '<span data-i18n="sh_team_roster" class="drawer-heading" style="margin-top:0.4rem">Quick Switch Agent</span>'
     '<div id="drawer-agents-list" class="flex flex-col gap-0.5 flex-1 min-h-0 overflow-y-auto"></div>'
     "</div>"

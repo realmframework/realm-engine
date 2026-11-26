@@ -122,7 +122,7 @@ async function openGitDiffTab(opts) {
   if (!opts || typeof centerChatTabs === "undefined") { return; }
   const relPath = String(opts.path || ""), staged = Boolean(opts.staged), commit = String(opts.commit || "");
   const key = (commit ? ("c:" + commit + ":") : (staged ? "s:" : "w:")) + relPath;
-  if (typeof closeAllCanvasSurfaces === "function") { closeAllCanvasSurfaces(); }
+  if (typeof closeAllCanvasSurfaces === "function" && !await closeAllCanvasSurfaces()) { return; }
   const existing = centerChatTabs.find(function (tb) { return tb.kind === "diff" && tb.diffKey === key; });
   if (existing) {
     existing.diffData = null; existing.loading = true;

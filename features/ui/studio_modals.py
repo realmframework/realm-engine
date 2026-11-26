@@ -17,6 +17,16 @@ STUDIO_MODAL_HTML: str = (
     <span id="format-pinned-indicator" class="text-xs font-mono text-[#4BB8E8]"></span>
   </div>
   <div id="format-browse-pane" role="tabpanel" aria-labelledby="format-tab-browse" class="min-h-0 flex-1 overflow-y-auto overscroll-contain flex flex-col gap-3 pr-1">
+    <form id="workspace-answer-format-form" aria-labelledby="workspace-answer-format-label" class="rounded-xl bg-[#04060F] border border-white/10 p-3">
+      <div class="flex flex-wrap items-end gap-2">
+        <div class="min-w-0 grow">
+          <label id="workspace-answer-format-label" for="workspace-answer-format" data-i18n="fmt_workspace_default" class="block mb-1 text-xs text-[#A0B0C8]">Workspace default answer format</label>
+          <select id="workspace-answer-format" name="default_answer_format" class="w-full rounded-xl bg-[#0B1020] border border-white/15 px-3 py-2 text-sm" disabled></select>
+        </div>
+        <button id="workspace-answer-format-save" type="submit" data-i18n="fmt_save_default" class="wb-btn wb-btn-sm wb-btn-primary" disabled>Save default</button>
+      </div>
+      <p id="workspace-answer-format-status" role="status" class="text-xs text-[#A0B0C8]"></p>
+    </form>
     <label class="flex flex-col gap-1">
       <span data-i18n="fmt_focus_lbl" class="text-xs text-[#A0B0C8]">Optional focus note for synthesis (e.g. "Focus on security &amp; GDPR edge cases")</span>
       <input id="format-extra-focus" type="text" maxlength="240" placeholder="Leave blank to synthesize the entire conversation &amp; attached notes" data-i18n-placeholder="fmt_focus_ph" class="w-full rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-sm text-[#EEF2F8]" />

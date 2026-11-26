@@ -7,6 +7,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from core import browser_tools, cancellation, context_meter, contracts, model_routing
 from core.agent_personas import active_persona_prompt, get_agent
 from core.ai_stream import is_local_model_call
+from core.output_formats import build_format_instruction, resolve_answer_format
 from features.ui import chat_store, query_engine, selection, stream_routes, workspace
 from features.ui.areas import area_identity
 from features.ui.privacy import require_local
@@ -89,10 +90,12 @@ def build_router(
                 model_routing.maybe_unload_previous_ollama(eff_prov, eff_model or "")
             tutor_q = f"{payload.instruction_prefix.strip()}\n\n{payload.query}" if payload.instruction_prefix.strip() else payload.query
             tutor_payload = payload.model_copy(update={"query": tutor_q, "provider": eff_prov, "model": eff_model or None, "api_key": eff_key})
-            response = query_engine.answer(tutor_payload, results, history, tutor, active, persona_instruction=persona_instr)
+            fmt = resolve_answer_format(workspace.REPO_ROOT, payload.format_id, agent.default_format, active.default_answer_format)
+            instructions = "\n\n".join(part for part in (persona_instr, build_format_instruction(fmt) if fmt else "") if part)
+            response = query_engine.answer(tutor_payload, results, history, tutor, active, persona_instruction=instructions)
             cancellation.check_cancelled()
             telemetry = {"provider": eff_prov, "model": eff_model, "pinned_agent_model": is_pinned, **({"notice": model_notice} if model_notice else {})}
-            turn = contracts.ChatTurn(query=payload.query, tag=payload.tag, ask_tutor=payload.ask_tutor, tutor=response, results=results, created_at=chat_store.utc_now_iso(), top_k=query.top_k, retrieval_mode=query.retrieval_mode, rrf_k=query.rrf_k, temperature=payload.temperature, subfolder=payload.subfolder, doc_id=payload.doc_id, telemetry=telemetry, agent_id=agent.id, agent_name=agent.name)
+            turn = contracts.ChatTurn(query=payload.query, tag=payload.tag, ask_tutor=payload.ask_tutor, tutor=response, results=results, created_at=chat_store.utc_now_iso(), top_k=query.top_k, retrieval_mode=query.retrieval_mode, rrf_k=query.rrf_k, temperature=payload.temperature, subfolder=payload.subfolder, doc_id=payload.doc_id, telemetry=telemetry, format_name=fmt.name if fmt else "", agent_id=agent.id, agent_name=agent.name)
             with workspace.STATE_LOCK:
                 cancellation.check_cancelled()
                 if not selection.identities_unchanged(workspace.REPO_ROOT, identities):

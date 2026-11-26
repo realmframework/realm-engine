@@ -149,19 +149,19 @@ function handleShellAction(act) {
   }
 }
 
-window.realmDesktopMenu = function (act, arg) {
+window.realmDesktopMenu = async function (act, arg) {
   closeShellPopovers();
   if (act === "open-folder" && typeof linkExistingFolder === "function") { linkExistingFolder("open"); }
   else if (act === "add-folder" && typeof linkExistingFolder === "function") { linkExistingFolder("add"); }
   else if (act === "new-workspace" && typeof openNewAreaDialog === "function") { openNewAreaDialog(); }
-  else if (act === "open-area" && arg && typeof switchKnowledgeArea === "function") { if (typeof closeAllCanvasSurfaces === "function") { closeAllCanvasSurfaces(); } switchKnowledgeArea(arg); }
+  else if (act === "open-area" && arg && typeof switchKnowledgeArea === "function") { if (typeof closeAllCanvasSurfaces === "function" && !await closeAllCanvasSurfaces()) { return; } switchKnowledgeArea(arg); }
   else if (act === "close-workspace" && typeof setFreeChatMode === "function") { setFreeChatMode(true, false); }
   else if (act === "save-file" && typeof saveCenterFileTab === "function" && typeof centerChatTabs !== "undefined") {
     const cur = centerChatTabs.find(function (tb) { return tb.id === activeCenterTabId; });
     if (cur && cur.kind === "file") { saveCenterFileTab(cur); }
   } else if (act === "close-tab" && typeof closeCenterChatTab === "function" && typeof activeCenterTabId !== "undefined") { closeCenterChatTab(activeCenterTabId); }
-  else if (act === "section" && arg) { if (typeof closeAllCanvasSurfaces === "function") { closeAllCanvasSurfaces(); } setActiveRailSection(arg, true); }
-  else if (act === "split-chat" && typeof openSplitChat === "function") { if (typeof closeAllCanvasSurfaces === "function") { closeAllCanvasSurfaces(); } openSplitChat({}); }
+  else if (act === "section" && arg) { if (typeof closeAllCanvasSurfaces === "function" && !await closeAllCanvasSurfaces()) { return; } setActiveRailSection(arg, true); }
+  else if (act === "split-chat" && typeof openSplitChat === "function") { if (typeof closeAllCanvasSurfaces === "function" && !await closeAllCanvasSurfaces()) { return; } openSplitChat({}); }
   else if (act === "toggle-left" && typeof toggleContextDrawer === "function") { toggleContextDrawer(); }
   else if (act === "toggle-right" && typeof setRightSidebarOpen === "function" && typeof wbLayout !== "undefined") { setRightSidebarOpen(!wbLayout.rightOpen); }
   else if (act === "toggle-bottom" && typeof toggleBottomPanel === "function") { toggleBottomPanel(); }

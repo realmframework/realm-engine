@@ -121,7 +121,9 @@ function syncCopilotControls() {
       cpFormatsRequested = true;
       loadOutputFormats().then(function () { syncCopilotControls(); });
     }
-    if (!cpFormatManual && ag) { cpFormatId = ag.default_format || ""; }
+    if (!cpFormatManual) {
+      cpFormatId = [ag?.default_format, workspaceConfig.default_answer_format].find(id => fmts.some(f => f.id === id)) || "";
+    }
     const activeFmt = fmts.some(function (f) { return f.id === cpFormatId; }) ? cpFormatId : "";
     fmtSel.innerHTML = "<option value=''>" + escapeHtml(t("cp_fmt_default")) + "</option>" + fmts.map(function (f) {
       return "<option value='" + escapeHtml(f.id) + "'" + (f.id === activeFmt ? " selected" : "") + ">" + escapeHtml(f.name) + "</option>";
@@ -151,7 +153,7 @@ function cpResolveRequestConfig() {
     agentClass: agCls,
     provider: prov,
     model: model || null,
-    formatId: formatId || null,
+    formatId: cpFormatManual ? formatId : null,
     formatName: fmtObj ? fmtObj.name : "",
   };
 }

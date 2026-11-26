@@ -9,7 +9,7 @@ const UG_DIALOGS = {
   "work-extract-modal": { form: "wb-extract-form" },
   "goal-season-modal": { form: "gs-form" },
   "impact-entry-modal": { form: "ie-form" },
-  "agent-studio-modal": { form: "agent-editor-form", requireVisible: true },
+  "agent-studio-modal": { form: "agent-editor-form", requireVisible: true, manualSnapshot: true },
   "format-studio-modal": { form: "custom-format-form", requireVisible: true },
   "area-modal": { form: "new-area-form" },
 };
@@ -42,7 +42,7 @@ function ugSerializeForm(form) {
   if (!form) { return ""; }
   const out = [];
   form.querySelectorAll("input, textarea, select").forEach(function (el) {
-    if (el.type === "hidden" || el.type === "file") { return; }
+    if (el.type === "file" || (el.type === "hidden" && !el.hasAttribute("data-track-unsaved"))) { return; }
     const key = el.id || el.name || "";
     const val = (el.type === "checkbox" || el.type === "radio") ? (el.checked ? "1" : "0") : String(el.value || "");
     out.push(key + "=" + val);
@@ -81,6 +81,7 @@ function ugIsDialogDirty(dlg) {
 
 async function requestSafeCloseDialog(dlg) {
   if (!dlg || !dlg.open) { return true; }
+  if (dlg.id === "agent-studio-modal") { return requestAgentEditorExit(() => dlg.close()); }
   if (!ugIsDialogDirty(dlg)) { dlg.close(); return true; }
   const form = ugDialogFormIfActive(dlg);
   const heading = dlg.querySelector("h2, h1");
@@ -140,8 +141,10 @@ function bindUnsavedGuardUX() {
     if (!dlg || !form) { return; }
     const obs = new MutationObserver(function () {
       if (dlg.open) {
-        dlg.dataset.ugDirty = "0";
-        requestAnimationFrame(function () { if (dlg.open) { ugSnapshotDialog(dlg); } });
+        if (!spec.manualSnapshot) {
+          dlg.dataset.ugDirty = "0";
+          requestAnimationFrame(function () { if (dlg.open) { ugSnapshotDialog(dlg); } });
+        }
       } else {
         dlg.dataset.ugDirty = "0";
         ugScheduleDesktopSync();
@@ -158,7 +161,7 @@ function bindUnsavedGuardUX() {
     form.addEventListener("change", markEdited);
     dlg.addEventListener("close", function () { dlg.dataset.ugDirty = "0"; ugScheduleDesktopSync(); });
     dlg.addEventListener("cancel", function (e) {
-      if (ugIsDialogDirty(dlg)) { e.preventDefault(); requestSafeCloseDialog(dlg); }
+      if (ugIsDialogDirty(dlg) || (spec.manualSnapshot && agentEditorSaving)) { e.preventDefault(); requestSafeCloseDialog(dlg); }
     });
     dlg.querySelectorAll("button[formmethod='dialog'][value='cancel']").forEach(function (btn) {
       btn.addEventListener("click", function (e) {

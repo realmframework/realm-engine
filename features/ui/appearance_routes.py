@@ -12,6 +12,7 @@ from core import desktop_tray, policy
 from core.contracts import AppearanceUpdate, WorkspaceConfig
 from core.custom_endpoint import normalize_custom_base
 from core.db import atomic_write_bytes
+from core.output_formats import get_format
 from core.runtime import bundle_root
 from features.ui import agent_routes, workspace
 
@@ -64,6 +65,8 @@ def build_router(
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
         with workspace.STATE_LOCK:
+            if update.default_answer_format and not get_format(workspace.REPO_ROOT, update.default_answer_format):
+                raise HTTPException(status_code=400, detail="Choose an available answer format.")
             updated = policy.apply_policy_to_workspace(get_config().model_copy(update=patch), workspace.REPO_ROOT)
             workspace.save_workspace_config(updated)
             set_config(updated)

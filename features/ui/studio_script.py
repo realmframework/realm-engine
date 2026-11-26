@@ -99,10 +99,10 @@ function setFormatStudioTab(tab) {
   if (isCustom && typeof ugSnapshotDialog === "function") { requestAnimationFrame(function () { ugSnapshotDialog(document.getElementById("format-studio-modal")); }); }
 }
 function renderFormatStudio() {
-  const grid = document.getElementById("format-cards-grid"), pinInd = document.getElementById("format-pinned-indicator"), sideBadge = document.getElementById("sidebar-format-badge");
+  const grid = document.getElementById("format-cards-grid"), pinInd = document.getElementById("format-pinned-indicator");
   const pinned = pinnedFormatObj(), canSynth = Boolean(currentChatId && (currentTurns.length || activeAttachedNotes.length));
   if (pinInd) { pinInd.textContent = pinned ? t("fmt_pinned", { name: pinned.name }) : t("fmt_none_pinned"); }
-  if (sideBadge) { sideBadge.textContent = pinned ? t("fmt_badge_pinned") : t("fmt_badge_studio"); sideBadge.className = "text-xs font-mono " + (pinned ? "text-[#4BB8E8]" : "text-[#738196]"); }
+  renderDefaultAnswerFormat();
   if (!grid) { return; }
   grid.innerHTML = availableFormats.map(function (f) {
     const isPin = f.id === pinnedFormatId;
@@ -322,7 +322,7 @@ function syncInspectorSidebar() {
   if (typeof appendHarnessInspectorCard === "function") { appendHarnessInspectorCard(body); }
 }
 function bindStudioControls() {
-  const sideFmtBtn = document.getElementById("sidebar-formats-btn");
+  const sideFmtBtn = document.getElementById("sidebar-formats-btn"); bindDefaultAnswerFormat();
   const closeFmt = document.getElementById("close-format-studio-modal"), tabB = document.getElementById("format-tab-browse"), tabC = document.getElementById("format-tab-custom");
   const customForm = document.getElementById("custom-format-form"), vBtn = document.getElementById("upload-mode-vault-btn"), cBtn = document.getElementById("upload-mode-chat-btn");
   const closeInsp = document.getElementById("close-inspector-btn");

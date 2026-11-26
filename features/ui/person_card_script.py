@@ -33,9 +33,11 @@ function syncAgentEditorPersonRow(agentId) {
   const btn = document.getElementById("agent-ed-person-btn");
   if (btn) {
     btn.addEventListener("click", function () {
-      const m = document.getElementById("agent-studio-modal");
-      if (m && m.open) { m.close(); }
-      if (typeof openMemoryHub === "function") { openMemoryHub("person"); }
+      requestAgentEditorExit(() => {
+        const modal = document.getElementById("agent-studio-modal");
+        if (modal && modal.open) { modal.close(); }
+        if (typeof openMemoryHub === "function") { openMemoryHub("person"); }
+      });
     });
   }
 }

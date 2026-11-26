@@ -5,12 +5,38 @@ let agentEditorSaving = false;
 
 async function saveAgentUI(event) {
   event.preventDefault();
-  if (agentEditorSaving) { return; }
+  if (await saveAgentForm()) { setAgentStudioTab("roster"); }
+}
+
+function agentEditorBlocksExit(dialog = document.getElementById("agent-studio-modal")) {
+  return Boolean(dialog?.open && (agentEditorSaving || ugIsDialogDirty(dialog)));
+}
+
+function requestAgentEditorExit(proceed) {
+  const dialog = document.getElementById("agent-studio-modal");
+  if (!agentEditorBlocksExit(dialog)) { proceed(); return true; }
+  if (agentEditorSaving) { return false; }
+  return confirmUnsavedChanges({ name: t("agents_title") }).then(async function (choice) {
+    if (choice === "cancel") { return false; }
+    if (choice === "save") {
+      const form = document.getElementById("agent-editor-form");
+      if (!form.reportValidity() || !await saveAgentForm()) { return false; }
+    }
+    ugSnapshotDialog(dialog);
+    ugScheduleDesktopSync();
+    proceed();
+    return true;
+  });
+}
+
+async function saveAgentForm() {
+  if (agentEditorSaving) { return false; }
+  const form = document.getElementById("agent-editor-form");
   const status = document.getElementById("agent-ed-status"), save = document.getElementById("agent-ed-save-btn");
   status.textContent = "";
   let selection;
   try { selection = agentVoiceChange(); }
-  catch (_e) { status.textContent = t("agent_voice_unavailable"); return; }
+  catch (_e) { status.textContent = t("agent_voice_unavailable"); return false; }
   const edProv = document.getElementById("agent-ed-provider"), edMdl = document.getElementById("agent-ed-model");
   const v2 = typeof readAgentV2Fields === "function" ? readAgentV2Fields() : {};
   const payload = agentEditorRawMode
@@ -18,6 +44,7 @@ async function saveAgentUI(event) {
     : Object.assign({ id: document.getElementById("agent-edit-id").value.trim(), name: document.getElementById("agent-ed-name").value.trim(), role: document.getElementById("agent-ed-role").value.trim(), realm_class: (document.getElementById("agent-ed-class") && document.getElementById("agent-ed-class").value) || "", tagline: document.getElementById("agent-ed-tagline").value.trim(), palette: document.getElementById("agent-ed-palette").value, default_format: document.getElementById("agent-ed-format").value, model_provider: edProv ? edProv.value : "", model_name: edProv && edProv.value && edMdl ? edMdl.value : "", temperature: Number(document.getElementById("agent-ed-temp").value || 0.2), instructions: document.getElementById("agent-ed-instructions").value }, v2);
   agentEditorSaving = true;
   save.disabled = true;
+  form.inert = true;
   renderAgentEditorVoice();
   try {
     const res = await fetch("/api/agents", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
@@ -29,12 +56,16 @@ async function saveAgentUI(event) {
     if (d.agent && d.agent.id === "saga" && typeof syncAgentNameUI === "function") { syncAgentNameUI(d.agent.name); }
     syncActiveAgentBadge(); renderAgentRoster(); updateAgentSpeechProfiles(d.speech_profiles);
     if (selection !== undefined) { await saveAgentVoice(d.agent.id, selection); }
-    setAgentStudioTab("roster");
+    ugSnapshotDialog(document.getElementById("agent-studio-modal"));
+    ugScheduleDesktopSync();
     showToast(t("toast_saved_agent", { name: (d.agent && d.agent.name) || payload.name || "Agent" }));
+    return true;
   } catch (err) {
     status.textContent = err.message;
+    return false;
   } finally {
     agentEditorSaving = false;
+    form.inert = false;
     save.disabled = false;
     renderAgentEditorVoice();
   }

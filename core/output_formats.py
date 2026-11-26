@@ -67,6 +67,13 @@ def get_format(root: Path, format_id: str | None) -> OutputFormat | None:
     return next((f for f in list_formats(root) if f.id == format_id), None) if format_id else None
 
 
+def resolve_answer_format(root: Path, override: str | None, agent_default: str, workspace_default: str) -> OutputFormat | None:
+    if override == "" or not (override or agent_default or workspace_default):
+        return None
+    formats = {fmt.id: fmt for fmt in list_formats(root)}
+    return next((formats[key] for key in (override, agent_default, workspace_default) if key in formats), None)
+
+
 def save_custom_format(
     root: Path,
     name: str,

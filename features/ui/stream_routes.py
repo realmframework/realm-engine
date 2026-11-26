@@ -15,7 +15,7 @@ from core import agent_personas, ai_stream, browser_tools, cancellation, contrac
 from core.agent_presets import AgentPersona
 from core.format_presets import OutputFormat
 from core.harness_context import compact_history_deterministic, should_auto_compact
-from core.output_formats import build_format_instruction, get_format
+from core.output_formats import build_format_instruction, resolve_answer_format
 from core.web_search import search_web_context
 from features.ui import chat_store, query_engine, selection, workspace
 from features.ui.areas import area_identity
@@ -58,8 +58,8 @@ def build_router(config: Callable[[], contracts.WorkspaceConfig], index: Callabl
                         raise HTTPException(status_code=409, detail="Conversation scope is locked. Start a new chat to change it.")
                     eff = eff.model_copy(update={"subfolder": existing.subfolder, "doc_id": existing.doc_id})
                 eff = eff.model_copy(update={"api_key": x_api_key or eff.api_key})
-                fmt = get_format(workspace.REPO_ROOT, eff.format_id)
                 base_ag = agent_personas.get_agent(workspace.REPO_ROOT, eff.agent_id or active.active_agent, saga_name_override=active.agent_name)
+                fmt = resolve_answer_format(workspace.REPO_ROOT, eff.format_id, base_ag.default_format, active.default_answer_format)
                 eff_prov, eff_model, eff_key, is_pinned, model_notice = mr.resolve_agent_model(base_ag, active, eff.provider, eff.model, eff.api_key)
                 require_local(active, eff_prov, eff_model)
                 agent, persona_instr = agent_personas.active_persona_prompt(workspace.REPO_ROOT, base_ag.id, active.agent_name, area="" if is_free else area, query=eff.query, is_local_model=ai_stream.is_local_model_call(active, eff_prov, eff_model))

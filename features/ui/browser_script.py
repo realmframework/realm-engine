@@ -182,7 +182,7 @@ async function openBrowserHub(initialUrl, opts) {
     if (typeof openModulesHub === "function") { openModulesHub(); }
     return;
   }
-  if (typeof closeAllCanvasSurfaces === "function") { closeAllCanvasSurfaces(); }
+  if (typeof closeAllCanvasSurfaces === "function" && !await closeAllCanvasSurfaces()) { return; }
   hideBpApproval();
   if (typeof wbLayout !== "undefined") {
     const narrow = window.matchMedia && window.matchMedia("(max-width: 959px)").matches;

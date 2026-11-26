@@ -174,6 +174,7 @@ Open the right-hand **Engine Inspector** during any chat to see exactly what the
 - **Knowledge Gap Scan:** Detects thin coverage, orphan topics, and missing documentation sections across your active area.
 - **Audio Briefings (Offline):** Generate Solo or Two-Voice Duo audio briefings (`.wav` + downloadable Markdown script) locally using Phonon TTS, or switch to OpenAI / ElevenLabs TTS when Cloud APIs are enabled.
 - Set the global speech model and voice in **Settings → Voice & Audio**. To override it for an agent, open **Agent Team**, select **Edit agent**, and adjust **Voice output**. Use **Preview voice** to hear the selection, then select **Save Agent**. Choose **Use global audio** to restore inheritance.
+- Set an agent’s default answer format in **Agent Team → Edit Agent**. Set the shared fallback under **Answer Formats → Workspace default answer format**. A format selected in Copilot or pinned in main chat takes priority. **Synthesize Now** applies the selected format to the current conversation once.
 - Use the microphone to dictate with Whisper, or enable **Hands-Free Voice Loop** in **Voice & Audio**. Live Voice and read-aloud use the voice of the agent that wrote the reply. Cloud voices require cloud access and a configured API key for the selected provider.
 - **2D Knowledge Graph:** Visualize clusters across the active area or all areas with smooth trackpad zoom, topic filtering, and clickable jump-to-reader nodes.
 

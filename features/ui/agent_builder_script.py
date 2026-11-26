@@ -145,7 +145,7 @@ async function saveBuilderDraft() {
     defaultAgentId = data.active_agent || defaultAgentId;
     syncActiveAgentBadge(); renderAgentRoster();
     resetAgentBuilder();
-    setAgentStudioTab("roster");
+    if (document.getElementById("agent-editor-form").hidden) { setAgentStudioTab("roster"); }
     showToast(t("toast_saved_agent", { name: (data.agent && data.agent.name) || d.name }));
   } catch (err) {
     if (st) { st.textContent = err.message || "Could not save agent."; }

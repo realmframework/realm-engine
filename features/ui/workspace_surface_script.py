@@ -40,29 +40,40 @@ function syncCanvasRailHighlight() {
   }
 }
 
-function closeAllCanvasSurfaces(exceptId) {
-  document.querySelectorAll("dialog.is-canvas-page[open]").forEach(function (dlg) {
-    if (exceptId && dlg.id === exceptId) { return; }
-    try { dlg.close(); } catch (_e) {}
-  });
-  syncCanvasRailHighlight();
+function closeCanvasSurface(dlg) {
+  if (dlg.id === "agent-studio-modal") { return requestSafeCloseDialog(dlg); }
+  dlg.close();
+}
+
+function closeAllCanvasSurfaces(exceptId, onClosed) {
+  const closeSurfaces = () => {
+    document.querySelectorAll("dialog.is-canvas-page[open]").forEach(function (dlg) {
+      if (dlg.id !== exceptId) { dlg.close(); }
+    });
+    syncCanvasRailHighlight();
+    onClosed?.();
+  };
+  if (exceptId !== "agent-studio-modal") { return requestAgentEditorExit(closeSurfaces); }
+  closeSurfaces();
+  return true;
 }
 
 function openCanvasSurface(dlg) {
   if (!dlg) { return; }
-  closeAllCanvasSurfaces(dlg.id);
-  if (!dlg.open) {
-    if (typeof HTMLDialogElement !== "undefined" && HTMLDialogElement.prototype.show) {
-      HTMLDialogElement.prototype.show.call(dlg);
-    } else {
-      dlg.setAttribute("open", "");
+  return closeAllCanvasSurfaces(dlg.id, () => {
+    if (!dlg.open) {
+      if (typeof HTMLDialogElement !== "undefined" && HTMLDialogElement.prototype.show) {
+        HTMLDialogElement.prototype.show.call(dlg);
+      } else {
+        dlg.setAttribute("open", "");
+      }
     }
-  }
-  syncCanvasRailHighlight();
-  const focusTarget = dlg.querySelector("[autofocus], h1, h2, input, button");
-  if (focusTarget && typeof focusTarget.focus === "function") {
-    try { focusTarget.focus({ preventScroll: true }); } catch (_e) {}
-  }
+    syncCanvasRailHighlight();
+    const focusTarget = dlg.querySelector("[autofocus], h1, h2, input, button");
+    if (focusTarget && typeof focusTarget.focus === "function") {
+      try { focusTarget.focus({ preventScroll: true }); } catch (_e) {}
+    }
+  });
 }
 
 function injectCanvasBackButton(dlg) {
@@ -76,7 +87,7 @@ function injectCanvasBackButton(dlg) {
   btn.className = "canvas-head-back";
   btn.setAttribute("aria-label", "Back to workspace");
   btn.innerHTML = CANVAS_BACK_SVG + "<span>" + escapeHtml(typeof t === "function" ? t("canvas_back") : "Back") + "</span>";
-  btn.addEventListener("click", function () { dlg.close(); });
+  btn.addEventListener("click", function () { closeCanvasSurface(dlg); });
   if (head.matches(".mem-head, .mod-head")) { lead.insertBefore(btn, lead.firstChild); }
   else {
     const grp = document.createElement("div");
@@ -101,12 +112,18 @@ function bindWorkspaceSurfacesUX() {
     if (CANVAS_KEEP_DRAWER_IDS.has(id)) { dlg.classList.add("keeps-drawer"); }
     dlg.removeAttribute("closedby");
     injectCanvasBackButton(dlg);
-    dlg.showModal = function () { openCanvasSurface(dlg); };
+    dlg.showModal = function () { return openCanvasSurface(dlg); };
     dlg.addEventListener("close", syncCanvasRailHighlight);
   });
 
-  document.querySelectorAll("#activity-rail [data-rail-section]").forEach(function (btn) {
-    btn.addEventListener("click", function () {
+  document.querySelectorAll("[data-rail-section]").forEach(function (btn) {
+    btn.addEventListener("click", function (event) {
+      if (agentEditorBlocksExit()) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        requestAgentEditorExit(() => btn.click());
+        return;
+      }
       const hadOpen = Boolean(document.querySelector("dialog.is-canvas-page[open]"));
       closeAllCanvasSurfaces();
       if (hadOpen) {
@@ -137,7 +154,7 @@ function bindWorkspaceSurfacesUX() {
     const openPage = document.querySelector("dialog.is-canvas-page[open]");
     if (openPage) {
       e.preventDefault();
-      openPage.close();
+      closeCanvasSurface(openPage);
     }
   });
 }

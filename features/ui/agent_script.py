@@ -40,9 +40,6 @@ function applyPaletteForAgent(agent, persist) {
   applyThemeTokens(mode, pal.accent, pal.glow, Boolean(persist));
 }
 function syncActiveAgentBadge() {
-  const ag = activeAgentObj(), name = (ag && ag.name) || (typeof activeAgentLabel !== "undefined" && activeAgentLabel) || "Saga";
-  const badge = document.getElementById("sidebar-agent-badge");
-  if (typeof renderSidebarAgentBadge === "function") { renderSidebarAgentBadge(badge, ag, name); } else if (badge) { badge.textContent = name; }
   if (typeof syncFixedThemeControlsUI === "function") { syncFixedThemeControlsUI(); }
   if (typeof renderDrawerDynamicLists === "function") { renderDrawerDynamicLists(); }
   if (typeof syncSplitSelectors === "function") { syncSplitSelectors(); }
@@ -106,9 +103,13 @@ function setAgentStudioTab(tab) {
   for (const [key, btnId, paneId] of map) {
     const on = key === active, btn = document.getElementById(btnId), pane = document.getElementById(paneId);
     if (btn) { btn.setAttribute("aria-selected", String(on)); btn.tabIndex = on ? 0 : -1; btn.className = "px-3.5 py-1.5 rounded-lg text-xs font-medium shrink-0 transition " + (on ? "bg-[#4BB8E8] text-[#04060F]" : "text-[#A0B0C8] hover:text-[#EEF2F8]"); }
+    if (key === "editor" && btn) {
+      const editing = on && Boolean(document.getElementById("agent-edit-id").value);
+      btn.dataset.i18n = editing ? "agents_tab_edit" : "agents_tab_create";
+      btn.textContent = t(btn.dataset.i18n);
+    }
     if (pane) { pane.hidden = !on; }
   }
-  if (active === "editor" && typeof ugSnapshotDialog === "function") { requestAnimationFrame(function () { ugSnapshotDialog(document.getElementById("agent-studio-modal")); }); }
   if (active === "builder") {
     if (typeof renderAgentBuilderChat === "function") { renderAgentBuilderChat(); }
     const inp = document.getElementById("agent-builder-input"); if (inp) { inp.focus(); }
@@ -207,7 +208,11 @@ function openAgentEditor(agent) {
   const rawEl = document.getElementById("agent-ed-raw");
   if (rawEl) { rawEl.value = isNew ? "" : (agent.raw_markdown || ""); rawEl.dataset.synced = isNew ? "0" : "1"; }
   setAgentVoiceDraft(agent?.id || ""); renderAgentEditorVoice();
-  setAgentEditorMode(false); setAgentStudioTab("editor");
+  setAgentEditorMode(false);
+  setAgentStudioTab("editor");
+  if (heading) { heading.focus({ preventScroll: true }); }
+  document.getElementById("agent-editor-scroll").scrollTop = 0;
+  queueMicrotask(() => { ugSnapshotDialog(document.getElementById("agent-studio-modal")); ugScheduleDesktopSync(); });
 }
 function renderAgentRoster() {
   if (typeof renderRealmClassFilterBar === "function") { renderRealmClassFilterBar(); }
@@ -251,11 +256,12 @@ async function openAgentStudio(tab) {
   if (!agentTeam.length) { await loadAgentTeam(); }
   if (typeof availableFormats !== "undefined" && !availableFormats.length && typeof loadOutputFormats === "function") { await loadOutputFormats(); }
   renderAgentRoster();
-  if (tab === "editor") { openAgentEditor(null); } else if (tab === "builder") { setAgentStudioTab("builder"); } else { setAgentStudioTab("roster"); }
+  requestAgentStudioTab(tab || "roster");
   const modal = document.getElementById("agent-studio-modal");
   if (modal && !modal.open) { modal.showModal(); }
 }
 async function selectAgentUI(agentId) {
+  if (agentEditorBlocksExit() && !await requestSafeCloseDialog(document.getElementById("agent-studio-modal"))) { return; }
   const inOpenChat = isInsideChat(), embedded = typeof IS_EMBED !== "undefined" && IS_EMBED;
   try {
     if (!agentTeam.length) { await loadAgentTeam(); }
@@ -273,7 +279,7 @@ async function selectAgentUI(agentId) {
     const chosen = activeAgentObj();
     applyPaletteForAgent(chosen, !embedded && !inOpenChat);
     if (embedded && typeof notifyParentFrame === "function") { notifyParentFrame({ type: "realm:chat-state", agentId: agentId }); }
-    const modal = document.getElementById("agent-studio-modal"); if (modal && modal.open) { modal.close(); }
+    const modal = document.getElementById("agent-studio-modal"); if (modal && modal.open) { await requestSafeCloseDialog(modal); }
     if (chosen && !embedded) { showToast(t(inOpenChat ? "toast_next_agent" : "toast_default_agent", { name: chosen.name, role: chosen.role })); }
     if (typeof refreshContextUsage === "function" && currentChatId) { refreshContextUsage(); }
   } catch (err) { showToast(err.message || t("err_switch_agent")); }
@@ -309,6 +315,15 @@ async function revealAgentsFolderUI() {
     if (res.ok) { const d = await safeJson(res); showToast(t("toast_opened_folder", { path: d.path || "agents" })); }
   } catch (err) { showToast(err.message || t("err_open_folder")); }
 }
+function requestAgentStudioTab(tab) {
+  const form = document.getElementById("agent-editor-form");
+  if (tab === "editor" && !form.hidden && document.getElementById("agent-studio-modal").open) { return; }
+  requestAgentEditorExit(() => {
+    if (tab === "editor") { openAgentEditor(null); }
+    else { setAgentStudioTab(tab); }
+  });
+}
+
 function bindAgentControls() {
   const sideBtn = document.getElementById("sidebar-agents-btn"), closeBtn = document.getElementById("close-agent-studio-modal");
   const tabR = document.getElementById("agent-tab-roster"), tabB = document.getElementById("agent-tab-builder"), tabE = document.getElementById("agent-tab-editor");
@@ -317,11 +332,11 @@ function bindAgentControls() {
   const restoreBtn = document.getElementById("restore-agents-btn"), revBtn = document.getElementById("reveal-agents-folder-btn");
   if (sideBtn) { sideBtn.addEventListener("click", () => openAgentStudio("roster")); }
   if (closeBtn) { closeBtn.addEventListener("click", () => { const m = document.getElementById("agent-studio-modal"); if (m) { if (typeof requestSafeCloseDialog === "function") { requestSafeCloseDialog(m); } else { m.close(); } } }); }
-  if (tabR) { tabR.addEventListener("click", () => setAgentStudioTab("roster")); }
-  if (tabB) { tabB.addEventListener("click", () => setAgentStudioTab("builder")); }
-  if (tabE) { tabE.addEventListener("click", () => openAgentEditor(null)); }
-  if (typeof bindRovingTablist === "function") { bindRovingTablist("#agent-studio-modal [role='tab']", tab => { if (tab.id === "agent-tab-editor") { openAgentEditor(null); } else if (tab.id === "agent-tab-builder") { setAgentStudioTab("builder"); } else { setAgentStudioTab("roster"); } }); }
-  if (cancelBtn) { cancelBtn.addEventListener("click", () => setAgentStudioTab("roster")); }
+  for (const tab of [tabR, tabB, tabE]) {
+    if (tab) { tab.addEventListener("click", () => requestAgentStudioTab(tab.id.slice("agent-tab-".length))); }
+  }
+  if (typeof bindRovingTablist === "function") { bindRovingTablist("#agent-studio-modal [role='tab']", tab => requestAgentStudioTab(tab.id.slice("agent-tab-".length))); }
+  if (cancelBtn) { cancelBtn.addEventListener("click", () => requestAgentStudioTab("roster")); }
   if (form) { form.addEventListener("submit", saveAgentUI); bindAgentEditorVoice(form); }
   if (gBtn) { gBtn.addEventListener("click", () => setAgentEditorMode(false)); }
   if (rBtn) { rBtn.addEventListener("click", () => setAgentEditorMode(true)); }

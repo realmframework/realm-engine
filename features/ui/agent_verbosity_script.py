@@ -41,6 +41,7 @@ function renderAgentEditorVerbosity(val) {
       renderAgentEditorVerbosity(btn.getAttribute("data-ed-verb") || "raw");
       const rawEl = document.getElementById("agent-ed-raw");
       if (rawEl) { rawEl.dataset.synced = "0"; }
+      inp?.dispatchEvent(new Event("change", { bubbles: true }));
     });
   });
 }

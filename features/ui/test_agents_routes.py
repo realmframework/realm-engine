@@ -38,11 +38,13 @@ def test_agent_team_api_crud_and_ui_shell(area_client: TestClient, tmp_path: Pat
 
     # UI exposes Agent Studio controls & single-source Fixed Global Theme switch (no duplicate toggle in Agents)
     html = area_client.get("/").text
-    for marker in ('id="sidebar-agents-btn"', 'id="sidebar-agent-badge"', 'id="agent-studio-modal"', 'id="theme-fixed-toggle"', 'id="onboarding-fixed-theme-toggle"', "Your Agents", "exportMenuHtml", "persona.md", "openAgentStudio"):
+    for marker in ('id="sidebar-agents-btn"', 'id="sidebar-formats-btn"', 'id="agent-studio-modal"', 'id="theme-fixed-toggle"', 'id="onboarding-fixed-theme-toggle"', "Your Agents", "exportMenuHtml", "persona.md", "openAgentStudio"):
         assert marker in html
     assert 'id="agent-sync-palette-toggle"' not in html
     assert 'id="onboarding-sync-agent-palette"' not in html
     assert "Team Roster" not in html
+    assert 'id="sidebar-agent-badge"' not in html
+    assert 'id="sidebar-format-badge"' not in html
 
 
 def test_mid_chat_agent_switching_stamps_turns_and_injects_persona(

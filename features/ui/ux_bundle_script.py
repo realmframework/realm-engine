@@ -18,6 +18,7 @@ from features.ui.copilot_controls_script import COPILOT_CONTROLS_SCRIPT
 from features.ui.copilot_extras_script import COPILOT_EXTRAS_SCRIPT
 from features.ui.copilot_script import COPILOT_SCRIPT
 from features.ui.decisions_script import DECISIONS_SCRIPT
+from features.ui.default_answer_format_script import DEFAULT_ANSWER_FORMAT_SCRIPT
 from features.ui.dev_services_script import DEV_SERVICES_SCRIPT
 from features.ui.diff_tab_script import DIFF_TAB_SCRIPT
 from features.ui.eco_sync_script import ECO_SYNC_SCRIPT
@@ -130,6 +131,7 @@ UX_BUNDLE_SCRIPT: str = (
     + TRUST_PACK_SCRIPT
     + EVERYDAY_SCRIPT
     + AGENT_SAVE_SCRIPT
+    + DEFAULT_ANSWER_FORMAT_SCRIPT
     + AGENT_VOICE_SCRIPT
     + VOICE_CONTROL_SCRIPT
     + LIVE_VOICE_SCRIPT

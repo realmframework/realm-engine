@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Choose a workspace default in **Answer Formats**. Main chat and Copilot use an explicit choice first, then the agent’s format, then the workspace default.
 - Set and preview a speech model and voice for each agent from **Edit Agent**. Agents inherit the global **Voice & Audio** settings until you save an override.
 - **REALM Agentic Harness Core (`core/workspace_rules.py`, `core/harness_context.py`, `core/harness_hooks.py`, `core/harness_contracts.py`, `features/tutor_agent/tool_calling.py`, `features/agent_harness/`):**
   - **Prefix-Stable Prompt Caching & Context Engineering:** Switched multi-turn prompts to canonical `messages` arrays with stable system prefixes, Anthropic `cache_control: {"type": "ephemeral"}` breakpoints, `cache_read_tokens` telemetry in Engine Inspector and Agent Mode, automatic threshold context compaction (`>= 78%`), and Head/Tail tool-output spooling (`.realm_spool/`).
@@ -60,6 +61,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Added [NOTICE](NOTICE) documenting MIT software licensing, REALM Framework v2.0 (CC BY-SA 4.0) attribution, Health & Vitality non-medical personal-wellness disclaimer (localized EN/DE/ES), and updated GDPR/EU AI Act audit scope text.
 
 ### Fixed
+- Agent editing starts at the top with Save Agent visible. Leaving with edits offers Save, Discard, or Keep editing.
+- The Agents and Answer Formats shortcuts show just their labels.
 - **macOS Desktop Window-Close Deadlock & Menu Bar Lifecycle (`core/desktop_tray.py`, `core/desktop_autostart.py`, `desktop_app.py`, `features/ui/unsaved_guard_script.py`):** Eliminated a Cocoa main-thread freeze when clicking the red Close (`×`) button caused by calling `pywebview`'s blocking `evaluate_js` / `create_confirmation_dialog` synchronously inside `windowShouldClose:`; dispatched macOS `NSStatusBar` creation safely onto the Cocoa main thread (`AppHelper.callAfter`), auto-installed the Menu Bar icon on demand before hiding mid-session (never trapping an invisible window), and allowed macOS App Menu Quit (`applicationShouldTerminate_`) to exit cleanly even when Tray mode is enabled.
 - **Static CSS Drift, WebKit Modal Backdrop & Studio Header Polish (`features/ui/static/ui.css`, `features/ui/test_css_drift.py`, `features/ui/interaction_script.py`):** Added 32 missing utility classes to `ui.css` with an automated CSS-drift pytest guard, added a unified macOS WebKit backdrop-click fallback for all `<dialog closedby="any">` modals, and replaced hardcoded class/jargon pills in 8 Studio title bars with clear localized labels.
 - **Modules Hub UX & Spacing (`features/ui/modules_template.py`, `modules_styles.py`, `modules_script.py`):** Removed the redundant *Core Workspace (Always On)* banner, removed premature single-select *Assigned Agent* dropdowns and class badges from module catalog cards, replaced internal *Lean Core* jargon with clear *Disable All* / *Enable All* actions, and fixed spacing between Starter Packs and the module grid.

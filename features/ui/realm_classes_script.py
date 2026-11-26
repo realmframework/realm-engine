@@ -68,16 +68,12 @@ function turnAuthorClassBadgeHtml(turn) {
   return ag && ag.realm_class ? realmClassBadgeHtml(ag.realm_class, true) : "";
 }
 
-function renderSidebarAgentBadge(badge, ag, name) {
-  if (!badge) { return; }
-  badge.textContent = name;
-  badge.title = name;
-}
-
 function openAgentAutonomy(agentId) {
-  const agModal = document.getElementById("agent-studio-modal");
-  if (agModal && agModal.open) { agModal.close(); }
-  if (typeof openProgrammingHub === "function") { openProgrammingHub("autonomy", agentId ? ("agent:" + agentId) : "workspace"); }
+  requestAgentEditorExit(() => {
+    const modal = document.getElementById("agent-studio-modal");
+    if (modal && modal.open) { modal.close(); }
+    if (typeof openProgrammingHub === "function") { openProgrammingHub("autonomy", agentId ? ("agent:" + agentId) : "workspace"); }
+  });
 }
 
 function agentAutonomyBadgeHtml(agentId) {
@@ -279,6 +275,7 @@ function renderRealmClassPicker(selectedId) {
       }
       const rawEl = document.getElementById("agent-ed-raw");
       if (rawEl) { rawEl.dataset.synced = "0"; }
+      hiddenInput?.dispatchEvent(new Event("change", { bubbles: true }));
     });
   });
   renderRealmClassDetail(current);

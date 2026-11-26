@@ -22,7 +22,7 @@ from core.ai_stream import (
 )
 from core.contracts import ProviderName, WorkspaceConfig
 from core.copilot_contracts import CopilotChatRequest
-from core.output_formats import build_format_instruction, get_format
+from core.output_formats import build_format_instruction, resolve_answer_format
 from features.copilot import service
 
 
@@ -71,7 +71,7 @@ def build_router(
         agent, persona_instr = await asyncio.to_thread(
             active_persona_prompt, root, base_ag.id, cfg.agent_name, area=cfg.knowledge_dir, query=body.messages[-1].content, is_local_model=is_local_model_call(cfg, eff_prov, eff_model)
         )
-        fmt = await asyncio.to_thread(get_format, root, body.format_id or "") if body.format_id else None
+        fmt = await asyncio.to_thread(resolve_answer_format, root, body.format_id, agent.default_format, cfg.default_answer_format)
         fmt_instr = build_format_instruction(fmt) if fmt else ""
         eff_temp = max(0.0, min(1.0, float(agent.temperature)))
         eff_provider = cast(ProviderName, eff_prov)
