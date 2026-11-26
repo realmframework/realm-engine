@@ -2,6 +2,7 @@
 
 from features.ui.agent_builder_script import AGENT_BUILDER_SCRIPT
 from features.ui.agent_verbosity_script import AGENT_VERBOSITY_SCRIPT
+from features.ui.agent_voice_script import AGENT_VOICE_SCRIPT
 from features.ui.api_lab_script import API_LAB_SCRIPT
 from features.ui.browser_frames_script import BROWSER_FRAMES_SCRIPT
 from features.ui.browser_history_script import BROWSER_HISTORY_SCRIPT
@@ -127,6 +128,7 @@ UX_BUNDLE_SCRIPT: str = (
     + FINANCE_SCRIPT
     + TRUST_PACK_SCRIPT
     + EVERYDAY_SCRIPT
+    + AGENT_VOICE_SCRIPT
     + VOICE_CONTROL_SCRIPT
     + LIVE_VOICE_SCRIPT
     + PROVIDER_CARDS_SCRIPT

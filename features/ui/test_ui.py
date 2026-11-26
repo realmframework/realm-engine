@@ -24,7 +24,7 @@ def test_markdown_citations_chunks_header_and_rag_modal_in_ui() -> None:
         "Extracts text into a Markdown guide inside your active Library folder.", "Upload &amp; Index", 'id="rail-graph-btn"',
         "knowledge-graph-canvas", "graph-filter-input", "Reset View", "▶ Test", "Auto-Router: Deep Synthesis", "Alfie",
         "OpenAI TTS (tts-1 — Alloy / Nova / Echo)", "ElevenLabs TTS", "Disabled (Hide Voice Controls)",
-        "Voice Output (Phonon TTS)", 'id="tts-model"', 'id="tts-voice"', "Anonymize (GDPR)", "guide-delete-btn",
+        "Global Voice Output", "Agent Voices", "Use global audio", 'id="tts-model"', 'id="tts-voice"', "Anonymize (GDPR)", "guide-delete-btn",
         "Local execution — data stays on this device", "Tutor Synthesis vs. Raw Search Only", 'placeholder="Ask anything..."',
         'id="mic-btn"', "data-speak-turn", "mode: hybrid · top-k: 5 · temp: 0.2", "upload-dropzone",
         "Reciprocal Rank Fusion (RRF)", 'id="rail-library-btn"', "<span>Settings</span>",

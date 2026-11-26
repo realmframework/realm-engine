@@ -5,6 +5,7 @@ from pathlib import Path
 
 from core import living_memory, persona_codec, skills_store, workspace_rules
 from core.agent_presets import BUILTIN_AGENT_MAP, BUILTIN_AGENTS, AgentPersona
+from core.agent_voice import update as update_agent_voice
 from core.db import atomic_write_text
 from core.realm_classes import normalize_realm_class, normalize_secondary_classes
 
@@ -121,6 +122,7 @@ def delete_agent(root: Path, agent_id: str) -> bool:
     folder, pfile = base / aid, base / aid / "persona.md"
     if base.is_symlink() or folder.is_symlink() or pfile.is_symlink() or not pfile.is_file():
         return False
+    update_agent_voice(root, aid, None)
     pfile.unlink()
     if folder.is_dir() and not any(folder.iterdir()):
         folder.rmdir()

@@ -9,12 +9,12 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from starlette.datastructures import UploadFile
 
-from core import local_stt, local_tts
+from core import agent_voice, local_stt, local_tts
 from core.contracts import WorkspaceConfig
 from core.http_body import request_capped
 from core.runtime import is_loopback_url, ollama_base_url
 from core.secrets import get_api_key
-from features.ui.audio_text import truncate_speech_text as _truncate_speech_text
+from features.ui import agent_voice_routes, audio_text
 from features.ui.privacy import require_local
 
 privacy_config: Callable[[], WorkspaceConfig] = WorkspaceConfig
@@ -31,6 +31,7 @@ KNOWN_VOICES: dict[str, list[str]] = {
     "de": ["default", "Anton (DE Male)", "Henrik (DE Male)", "Lotte (DE Female)", "Maja (DE Female)", "Emil (DE Male)", "Greta (DE Female)", "f-de-1", "m-de-1"],
 }
 ELEVENLABS_VOICE_IDS: dict[str, str] = {"Rachel": "21m00Tcm4TlvDq8ikWAM", "Adam": "pNInz6obpgDQGcFmaJgB", "Josh": "TxGEqnHWrfWFTfGW9XjX", "Bella": "EXAVITQu4vr4xnSDxMaL"}
+OPENAI_VOICES = frozenset({"alloy", "nova", "echo", "shimmer", "onyx", "fable"})
 DEFAULT_PHONON_CATALOG: list[dict[str, object]] = [{"model": "phonon:latest", "provider": "ollama", "voices": KNOWN_VOICES["en"]}, {"model": "phonon:40m-de", "provider": "ollama", "voices": KNOWN_VOICES["de"]}]
 CLOUD_TTS_CATALOG: list[dict[str, object]] = [{"model": "openai:tts-1", "provider": "openai", "voices": ["alloy", "nova", "echo"]}, {"model": "elevenlabs:tts", "provider": "elevenlabs", "voices": list(ELEVENLABS_VOICE_IDS.keys())}, {"model": "disabled", "provider": "disabled", "voices": ["none"]}]
 def _local_req(method: str, url: str, timeout: float, payload: dict[str, object] | None = None) -> httpx.Response:
@@ -41,10 +42,6 @@ def _local_req(method: str, url: str, timeout: float, payload: dict[str, object]
     live_url = url.replace(OLLAMA_BASE_URL, ollama_base_url(), 1) if url.startswith(OLLAMA_BASE_URL) else url
     with httpx.Client(trust_env=not is_loopback_url(live_url), follow_redirects=False, timeout=timeout) as client:
         return request_capped(client, method, live_url, limit=16 * 1024 * 1024, json=payload)
-def _speech_error_detail(status: int) -> str:
-    if status in {401, 403}:
-        return f"Speech provider rejected credentials (HTTP {status}). Check your API key in Settings."
-    return "Speech provider rate limit or quota reached (HTTP 429). Wait a moment and try again." if status == 429 else f"Speech synthesis failed (HTTP {status})."
 def _fallback_voices(model_name: str) -> list[str]:
     return list(KNOWN_VOICES["de"] if "-de" in model_name.lower() else KNOWN_VOICES["en"])
 def strip_voice_label(voice: str) -> str:
@@ -52,7 +49,6 @@ def strip_voice_label(voice: str) -> str:
 def filter_human_voices(raw_voices: list[object], model_name: str = "phonon:latest") -> list[str]:
     curated = [str(v) for v in raw_voices if str(v).strip() and not any(p in str(v).lower() for p in EXCLUDED_RPG_PATTERNS)]
     return (curated if "default" in curated else ["default", *curated]) if curated else _fallback_voices(model_name)
-
 def _discover_model_voices(model_name: str) -> tuple[bool, list[str]]:
     is_speech = model_name.lower().startswith(("phonon", "kokoro", "piper", "tts-"))
     try:
@@ -90,43 +86,46 @@ def api_audio_status() -> dict[str, object]:
         "stt_engine": str(stt_info["engine"]) if whisper_ok else ("unavailable" if privacy_config().strict_local_only else "web_speech"),
         "tts_engine": "phonon" if phonon_installed else ("system" if local_tts.is_available() else ("unavailable" if privacy_config().strict_local_only else "cloud")),
     }
-
 @router.post("/api/audio/speak")
 def api_audio_speak(payload: dict[str, object], x_api_key: str | None = Header(default=None, alias="x-api-key")) -> Response:
     raw_text, model = str(payload.get("text") or "").strip(), str(payload.get("model") or "phonon:latest").strip() or "phonon:latest"
     if not raw_text:
         raise HTTPException(status_code=400, detail="Text is required for speech synthesis")
+    agent_voice_routes.confirm_reply_voice(payload)
     if model == "system":
-        wav = local_tts.synthesize_wav(_truncate_speech_text(raw_text, max_chars=1200), language=str(payload.get("language") or "en"))
+        wav = local_tts.synthesize_wav(audio_text.truncate_speech_text(raw_text, max_chars=1200), language=str(payload.get("language") or "en"))
         if not wav:
             raise HTTPException(status_code=503, detail="System speech synthesizer is unavailable.")
         return Response(content=wav, media_type="audio/wav")
-    require_local(privacy_config(), "openai" if model.startswith("openai") else "elevenlabs" if model.startswith("elevenlabs") else "ollama", model)
+    require_local(privacy_config(), agent_voice.speech_provider(model), model)
     if model == "disabled":
         raise HTTPException(status_code=400, detail="Voice output is disabled")
-    voice, api_key, text = strip_voice_label(str(payload.get("voice") or "default")), str(payload.get("api_key") or x_api_key or "").strip(), _truncate_speech_text(raw_text, max_chars=4000)
+    voice, api_key, text = strip_voice_label(str(payload.get("voice") or "default")), str(payload.get("api_key") or x_api_key or "").strip(), audio_text.truncate_speech_text(raw_text, max_chars=4000)
+    exact = payload.get("exact_voice") is True
     try:
         if model.startswith("openai"):
             if not (key := get_api_key("openai", api_key)):
                 raise HTTPException(status_code=401, detail="OpenAI API key required for OpenAI TTS")
             cloud_admission("openai", text, "speech")
-            oai_voice = voice.lower() if voice.lower() in ("alloy", "nova", "echo", "shimmer", "onyx", "fable") else "alloy"
+            oai_voice = agent_voice.select_voice(voice.lower(), voice.lower() in OPENAI_VOICES, "alloy", exact)
             res = httpx.post(OPENAI_SPEECH_URL, headers={"Authorization": f"Bearer {key}"}, json={"model": "tts-1", "input": text, "voice": oai_voice, "response_format": "wav"}, timeout=30.0)
         elif model.startswith("elevenlabs"):
             if not (key := get_api_key("elevenlabs", api_key)):
                 raise HTTPException(status_code=401, detail="ElevenLabs API key required for ElevenLabs TTS")
             cloud_admission("elevenlabs", text, "speech")
-            vid = ELEVENLABS_VOICE_IDS.get(voice, ELEVENLABS_VOICE_IDS["Rachel"])
+            vid = ELEVENLABS_VOICE_IDS[agent_voice.select_voice(voice, voice in ELEVENLABS_VOICE_IDS, "Rachel", exact)]
             res = httpx.post(f"{ELEVENLABS_BASE_URL}/{vid}", headers={"xi-api-key": key, "Accept": "audio/mpeg"}, json={"text": text, "model_id": "eleven_multilingual_v2"}, timeout=30.0)
         else:
-            safe_voice = "default" if any(p in voice.lower() for p in EXCLUDED_RPG_PATTERNS) else voice
+            safe_voice = agent_voice.select_voice(voice, not any(p in voice.lower() for p in EXCLUDED_RPG_PATTERNS), "default", exact)
             body: dict[str, object] = {"model": model, "input": text, "voice": safe_voice, "response_format": "wav"}
             res = _local_req("POST", OLLAMA_SPEECH_URL, 30.0, body)
-            if res.status_code == 400 and safe_voice != "default":
+            if res.status_code == 400 and safe_voice != "default" and not exact:
                 res = _local_req("POST", OLLAMA_SPEECH_URL, 30.0, {**body, "voice": "default"})
         if res.status_code >= 400:
-            raise HTTPException(status_code=res.status_code, detail=_speech_error_detail(res.status_code))
+            raise HTTPException(status_code=res.status_code, detail=audio_text.speech_error_detail(res.status_code))
         return Response(content=res.content, media_type="audio/mpeg" if model.startswith("elevenlabs") else "audio/wav")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="The selected voice is unavailable.") from exc
     except httpx.HTTPError as exc:
         raise HTTPException(status_code=503, detail="Speech endpoint is currently unavailable.") from exc
 @router.post("/api/audio/transcribe")

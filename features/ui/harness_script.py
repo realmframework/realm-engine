@@ -203,7 +203,7 @@ async function startHarnessRun(goalText) {
     renderHarnessRuns();
     if (typeof loadHarnessStatus === "function") { loadHarnessStatus(); }
     if (typeof loadWorkspaceFilesTree === "function") { loadWorkspaceFilesTree(); }
-    if (!run.error && run.answer && typeof handleCopilotVoiceLoopAfterAnswer === "function") { handleCopilotVoiceLoopAfterAnswer(run.answer); }
+    if (!run.error && run.answer && typeof handleCopilotVoiceLoopAfterAnswer === "function") { handleCopilotVoiceLoopAfterAnswer(run.answer, cfg.agentId); }
   } catch (err) {
     run.running = false;
     if (!err || err.name !== "AbortError") { run.error = (err && err.message) || "Agent run failed."; }

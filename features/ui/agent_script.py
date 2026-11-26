@@ -92,7 +92,7 @@ async function loadAgentTeam() {
     } else if (!currentChatId || !agentTeam.some(a => a.id === activeAgentId)) { activeAgentId = defaultAgentId; }
     syncAgentPalette = d.sync_agent_palette !== false;
     const restoreBtn = document.getElementById("restore-agents-btn"); if (restoreBtn) { restoreBtn.hidden = !d.has_missing_defaults; }
-    syncActiveAgentBadge(); renderAgentRoster();
+    syncActiveAgentBadge(); renderAgentRoster(); updateAgentSpeechProfiles(d.speech_profiles);
     if (syncAgentPalette) { applyPaletteForAgent(activeAgentObj(), !isSplit); }
   } catch (_e) {}
 }
@@ -290,7 +290,7 @@ async function saveAgentUI(event) {
     if (!res.ok) { throw new Error(d.detail || t("err_switch_agent")); }
     agentTeam = d.agents || agentTeam; defaultAgentId = d.active_agent || defaultAgentId;
     if (d.agent && d.agent.id === "saga" && typeof syncAgentNameUI === "function") { syncAgentNameUI(d.agent.name); }
-    syncActiveAgentBadge(); renderAgentRoster(); setAgentStudioTab("roster");
+    syncActiveAgentBadge(); renderAgentRoster(); updateAgentSpeechProfiles(d.speech_profiles); setAgentStudioTab("roster");
     showToast(t("toast_saved_agent", { name: (d.agent && d.agent.name) || payload.name || "Agent" }));
   } catch (err) { if (status) { status.textContent = err.message; } }
 }
@@ -304,7 +304,7 @@ async function deleteAgentUI(agentId) {
     agentTeam = d.agents || []; defaultAgentId = d.active_agent || "saga";
     if (!agentTeam.some(a => a.id === activeAgentId)) { activeAgentId = defaultAgentId; }
     const rBtn = document.getElementById("restore-agents-btn"); if (rBtn) { rBtn.hidden = !d.has_missing_defaults; }
-    syncActiveAgentBadge(); renderAgentRoster();
+    syncActiveAgentBadge(); renderAgentRoster(); updateAgentSpeechProfiles(d.speech_profiles);
   } catch (err) { showToast(err.message || t("err_remove_agent")); }
 }
 async function resetAgentUI(agentId) {
@@ -316,7 +316,7 @@ async function resetAgentUI(agentId) {
 async function restoreDefaultAgentsUI() {
   try {
     const res = await fetch("/api/agents/restore-defaults", { method: "POST" });
-    if (res.ok) { const d = await safeJson(res); agentTeam = d.agents || []; const rBtn = document.getElementById("restore-agents-btn"); if (rBtn) { rBtn.hidden = true; } syncActiveAgentBadge(); renderAgentRoster(); showToast(t("toast_restored_agents")); }
+    if (res.ok) { const d = await safeJson(res); agentTeam = d.agents || []; const rBtn = document.getElementById("restore-agents-btn"); if (rBtn) { rBtn.hidden = true; } syncActiveAgentBadge(); renderAgentRoster(); updateAgentSpeechProfiles(d.speech_profiles); showToast(t("toast_restored_agents")); }
   } catch (err) { showToast(err.message || t("err_restore_agents")); }
 }
 async function revealAgentsFolderUI() {

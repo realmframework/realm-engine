@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
+ReasoningEffort = Literal["low", "medium", "high", "max"]
 
 class BudgetLimits(BaseModel):
     model_config = ConfigDict(strict=True)

@@ -33,6 +33,7 @@ function applyLocalPolicy() {
   syncProviderPrivacyUI(providerEl.value, "settings-privacy-notice", "settings-api-key-group");
   syncProviderPrivacyUI(document.getElementById("onboarding-provider").value, "onboarding-privacy-notice", "onboarding-api-key-group");
   if (typeof syncTrustPackUI === "function") { syncTrustPackUI(); }
+  if (typeof renderAgentVoiceSettings === "function") { renderAgentVoiceSettings(); }
 }
 async function setCloudAccess(allowCloud) {
   if (privacyPolicyPending) { return; }

@@ -270,48 +270,6 @@ function stripMarkdownForSpeech(md) {
   return String(md || "").replace(/```[\s\S]*?```/g, " ").replace(/`([^`]+)`/g, "$1").replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1").replace(/[#*_>~|-]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 900);
 }
 
-async function playSpeechResponse(res, onDone) {
-  if (!res || !res.ok) { return false; }
-  const blob = await res.blob();
-  if (!blob || !blob.size) { return false; }
-  if (typeof stopActiveAudio === "function") { stopActiveAudio(); }
-  activeAudioUrl = URL.createObjectURL(blob);
-  activeAudio = new Audio(activeAudioUrl);
-  activeAudio.onended = function () { if (typeof stopActiveAudio === "function") { stopActiveAudio(); } if (typeof onDone === "function") { onDone(); } };
-  activeAudio.onerror = function () { if (typeof stopActiveAudio === "function") { stopActiveAudio(); } if (typeof onDone === "function") { onDone(); } };
-  if (typeof connectAmbientAudio === "function") { connectAmbientAudio(activeAudio); }
-  await activeAudio.play();
-  return true;
-}
-
-async function speakVoiceReply(rawText, onDone) {
-  const clean = stripMarkdownForSpeech(rawText);
-  if (!clean) { if (typeof onDone === "function") { onDone(); } return; }
-  const liveOn = typeof liveVoiceOpen !== "undefined" && liveVoiceOpen;
-  const spkMuted = liveOn && typeof liveVoiceSpeakerMuted !== "undefined" && liveVoiceSpeakerMuted;
-  if (liveOn && typeof setLiveVoiceState === "function") { setLiveVoiceState(spkMuted ? "idle" : "speaking", clean.slice(0, 320)); }
-  if (spkMuted) { if (typeof onDone === "function") { onDone(); } return; }
-  const lang = typeof activeLanguage === "string" ? activeLanguage : "en";
-  if (typeof isVoiceEnabled === "function" && isVoiceEnabled()) {
-    try {
-      const mSel = document.getElementById("tts-model"), vSel = document.getElementById("tts-voice"), mVal = (mSel && mSel.value) || "phonon:latest";
-      const res = await areaFetch("/api/audio/speak", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: clean, model: mVal, voice: (vSel && vSel.value) || "default", api_key: typeof getTtsApiKey === "function" ? (getTtsApiKey(mVal) || null) : null }),
-      });
-      if (await playSpeechResponse(res, onDone)) { return; }
-    } catch (_e) {}
-  }
-  try {
-    const sysRes = await areaFetch("/api/audio/speak", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: clean, model: "system", language: lang }),
-    });
-    if (await playSpeechResponse(sysRes, onDone)) { return; }
-  } catch (_e) {}
-  if (typeof onDone === "function") { onDone(); }
-}
-
 function scheduleVoiceLoopResume(target) {
   const liveOn = typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && !(typeof liveVoiceMuted !== "undefined" && liveVoiceMuted);
   const loopOn = typeof voiceLoopEnabled !== "undefined" && voiceLoopEnabled;
@@ -326,16 +284,17 @@ function scheduleVoiceLoopResume(target) {
   }, 450);
 }
 
-function handleCopilotVoiceLoopAfterAnswer(replyText) {
+function handleCopilotVoiceLoopAfterAnswer(replyText, agentId) {
   const liveOn = typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && liveVoiceTarget === "copilot";
   const spokenLoop = Boolean(typeof voiceLoopEnabled !== "undefined" && voiceLoopEnabled && lastCopilotPromptWasVoice);
   lastCopilotPromptWasVoice = false;
   if ((!liveOn && !spokenLoop) || !replyText) { return; }
-  speakVoiceReply(replyText, function () { scheduleVoiceLoopResume("copilot"); });
+  speakVoiceReply(replyText, function () { scheduleVoiceLoopResume("copilot"); }, agentId);
 }
 
 function bindVoiceControlUX() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
+  bindAgentVoiceSettings();
   voiceAutoSendEnabled = safeStorageGet("realm_voice_auto_send") !== "0";
   const tog = document.getElementById("voice-autosend-toggle");
   if (tog) {

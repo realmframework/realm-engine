@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Set and preview a speech model and voice for each agent in **Settings → Voice & Audio**. Agents inherit the existing global settings until you save an override.
 - **REALM Agentic Harness Core (`core/workspace_rules.py`, `core/harness_context.py`, `core/harness_hooks.py`, `core/harness_contracts.py`, `features/tutor_agent/tool_calling.py`, `features/agent_harness/`):**
   - **Prefix-Stable Prompt Caching & Context Engineering:** Switched multi-turn prompts to canonical `messages` arrays with stable system prefixes, Anthropic `cache_control: {"type": "ephemeral"}` breakpoints, `cache_read_tokens` telemetry in Engine Inspector and Agent Mode, automatic threshold context compaction (`>= 78%`), and Head/Tail tool-output spooling (`.realm_spool/`).
   - **Workspace Constitution Auto-Discovery:** Automatically loads `AGENTS.md`, `REALM.md`, `CLAUDE.md`, or `.realm/rules.md` from the active workspace (or up to 2 ancestor dirs) with Engine Inspector visibility and an explicit opt-in trust toggle (`trusted_rule_areas`) for external Linked Folders.

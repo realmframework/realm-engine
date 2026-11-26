@@ -173,7 +173,8 @@ Open the right-hand **Engine Inspector** during any chat to see exactly what the
 - **Study Cards:** Open from **Library** (with `Study & Presentations` enabled) to generate active-recall flashcards from your guides (configurable count, optional AI card generation, spaced-repetition rating `1 Hard` / `2 Good` / `3 Easy`, **Socratic Quiz** mode, and **Anki `.tsv` export**).
 - **Knowledge Gap Scan:** Detects thin coverage, orphan topics, and missing documentation sections across your active area.
 - **Audio Briefings (Offline):** Generate Solo or Two-Voice Duo audio briefings (`.wav` + downloadable Markdown script) locally using Phonon TTS, or switch to OpenAI / ElevenLabs TTS when Cloud APIs are enabled.
-- **Voice Input & Hands-Free Loop:** Dictate with Whisper/microphone or toggle **Hands-Free Voice Loop** in **Settings → AI & Voice**.
+- Use **Settings → Voice & Audio** to set a global speech model and voice. Under **Agent Voices**, choose an agent, select its speech model and voice, then select **Save agent voice**. Use **Preview voice** to hear the selection or choose **Use global audio** to restore inheritance.
+- Use the microphone to dictate with Whisper, or enable **Hands-Free Voice Loop** in **Voice & Audio**. Live Voice and read-aloud use the voice of the agent that wrote the reply. Cloud voices require cloud access and a configured API key for the selected provider.
 - **2D Knowledge Graph:** Visualize clusters across the active area or all areas with smooth trackpad zoom, topic filtering, and clickable jump-to-reader nodes.
 
 ---

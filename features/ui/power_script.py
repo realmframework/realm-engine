@@ -31,17 +31,9 @@ function handleVoiceLoopAfterAnswer() {
   const spokenLoop = Boolean(voiceLoopEnabled && typeof lastMainPromptWasVoice !== "undefined" && lastMainPromptWasVoice);
   if (typeof lastMainPromptWasVoice !== "undefined") { lastMainPromptWasVoice = false; }
   if ((!liveOn && !spokenLoop) || !currentTurns.length) { return; }
-  const idx = currentTurns.length - 1;
-  const turn = currentTurns[idx];
-  if (!turn || !turn.tutor || !turn.tutor.answer || turn.stopped) { return; }
-  if (liveOn && typeof speakVoiceReply === "function") {
-    speakVoiceReply(turn.tutor.answer, function () { if (typeof scheduleVoiceLoopResume === "function") { scheduleVoiceLoopResume("main"); } });
-    return;
-  }
-  if (isVoiceEnabled()) { toggleSpeakTurn(idx); return; }
-  if (typeof speakVoiceReply === "function") {
-    speakVoiceReply(turn.tutor.answer, function () { if (typeof scheduleVoiceLoopResume === "function") { scheduleVoiceLoopResume("main"); } });
-  }
+  const turn = currentTurns.at(-1);
+  if (!turn?.tutor?.answer || turn.stopped) { return; }
+  speakVoiceReply(turn.tutor.answer, function () { scheduleVoiceLoopResume("main"); }, turn.agent_id);
 }
 
 function handleVoiceLoopAfterSpeechEnd() {

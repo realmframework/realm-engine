@@ -3,14 +3,16 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from core.prefs_contracts import BudgetLimits, ModelVoicePrefs
+from core.prefs_contracts import BudgetLimits, ModelVoicePrefs, ReasoningEffort
 from core.public_contracts import PublicAskRequest, PublicHistoryTurn  # noqa: F401
 
 ProviderName = Literal["builtin", "ollama", "custom", "openai", "kimi", "deepseek", "gemini", "anthropic", "xai", "mistral"]
 RetrievalMode = Literal["hybrid", "lexical", "vector"]
-ReasoningEffort = Literal["low", "medium", "high", "max"]
 class StrictModel(BaseModel):
     model_config = ConfigDict(strict=True)
+class AgentSpeechProfile(StrictModel, extra="forbid"):
+    model: str = Field(min_length=1, max_length=120, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
+    voice: str = Field(min_length=1, max_length=120, pattern=r"^[^\x00-\x1f\x7f]+$")
 class KnowledgeChunk(StrictModel):
     id: str
     title: str

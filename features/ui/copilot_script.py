@@ -309,7 +309,7 @@ async function cpSendPrompt(rawText) {
         if (act && act.status === "pending" && act.needs_approval === false) { await cpApplyAction(mIdx, aIdx); }
       }
     }
-    if (!aiMsg.error && aiMsg.content && typeof handleCopilotVoiceLoopAfterAnswer === "function") { handleCopilotVoiceLoopAfterAnswer(aiMsg.content); }
+    if (!aiMsg.error && aiMsg.content && typeof handleCopilotVoiceLoopAfterAnswer === "function") { handleCopilotVoiceLoopAfterAnswer(aiMsg.content, cfg.agentId); }
   }
 }
 

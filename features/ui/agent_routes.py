@@ -13,7 +13,7 @@ from core.agent_presets import BUILTIN_AGENTS
 from core.contracts import WorkspaceConfig
 from core.persona_codec import render_persona_md
 from core.realm_classes import REALM_CLASSES
-from features.ui import workspace
+from features.ui import agent_voice_routes, workspace
 
 
 def _open_dir_in_os(target: Path) -> None:
@@ -35,11 +35,13 @@ def _serialize_team(cfg: WorkspaceConfig) -> dict[str, object]:
         "agents": [{**a.model_dump(), "raw_markdown": render_persona_md(a)} for a in agents],
         "realm_classes": [c.model_dump() for c in REALM_CLASSES],
         "active_agent": active_id, "sync_agent_palette": cfg.sync_agent_palette,
+        "speech_profiles": agent_voice_routes.read_profiles(workspace.REPO_ROOT),
         "agents_dir": str(agent_personas.agents_root(workspace.REPO_ROOT)),
         "has_missing_defaults": any(b.id not in ids for b in BUILTIN_AGENTS),
     }
 def build_router(get_config: Callable[[], WorkspaceConfig], set_config: Callable[[WorkspaceConfig], None]) -> APIRouter:
     router = APIRouter()
+    router.include_router(agent_voice_routes.build_router(get_config))
     @router.get("/api/agents")
     def get_agents() -> dict[str, object]:
         with workspace.STATE_LOCK:
