@@ -22,6 +22,11 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
 OutputBaseFilename=REALM-Engine-{#AppVersion}-windows-x64-setup
+#ifdef ReleaseSigning
+SignTool=RealmRelease
+SignedUninstaller=yes
+SignedUninstallerDir=..\build
+#endif
 #if FileExists("..\packaging\icons\realm-engine.ico")
 SetupIconFile=..\packaging\icons\realm-engine.ico
 #else

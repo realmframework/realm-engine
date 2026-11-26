@@ -33,6 +33,11 @@ jobs:
         shell: pwsh
         run: ./packaging/build_windows.ps1 -RequireInstaller
 
+      - name: Verify packaged Browser Pilot and Windows control pipe
+        env:
+          REALM_TEST_PACKAGED_BROWSER: '1'
+        run: uv run --frozen pytest features/browser_pilot/test_electron_runtime.py features/browser_pilot/test_win_control_pipe.py
+
       - name: Upload unsigned Windows test artifacts
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

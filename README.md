@@ -1,15 +1,21 @@
-# REALM Knowledge Engine (`realm-engine`)
+# REALM Knowledge Engine
 
-A local-first, privacy-hardened **Company-of-One Operating System, AI Knowledge Workbench, Hybrid RAG Engine & Modular Studio Suite** built on the [REALM Framework v2.0](https://realmframework.org/) with FastAPI, strict Pydantic v2 contracts, and a Gemini-Stitch luminous glass desktop & web interface (Dark & Light WCAG 2.1 AA themes, English / Deutsch / Español).
+REALM is a local-first desktop workspace for organizing your files, asking AI questions about them, and turning the answers into useful work.
 
-Start with a **Lean Core** — grounded multi-turn AI chat, **Code & Markdown IDE tabs** (45+ document, spreadsheet, presentation, image OCR, audio transcription, and source-code formats + in-place Linked Folders), **Right Sidebar Copilot** (with **Chat** and bounded **Agent Mode** multi-step tool loop, Auto-Verify, Lifecycle Hooks, Turn Checkpoints/Rewind & Git Worktrees), **Built-in Private AI** (zero external Ollama setup required), **REALM v2.0 5-Class Specialist Agents**, **Living Memory (`USER.md` / `MEMORY.md`) & Heartbeat**, **2D Knowledge Graph**, and **GDPR/DSGVO PII redaction** — and switch on any of **13 self-contained opt-in modules** inside the **Modules Hub** (individually or via 1-click Role Starter Packs) without bloating your workspace or deleting data when toggled off.
+**[Download REALM](https://github.com/realmframework/realm-engine/releases)** · [User guide](docs/USER_GUIDE.md) · [Security and reporting](SECURITY.md)
 
-![REALM Engine — Dark IDE Workbench with Code Editor, Files Explorer & Copilot](docs/assets/realm-workspace-dark.png)
+![REALM Engine workspace with the file explorer, editor, and Copilot](docs/assets/realm-workspace-dark.png)
+
+## Privacy and permissions
+
+- **On your device:** Your vault, chats, settings, and keys are stored locally. The Local-Only Lock starts enabled. You can use local AI with a compatible model.
+- **When data leaves:** If you unlock external connections and use a cloud model, it can receive the conversation and relevant file excerpts. Web browsing and connected services can also send requests outside your device when enabled.
+- **Skills and tools:** Review a skill’s instructions before enabling it. Connected tools have separate `allow`, `ask`, or `block` controls. An allowed tool can reach the files or accounts it was configured to use. Keep unfamiliar tools blocked.
 
 <details>
-<summary>Preview Light (Clear) Mode</summary>
+<summary>See the light theme</summary>
 
-![REALM Engine — Light Mode IDE Workbench](docs/assets/realm-workspace-light.png)
+![REALM Engine workspace in the light theme](docs/assets/realm-workspace-light.png)
 
 </details>
 
@@ -57,18 +63,14 @@ Start with a **Lean Core** — grounded multi-turn AI chat, **Code & Markdown ID
 
 ## Quickstart
 
-### Download Desktop App (macOS & Windows)
+### Install a desktop release
 
-Download signed/packaged releases from [**GitHub → Releases**](https://github.com/realmframework/realm-engine/releases):
+Use the **Download REALM** link above. Each published release lists the platforms and architectures tested for that version and names the installer publisher. If your platform has no listed installer, use the source instructions below.
 
-| Platform | Download | Install & Notes |
-|---|---|---|
-| **macOS — Apple Silicon (M1–M4, 2020+)** | `REALM-Engine-<ver>-macos-apple-silicon.dmg` | Open the `.dmg`, drag **REALM Engine** to **Applications**, and launch. Native WebKit desktop window with clean `⌘Q` shutdown. |
-| **macOS — Intel** | `REALM-Engine-<ver>-macos-intel.dmg` | Open the `.dmg`, drag **REALM Engine** to **Applications**, and launch. |
-| **Windows 10 / 11 (64-bit)** | `REALM-Engine-<ver>-windows-x64-setup.exe` *(or `-portable.zip`)* | Run the per-user installer (no Admin needed, EN/DE/ES wizard) or extract the portable folder. Uses Edge WebView2 automatically and falls back cleanly to your default browser if WebView2 is absent. |
+- **macOS:** Open the disk image for your Mac architecture, drag **REALM Engine** to **Applications**, and launch it with Gatekeeper enabled.
+- **Windows:** Use the x64 installer if the release lists your Windows version. Confirm that Windows shows the publisher named in the release notes. The installer runs for your account.
 
-- **Private desktop storage:** Vaults, chats, module stores, logs (`logs/realm-engine.log`, `0600`), isolated browser profile (`.browser_profile`), and saved API keys live in `~/Library/Application Support/REALM Engine/` (macOS), `%APPDATA%\REALM Engine\` (Windows), or `~/.local/share/realm-engine/` (Linux).
-- **Verify downloads:** Every release ships a `SHA256SUMS.txt` checksum manifest. Maintainer build, signing, and Apple notarization instructions live in [packaging/RELEASING.md](packaging/RELEASING.md).
+To verify a download, compare its SHA-256 with `SHA256SUMS.txt` on the release. Stop if the signature or publisher differs from the release notes. [Release verification](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/verify-release-integrity)
 
 ### Run From Source (macOS, Windows & Linux)
 

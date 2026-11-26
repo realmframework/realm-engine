@@ -22,8 +22,7 @@ From the repository root on a trusted Mac, check the Keychain configuration and 
 
 An existing Developer ID Application identity and an authenticated `realm-notary` Keychain profile cover the Apple setup. If the profile needs to be configured on another Mac, run `xcrun notarytool store-credentials realm-notary` interactively. Apple Developer Program membership provides Developer ID for direct Mac distribution. Keep the certificate, private key, and notarization credentials on trusted Macs. [Apple Developer ID](https://developer.apple.com/developer-id/) · [Apple notarization credentials](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow)
 
-After the owner manually tests the local app and explicitly authorizes releasing, set and commit the approved version and refresh
-the lockfile. Use a fresh candidate directory outside the checkout:
+After the owner manually tests the local app and explicitly authorizes preparing the release, choose an unused version and refresh the lockfile. Have the changes reviewed and merged through the `main` pull request. Build from the resulting exact `main` commit. Use a fresh candidate directory outside the checkout:
 
 ```bash
 ./packaging/release_macos.sh prepare "$HOME/Downloads/REALM-Engine-Candidate"
@@ -44,7 +43,7 @@ This creates a local annotated Git tag pointing to the exact source commit, with
 Work from a clean checkout of the release revision with locked dependencies. Run the local verification gate and check that the package version and intended tag agree. Follow the repository owner's version and release authorization rules. [Repository instructions](../AGENTS.md)
 
 - **macOS:** Build on each supported Mac architecture. On the trusted Mac, set up a Keychain notarization profile using `xcrun notarytool store-credentials`. When authorized to prepare distribution installers, run `./packaging/build_macos.sh --auto-sign --require-signed --notarize-profile realm-notary`. The script verifies signing, runs a Hardened Runtime smoke test, and notarizes and staples the resulting app and disk image. Open each final disk image with Gatekeeper active and test the packaged app. [Apple notarization documentation](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
-- **Windows:** Run native tests and use `./packaging/build_windows.ps1 -RequireInstaller` on a trusted Windows system. Verify installation and removal as a standard user, and verify the portable package if offered. Sign the app executable before assembling distributable packages, sign the setup executable, and verify the final delivered binaries with `Get-AuthenticodeSignature`. Require `Valid` and the expected publisher. The current build script produces unsigned candidates. Hold the Windows assets until signing and testing of the final packages are available. [Microsoft Authenticode documentation](https://learn.microsoft.com/powershell/module/microsoft.powershell.security/get-authenticodesignature)
+- **Windows:** Run native tests and build on a trusted Windows system. `./packaging/build_windows.ps1 -RequireInstaller` produces an unsigned test candidate. For distribution using a public-trust certificate in the current user certificate store, add `-SigningThumbprint <certificate-thumbprint> -SignToolPath <absolute-Windows-SDK-signtool.exe>`. This signs the app and the modified Electron executable before packaging, and configures Inno Setup to sign setup and uninstall. The build verifies the selected signer and timestamp before reporting success. Keep private keys in the signing token or service. Test the exact signed installer as a standard user, including upgrade, uninstall and vault preservation. Confirm the installed app, Electron and `unins000.exe` have `Valid` Authenticode signatures from the approved publisher. Verify the extracted portable app and Electron the same way if offering the ZIP. [Microsoft SignTool](https://learn.microsoft.com/windows/win32/seccrypto/signtool) · [Inno Setup signing](https://jrsoftware.org/inno-setup/documentation/topic_setup_signtool.htm)
 
 ## Verify and publish the approved artifacts
 
@@ -66,13 +65,16 @@ Work from a clean checkout of the release revision with locked dependencies. Run
    Keep the temporary requirements export outside the asset list. [CycloneDX Python tool](https://github.com/CycloneDX/cyclonedx-python)
 
 2. Record the revision, tested operating systems and architectures, signing and notarization results, SBOM, checksums, and any withheld platforms. Hold the affected assets when a required check fails. Retesting and fresh owner approval are required if the approved source or asset bytes change.
-3. After explicit release approval, push the approved integration revision and its annotated tag. Substitute the full approved commit for `APPROVED_COMMIT` and the exact approved version tag for `vX.Y.Z`. Verify the remote tag resolves to that commit before creating a draft with `gh release create` and `--verify-tag --draft`. Upload the approved DMG, SBOM, checksum manifest, and the `RELEASE-CANDIDATE.txt` receipt if it is in the manifest. Compare the downloadable draft assets to the approved hashes before publication. Keep credentials, test data, and details of unresolved vulnerabilities out of public assets and notes. [GitHub CLI release documentation](https://cli.github.com/manual/gh_release_create)
+3. After the owner approves the final files, the release owner pushes only the approved tag. Confirm both remote `main` and the local tag point to the exact approved commit. Verify the remote tag again before creating a draft with `gh release create` and `--verify-tag --draft`. Upload only the approved signed packages, SBOM, checksum manifest and any candidate receipt included in the manifest. Keep credentials, test data, and unresolved vulnerability details private. [GitHub CLI release documentation](https://cli.github.com/manual/gh_release_create)
 
    ```bash
-   git push --atomic origin APPROVED_COMMIT:refs/heads/main refs/tags/vX.Y.Z
+   git ls-remote origin refs/heads/main
+   git rev-parse 'vX.Y.Z^{commit}'
+   git push origin refs/tags/vX.Y.Z
    git ls-remote origin 'refs/tags/vX.Y.Z^{}'
    ```
 
+4. Download the draft assets to a fresh directory. Compare its checksum manifest byte-for-byte with the approved local manifest. Verify every asset hash and confirm the draft contains only the approved filenames. Publish only after the release owner authorizes going live. Verify the immutable release and the distributed installer with `gh release verify vX.Y.Z` and `gh release verify-asset vX.Y.Z PATH_TO_INSTALLER`. If a published asset needs a fix, ship a new version. [Verify release integrity](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/verify-release-integrity)
 
 ## Maintain the Browser Pilot runtime
 
@@ -82,7 +84,17 @@ Browser Pilot starts the companion only when needed. Keep it current by reviewin
 
 ## GitHub publication checklist
 
-- Protect `main` with a branch ruleset, reviewed pull requests, applicable required checks, and blocked force pushes. Use a separate `v*` tag ruleset with release-tag creation limited to the release owner. Verify current CI check names before making them required. [GitHub rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository)
-- Build locally from the approved revision, exercise the final packaged app and its installer, and preserve the same bytes from test through publication. Keep Actions read-only and Apple signing on the trusted Mac.
-- Attach the completed signed installers, checksums, SBOM, and release receipt to a draft. Verify the draft downloads, then publish an immutable release. Use a new version for subsequent fixes. [Immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)
-- Start each release note with the user-visible changes and supported platforms. Label the platform downloads clearly, include upgrade or backup instructions when they matter, and link the installation guide and security policy. The README should lead with a short explanation, a current screenshot, and one official Downloads link.
+### Owner setup for `realmframework/realm-engine`
+
+1. In GitHub Settings, enable **Private vulnerability reporting**, **Dependabot alerts** and **Dependabot security updates** under **Advanced Security**. Confirm the private reporting form is available. Enable **Release immutability** under **General → Releases** before publishing a release. [Private reporting](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/configure-vulnerability-reporting/configure-for-a-repository) · [Release immutability](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/establish-provenance-and-integrity/prevent-release-changes)
+2. Import the [release tag ruleset](github-rules/release-tags.json) under **Settings → Rules → Rulesets**. Its only bypass is the `realmframework` owner. Confirm the rule covers `v*` and the old tag-triggered publishing workflow stays disabled. If the Windows test workflow is needed, enable it only after the default branch contains the reviewed, manual, read-only replacement.
+3. After the updated CI is on the default branch, verify that the GitHub Actions check `Verify (ubuntu-latest)` reports on a documentation-only PR. Confirm a second trusted reviewer is available. Import the [main branch ruleset](github-rules/main.json) and verify the effective rules on `main`. It requires an independent approval and the GitHub Actions check. Use the same branch rules for changes proposed by people and AI agents. [GitHub rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository)
+
+Check security alerts and the pinned Electron version between releases. Route reports through the private channel, confirm affected versions, and use a corrected release with plain-language upgrade instructions.
+
+### Release notes for users
+
+- **What changed:** Start with user-visible changes and any action existing users need to take.
+- **Downloads:** List only the tested OS versions and architectures. Name each verified signing publisher and link its installer. Include the checksum manifest.
+- **Upgrade and recovery:** Explain how to back up before an upgrade or restore an existing vault if the release changes storage. Describe any supported platform or compatibility limits.
+- **Help:** Link the [user guide](../docs/USER_GUIDE.md) and [security reporting instructions](../SECURITY.md#reporting-a-vulnerability).

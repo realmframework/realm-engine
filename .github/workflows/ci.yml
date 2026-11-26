@@ -1,18 +1,8 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
-    paths-ignore:
-      - "**.md"
-      - "LICENSE"
-      - "docs/**"
   pull_request:
     branches: [main]
-    paths-ignore:
-      - "**.md"
-      - "LICENSE"
-      - "docs/**"
   workflow_dispatch:
     inputs:
       full_matrix:
@@ -62,14 +52,16 @@ jobs:
         run: |
           uv run python -c "import re; from pathlib import Path; from features.ui.script import CLIENT_SCRIPT; js = re.sub(r'^\s*<script>\s*|\s*</script>\s*$', '', CLIENT_SCRIPT); Path('/tmp/realm_ci_check.js').write_text(js, encoding='utf-8')"
           node --check /tmp/realm_ci_check.js
+          node --check features/browser_pilot/electron_main.cjs
+          node --check features/browser_pilot/electron_policy.cjs
 
       - name: Verify Python wheel build
         run: uv build --wheel
 
       - name: Audit locked dependencies for known CVEs (pip-audit)
         run: |
-          uv export --frozen --no-dev --group desktop --no-hashes -o /tmp/realm-prod-reqs.txt
-          uvx pip-audit -r /tmp/realm-prod-reqs.txt --desc on
+          uv export --frozen --no-dev --group desktop --no-hashes --no-emit-project -o /tmp/realm-prod-reqs.txt
+          uvx --from 'pip-audit==2.10.1' pip-audit -r /tmp/realm-prod-reqs.txt --no-deps --disable-pip --desc on
 
       - name: Verify Docker image build
         run: docker build --tag realm-engine:ci .
