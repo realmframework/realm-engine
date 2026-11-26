@@ -66,16 +66,11 @@ def _load_readonly_area(directory: Path, ingest: Callable[[Path], list[Knowledge
     return hydrate(fresh, cached)
 
 def _load_exclusions(root: Path) -> dict[str, list[str]] | None:
-    ws_path = root / "workspace.json"
-    try:
-        ws_path.lstat()
-    except FileNotFoundError:
-        return {}
-    except OSError:
-        return None
     try:
         raw = read_contained_file(root, Path("workspace.json"), 1024 * 1024)
         return WorkspaceConfig.model_validate_json(raw).excluded_subfolders
+    except FileNotFoundError:
+        return {}
     except (ValueError, OSError):
         return None
 
@@ -98,8 +93,8 @@ def load_public_snapshot(
 
     for idx, name in enumerate(dict.fromkeys(configured_areas)):
         try:
-            directory = areas.area_path(name, root, create=False)
-        except ValueError:
+            directory = areas.area_path(name, root, read_only=True)
+        except (OSError, ValueError):
             continue
         raw_chunks = _load_readonly_area(directory, ingest, hydrate)
         excl = exclusions.get(name, [])
@@ -130,6 +125,7 @@ def build_public_fastapi(
     data_dir: Path | None = None,
     quota_check: public_rate_limit.QuotaChecker | None = None,
     hydrate: Callable[[list[KnowledgeChunk], list[KnowledgeChunk]], list[KnowledgeChunk]] | None = None,
+    prepare_search: Callable[[list[KnowledgeChunk]], Callable[..., list[SearchResult]]] | None = None,
 ) -> FastAPI:
     """Create a stateless, read-only public API FastAPI app without local admin/write routes."""
     settings = load_public_settings()
@@ -145,5 +141,5 @@ def build_public_fastapi(
         public_app.add_middleware(CORSMiddleware, allow_origins=[str(o) for o in origins], allow_methods=["GET", "POST", "OPTIONS"], allow_headers=["Content-Type"])
     public_app.add_api_route("/healthz", lambda: {"status": "ok", "mode": "public", "version": APP_VERSION}, methods=["GET"])
     limiter = quota_check or public_rate_limit.build_public_limiter(settings, data_dir=root)
-    public_app.include_router(public_routes.build_router(published, snapshot, settings, route_intent, search_fn, embed_fn, tutor_fn, estimate_fn, limiter))
+    public_app.include_router(public_routes.build_router(published, snapshot, settings, route_intent, prepare_search(snapshot) if prepare_search else search_fn, embed_fn, tutor_fn, estimate_fn, limiter))
     return public_app

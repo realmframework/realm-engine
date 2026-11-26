@@ -7,6 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from core import linked_vaults
+from core.contained_io import approved_directory
 from core.contracts import KnowledgeArea, KnowledgeChunk
 from core.db import load_chunks
 from core.file_types import REALM_RESERVED_ROOT_DIRS
@@ -17,14 +18,17 @@ RESERVED_DIRS = REALM_RESERVED_ROOT_DIRS
 AREA_MARKER = ".knowledge-area.json"
 DOCUMENT_EXTENSIONS = {".md", ".txt", ".html", ".pdf", ".docx", ".csv", ".tsv", ".xlsx", ".pptx"}
 
-
-def validate_area_path(name: str, root: Path) -> Path:
+def validate_area_path(name: str, root: Path, *, read_only: bool = False) -> Path:
     """Allow top-level vaults or explicitly linked external folders; reject symlinks."""
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", name) or name in RESERVED_DIRS:
         raise ValueError("Use a knowledge area name with lowercase letters, numbers, underscores or hyphens")
     linked = linked_vaults.resolve_linked_path(name, root)
     if linked is not None:
         return linked
+    if read_only:
+        if linked_vaults.is_linked_vault(name, root):
+            raise ValueError("Published linked directory is unavailable.")
+        return approved_directory(root / name)
     candidate = root.resolve() / name
     if candidate.is_symlink() or candidate.resolve().parent != root.resolve():
         raise ValueError("Knowledge areas cannot be symbolic links or leave the workspace")
@@ -32,12 +36,13 @@ def validate_area_path(name: str, root: Path) -> Path:
         raise ValueError("Knowledge area must be a directory")
     return candidate
 
-
-def area_path(name: str, root: Path, create: bool = False) -> Path:
+def area_path(name: str, root: Path, create: bool = False, *, read_only: bool = False) -> Path:
     linked = linked_vaults.resolve_linked_path(name, root)
     if linked is not None:
         return linked
-    candidate = validate_area_path(name, root)
+    candidate = validate_area_path(name, root, read_only=read_only)
+    if read_only:
+        return candidate
     if create:
         if not candidate.exists():
             candidate.mkdir()

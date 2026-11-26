@@ -7,13 +7,16 @@ import shutil
 import signal
 import subprocess
 import sys
+from collections.abc import Callable
 from contextlib import suppress
 from pathlib import Path
 
+from core.native_browser_store import is_local_only
 from core.subprocess_utils import hidden_popen_kwargs
-from features.browser_pilot import cdp_channel, cdp_ws
+from features.browser_pilot import browser_proxy, cdp_channel, cdp_ws
 
 VIEWPORT_W, VIEWPORT_H = 1280, 800
+_PROXIES: dict[int, Callable[[], None]] = {}
 
 _MAC_CANDIDATES: tuple[tuple[str, str], ...] = (
     ("Google Chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"),
@@ -70,15 +73,24 @@ def launch_isolated_browser(root: Path) -> tuple[subprocess.Popen[bytes], int, s
     if profile_dir.is_symlink():
         raise ValueError("Browser profile directory cannot be a symbolic link.")
     profile_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+    proxy, close_proxy, verify_proxy = browser_proxy.start_proxy(lambda: is_local_only(root))
     args = [
         exe, "--headless=new", "--remote-debugging-pipe",
         f"--user-data-dir={profile_dir}", f"--window-size={VIEWPORT_W},{VIEWPORT_H}",
         "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--disable-sync",
         "--disable-background-networking", "--mute-audio", "--hide-scrollbars",
+        f"--proxy-server={proxy}", "--proxy-bypass-list=<-loopback>", "--disable-quic",
+        "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1",
+        "--force-webrtc-ip-handling-policy=disable_non_proxied_udp",
     ]
     if sys.platform != "win32":
         args.append("about:blank")
-    proc, reader, writer = cdp_channel.start_process(args)
+    try:
+        proc, reader, writer = cdp_channel.start_process(args)
+    except BaseException:
+        close_proxy()
+        raise
+    _PROXIES[proc.pid] = close_proxy
     try:
         control = cdp_ws.register(proc.pid, reader, writer)
         results = cdp_ws.cdp_send_batch(control, [("Target.getTargets", {})], timeout=8.0)
@@ -86,6 +98,7 @@ def launch_isolated_browser(root: Path) -> tuple[subprocess.Popen[bytes], int, s
         target = next((str(t["targetId"]) for t in targets if isinstance(t, dict) and t.get("type") == "page"), "") if isinstance(targets, list) else ""
         if not target:
             target = str(cdp_ws.cdp_send_batch(control, [("Target.createTarget", {"url": "about:blank"})])[0]["targetId"])
+        target = cdp_ws.verify_tab_proxy(proc.pid, target, {"url": "about:blank"}, verify_proxy)
         return proc, proc.pid, cdp_ws.page_channel(proc.pid, target), name
     except Exception:
         terminate_browser(proc)
@@ -110,3 +123,6 @@ def terminate_browser(proc: subprocess.Popen[bytes] | None) -> None:
             if sys.platform != "win32":
                 os.killpg(proc.pid, signal.SIGKILL)
             proc.kill()
+    finally:
+        if close_proxy := _PROXIES.pop(proc.pid, None):
+            close_proxy()

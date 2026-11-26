@@ -108,7 +108,7 @@ function renderBpLaunchList(wrapId, listId, items) {
     return "<button type='button' class='bp-launch-row' data-bp-go='" + escapeHtml(it.url) + "' title='" + escapeHtml(it.url) + "'>"
       + BP_TAB_GLOBE + "<span>" + escapeHtml(label) + "</span><small>" + escapeHtml(host) + "</small></button>";
   }).join("");
-  el.querySelectorAll("[data-bp-go]").forEach(function (btn) { btn.addEventListener("click", function () { browserNavigate(btn.getAttribute("data-bp-go") || ""); }); });
+  el.querySelectorAll("[data-bp-go]").forEach(function (btn) { btn.addEventListener("click", function () { browserNavigate(btn.getAttribute("data-bp-go") || "", true); }); });
 }
 function renderBrowserHub(ov) {
   if (!ov) { return; }
@@ -145,7 +145,7 @@ function renderBrowserHub(ov) {
       return "<div class='bp-side-item'><button type='button' class='bp-side-link' data-bp-go='" + escapeHtml(b.url) + "' title='" + escapeHtml(b.url) + "'>" + escapeHtml(b.title) + "</button>"
         + "<button type='button' data-bp-del-bm='" + escapeHtml(b.id) + "' aria-label='Remove bookmark' class='wb-btn wb-btn-sm'>✕</button></div>";
     }).join("") : ("<span class='bp-status-txt' style='text-align:left'>" + escapeHtml(t("bp_bms_empty")) + "</span>");
-    bmList.querySelectorAll("[data-bp-go]").forEach(function (btn) { btn.addEventListener("click", function () { closeBpBookmarksPop(); browserNavigate(btn.getAttribute("data-bp-go") || ""); }); });
+    bmList.querySelectorAll("[data-bp-go]").forEach(function (btn) { btn.addEventListener("click", function () { closeBpBookmarksPop(); browserNavigate(btn.getAttribute("data-bp-go") || "", true); }); });
     bmList.querySelectorAll("[data-bp-del-bm]").forEach(function (btn) {
       btn.addEventListener("click", async function () {
         const r = await fetch("/api/browser/bookmarks/" + encodeURIComponent(btn.getAttribute("data-bp-del-bm") || ""), { method: "DELETE" }), d = await safeJson(r);
@@ -158,18 +158,18 @@ function renderBrowserHub(ov) {
     hList.innerHTML = hist.length ? hist.slice(0, 12).map(function (h) {
       return "<div class='bp-side-item'><button type='button' class='bp-side-link' data-bp-go='" + escapeHtml(h.url) + "' title='" + escapeHtml(h.url) + "'>" + escapeHtml(h.title || h.url) + "</button></div>";
     }).join("") : ("<span class='bp-status-txt' style='text-align:left'>" + escapeHtml(t("bp_hist_empty")) + "</span>");
-    hList.querySelectorAll("[data-bp-go]").forEach(function (btn) { btn.addEventListener("click", function () { closeBpBookmarksPop(); browserNavigate(btn.getAttribute("data-bp-go") || ""); }); });
+    hList.querySelectorAll("[data-bp-go]").forEach(function (btn) { btn.addEventListener("click", function () { closeBpBookmarksPop(); browserNavigate(btn.getAttribute("data-bp-go") || "", true); }); });
   }
 }
 async function loadBrowserOverview() {
   try { const r = await fetch("/api/browser"), d = await safeJson(r); if (r.ok && d) { renderBrowserHub(d); } } catch (_e) {}
 }
-async function browserNavigate(rawUrl) {
+async function browserNavigate(rawUrl, allowLoopback) {
   const url = normalizeBrowserInput(rawUrl); if (!url) { return; }
   hideBpApproval(); setBrowserStatus(t("bp_loading"));
   const m = getBrowserStageMetrics();
   bpLastSizeKey = m.viewport_w + "x" + m.viewport_h + "@" + m.dpr + ":" + m.color_scheme;
-  const r = await fetch("/api/browser/navigate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ url: url, allow_loopback: true }, m)) });
+  const r = await fetch("/api/browser/navigate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ url: url, allow_loopback: Boolean(allowLoopback) }, m)) });
   const d = await safeJson(r);
   if (!r.ok) { const msg = (d && d.detail) || "Navigation blocked."; setBrowserStatus(msg); if (typeof showToast === "function") { showToast(msg, 3400); } return; }
   renderBrowserHub(d); setBrowserStatus(t("bp_loaded") + " " + (d.title || d.url || ""));
@@ -226,11 +226,11 @@ async function openBrowserHub(initialUrl, opts) {
   }
   await loadBrowserOverview();
   if (initialUrl) {
-    const norm = normalizeBrowserInput(initialUrl), wantPriv = Boolean(opts && opts.private);
+    const norm = normalizeBrowserInput(initialUrl), wantPriv = Boolean(opts && opts.private), allowLoopback = Boolean(opts && opts.allowLoopback);
     if (wantPriv || (opts && opts.newTab && browserOverview && browserOverview.running && (browserOverview.url !== norm || Boolean(browserOverview.private) !== wantPriv))) {
-      await browserCreateTab(norm, { private: wantPriv, allowLoopback: true });
+      await browserCreateTab(norm, { private: wantPriv, allowLoopback: allowLoopback });
     } else {
-      await browserNavigate(norm);
+      await browserNavigate(norm, allowLoopback);
     }
   } else if (opts && opts.private) {
     await browserCreateTab("", { private: true });
@@ -258,8 +258,8 @@ function bindBrowserUX() {
   if (newTabB) { newTabB.addEventListener("click", function () { browserCreateTab("", { private: false }); }); }
   if (newPrivB) { newPrivB.addEventListener("click", function () { browserCreateTab("", { private: true }); }); }
   const navForm = document.getElementById("bp-nav-form"), homeForm = document.getElementById("bp-home-form");
-  if (navForm) { navForm.addEventListener("submit", function (e) { e.preventDefault(); browserNavigate((document.getElementById("bp-url-inp") || {}).value || ""); }); }
-  if (homeForm) { homeForm.addEventListener("submit", function (e) { e.preventDefault(); const hi = document.getElementById("bp-home-url"); if (hi && hi.value.trim()) { browserNavigate(hi.value); } }); }
+  if (navForm) { navForm.addEventListener("submit", function (e) { e.preventDefault(); browserNavigate((document.getElementById("bp-url-inp") || {}).value || "", true); }); }
+  if (homeForm) { homeForm.addEventListener("submit", function (e) { e.preventDefault(); const hi = document.getElementById("bp-home-url"); if (hi && hi.value.trim()) { browserNavigate(hi.value, true); } }); }
   document.querySelectorAll("[data-bp-quick]").forEach(function (b) { b.addEventListener("click", function () { browserNavigate(b.getAttribute("data-bp-quick") || ""); }); });
   [["bp-back-btn", "back"], ["bp-fwd-btn", "forward"], ["bp-reload-btn", "reload"]].forEach(function (p) { const b = document.getElementById(p[0]); if (b) { b.addEventListener("click", function () { browserNavStep(p[1]); }); } });
   const stopB = document.getElementById("bp-stop-btn");

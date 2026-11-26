@@ -8,9 +8,8 @@ from threading import RLock
 import httpx
 from fastapi import HTTPException, Request
 
-from core import ai_stream, contracts, policy
+from core import ai_stream, contracts, file_types, policy
 from core.db import atomic_write_text, backup_corrupt_file
-from core.file_types import SUPPORTED_EXTENSIONS, UPLOAD_MEDIA_EXTENSIONS
 from core.runtime import data_root, is_loopback_url, ollama_base_url
 from features.ui import selection
 from features.ui.areas import area_path, list_areas
@@ -20,7 +19,7 @@ from features.ui.starter_prompts import build_starter_prompts
 REPO_ROOT = data_root()
 WORKSPACE_FILE = REPO_ROOT / "workspace.json"
 STATE_LOCK = RLock()
-ALLOWED_UPLOAD_EXTENSIONS = set(SUPPORTED_EXTENSIONS) | set(UPLOAD_MEDIA_EXTENSIONS)
+ALLOWED_UPLOAD_EXTENSIONS = set(file_types.SUPPORTED_EXTENSIONS) | set(file_types.UPLOAD_MEDIA_EXTENSIONS)
 OLLAMA_TAGS_URL = f"{ollama_base_url()}/api/tags"
 _ORIG_HTTPX_GET = httpx.get
 
@@ -77,7 +76,7 @@ def probe_system_status(chunks: list[contracts.KnowledgeChunk], workspace_file: 
 def validate_upload_filename(filename: str) -> tuple[str, str]:
     base = Path(filename.strip()).name
     ext = Path(base).suffix.lower()
-    if not base or base.startswith(".") or ext not in ALLOWED_UPLOAD_EXTENSIONS:
+    if not base or base.startswith(".") or file_types.is_secret_filename(base) or ext not in ALLOWED_UPLOAD_EXTENSIONS:
         raise ValueError(f"Unsupported or invalid filename: {filename}")
     safe_stem = re.sub(r"[^a-zA-Z0-9_-]+", "_", Path(base).stem).strip("_").lower()
     if not safe_stem:

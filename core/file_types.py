@@ -103,6 +103,11 @@ REALM_INTERNAL_ROOT_FILES: frozenset[str] = frozenset(
 )
 
 
+def is_secret_filename(filename: str) -> bool:
+    name = filename.casefold()
+    return name in _SECRET_FILENAMES or name.startswith(".env") or any(token in name for token in _SECRET_TOKENS)
+
+
 def is_ignored_relpath(rel_path: Path) -> bool:
     """Return True for hidden paths, build/dependency folders, lockfiles, REALM stores, or secrets."""
     parts = rel_path.parts
@@ -115,9 +120,7 @@ def is_ignored_relpath(rel_path: Path) -> bool:
     name = parts[-1].lower()
     if len(parts) == 1 and name in REALM_INTERNAL_ROOT_FILES:
         return True
-    if name in IGNORED_FILENAMES or name in _SECRET_FILENAMES or name.startswith(".env"):
-        return True
-    return any(tok in name for tok in _SECRET_TOKENS)
+    return name in IGNORED_FILENAMES or is_secret_filename(name)
 
 
 def code_language_for(filename_or_ext: str) -> str:

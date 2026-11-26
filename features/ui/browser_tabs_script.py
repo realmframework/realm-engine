@@ -104,7 +104,7 @@ async function browserCreateTab(initialUrl, opts) {
   stopBrowserStream(false);
   const url = initialUrl ? normalizeBrowserInput(initialUrl) : "";
   const isPriv = Boolean(opts && opts.private);
-  const body = Object.assign({ url: url, private: isPriv, allow_loopback: true }, getBrowserStageMetrics());
+  const body = Object.assign({ url: url, private: isPriv, allow_loopback: Boolean(opts && opts.allowLoopback) }, getBrowserStageMetrics());
   const r = await fetch("/api/browser/tabs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const d = await safeJson(r);
   if (!r.ok) { const msg = (d && d.detail) || "Could not open tab."; setBrowserStatus(msg); if (typeof showToast === "function") { showToast(msg, 3400); } return; }

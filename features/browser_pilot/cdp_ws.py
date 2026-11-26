@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import queue
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import suppress
 from typing import IO, Any
 from urllib.parse import urlsplit
@@ -99,3 +99,15 @@ def cdp_screencast_iter(address: str, max_w: int, max_h: int, stop_event: thread
             cdp_channel.send(state, "Page.stopScreencast", {}, sid, timeout=None)
         with state["lock"]:
             state["events"].pop(sid, None)
+
+
+def verify_tab_proxy(pid: int, probe_id: str, create_params: dict[str, object], verify: Callable[[Callable[[str], object]], None]) -> str:
+    """Probe in a disposable target so proxy checks never enter user tab history."""
+    probe, browser = page_channel(pid, probe_id), browser_channel(pid)
+    verify(lambda url: cdp_send_batch(probe, [("Page.navigate", {"url": url})], timeout=8.0))
+    result = cdp_send_batch(browser, [("Target.createTarget", create_params)])[0].get("targetId")
+    cdp_send_batch(browser, [("Target.closeTarget", {"targetId": probe_id})])
+    forget_target(pid, probe_id)
+    if not isinstance(result, str) or not result:
+        raise RuntimeError("Could not open a protected browser tab.")
+    return result

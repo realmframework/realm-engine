@@ -104,7 +104,7 @@ def save_chunks(
 
 def load_chunks_meta(db_path: Path, *, repair: bool = True) -> tuple[list[KnowledgeChunk], dict[str, object]]:
     """Load chunks plus cache metadata, backing up corrupt cache files cleanly."""
-    if not db_path.is_file() or db_path.is_symlink():
+    if repair and (not db_path.is_file() or db_path.is_symlink()):
         return [], {}
     try:
         if repair:
@@ -123,7 +123,7 @@ def load_chunks_meta(db_path: Path, *, repair: bool = True) -> tuple[list[Knowle
             "embedding_dim": int(payload.get("embedding_dim") or 0),
         }
         return [KnowledgeChunk.model_validate(chunk) for chunk in payload["chunks"]], meta
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, OverflowError, RecursionError):
         if repair:
             backup_corrupt_file(db_path)
         return [], {}

@@ -8,7 +8,7 @@ from typing import Any
 from core import browser_contracts as bc
 from core import native_browser as nb
 from core.native_browser_store import url_allowed
-from features.browser_pilot import cdp_ws, launcher, tabs_cdp
+from features.browser_pilot import browser_network, cdp_ws, launcher, tabs_cdp
 
 _LOCK = threading.RLock()
 _SESSION: dict[str, Any] = {
@@ -24,6 +24,8 @@ def close_session() -> None:
     with _LOCK:
         cdp_ws.close_channels()
         launcher.terminate_browser(_SESSION.get("proc"))
+        for tab in _SESSION["tabs"]:
+            tabs_cdp.dispose_tab(_SESSION, tab, cdp_ws)
         _SESSION["seq"] = int(_SESSION["seq"]) + 1
         fresh = tabs_cdp.blank_tab(int(_SESSION["seq"]))
         _SESSION.update({"proc": None, "browser_pid": 0, "tabs": [fresh], "active_id": fresh["id"]})
@@ -46,8 +48,8 @@ def close_tab(tab_id: str) -> None:
         tabs_cdp.remove_tab(_SESSION, tab_id, cdp_ws)
 def _apply_window_and_metrics(ws_url: str) -> None:
     __import__("features.browser_pilot.stream", fromlist=["stream"]).apply_window_and_metrics(ws_url, int(_SESSION["viewport_w"]), int(_SESSION["viewport_h"]), float(_SESSION["dpr"]), str(_SESSION["color_scheme"] or "dark"))
-def _ensure_tab_ws(root: Path) -> str:
-    return tabs_cdp.ensure_tab_ws(_SESSION, root, launcher, cdp_ws, _apply_window_and_metrics)
+def _ensure_tab_ws(root: Path, dev: tuple[str, int] | None) -> str:
+    return tabs_cdp.ensure_tab_ws(_SESSION, root, launcher, cdp_ws, _apply_window_and_metrics, dev=dev)
 def _parse_meta(res_item: dict[str, object]) -> None:
     inner = res_item.get("result")
     val = inner.get("value", "") if isinstance(inner, dict) else ""
@@ -89,13 +91,11 @@ def run_resize(w: int, h: int, dpr: float = 1.0, scheme: str | None = None) -> N
             time.sleep(0.1)
             _capture_state(str(_SESSION["ws_url"]))
 def run_navigate(root: Path, safe_url: str, *, viewport_w: int = 0, viewport_h: int = 0, dpr: float = 0.0, color_scheme: str | None = None) -> tuple[str, str]:
-    if nb.is_available():
-        return nb.navigate(safe_url)
     with _LOCK:
         if not url_allowed(safe_url, root):
             raise PermissionError("The current privacy policy blocks this browser destination.")
         changed, was_alive = tabs_cdp.update_viewport(_SESSION, viewport_w, viewport_h, dpr, color_scheme), is_alive()
-        ws_url = _ensure_tab_ws(root)
+        ws_url = _ensure_tab_ws(root, browser_network.development_destination(safe_url))
         if was_alive and changed:
             _apply_window_and_metrics(ws_url)
         cdp_ws.cdp_send_batch(ws_url, [("Page.navigate", {"url": safe_url})])

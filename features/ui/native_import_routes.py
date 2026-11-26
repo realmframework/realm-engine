@@ -12,6 +12,7 @@ from fastapi.concurrency import run_in_threadpool
 from pypdf.errors import PdfReadError
 
 from core.contained_io import read_contained_file
+from core.contained_walk import walk_folders
 from core.contracts import AnonymizationReport, KnowledgeChunk, WorkspaceConfig
 from core.db import atomic_write_text
 from core.file_types import is_ignored_relpath
@@ -43,11 +44,11 @@ _SKIP_IMPORT_DIRS = frozenset({"__MACOSX", "node_modules", ".git", ".venv", "__p
 def walk_import_files(resolved: Path, limit: int) -> tuple[list[Path], int]:
     """Yield up to ``limit`` real non-hidden files via pruned os.walk plus skipped hidden/dir count."""
     found, pruned = [], 0
-    for cur_root, dirnames, filenames in os.walk(resolved, followlinks=False):
+    for cur_root, dirnames, filenames in walk_folders(resolved):
         root_p = Path(cur_root)
         kept_dirs = []
         for d in sorted(dirnames):
-            if d in _SKIP_IMPORT_DIRS or is_ignored_relpath((root_p / d).relative_to(resolved)) or (root_p / d).is_symlink():
+            if d in _SKIP_IMPORT_DIRS or is_ignored_relpath((root_p / d).relative_to(resolved)) or (os.name != "nt" and (root_p / d).is_symlink()):
                 pruned += 1
             else:
                 kept_dirs.append(d)
@@ -57,7 +58,7 @@ def walk_import_files(resolved: Path, limit: int) -> tuple[list[Path], int]:
             if is_ignored_relpath(item.relative_to(resolved)):
                 pruned += 1
                 continue
-            if item.is_symlink() or not item.is_file():
+            if os.name != "nt" and (item.is_symlink() or not item.is_file()):
                 continue
             found.append(item)
             if len(found) >= limit:

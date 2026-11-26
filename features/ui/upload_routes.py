@@ -11,6 +11,7 @@ from fastapi.concurrency import run_in_threadpool
 from pypdf.errors import PdfReadError
 
 from core import contracts
+from core.credential_documents import is_credential_document
 from core.db import atomic_write_text
 from core.file_types import CODE_EXTENSIONS, is_ignored_relpath
 from core.linked_vaults import is_linked_vault
@@ -64,6 +65,8 @@ def build_router(
                     is_code = ext in CODE_EXTENSIONS
                     anon_stem = slug(base_name, stem) if do_anon else stem
                     text = raw.decode("utf-8", errors="replace") if is_code else convert(base_name, raw, workspace.auto_tags_for_filename(base_name, tags))
+                    if is_code and is_credential_document(base_name, text):
+                        raise ValueError("Credential files cannot be imported.")
                     report = contracts.AnonymizationReport.model_validate(inspect(text, base_name)) if do_anon else None
                     final_text = report.scrubbed_text if report else text
                     prepared_chars += len(final_text)

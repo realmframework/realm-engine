@@ -30,7 +30,7 @@ from features.requirements import router as requirements_router
 from features.routines import router as routines_router
 from features.routines import service as routines_service
 from features.search.router import route_query_intent
-from features.search.service import hybrid_search
+from features.search.service import hybrid_search, prepare_public_search
 from features.seo import router as seo_router
 from features.skills import router as skills_router
 from features.slides import router as slides_router
@@ -96,7 +96,7 @@ def _invalidate_index(_changes: dict[str, list[str]]) -> None:
     with workspace.STATE_LOCK:
         INDEX, _INDEX_KEY = [], None
 def build_public_app(data_dir: Path | None = None, quota_check: ui_deps.public_rate_limit.QuotaChecker | None = None) -> FastAPI:
-    return ui_deps.public_config.build_public_fastapi(lambda d: ingest_directory(d, read_only=True), route_query_intent, hybrid_search, lambda *a, **kw: embed_text(*a, **kw), lambda *a, **kw: run_tutor(*a, skip_local_budget=True, public_mode=True, **kw), budget.estimate_usage, data_dir=data_dir, quota_check=quota_check, hydrate=embedder.hydrate_embeddings)
+    return ui_deps.public_config.build_public_fastapi(lambda d: ingest_directory(d, read_only=True), route_query_intent, hybrid_search, lambda *a, **kw: embed_text(*a, **kw), lambda *a, **kw: run_tutor(*a, skip_local_budget=True, public_mode=True, **kw), budget.estimate_usage, data_dir=data_dir, quota_check=quota_check, hydrate=embedder.hydrate_embeddings, prepare_search=lambda chunks: prepare_public_search(chunks, hybrid_search))
 def _build_local_app() -> FastAPI:
     cloud_guard = ui_deps.cloud_access.build_guard(lambda: WORKSPACE_CONFIG, budget.check_and_record_budget, budget.estimate_usage)
     wf_cbs = lambda cfg: ui_deps.workflow_bridge.build_workflow_callbacks(cfg, get_index, _reindex, hybrid_search, stream_messages_events, cloud_guard, slides_service.export_deck_bytes, work_board_service.add_tasks_from_text, impact_router.log_workflow_impact, social_atomize=lambda t, b, p: social_atomizer.atomize_sync(workspace.REPO_ROOT, cfg.knowledge_dir or "knowledge_base", t, b, p), mcp_reviewed_tool=lambda sid, tn, args, target: str(mcp_hub_service.invoke_tool_guarded(workspace.REPO_ROOT, sid, tn, args, approved=True, local_only=WORKSPACE_CONFIG.strict_local_only, expected_target=target).get("result") or "ok"), mcp_target=lambda sid: mcp_hub_service.describe_target(workspace.REPO_ROOT, sid))  # noqa: E731

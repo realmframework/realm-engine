@@ -9,6 +9,7 @@ from zipfile import BadZipFile
 
 from pypdf.errors import PdfReadError
 
+from core.contained_walk import walk_folders
 from core.contracts import KnowledgeChunk
 from core.file_types import CODE_EXTENSIONS, IGNORED_DIRS, is_ignored_relpath
 from features.ingestion.anonymizer import anonymize_text
@@ -41,32 +42,30 @@ __all__ = [
 ]
 
 
-def _walk_supported_files(dir_path: Path, resolved_root: Path) -> list[Path]:
+def _walk_supported_files(dir_path: Path) -> list[Path]:
     """Walk ``dir_path`` pruning dot, dependency, build, and symlinked directories before descending."""
     found: list[Path] = []
-    for root_str, dirs, files in os.walk(dir_path, topdown=True, followlinks=False):
+    for root_str, dirs, files in walk_folders(dir_path):
         cur = Path(root_str)
         dirs[:] = sorted(
             d for d in dirs
-            if not d.startswith(".") and d.lower() not in IGNORED_DIRS and not (cur / d).is_symlink()
+            if not d.startswith(".") and d.lower() not in IGNORED_DIRS and (os.name == "nt" or not (cur / d).is_symlink())
         )
         for fname in sorted(files):
             path = cur / fname
-            if path.suffix.lower() not in SUPPORTED_EXTENSIONS or path.is_symlink():
+            if path.suffix.lower() not in SUPPORTED_EXTENSIONS or (os.name != "nt" and path.is_symlink()):
                 continue
             rel = path.relative_to(dir_path)
-            if is_ignored_relpath(rel) or not path.is_file():
+            if is_ignored_relpath(rel) or (os.name != "nt" and not path.is_file()):
                 continue
-            if path.resolve().is_relative_to(resolved_root):
-                found.append(path)
+            found.append(path)
     return found
 
 
 def ingest_directory(dir_path: Path, *, read_only: bool = False) -> list[KnowledgeChunk]:
     """Recursively parse all supported files under ``dir_path``, pruning dot/build/secret dirs."""
-    resolved_root = dir_path.absolute()
-    dir_path = resolved_root
-    all_files = _walk_supported_files(dir_path, resolved_root)
+    dir_path = dir_path.absolute()
+    all_files = _walk_supported_files(dir_path)
     md_stems = {p.relative_to(dir_path).with_suffix("").as_posix().casefold() for p in all_files if p.suffix.lower() == ".md"}
     non_md_counts = Counter(p.relative_to(dir_path).with_suffix("").as_posix().casefold() for p in all_files if p.suffix.lower() != ".md")
     chunks: list[KnowledgeChunk] = []

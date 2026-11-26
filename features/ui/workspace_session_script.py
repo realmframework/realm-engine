@@ -155,10 +155,10 @@ async function restoreWorkspaceSession(overrideScope, force) {
     if (data && data.browser_open && Array.isArray(data.browser_tabs) && data.browser_tabs.length && typeof openBrowserHub === "function" && (typeof isModuleEnabled !== "function" || isModuleEnabled("browser_pilot"))) {
       const firstUrl = data.browser_tabs[0].url;
       if (firstUrl) {
-        openBrowserHub(firstUrl, { newTab: false, private: false, allowLoopback: true }).then(async function () {
+        openBrowserHub(firstUrl, { newTab: false, private: false }).then(async function () {
           for (let i = 1; i < data.browser_tabs.length; i++) {
             if (data.browser_tabs[i] && data.browser_tabs[i].url && typeof browserCreateTab === "function") {
-              await browserCreateTab(data.browser_tabs[i].url, { private: false, allowLoopback: true });
+              await browserCreateTab(data.browser_tabs[i].url, { private: false });
             }
           }
         }).catch(function () {});

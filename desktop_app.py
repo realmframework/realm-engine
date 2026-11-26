@@ -16,7 +16,6 @@ from core.desktop_access import prepare_browser_handoff, protect_desktop
 from core.desktop_listener import reserve_listener, wait_for_owned_server
 from core.desktop_menu import build_app_menus, schedule_macos_menu_order
 from core.logging_config import get_logger, log_file_path
-from core.native_browser_macos import attach_native_browser
 from core.subprocess_utils import hydrate_macos_path
 from core.version import APP_VERSION
 
@@ -52,7 +51,6 @@ def open_native_window(url: str, title: str = "REALM Engine") -> None:
         desktop_tray.bind_window_lifecycle(win, runtime.data_root(), _ACTIVE_CLOSING, url=external_url)
         def _on_gui_ready() -> None:
             schedule_macos_menu_order(win)
-            attach_native_browser(win, runtime.data_root())
             if _ACTIVE_CLOSING is not None and desktop_tray.is_minimize_to_tray_enabled(runtime.data_root()):
                 desktop_tray.start_macos_menu_bar(win, _ACTIVE_CLOSING, external_url)
         webview.start(_on_gui_ready, private_mode=False, storage_path=str(storage), menu=build_app_menus(win_holder, runtime.data_root()), gui="edgechromium" if sys.platform == "win32" else None)

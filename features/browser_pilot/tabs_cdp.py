@@ -6,7 +6,7 @@ from contextlib import suppress
 from datetime import UTC, datetime
 from typing import Any
 
-from features.browser_pilot import cdp_private, cdp_ws
+from features.browser_pilot import browser_proxy, cdp_private, cdp_ws
 
 
 def blank_tab(seq: int, *, private: bool = False) -> dict[str, Any]:
@@ -24,7 +24,6 @@ def sync_session_from_active(sess: dict[str, Any]) -> dict[str, Any]:
     sess["active_id"] = tb["id"]
     sess.update({"ws_url": tb["ws_url"], "url": tb["url"], "title": tb["title"], "screenshot_b64": tb["screenshot_b64"]})
     return tb
-
 
 def create_cdp_target(browser_pid: int) -> tuple[str, str]:
     """Open a new blank page target inside an already-running local CDP Chromium instance."""
@@ -53,10 +52,7 @@ def remove_tab(sess: dict[str, Any], tab_id: str, cdp_mod: Any = None) -> None:
     if (idx := next((i for i, tb in enumerate(tabs) if tb["id"] == tab_id), -1)) < 0:
         return
     removed = tabs.pop(idx)
-    if removed.get("target_id") and proc_alive(sess):
-        close_cdp_target(int(sess["browser_pid"]), str(removed["target_id"]))
-    if removed.get("ctx_id") and proc_alive(sess) and cdp_mod is not None:
-        cdp_private.dispose_private_cdp_context(int(sess["browser_pid"]), str(removed["ctx_id"]), cdp_mod)
+    dispose_tab(sess, removed, cdp_mod)
     if not tabs:
         sess["seq"] = int(sess["seq"]) + 1
         tabs.append(blank_tab(int(sess["seq"])))
@@ -72,7 +68,6 @@ def update_viewport(sess: dict[str, Any], w: int, h: int, dpr: float, scheme: st
             sess[key], changed = val, True
     return changed
 
-
 def cdp_snapshot(sess: dict[str, Any], alive: bool) -> dict[str, object]:
     tb = active_tab(sess)
     return {
@@ -83,34 +78,53 @@ def cdp_snapshot(sess: dict[str, Any], alive: bool) -> dict[str, object]:
         "active_tab_id": str(tb["id"]), "tabs": public_tabs(sess["tabs"]),
     }
 
+def dispose_tab(sess: dict[str, Any], tab: dict[str, Any], cdp_mod: Any) -> None:
+    if proc_alive(sess):
+        browser_pid = int(sess["browser_pid"])
+        if tab.get("target_id"):
+            close_cdp_target(browser_pid, str(tab["target_id"]))
+        if tab.get("ctx_id") and cdp_mod is not None:
+            cdp_private.dispose_private_cdp_context(browser_pid, str(tab["ctx_id"]), cdp_mod)
+    if (close_proxy := tab.pop("close_proxy", None)) is not None:
+        close_proxy()
+    tab.update({"ws_url": "", "target_id": "", "ctx_id": "", "running": False, "screenshot_b64": ""})
 
-def ensure_tab_ws(sess: dict[str, Any], root: Any, launcher_mod: Any, cdp_mod: Any, apply_metrics: Any) -> str:
+
+def ensure_tab_ws(sess: dict[str, Any], root: Any, launcher_mod: Any, cdp_mod: Any, apply_metrics: Any, *, dev: tuple[str, int] | None = None) -> str:
     tb = active_tab(sess)
+    if tb.get("development") != dev:
+        dispose_tab(sess, tb, cdp_mod)
+        tb["development"] = dev
     if proc_alive(sess) and tb["ws_url"]:
         return str(tb["ws_url"])
     if not proc_alive(sess):
         if (old_process := sess.get("proc")) is not None:
             launcher_mod.terminate_browser(old_process)
             for tab in sess["tabs"]:
-                tab.update({"ws_url": "", "target_id": "", "ctx_id": "", "running": False, "screenshot_b64": ""})
+                dispose_tab(sess, tab, cdp_mod)
         proc, browser_pid, ws_url, bname = launcher_mod.launch_isolated_browser(root)
         sess.update({"proc": proc, "browser_pid": browser_pid, "browser_name": bname})
-        if not tb.get("private"):
+        if not tb.get("private") and dev is None:
             tb.update({"ws_url": ws_url, "target_id": ws_url.rsplit("/", 1)[-1], "running": True})
             cdp_mod.cdp_send_batch(ws_url, [("Page.enable", {})])
             apply_metrics(ws_url)
             sync_session_from_active(sess)
             return ws_url
     browser_pid = int(sess["browser_pid"])
-    ws_url, tid, ctx_id = cdp_private.create_private_cdp_target(browser_pid, cdp_mod) if tb.get("private") else (*create_cdp_target(browser_pid), "")
+    proxy, verify_proxy = "", None
+    if dev is not None:
+        if sum(bool(tab.get("close_proxy")) for tab in sess["tabs"]) >= 12:
+            raise ValueError("Close a development preview before opening another.")
+        proxy, tb["close_proxy"], verify_proxy = browser_proxy.start_proxy(lambda: True, dev)
+    ws_url, tid, ctx_id = cdp_private.create_private_cdp_target(browser_pid, cdp_mod, proxy=proxy, verify_proxy=verify_proxy) if tb.get("private") or dev is not None else (*create_cdp_target(browser_pid), "")
     if not ws_url:
+        dispose_tab(sess, tb, cdp_mod)
         raise RuntimeError("Could not open browser tab target.")
     tb.update({"ws_url": ws_url, "target_id": tid, "ctx_id": ctx_id, "running": True})
     cdp_mod.cdp_send_batch(ws_url, [("Page.enable", {})])
     apply_metrics(ws_url)
     sync_session_from_active(sess)
     return ws_url
-
 
 def nav_history_step(ws_url: str, action: str, cdp_mod: Any) -> None:
     if action == "reload":
@@ -121,7 +135,6 @@ def nav_history_step(ws_url: str, action: str, cdp_mod: Any) -> None:
     if isinstance(entries, list) and 0 <= (nxt := idx - 1 if action == "back" else idx + 1) < len(entries) and isinstance(entries[nxt], dict):
         cdp_mod.cdp_send_batch(ws_url, [("Page.navigateToHistoryEntry", {"entryId": entries[nxt]["id"]})])
 
-
 def fallback_clip_markdown(title_hint: str, source_url: str, body_text: str) -> tuple[str, str]:
     clean = body_text.strip()
     if not clean:
@@ -130,7 +143,6 @@ def fallback_clip_markdown(title_hint: str, source_url: str, body_text: str) -> 
     safe_title = title.replace('"', "'")
     day = datetime.now(UTC).strftime("%Y-%m-%d")
     return title, f'---\ntitle: "{safe_title}"\nsource_url: "{source_url}"\nclipped_at: {day}\ntags: [web-clip]\n---\n\n# {title}\n\n> Source: {source_url}\n\n{clean}\n'
-
 
 def screenshot_clip(sess: dict[str, Any]) -> dict[str, object]:
     width, height, dpr = int(sess["viewport_w"]), int(sess["viewport_h"]), float(sess["dpr"])
