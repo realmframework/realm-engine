@@ -3,7 +3,8 @@
 VOICE_CONTROL_SCRIPT: str = r"""
 let voiceAutoSendEnabled = true, voiceActiveTarget = null, voiceLastTarget = "main";
 let pendingVoiceSendTarget = "", lastMainPromptWasVoice = false, lastCopilotPromptWasVoice = false;
-let voiceRec = null, voiceChunks = [], voiceStream = null, voiceAudioCtx = null, voiceVadTimer = null, voiceSpeechRec = null;
+let voiceRec = null, voiceStream = null, voiceAudioCtx = null, voiceVadTimer = null, voiceSpeechRec = null;
+let voiceCaptureVersion = 0, voiceTranscription = null, voiceStarting = false, voiceMaxTimer = null;
 const VOICE_STOP_RE = /^(stop listening|stop voice|cancel voice|stopp zuh[öo]ren|sprache stoppen|dejar de escuchar|detener voz)[\s.!?]*$/i;
 
 function consumeVoicePromptFlag(target) {
@@ -18,6 +19,10 @@ function voiceInputFor(target) { return document.getElementById(target === "copi
 function voiceStatusShow(target, msg) {
   if (typeof areaStatus === "function") { areaStatus(msg || ""); }
   if (target === "copilot" && msg && typeof showToast === "function") { showToast(msg, 1800); }
+}
+function voiceCaptureFailed(target, message) {
+  voiceStatusShow(target, message);
+  if (liveVoiceOpen && liveVoiceTarget === target && !liveVoiceMuted) { setLiveVoiceState("idle", message); }
 }
 
 function setVoiceBtnActive(target, on) {
@@ -45,6 +50,7 @@ function setVoiceAutoSendEnabled(on) {
 }
 
 function cleanupVoiceAudioNodes() {
+  clearTimeout(voiceMaxTimer); voiceMaxTimer = null;
   if (voiceVadTimer) { clearInterval(voiceVadTimer); voiceVadTimer = null; }
   if (voiceAudioCtx) { try { voiceAudioCtx.close(); } catch (_e) {} voiceAudioCtx = null; }
   if (voiceStream) { try { voiceStream.getTracks().forEach(function (tr) { tr.stop(); }); } catch (_e) {} voiceStream = null; }
@@ -52,10 +58,14 @@ function cleanupVoiceAudioNodes() {
 
 function stopVoiceCapture(abortOnly) {
   const prevTarget = voiceActiveTarget;
+  if (abortOnly) {
+    ++voiceCaptureVersion; voiceStarting = false;
+    if (voiceTranscription) { voiceTranscription.abort(); voiceTranscription = null; }
+  }
   if (voiceRec && voiceRec.state === "recording") {
-    if (abortOnly) { voiceRec._aborted = true; }
     try { voiceRec.stop(); } catch (_e) {}
-    return true;
+    if (!abortOnly) { return true; }
+    voiceRec = null;
   }
   if (voiceSpeechRec) {
     const sr = voiceSpeechRec;
@@ -86,7 +96,7 @@ function dispatchVoicePrompt(target) {
 
 function handleVoiceTranscript(target, rawText, alreadyInInput) {
   const text = String(rawText || "").trim();
-  if (!text) { voiceStatusShow(target, t("stt_empty")); return; }
+  if (!text) { voiceCaptureFailed(target, t("stt_empty")); return; }
   const inp = voiceInputFor(target);
   if (VOICE_STOP_RE.test(text)) {
     if (alreadyInInput && inp) { inp.value = ""; }
@@ -125,57 +135,83 @@ function attachVoiceVad(stream, rec) {
       for (let i = 0; i < buf.length; i++) { const v = (buf[i] - 128) / 128; sum += v * v; }
       const rms = Math.sqrt(sum / buf.length), now = Date.now(), elapsed = now - startedAt;
       if (typeof updateLiveVoiceLevel === "function") { updateLiveVoiceLevel(rms); }
-      if (elapsed > 250 && rms > 0.017) { speechTicks += 1; lastLoudAt = now; if (speechTicks >= 2) { heardSpeech = true; } }
-      if ((heardSpeech && (now - lastLoudAt) >= 1350) || (!heardSpeech && elapsed >= 7500) || elapsed >= 30000) { rec.stop(); }
+      if (elapsed > 100 && rms > 0.017) { speechTicks += 1; lastLoudAt = now; if (speechTicks >= 2 || rms > 0.045) { heardSpeech = true; } }
+      if ((heardSpeech && (now - lastLoudAt) >= 1350) || (!heardSpeech && elapsed >= 7500) || elapsed >= 30000) {
+        rec._silent = !heardSpeech; rec.stop();
+      }
     }, 80);
   } catch (_e) {}
 }
 
 async function startLocalVoiceCapture(target) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
-    voiceStatusShow(target, t("st_dict_unavail")); return;
+    voiceCaptureFailed(target, t("st_dict_unavail")); return;
   }
+  const version = ++voiceCaptureVersion, area = areaVersion, chunks = [];
+  voiceStarting = true;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    voiceStream = stream; voiceChunks = [];
+    if (version !== voiceCaptureVersion || area !== areaVersion) { stream.getTracks().forEach(tr => tr.stop()); return; }
+    voiceStream = stream;
     const prefMimes = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
     const chosen = typeof MediaRecorder.isTypeSupported === "function" ? prefMimes.find(function (m) { return MediaRecorder.isTypeSupported(m); }) : "";
     const rec = chosen ? new MediaRecorder(stream, { mimeType: chosen }) : new MediaRecorder(stream);
     voiceRec = rec; voiceActiveTarget = target; voiceLastTarget = target;
     setVoiceBtnActive(target, true); voiceStatusShow(target, t("vc_listening"));
     if (typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && typeof setLiveVoiceState === "function") { setLiveVoiceState("listening"); }
-    rec.ondataavailable = function (ev) { if (ev.data && ev.data.size > 0) { voiceChunks.push(ev.data); } };
+    rec.ondataavailable = function (ev) { if (ev.data && ev.data.size > 0) { chunks.push(ev.data); } };
+    rec.onerror = function () {
+      if (voiceRec !== rec) { return; }
+      stopVoiceCapture(true);
+      if (area === areaVersion) { voiceCaptureFailed(target, t("st_dict_unavail")); }
+    };
     rec.onstop = async function () {
-      const aborted = Boolean(rec._aborted);
+      if (voiceRec !== rec) { return; }
       cleanupVoiceAudioNodes(); voiceRec = null; voiceActiveTarget = null; setVoiceBtnActive(target, false);
-      if (aborted) { return; }
+      if (version !== voiceCaptureVersion || area !== areaVersion) { return; }
       const mime = rec.mimeType || chosen || "audio/webm";
       const ext = mime.includes("mp4") ? "mp4" : mime.includes("ogg") ? "ogg" : mime.includes("wav") ? "wav" : "webm";
-      const blob = new Blob(voiceChunks, { type: mime });
-      if (!blob.size || blob.size < 400) { voiceStatusShow(target, t("stt_empty")); return; }
+      const blob = new Blob(chunks, { type: mime });
+      if (rec._silent || blob.size < 400) {
+        voiceCaptureFailed(target, t("stt_empty"));
+        if (liveVoiceOpen && liveVoiceTarget === target) { scheduleVoiceLoopResume(target); }
+        return;
+      }
       voiceStatusShow(target, t("vc_transcribing"));
-      if (typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && typeof setLiveVoiceState === "function") { setLiveVoiceState("transcribing"); }
+      if (liveVoiceOpen && liveVoiceTarget === target) { setLiveVoiceState("transcribing", ""); }
+      const controller = new AbortController();
+      voiceTranscription = controller;
+      const timeout = setTimeout(function () { controller.abort(); }, 45000);
       try {
         const fd = new FormData();
         fd.append("file", blob, "dictation." + ext);
         fd.append("language", typeof activeLanguage === "string" ? activeLanguage : "en");
-        const r = await areaFetch("/api/audio/transcribe", { method: "POST", body: fd });
+        const r = await areaFetch("/api/audio/transcribe", { method: "POST", body: fd, signal: controller.signal });
         const d = await safeJson(r);
+        if (version !== voiceCaptureVersion || area !== areaVersion) { return; }
         if (r.ok && d && d.text) { handleVoiceTranscript(target, d.text, false); }
-        else { voiceStatusShow(target, t("stt_empty")); }
-      } catch (_e) { voiceStatusShow(target, t("stt_empty")); }
+        else { voiceCaptureFailed(target, t(controller.signal.aborted ? "vc_stt_timeout" : (r.ok ? "stt_empty" : "vc_stt_failed"))); }
+      } catch (_e) {
+        if (version === voiceCaptureVersion && area === areaVersion) { voiceCaptureFailed(target, t(controller.signal.aborted ? "vc_stt_timeout" : "vc_stt_failed")); }
+      } finally {
+        clearTimeout(timeout);
+        if (voiceTranscription === controller) { voiceTranscription = null; }
+      }
     };
     rec.start(200);
+    voiceMaxTimer = setTimeout(function () { if (voiceRec === rec && rec.state === "recording") { rec.stop(); } }, 30000);
     attachVoiceVad(stream, rec);
   } catch (_err) {
-    cleanupVoiceAudioNodes(); voiceActiveTarget = null; setVoiceBtnActive(target, false);
-    voiceStatusShow(target, t("st_dict_unavail"));
-  }
+    if (version === voiceCaptureVersion) {
+      cleanupVoiceAudioNodes(); voiceRec = null; voiceActiveTarget = null; setVoiceBtnActive(target, false);
+      if (area === areaVersion) { voiceCaptureFailed(target, t("st_dict_unavail")); }
+    }
+  } finally { if (version === voiceCaptureVersion) { voiceStarting = false; } }
 }
 
 function startBrowserSpeechCapture(target) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR) { voiceStatusShow(target, t("st_dict_unavail")); return; }
+  if (!SR) { voiceCaptureFailed(target, t("st_dict_unavail")); return; }
   const rec = new SR(), version = areaVersion, inp = voiceInputFor(target);
   const baseVal = inp ? String(inp.value || "").trimEnd() : "";
   let finalText = "", latestText = "";
@@ -199,15 +235,19 @@ function startBrowserSpeechCapture(target) {
   };
   rec.onend = function () {
     const aborted = Boolean(rec._aborted);
-    voiceSpeechRec = null; activeRecognition = null; voiceActiveTarget = null; setVoiceBtnActive(target, false);
+    if (voiceSpeechRec === rec) { voiceSpeechRec = null; activeRecognition = null; voiceActiveTarget = null; setVoiceBtnActive(target, false); }
     if (!aborted && version === areaVersion) { handleVoiceTranscript(target, finalText || latestText, true); }
   };
-  rec.onerror = function () { voiceSpeechRec = null; activeRecognition = null; voiceActiveTarget = null; setVoiceBtnActive(target, false); };
+  rec.onerror = function () {
+    if (!rec._aborted && version === areaVersion) { rec._aborted = true; voiceCaptureFailed(target, t("vc_stt_failed")); }
+  };
   rec.start();
 }
 
 async function toggleVoiceCapture(target) {
   const tgt = target === "copilot" ? "copilot" : "main";
+  if (voiceStarting) { return; }
+  if (voiceTranscription) { stopVoiceCapture(true); }
   if (voiceRec || voiceSpeechRec || activeRecognition) {
     const same = voiceActiveTarget === tgt;
     stopVoiceCapture(!same);
@@ -220,10 +260,10 @@ async function toggleVoiceCapture(target) {
   const hasWebSpeech = Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
   const locked = typeof localOnly === "function" ? localOnly() : true;
   if (fastNativeLocal || (hasLocalStt && (locked || !hasWebSpeech))) { await startLocalVoiceCapture(tgt); return; }
-  if (locked) { voiceStatusShow(tgt, t("st_dict_locked")); return; }
+  if (locked) { voiceCaptureFailed(tgt, t("st_dict_locked")); return; }
   if (hasWebSpeech) { startBrowserSpeechCapture(tgt); return; }
   if (hasLocalStt) { await startLocalVoiceCapture(tgt); return; }
-  voiceStatusShow(tgt, t("st_dict_unavail"));
+  voiceCaptureFailed(tgt, t("st_dict_unavail"));
 }
 
 function stripMarkdownForSpeech(md) {
@@ -280,7 +320,7 @@ function scheduleVoiceLoopResume(target) {
   clearTimeout(voiceLoopRestartTimer);
   voiceLoopRestartTimer = setTimeout(function () {
     const stillOn = (typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && !(typeof liveVoiceMuted !== "undefined" && liveVoiceMuted)) || (typeof voiceLoopEnabled !== "undefined" && voiceLoopEnabled);
-    if (stillOn && !voiceRec && !voiceSpeechRec && !activeController && !(typeof cpStreaming !== "undefined" && cpStreaming)) {
+    if (stillOn && !voiceRec && !voiceSpeechRec && !voiceTranscription && !voiceStarting && !activeController && !(typeof cpStreaming !== "undefined" && cpStreaming)) {
       toggleVoiceCapture(target || voiceLastTarget || "main");
     }
   }, 450);

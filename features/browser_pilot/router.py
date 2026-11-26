@@ -5,13 +5,14 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi import APIRouter, HTTPException
+from fastapi.responses import JSONResponse
 
 from core import ai_stream, native_browser
 from core import browser_contracts as bc
 from core.contracts import WorkspaceConfig
-from features.browser_pilot import bridge, pilot, service, stream, vault_routes
+from features.browser_pilot import bridge, history_routes, pilot, service, vault_routes
+from features.browser_pilot.stream_routes import build_router as build_stream_router
 
 build_agent_bridge = bridge.build_agent_bridge
 
@@ -25,6 +26,8 @@ def build_router(
 ) -> APIRouter:
     router = APIRouter(prefix="/api/browser", tags=["browser"])
     router.include_router(vault_routes.build_router())
+    router.include_router(history_routes.build_router(get_root, get_config or (lambda: WorkspaceConfig(knowledge_dir=get_area()))))
+    router.include_router(build_stream_router(is_local_only))
 
     @router.get("")
     def get_overview() -> dict[str, object]:
@@ -32,12 +35,6 @@ def build_router(
             return service.get_overview(get_root(), get_area(), strict_local_only=is_local_only())
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-
-    @router.get("/stream")
-    async def stream_viewport(request: Request) -> StreamingResponse:
-        if is_local_only():
-            raise HTTPException(status_code=403, detail="Built-In Browser is blocked while Local-Only Lock is ON.")
-        return StreamingResponse(stream.sse_screencast(request), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
     @router.post("/navigate")
     def post_navigate(payload: bc.BrowserNavigateRequest) -> dict[str, object]:

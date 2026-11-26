@@ -3,6 +3,8 @@
 from features.ui.agent_builder_script import AGENT_BUILDER_SCRIPT
 from features.ui.agent_verbosity_script import AGENT_VERBOSITY_SCRIPT
 from features.ui.api_lab_script import API_LAB_SCRIPT
+from features.ui.browser_frames_script import BROWSER_FRAMES_SCRIPT
+from features.ui.browser_history_script import BROWSER_HISTORY_SCRIPT
 from features.ui.browser_script import BROWSER_SCRIPT
 from features.ui.browser_tabs_script import BROWSER_TABS_SCRIPT
 from features.ui.browser_vault_script import BROWSER_VAULT_SCRIPT
@@ -114,6 +116,8 @@ UX_BUNDLE_SCRIPT: str = (
     + DEV_SERVICES_SCRIPT
     + API_LAB_SCRIPT
     + BROWSER_TABS_SCRIPT
+    + BROWSER_FRAMES_SCRIPT
+    + BROWSER_HISTORY_SCRIPT
     + BROWSER_SCRIPT
     + BROWSER_VAULT_SCRIPT
     + CHANNELS_SCRIPT

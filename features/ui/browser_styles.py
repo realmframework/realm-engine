@@ -76,6 +76,9 @@ BROWSER_STYLES_CSS: str = r"""<style id="realm-browser-styles">
 .bp-pop-sep { margin-top: 0.55rem; padding-top: 0.55rem; border-top: 1px solid var(--border-subtle); }
 .bp-pop-head { padding: 0 0.35rem; font-size: calc(0.69rem * var(--ui-scale, 1)); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-subtle); }
 .bp-pop-list { display: flex; flex-direction: column; gap: 0.12rem; }
+.bp-history-heading { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
+.bp-history-remove { flex: none; }
+[data-bp-clear-history][hidden] { display: none; }
 .bp-side-item { display: flex; align-items: center; justify-content: space-between; gap: 0.3rem; font-size: calc(0.77rem * var(--ui-scale, 1)); }
 .bp-side-link { flex: 1; min-width: 0; text-align: left; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; background: transparent; border: 0; padding: 0.28rem 0.4rem; border-radius: 0.42rem; }
 .bp-side-link:hover { color: var(--accent); background: color-mix(in oklab, var(--accent) 10%, transparent); }

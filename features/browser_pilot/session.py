@@ -48,8 +48,6 @@ def close_tab(tab_id: str) -> None:
         tabs_cdp.remove_tab(_SESSION, tab_id, cdp_ws)
 def _apply_window_and_metrics(ws_url: str) -> None:
     __import__("features.browser_pilot.stream", fromlist=["stream"]).apply_window_and_metrics(ws_url, int(_SESSION["viewport_w"]), int(_SESSION["viewport_h"]), float(_SESSION["dpr"]), str(_SESSION["color_scheme"] or "dark"))
-def _ensure_tab_ws(root: Path, dev: tuple[str, int] | None) -> str:
-    return tabs_cdp.ensure_tab_ws(_SESSION, root, launcher, cdp_ws, _apply_window_and_metrics, dev=dev)
 def _parse_meta(res_item: dict[str, object]) -> None:
     inner = res_item.get("result")
     val = inner.get("value", "") if isinstance(inner, dict) else ""
@@ -68,9 +66,11 @@ def snapshot() -> dict[str, object]:
         return nb.snapshot()
     with _LOCK:
         return tabs_cdp.cdp_snapshot(_SESSION, is_alive())
-def active_stream_target() -> tuple[str, int, int, float]:
+def active_stream_target(tab_id: str = "") -> tuple[str, int, int, float]:
     with _LOCK:
-        return ("", 0, 0, 1.0) if (nb.is_available() or not is_alive()) else (str(_SESSION["ws_url"]), int(_SESSION["viewport_w"]), int(_SESSION["viewport_h"]), float(_SESSION["dpr"]))
+        if nb.is_available() or not is_alive() or (tab_id and tab_id != _SESSION["active_id"]):
+            return "", 0, 0, 1.0
+        return str(_SESSION["ws_url"]), int(_SESSION["viewport_w"]), int(_SESSION["viewport_h"]), float(_SESSION["dpr"])
 def active_page_meta() -> tuple[str, str, str]:
     with _LOCK:
         return (str(_SESSION["ws_url"]), str(_SESSION["url"]), str(_SESSION["title"])) if is_alive() else ("", "", "")
@@ -95,7 +95,7 @@ def run_navigate(root: Path, safe_url: str, *, viewport_w: int = 0, viewport_h: 
         if not url_allowed(safe_url, root):
             raise PermissionError("The current privacy policy blocks this browser destination.")
         changed, was_alive = tabs_cdp.update_viewport(_SESSION, viewport_w, viewport_h, dpr, color_scheme), is_alive()
-        ws_url = _ensure_tab_ws(root, browser_network.development_destination(safe_url))
+        ws_url = tabs_cdp.ensure_tab_ws(_SESSION, root, launcher, cdp_ws, _apply_window_and_metrics, dev=browser_network.development_destination(safe_url))
         if was_alive and changed:
             _apply_window_and_metrics(ws_url)
         cdp_ws.cdp_send_batch(ws_url, [("Page.navigate", {"url": safe_url})])

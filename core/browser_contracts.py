@@ -29,6 +29,10 @@ class BrowserHistoryItem(StrictModel):
     visited_at: str = Field(default="", max_length=64)
 
 
+class BrowserHistoryDeleteRequest(StrictModel):
+    url: str = Field(min_length=4, max_length=500)
+
+
 class BrowserPilotState(StrictModel):
     schema_version: int = 1
     bookmarks: list[BrowserBookmark] = Field(default_factory=list, max_length=60)

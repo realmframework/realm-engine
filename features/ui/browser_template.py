@@ -33,7 +33,8 @@ BROWSER_MODAL_HTML: str = (
     "</header>"
     '<div id="bp-bm-popover" popover="auto" class="rail-popover bp-bm-pop" aria-label="Bookmarks and Recent Visits">'
     '<div class="bp-pop-sec"><span class="bp-pop-head" data-i18n="bp_bms_head">Bookmarks</span><div id="bp-bm-list" class="bp-pop-list"></div></div>'
-    '<div class="bp-pop-sec bp-pop-sep"><span class="bp-pop-head" data-i18n="bp_hist_head">Recent Visits</span><div id="bp-hist-list" class="bp-pop-list"></div></div>'
+    '<div class="bp-pop-sec bp-pop-sep"><div class="bp-history-heading"><span class="bp-pop-head" data-i18n="bp_hist_head">Recent Visits</span>'
+    '<button type="button" class="wb-btn wb-btn-sm" data-bp-clear-history hidden data-i18n="bp_hist_clear">Clear history</button></div><div id="bp-hist-list" class="bp-pop-list"></div></div>'
     "</div>"
     '<div id="bp-vault-popover" popover="auto" class="rail-popover bp-vault-pop" aria-label="Local Login Vault">'
     '<div class="bp-pop-sec"><div class="flex items-center justify-between gap-2"><span class="bp-pop-head">Local Password Vault (0600)</span><button id="bp-v-add-toggle" type="button" aria-pressed="false" class="wb-btn wb-btn-sm">+ Save Login</button></div>'
@@ -86,7 +87,8 @@ BROWSER_MODAL_HTML: str = (
     '<div id="bp-home-bms" class="bp-launch-list"></div>'
     "</div>"
     '<div id="bp-home-hist-wrap" hidden class="bp-launch-group">'
-    '<span class="bp-launch-label" data-i18n="bp_hist_head">Recent Visits</span>'
+    '<div class="bp-history-heading"><span class="bp-launch-label" data-i18n="bp_hist_head">Recent Visits</span>'
+    '<button type="button" class="wb-btn wb-btn-sm" data-bp-clear-history hidden data-i18n="bp_hist_clear">Clear history</button></div>'
     '<div id="bp-home-hist" class="bp-launch-list"></div>'
     "</div>"
     '<p id="bp-launch-note" class="bp-launch-note" data-i18n="bp_iso_badge">Dedicated REALM Profile · Keeps your site cookies separate from Safari/Chrome · Ask Copilot or Chat to drive this browser</p>'

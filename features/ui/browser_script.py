@@ -3,55 +3,17 @@
 BROWSER_SCRIPT: str = r"""
 let browserOverview = null, bpPendingApproval = null;
 let bpWheelRaf = 0, bpWheelInFlight = false, bpWheelAccX = 0, bpWheelAccY = 0, bpWheelPt = { x: 0, y: 0 };
-let bpResizeTimer = null, bpLastSizeKey = "", bpLastNativeKey = "", bpStream = null, bpLastFrameAt = 0, bpStreamRetryTimer = null;
-let bpPendingFrame = null, bpFrameRaf = 0, bpTypeTimer = null, bpTypeBuf = "";
+let bpResizeTimer = null, bpLastSizeKey = "", bpLastNativeKey = "", bpTypeTimer = null, bpTypeBuf = "";
 const BP_SPECIAL_KEYS = new Set(["Enter", "Backspace", "Tab", "Escape", "Delete", "ArrowLeft", "ArrowUp", "ArrowRight", "ArrowDown", "Home", "End", "PageUp", "PageDown"]);
 
 function setBrowserStatus(msg) { const el = document.getElementById("bp-status"); if (el && msg) { el.textContent = msg; } }
 function getBrowserStageMetrics() {
   const stage = document.querySelector("#browser-modal .bp-stage");
   const rect = stage ? stage.getBoundingClientRect() : null;
-  const w = rect && rect.width >= 280 ? Math.round(rect.width) : 800;
-  const h = rect && rect.height >= 240 ? Math.round(rect.height) : 760;
+  const w = rect && rect.width >= 280 ? Math.min(3840, Math.round(rect.width)) : 800;
+  const h = rect && rect.height >= 240 ? Math.min(2400, Math.round(rect.height)) : 760;
   const dpr = Math.min(2, Math.max(1, Number(window.devicePixelRatio || 1)));
   return { viewport_w: w, viewport_h: h, dpr: dpr, color_scheme: document.documentElement.dataset.theme === "light" ? "light" : "dark" };
-}
-function stopBrowserStream(retry) {
-  bpLastFrameAt = 0;
-  if (bpStreamRetryTimer) { clearTimeout(bpStreamRetryTimer); bpStreamRetryTimer = null; }
-  if (bpFrameRaf) { cancelAnimationFrame(bpFrameRaf); bpFrameRaf = 0; bpPendingFrame = null; }
-  if (bpStream) { try { bpStream.close(); } catch (_e) {} bpStream = null; }
-  if (retry && browserOverview && browserOverview.running && !browserOverview.native_mode && !browserOverview.strict_local_only) {
-    const pane = document.getElementById("browser-modal");
-    if (pane && !pane.hidden) { bpStreamRetryTimer = setTimeout(function () { bpStreamRetryTimer = null; startBrowserStream(); }, 900); }
-  }
-}
-function bpPaintFrame(msg) {
-  const img = document.getElementById("bp-viewport-img"), vp = document.getElementById("bp-viewport-wrap"), emp = document.getElementById("bp-empty-state");
-  if (vp) { vp.hidden = false; } if (emp) { emp.hidden = true; }
-  if (img) { img.hidden = false; img.src = "data:image/jpeg;base64," + msg.data; }
-  bpLastFrameAt = performance.now();
-}
-function startBrowserStream() {
-  if (bpStream || typeof EventSource === "undefined" || !browserOverview || !browserOverview.running || browserOverview.native_mode || browserOverview.strict_local_only) { return; }
-  const pane = document.getElementById("browser-modal");
-  if (!pane || pane.hidden) { return; }
-  if (bpStreamRetryTimer) { clearTimeout(bpStreamRetryTimer); bpStreamRetryTimer = null; }
-  try {
-    const es = new EventSource("/api/browser/stream");
-    bpStream = es;
-    es.onmessage = function (ev) {
-      let msg = null;
-      try { msg = JSON.parse(ev.data || "{}"); } catch (_e) { return; }
-      if (msg.type === "frame" && msg.data) {
-        bpPendingFrame = msg;
-        if (!bpFrameRaf) { bpFrameRaf = requestAnimationFrame(function () { bpFrameRaf = 0; const f = bpPendingFrame; bpPendingFrame = null; if (f) { bpPaintFrame(f); } }); }
-      } else if (msg.type === "meta") {
-        window.realmNativeBrowserMeta(msg.url || "", msg.title || "");
-      } else if (msg.type === "idle") { stopBrowserStream(false); }
-    };
-    es.onerror = function () { stopBrowserStream(true); };
-  } catch (_e) { stopBrowserStream(true); }
 }
 async function syncBrowserViewportSize(force) {
   if (browserOverview && browserOverview.native_mode) { syncNativeBrowserBounds(force); return; }
@@ -110,6 +72,10 @@ function renderBpLaunchList(wrapId, listId, items) {
 }
 function renderBrowserHub(ov) {
   if (!ov) { return; }
+  const previous = browserOverview;
+  const keepFrame = Boolean(bpLastFrameAt && previous && previous.active_tab_id === ov.active_tab_id
+    && previous.url === ov.url && previous.viewport_w === ov.viewport_w && previous.viewport_h === ov.viewport_h);
+  if (previous && previous.active_tab_id !== ov.active_tab_id) { stopBrowserStream(false); }
   browserOverview = ov;
   const isNative = Boolean(ov.native_mode), isPriv = Boolean(ov.private);
   const bmPane = document.getElementById("browser-modal"), pBdg = document.getElementById("bp-private-badge"), pNote = document.getElementById("bp-private-note"), lNote = document.getElementById("bp-launch-note");
@@ -120,12 +86,12 @@ function renderBrowserHub(ov) {
   renderBpTabs(ov);
   const lock = document.getElementById("bp-lock-banner"); if (lock) { lock.hidden = !ov.strict_local_only; }
   const urlInp = document.getElementById("bp-url-inp"); if (urlInp && document.activeElement !== urlInp) { urlInp.value = ov.running ? (ov.url || "") : ""; }
-  const hasShot = Boolean(!isNative && ov.running && ov.screenshot_b64);
+  const hasShot = Boolean(!isNative && ov.running && !ov.strict_local_only && (keepFrame || ov.screenshot_b64));
   const showEmpty = isNative ? !ov.running : !hasShot;
   const img = document.getElementById("bp-viewport-img"), vpWrap = document.getElementById("bp-viewport-wrap");
   const emp = document.getElementById("bp-empty-state"), stopB = document.getElementById("bp-stop-btn"), ctrl = document.getElementById("bp-live-controls"), dock = document.getElementById("bp-page-dock");
   if (vpWrap) { vpWrap.hidden = !hasShot; }
-  if (img) { img.hidden = !hasShot; if (hasShot) { img.src = "data:image/jpeg;base64," + ov.screenshot_b64; img.title = ov.title || ov.url || ""; } }
+  if (img) { img.hidden = !hasShot; if (hasShot && !keepFrame) { img.src = "data:image/jpeg;base64," + ov.screenshot_b64; img.title = ov.title || ov.url || ""; } }
   if (emp) { emp.hidden = !showEmpty; }
   if (stopB) { stopB.hidden = !ov.running; }
   if (ctrl) { ctrl.hidden = !hasShot; }
@@ -136,7 +102,7 @@ function renderBrowserHub(ov) {
   const bmBtn = document.getElementById("bp-bm-btn");
   if (bmBtn) { bmBtn.classList.toggle("is-saved", Boolean(ov.url && bms.some(function (b) { return b.url === ov.url; }))); }
   renderBpLaunchList("bp-home-bms-wrap", "bp-home-bms", bms);
-  renderBpLaunchList("bp-home-hist-wrap", "bp-home-hist", hist);
+  renderBrowserHistory(hist);
   const bmList = document.getElementById("bp-bm-list");
   if (bmList) {
     bmList.innerHTML = bms.length ? bms.map(function (b) {
@@ -151,13 +117,6 @@ function renderBrowserHub(ov) {
       });
     });
   }
-  const hList = document.getElementById("bp-hist-list");
-  if (hList) {
-    hList.innerHTML = hist.length ? hist.slice(0, 12).map(function (h) {
-      return "<div class='bp-side-item'><button type='button' class='bp-side-link' data-bp-go='" + escapeHtml(h.url) + "' title='" + escapeHtml(h.url) + "'>" + escapeHtml(h.title || h.url) + "</button></div>";
-    }).join("") : ("<span class='bp-status-txt' style='text-align:left'>" + escapeHtml(t("bp_hist_empty")) + "</span>");
-    hList.querySelectorAll("[data-bp-go]").forEach(function (btn) { btn.addEventListener("click", function () { closeBpBookmarksPop(); browserNavigate(btn.getAttribute("data-bp-go") || "", true); }); });
-  }
 }
 async function loadBrowserOverview() {
   try { const r = await fetch("/api/browser"), d = await safeJson(r); if (r.ok && d) { renderBrowserHub(d); } } catch (_e) {}
@@ -167,23 +126,31 @@ async function browserNavigate(rawUrl, allowLoopback) {
   hideBpApproval(); setBrowserStatus(t("bp_loading"));
   const m = getBrowserStageMetrics();
   bpLastSizeKey = m.viewport_w + "x" + m.viewport_h + "@" + m.dpr + ":" + m.color_scheme;
-  const r = await fetch("/api/browser/navigate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ url: url, allow_loopback: Boolean(allowLoopback) }, m)) });
-  const d = await safeJson(r);
-  if (!r.ok) { const msg = (d && d.detail) || "Navigation blocked."; setBrowserStatus(msg); if (typeof showToast === "function") { showToast(msg, 3400); } return; }
-  renderBrowserHub(d); setBrowserStatus(t("bp_loaded") + " " + (d.title || d.url || ""));
-  if (typeof scheduleWorkspaceSessionSave === "function") { scheduleWorkspaceSessionSave(); }
-  const vp = document.getElementById("bp-viewport-wrap"); if (vp && !vp.hidden) { try { vp.focus({ preventScroll: true }); } catch (_e) {} }
+  stopBrowserStream(false);
+  try {
+    const response = await fetch("/api/browser/navigate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(Object.assign({ url: url, allow_loopback: Boolean(allowLoopback) }, m)) });
+    const data = await safeJson(response);
+    if (!response.ok) { throw new Error((data && data.detail) || "Navigation blocked."); }
+    renderBrowserHub(data); setBrowserStatus(t("bp_loaded") + " " + (data.title || data.url || ""));
+    if (typeof scheduleWorkspaceSessionSave === "function") { scheduleWorkspaceSessionSave(); }
+    const vp = document.getElementById("bp-viewport-wrap"); if (vp && !vp.hidden) { vp.focus({ preventScroll: true }); }
+  } catch (error) {
+    setBrowserStatus(error.message);
+    if (typeof showToast === "function") { showToast(error.message, 3400); }
+  } finally { startBrowserStream(); }
 }
 async function browserInteract(payload) {
   if (payload.kind !== "scroll") { hideBpApproval(); }
   const aid = typeof activeAgentId !== "undefined" ? activeAgentId : "";
-  const live = bpLastFrameAt && performance.now() - bpLastFrameAt < 500;
-  const body = Object.assign({ agent_id: aid, approved: false, initiator: "user", capture: !live }, payload);
+  const started = performance.now(), tabId = browserOverview?.active_tab_id, generation = bpFrameGeneration;
+  const body = Object.assign({ agent_id: aid, approved: false, initiator: "user", capture: false }, payload);
   const r = await fetch("/api/browser/interact", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const d = await safeJson(r);
   if (d && d.needs_approval) { showBpApproval(t("bp_app_t3"), (d.gate && d.gate.reason) || "", function () { browserInteract(Object.assign({}, payload, { approved: true })); }); setBrowserStatus(t("bp_app_t3")); return; }
   if (!r.ok) { setBrowserStatus((d && d.detail) || "Action failed."); return; }
-  if (d && d.overview) { renderBrowserHub(d.overview); }
+  if (generation === bpFrameGeneration && tabId === browserOverview?.active_tab_id && bpLastFrameAt <= started) {
+    scheduleBrowserFrameRecovery(tabId, started, generation);
+  }
 }
 async function bpFlushWheel() {
   bpWheelRaf = 0;
@@ -250,6 +217,7 @@ function bpEventCoords(img, ev) {
 }
 function bindBrowserUX() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
+  bindBrowserHistory();
   if (typeof bindAnchoredPopover === "function") { bindAnchoredPopover("bp-bm-popover", "bp-bm-menu-btn", { align: "right" }); }
   window.REALM_MODULE_COMMANDS = window.REALM_MODULE_COMMANDS || [];
   window.REALM_MODULE_COMMANDS.push(function () { return { group: "cmd_grp_actions", id: "act-browser", mod: "browser_pilot", label: t("bp_title"), sub: "Split-Pane Built-In Browser", kbd: "", run: function () { openBrowserHub(""); } }; });

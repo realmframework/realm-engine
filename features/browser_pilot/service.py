@@ -86,8 +86,13 @@ def navigate(root: Path, area: str, raw_url: str, *, strict_local_only: bool = F
     safe_url = norm if is_dev_lo else validate_browser_url(raw_url)
     final_url, title = session.run_navigate(root, safe_url, viewport_w=viewport_w, viewport_h=viewport_h, dpr=dpr, color_scheme=color_scheme) if (viewport_w or viewport_h or dpr or color_scheme) else session.run_navigate(root, safe_url)
     if not bool(session.snapshot().get("private", False)):
-        _mutate_state(root, area, lambda st: setattr(st, "history", [bc.BrowserHistoryItem(url=final_url[:500], title=title[:200], visited_at=js.utc_now()), *[h for h in st.history if h.url != final_url]][:60]))
+        visit = bc.BrowserHistoryItem(url=final_url[:500], title=title[:200], visited_at=js.utc_now())
+        _mutate_state(root, area, lambda st: setattr(st, "history", [visit, *[h for h in st.history if h.url != visit.url]][:60]))
     return get_overview(root, area, strict_local_only=strict_local_only)
+def remove_history(root: Path, area: str, url: str | None = None) -> list[bc.BrowserHistoryItem]:
+    def remove(state: bc.BrowserPilotState) -> None:
+        state.history = [] if url is None else [visit for visit in state.history if visit.url != url]
+    return _mutate_state(root, area, remove).history
 def resize(root: Path, area: str, req: bc.BrowserResizeRequest, *, strict_local_only: bool = False) -> dict[str, object]:
     if strict_local_only:
         raise PermissionError("Built-In Browser is blocked while Local-Only Lock is ON.")
