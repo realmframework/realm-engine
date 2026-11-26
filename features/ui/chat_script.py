@@ -43,7 +43,7 @@ function syncTtsVoices() {
   const savedVoice = wsVoice || safeStorageGet("preferred_tts_voice:" + mSel.value, "") || safeStorageGet("preferred_tts_voice", "");
   if (savedVoice && Array.from(vSel.options).some(function (o) { return o.value === savedVoice; })) { vSel.value = savedVoice; }
   if (typeof syncTtsKeyUI === "function") { syncTtsKeyUI(); }
-  renderAgentVoiceSettings();
+  renderAgentEditorVoice();
   if (currentTurns.length) { renderChatStream(); }
 }
 async function loadSystemStatus() {

@@ -24,7 +24,7 @@ def test_markdown_citations_chunks_header_and_rag_modal_in_ui() -> None:
         "Extracts text into a Markdown guide inside your active Library folder.", "Upload &amp; Index", 'id="rail-graph-btn"',
         "knowledge-graph-canvas", "graph-filter-input", "Reset View", "▶ Test", "Auto-Router: Deep Synthesis", "Alfie",
         "OpenAI TTS (tts-1 — Alloy / Nova / Echo)", "ElevenLabs TTS", "Disabled (Hide Voice Controls)",
-        "Global Voice Output", "Agent Voices", "Use global audio", 'id="tts-model"', 'id="tts-voice"', "Anonymize (GDPR)", "guide-delete-btn",
+        "Global Voice Output", "Use global audio", 'id="tts-model"', 'id="tts-voice"', "Anonymize (GDPR)", "guide-delete-btn",
         "Local execution — data stays on this device", "Tutor Synthesis vs. Raw Search Only", 'placeholder="Ask anything..."',
         'id="mic-btn"', "data-speak-turn", "mode: hybrid · top-k: 5 · temp: 0.2", "upload-dropzone",
         "Reciprocal Rank Fusion (RRF)", 'id="rail-library-btn"', "<span>Settings</span>",
@@ -32,6 +32,9 @@ def test_markdown_citations_chunks_header_and_rag_modal_in_ui() -> None:
         '<dialog id="settings-modal"', "showModal()", "startViewTransition", "scrollIntoViewAsync", "<search ",
     ):
         assert expected in response.text
+    editor = response.text.split('id="agent-editor-form"', 1)[1].split("</form>", 1)[0]
+    assert all(f'id="{field}"' in editor for field in ("agent-voice-model", "agent-voice-choice", "agent-voice-preview", "agent-ed-save-btn"))
+    assert 'id="agent-voice-form"' not in response.text
     for forbidden in ("📚", "🎛", "🛡️", "🔒", "✨", "Workspace &amp; Keys", 'id="ask-toggle"', "upload-tags-input", "speechSynthesis", "Grub the Ogre", chr(0x1F4C1)):
         assert forbidden not in response.text
     assert clean_tutor_answer("Answer body.\n\n**Sources:**\n- Doc 1") == "Answer body."

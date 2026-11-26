@@ -52,6 +52,24 @@ AGENT_MODAL_HTML: str = r"""<dialog id="agent-studio-modal" closedby="any" aria-
         <button id="agent-mode-raw-btn" type="button" aria-pressed="false" data-i18n="agents_mode_raw" class="px-2.5 py-1 rounded-md text-xs font-medium text-[#A0B0C8] hover:text-[#EEF2F8] transition">Raw persona.md</button>
       </div>
     </div>
+    <fieldset class="min-w-0 shrink-0 rounded-xl bg-[#04060F] border border-white/10 p-3">
+      <legend data-i18n="agent_voice_title" class="px-1 text-xs font-medium text-[#EEF2F8]">Voice output</legend>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+        <div>
+          <label for="agent-voice-model" data-i18n="speech_model" class="block mb-1 text-xs text-[#A0B0C8]">Speech Model</label>
+          <select id="agent-voice-model" name="speech_model" disabled class="w-full rounded-xl bg-[#0B1020] border border-white/15 px-3 py-2 text-sm"></select>
+        </div>
+        <div id="agent-voice-picker" hidden>
+          <label for="agent-voice-choice" data-i18n="voice_lbl" class="block mb-1 text-xs text-[#A0B0C8]">Voice</label>
+          <select id="agent-voice-choice" name="speech_voice" disabled class="w-full rounded-xl bg-[#0B1020] border border-white/15 px-3 py-2 text-sm"></select>
+        </div>
+      </div>
+      <p id="agent-voice-cloud" data-i18n="agent_voice_cloud" class="mt-2 text-xs text-amber-300" hidden>Cloud voices send spoken reply text to the selected provider and require its configured API key.</p>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="agent-voice-preview" type="button" data-i18n="agent_voice_preview" class="wb-btn wb-btn-sm mt-2" hidden disabled>Preview voice</button>
+        <span id="agent-voice-feedback" role="status" class="text-xs text-[#A0B0C8]"></span>
+      </div>
+    </fieldset>
     <div id="agent-guided-pane" class="flex flex-col gap-3">
       <div class="rc-picker-wrap">
         <div class="flex items-center justify-between gap-2"><span data-i18n="rc_pick_lbl" class="text-xs text-[#A0B0C8]">Operating Class (Optional)</span><span data-i18n="rc_pick_hint" class="text-2xs text-[#738196]">Pick a class to set its operating contract — or leave Custom / Classless</span></div>

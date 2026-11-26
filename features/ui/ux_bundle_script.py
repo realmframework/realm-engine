@@ -1,6 +1,7 @@
 """Aggregator bundling modular UX scripts so script.py stays well below its line ceiling."""
 
 from features.ui.agent_builder_script import AGENT_BUILDER_SCRIPT
+from features.ui.agent_save_script import AGENT_SAVE_SCRIPT
 from features.ui.agent_verbosity_script import AGENT_VERBOSITY_SCRIPT
 from features.ui.agent_voice_script import AGENT_VOICE_SCRIPT
 from features.ui.api_lab_script import API_LAB_SCRIPT
@@ -128,6 +129,7 @@ UX_BUNDLE_SCRIPT: str = (
     + FINANCE_SCRIPT
     + TRUST_PACK_SCRIPT
     + EVERYDAY_SCRIPT
+    + AGENT_SAVE_SCRIPT
     + AGENT_VOICE_SCRIPT
     + VOICE_CONTROL_SCRIPT
     + LIVE_VOICE_SCRIPT

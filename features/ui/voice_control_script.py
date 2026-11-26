@@ -294,7 +294,6 @@ function handleCopilotVoiceLoopAfterAnswer(replyText, agentId) {
 
 function bindVoiceControlUX() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
-  bindAgentVoiceSettings();
   voiceAutoSendEnabled = safeStorageGet("realm_voice_auto_send") !== "0";
   const tog = document.getElementById("voice-autosend-toggle");
   if (tog) {

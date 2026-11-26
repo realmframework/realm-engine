@@ -1,7 +1,7 @@
 """Agent-specific speech preferences and shared speech request helpers."""
 
 AGENT_VOICE_SCRIPT: str = r"""
-let agentSpeechProfiles = null, agentVoiceDraft = null, agentVoiceBusy = false;
+let agentSpeechProfiles = null, agentVoiceDraft = null;
 
 function globalSpeechProfile() {
   return {
@@ -61,25 +61,21 @@ function updateAgentSpeechProfiles(profiles) {
   const followsSaved = agentVoiceDraft?.model === (prior?.model || "") && agentVoiceDraft.voice === (prior?.voice || "");
   agentSpeechProfiles = profiles ? new Map(Object.entries(profiles)) : null;
   if (followsSaved) { setAgentVoiceDraft(agentVoiceDraft.agentId); }
-  renderAgentVoiceSettings();
+  renderAgentEditorVoice();
   if (currentTurns.length) { renderChatStream(); }
 }
 
 function setAgentVoiceDraft(agentId) {
   const saved = agentSpeechProfiles?.get(agentId);
   agentVoiceDraft = { agentId, model: saved?.model || "", voice: saved?.voice || "" };
+  const feedback = document.getElementById("agent-voice-feedback");
+  if (feedback) { feedback.textContent = ""; }
 }
 
-function renderAgentVoiceSettings() {
-  const form = document.getElementById("agent-voice-form");
-  if (!form) { return; }
-  const { agent, model, voice } = form.elements;
-  if (!agentTeam.some(item => item.id === agentVoiceDraft?.agentId)) {
-    setAgentVoiceDraft(agentTeam.find(item => item.id === activeAgentId)?.id || agentTeam[0]?.id || "");
-  }
-  const draft = agentVoiceDraft;
-  agent.replaceChildren(...agentTeam.map(item => new Option(item.name, item.id)));
-  agent.value = draft.agentId;
+function renderAgentEditorVoice() {
+  const form = document.getElementById("agent-editor-form"), draft = agentVoiceDraft;
+  if (!form || !draft) { return; }
+  const { speech_model: model, speech_voice: voice } = form.elements;
   const models = Array.from(document.getElementById("tts-model").options).filter(option => option.value !== "disabled");
   model.replaceChildren(new Option(t("agent_voice_inherit"), ""), ...models.map(option => {
     const copy = new Option(option.textContent, option.value);
@@ -93,89 +89,76 @@ function renderAgentVoiceSettings() {
   }
   model.value = draft.model;
   setSpeechVoiceOptions(voice, draft.model, draft.voice);
-  refreshAgentVoiceControls(form);
+  refreshAgentVoiceFields(form);
 }
 
-function agentVoiceStatus(message) {
-  document.getElementById("agent-voice-status").textContent = message ? t(message) : "";
+function canSelectAgentVoice(form) {
+  const { speech_model: model, speech_voice: voice } = form.elements;
+  return !model.selectedOptions[0]?.disabled && Boolean(voice.value) && !voice.selectedOptions[0]?.disabled;
 }
 
-function refreshAgentVoiceControls(form) {
-  const { agent, model, voice } = form.elements, draft = agentVoiceDraft;
-  const ready = agentSpeechProfiles !== null && Boolean(agent.value), custom = Boolean(model.value);
-  const saved = agentSpeechProfiles?.get(agent.value);
-  const changed = (saved?.model || "") !== model.value || (custom && saved?.voice !== voice.value);
-  const selectable = !custom || (!model.selectedOptions[0]?.disabled && Boolean(voice.value) && !voice.selectedOptions[0]?.disabled);
-  agent.disabled = !ready || agentVoiceBusy;
-  model.disabled = agent.disabled;
-  voice.disabled = agent.disabled || !custom;
+function refreshAgentVoiceFields(form) {
+  const { speech_model: model, speech_voice: voice } = form.elements;
+  const custom = Boolean(model.value);
+  model.disabled = agentSpeechProfiles === null || agentEditorSaving;
+  voice.disabled = model.disabled || !custom;
   document.getElementById("agent-voice-picker").hidden = !custom;
+  document.getElementById("agent-voice-cloud").hidden = !cloudSpeech(model.value);
   const preview = document.getElementById("agent-voice-preview");
   preview.hidden = !custom;
-  preview.disabled = agent.disabled || !selectable || !isVoiceEnabled({ ...draft, exact: true });
-  document.getElementById("agent-voice-cloud").hidden = !cloudSpeech(model.value);
-  document.getElementById("agent-voice-save").disabled = agent.disabled || !changed || !selectable;
+  preview.disabled = voice.disabled || !canSelectAgentVoice(form) || !isVoiceEnabled({ ...agentVoiceDraft, exact: true });
 }
 
-async function saveAgentVoice(form) {
-  const save = document.getElementById("agent-voice-save");
-  if (save.disabled || agentVoiceBusy) { return; }
-  const { agentId, model, voice } = agentVoiceDraft;
-  const selection = model ? { model, voice } : null;
+function agentVoiceChange() {
+  const draft = agentVoiceDraft;
+  if (!draft || agentSpeechProfiles === null) { return undefined; }
+  const saved = agentSpeechProfiles.get(draft.agentId);
+  if ((saved?.model || "") === draft.model && (saved?.voice || "") === draft.voice) { return undefined; }
+  if (!draft.model) { return null; }
+  if (!canSelectAgentVoice(document.getElementById("agent-editor-form"))) { throw new Error("Voice unavailable"); }
+  return { model: draft.model, voice: draft.voice };
+}
+
+async function saveAgentVoice(agentId, selection) {
   const options = selection ? {
     method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(selection),
   } : { method: "DELETE" };
-  agentVoiceBusy = true;
-  refreshAgentVoiceControls(form);
-  agentVoiceStatus("");
   try {
     const res = await areaFetch("/api/agents/" + encodeURIComponent(agentId) + "/speech", options);
-    if (!res.ok) { throw new Error("Voice preferences could not be saved"); }
+    if (!res.ok) { throw new Error("Voice update failed"); }
     const { profile } = await safeJson(res);
-    if (profile === undefined) { throw new Error("Voice preferences were not confirmed"); }
+    if (profile === undefined) { throw new Error("Voice update unconfirmed"); }
     agentSpeechProfiles ??= new Map();
     if (profile) { agentSpeechProfiles.set(agentId, profile); }
     else { agentSpeechProfiles.delete(agentId); }
-    agentVoiceStatus("agent_voice_saved");
     if (currentTurns.length) { renderChatStream(); }
   } catch (_e) {
-    agentVoiceStatus("agent_voice_save_error");
-  } finally {
-    agentVoiceBusy = false;
-    refreshAgentVoiceControls(form);
+    throw new Error(t("agent_voice_save_error"));
   }
 }
 
-function bindAgentVoiceSettings() {
-  const form = document.getElementById("agent-voice-form");
-  if (!form) { return; }
-  const { agent, model, voice } = form.elements;
-  agent.addEventListener("change", function () {
-    setAgentVoiceDraft(agent.value);
-    renderAgentVoiceSettings();
-    agentVoiceStatus("");
-  });
+function bindAgentEditorVoice(form) {
+  const { speech_model: model, speech_voice: voice } = form.elements;
+  const status = document.getElementById("agent-voice-feedback");
   model.addEventListener("change", function () {
     agentVoiceDraft.model = model.value;
     setSpeechVoiceOptions(voice, model.value);
     agentVoiceDraft.voice = model.value ? voice.value : "";
-    refreshAgentVoiceControls(form);
-    agentVoiceStatus("");
+    refreshAgentVoiceFields(form);
+    status.textContent = "";
   });
   voice.addEventListener("change", function () {
     agentVoiceDraft.voice = voice.value;
-    refreshAgentVoiceControls(form);
-    agentVoiceStatus("");
+    refreshAgentVoiceFields(form);
+    status.textContent = "";
   });
-  form.addEventListener("submit", function (event) { event.preventDefault(); saveAgentVoice(form); });
   document.getElementById("agent-voice-preview").addEventListener("click", async function () {
     const draft = { ...agentVoiceDraft, exact: true };
-    agentVoiceStatus("");
+    status.textContent = "";
     if (!await previewVoice(draft) && draft.agentId === agentVoiceDraft.agentId && draft.model === agentVoiceDraft.model && draft.voice === agentVoiceDraft.voice) {
-      agentVoiceStatus("agent_voice_play_error");
+      status.textContent = t("agent_voice_unavailable");
     }
   });
-  renderAgentVoiceSettings();
 }
 
 async function playSpeechResponse(res, onDone, isCurrent) {

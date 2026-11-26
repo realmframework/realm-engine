@@ -150,7 +150,7 @@ function syncTtsKeyUI() {
 }
 
 function syncKeyStatusUI() {
-  if (typeof renderAgentVoiceSettings === "function") { renderAgentVoiceSettings(); }
+  if (typeof renderAgentEditorVoice === "function") { renderAgentEditorVoice(); }
   const prov = providerEl.value, info = appKeyStatus[prov], configured = Boolean(info && info.configured), showCard = configured && !keyReplaceMode;
   renderProviderPills();
   if (typeof syncWebSearchUI === "function") { syncWebSearchUI(workspaceConfig); }

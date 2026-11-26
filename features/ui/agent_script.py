@@ -184,6 +184,7 @@ function populateAgentEditorSelects() {
   }
 }
 function openAgentEditor(agent) {
+  if (agentEditorSaving) { return; }
   populateAgentEditorSelects();
   const isNew = !agent, heading = document.getElementById("agent-editor-heading"), status = document.getElementById("agent-ed-status");
   if (heading) { heading.textContent = isNew ? "Create Custom Agent (persona.md)" : ("Editing " + agent.name + " · agents/" + agent.id + "/persona.md"); }
@@ -205,6 +206,7 @@ function openAgentEditor(agent) {
   if (typeof renderRealmClassPicker === "function") { renderRealmClassPicker(isNew ? "" : (agent.realm_class || "")); }
   const rawEl = document.getElementById("agent-ed-raw");
   if (rawEl) { rawEl.value = isNew ? "" : (agent.raw_markdown || ""); rawEl.dataset.synced = isNew ? "0" : "1"; }
+  setAgentVoiceDraft(agent?.id || ""); renderAgentEditorVoice();
   setAgentEditorMode(false); setAgentStudioTab("editor");
 }
 function renderAgentRoster() {
@@ -276,24 +278,6 @@ async function selectAgentUI(agentId) {
     if (typeof refreshContextUsage === "function" && currentChatId) { refreshContextUsage(); }
   } catch (err) { showToast(err.message || t("err_switch_agent")); }
 }
-async function saveAgentUI(event) {
-  event.preventDefault();
-  const status = document.getElementById("agent-ed-status");
-  const edProv = document.getElementById("agent-ed-provider"), edMdl = document.getElementById("agent-ed-model");
-  const v2 = typeof readAgentV2Fields === "function" ? readAgentV2Fields() : {};
-  const payload = agentEditorRawMode
-    ? { id: document.getElementById("agent-edit-id").value.trim(), name: document.getElementById("agent-ed-name").value.trim(), raw_markdown: document.getElementById("agent-ed-raw").value }
-    : Object.assign({ id: document.getElementById("agent-edit-id").value.trim(), name: document.getElementById("agent-ed-name").value.trim(), role: document.getElementById("agent-ed-role").value.trim(), realm_class: (document.getElementById("agent-ed-class") && document.getElementById("agent-ed-class").value) || "", tagline: document.getElementById("agent-ed-tagline").value.trim(), palette: document.getElementById("agent-ed-palette").value, default_format: document.getElementById("agent-ed-format").value, model_provider: edProv ? edProv.value : "", model_name: edProv && edProv.value && edMdl ? edMdl.value : "", temperature: Number(document.getElementById("agent-ed-temp").value || 0.2), instructions: document.getElementById("agent-ed-instructions").value }, v2);
-  try {
-    const res = await fetch("/api/agents", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    const d = await safeJson(res);
-    if (!res.ok) { throw new Error(d.detail || t("err_switch_agent")); }
-    agentTeam = d.agents || agentTeam; defaultAgentId = d.active_agent || defaultAgentId;
-    if (d.agent && d.agent.id === "saga" && typeof syncAgentNameUI === "function") { syncAgentNameUI(d.agent.name); }
-    syncActiveAgentBadge(); renderAgentRoster(); updateAgentSpeechProfiles(d.speech_profiles); setAgentStudioTab("roster");
-    showToast(t("toast_saved_agent", { name: (d.agent && d.agent.name) || payload.name || "Agent" }));
-  } catch (err) { if (status) { status.textContent = err.message; } }
-}
 async function deleteAgentUI(agentId) {
   const ag = agentTeam.find(a => a.id === agentId);
   if (!await confirmDeletion(t("cf_rm_agent_t"), t("cf_rm_agent_m", { name: (ag && ag.name) || agentId }), t("cf_rm_agent_btn"))) { return; }
@@ -338,7 +322,7 @@ function bindAgentControls() {
   if (tabE) { tabE.addEventListener("click", () => openAgentEditor(null)); }
   if (typeof bindRovingTablist === "function") { bindRovingTablist("#agent-studio-modal [role='tab']", tab => { if (tab.id === "agent-tab-editor") { openAgentEditor(null); } else if (tab.id === "agent-tab-builder") { setAgentStudioTab("builder"); } else { setAgentStudioTab("roster"); } }); }
   if (cancelBtn) { cancelBtn.addEventListener("click", () => setAgentStudioTab("roster")); }
-  if (form) { form.addEventListener("submit", saveAgentUI); }
+  if (form) { form.addEventListener("submit", saveAgentUI); bindAgentEditorVoice(form); }
   if (gBtn) { gBtn.addEventListener("click", () => setAgentEditorMode(false)); }
   if (rBtn) { rBtn.addEventListener("click", () => setAgentEditorMode(true)); }
   if (restoreBtn) { restoreBtn.addEventListener("click", restoreDefaultAgentsUI); }
