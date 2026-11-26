@@ -13,13 +13,14 @@ from core.ai_stream import build_workspace_tutor_config, require_local_policy
 from core.contracts import WorkspaceConfig
 from core.json_store import require_area_header, store_lock
 from core.workflow_contracts import (
+    WorkflowApprovalBody,
     WorkflowCreateBody,
     WorkflowPatchBody,
     WorkflowRun,
     WorkflowRunBody,
     WorkflowState,
 )
-from features.workflows import engine, store, templates
+from features.workflows import approvals, engine, store, templates
 
 
 def _payload(state: WorkflowState, area: str, extra: dict[str, object] | None = None) -> dict[str, object]:
@@ -114,7 +115,7 @@ def build_router(
 
         async def _gen() -> AsyncIterator[str]:
             run_id = ""
-            async for ev in engine.run_workflow_stream(wf, body.input_text, body.trigger_source, cfg, tcfg, x_api_key, cbs, root, approved=body.approved):
+            async for ev in engine.run_workflow_stream(wf, body.input_text, body.trigger_source, cfg, tcfg, x_api_key, cbs, root, approved=body.approved, interactive_approval=body.interactive_approval):
                 ev_name = str(ev.get("event") or "message")
                 if ev_name == "run_start":
                     run_id = str(ev.get("run_id") or "")
@@ -128,6 +129,12 @@ def build_router(
 
         return StreamingResponse(_gen(), media_type="text/event-stream", headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
 
+    @router.post("/api/workflows/runs/{run_id}/approve")
+    async def api_approve_run(request: Request, run_id: str, body: WorkflowApprovalBody) -> dict[str, object]:
+        cfg, _ = _area_path(request)
+        if not approvals.approve(run_id, cfg.knowledge_dir, body.token):
+            raise HTTPException(status_code=409, detail="This approval expired or belongs to another workflow.")
+        return {"approved": True}
     @router.post("/api/workflows/runs/{run_id}/cancel")
     async def api_cancel_run(run_id: str) -> dict[str, object]:
         return {"run_id": run_id, "cancelled": engine.cancel_run(run_id)}

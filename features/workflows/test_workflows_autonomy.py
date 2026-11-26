@@ -56,3 +56,40 @@ def test_workflow_pauses_on_tier2_under_tier1_only_while_reads_run_and_resumes_w
     assert saves == ["Out"]
     run_ok = [ev["run"] for ev in evts_ok if ev["event"] == "run_done"][0]
     assert isinstance(run_ok, dict) and run_ok["status"] == "completed"
+
+
+def test_mcp_approval_continues_only_the_reviewed_workflow_call(tmp_path: Path) -> None:
+    from features.workflows import approvals
+
+    action = WorkflowNode(
+        id="mcp", kind="mcp_tool", label="Record note",
+        config={"server_id": "notes", "tool_name": "record", "arguments_json": '{"title":"{{input}}"}'},
+    )
+    wf = _sample_wf().model_copy(update={"nodes": [action], "edges": []})
+    cfg = WorkspaceConfig(knowledge_dir="kb")
+    title = 'April "draft"'
+    calls: list[tuple[str, str, dict[str, object]]] = []
+    cbs: dict[str, object] = {"mcp_tool": lambda s, t, a: calls.append((s, t, a)) or "Saved"}
+
+    async def check() -> None:
+        # A broad approval boolean must not authorize a live MCP call.
+        legacy = engine.run_workflow_stream(wf, title, "manual", cfg, TutorConfig(), None, cbs, tmp_path, approved=True)
+        assert [ev["event"] async for ev in legacy] == ["run_start", "approval_required", "run_done"]
+        assert not calls
+
+        stream = engine.run_workflow_stream(wf, title, "manual", cfg, TutorConfig(), None, cbs, tmp_path, interactive_approval=True)
+        assert (await anext(stream))["event"] == "run_start"
+        review = await anext(stream)
+        approval = review["approval"]
+        assert isinstance(approval, dict)
+        assert approval["server_id"] == "notes" and approval["tool_name"] == "record"
+        assert approval["arguments"] == {"title": title} and not calls
+        run_id, token = str(review["run_id"]), str(approval["token"])
+        assert not approvals.approve(run_id, "other", token)
+        assert not approvals.approve(run_id, "kb", "another-token")
+        assert approvals.approve(run_id, "kb", token)
+        assert not approvals.approve(run_id, "kb", token)
+        assert [ev["event"] async for ev in stream] == ["step_start", "step_done", "run_done"]
+        assert calls == [("notes", "record", {"title": title})]
+
+    asyncio.run(check())

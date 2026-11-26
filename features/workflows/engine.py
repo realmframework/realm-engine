@@ -6,10 +6,11 @@ import time
 from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 
+from core import policy
 from core import workflow_contracts as wc
 from core.contracts import TutorConfig, WorkspaceConfig
 from core.net_security import scrub_secrets
-from features.workflows import nodes, scheduler, store
+from features.workflows import approvals, extra_nodes, nodes, scheduler, store
 from features.workflows.scheduler import (
     due_scheduled_workflows as due_scheduled_workflows,
 )
@@ -36,7 +37,7 @@ def _edge_is_active(edge: wc.WorkflowEdge, active: set[str], conds: dict[str, bo
 async def run_workflow_stream(
     wf: wc.WorkflowDefinition, user_input: str, trigger_source: str, cfg: WorkspaceConfig,
     tutor_cfg: TutorConfig, api_key: str | None, callbacks: dict[str, object],
-    root: Path | None = None, approved: bool = False,
+    root: Path | None = None, approved: bool = False, *, interactive_approval: bool = False,
 ) -> AsyncIterator[dict[str, object]]:
     """Execute workflow DAG, yielding live SSE dicts and ending with run_done/run_error."""
     ordered = store.topological_order(wf.nodes, wf.edges)
@@ -67,13 +68,25 @@ async def run_workflow_stream(
                 prev_text = "\n\n".join(outputs.get(e.source, "") for e in live if outputs.get(e.source, "")).strip()
             else:
                 prev_text = user_input
-            gate = nodes.check_node_autonomy(node, root, approved)
+            is_mcp = node.kind == "mcp_tool"
+            gate = nodes.check_node_autonomy(node, root, approved and not is_mcp)
             if gate is not None:
-                status, err_msg = "needs_approval", str(gate.get("reason") or "Player approval required.")
-                sr = wc.WorkflowStepResult(node_id=node.id, label=node.label, kind=node.kind, status="needs_approval", artifact_note=err_msg[:290])
-                steps.append(sr)
-                yield {"event": "approval_required", "run_id": run_id, "node_id": node.id, "label": node.label, "kind": node.kind, "gate": gate, "step": sr.model_dump()}
-                break
+                reason = str(gate.get("reason") or "Player approval required.")
+                waiting = wc.WorkflowStepResult(node_id=node.id, label=node.label, kind=node.kind, status="needs_approval", artifact_note=reason[:290])
+                challenge = None
+                if is_mcp and interactive_approval and trigger_source == "manual":
+                    action = extra_nodes.mcp_action(node, user_input, prev_text)
+                    challenge = approvals.prepare(run_id, cfg.knowledge_dir, node.id, *action)
+                try:
+                    yield {"event": "approval_required", "run_id": run_id, "node_id": node.id, "label": node.label, "kind": node.kind, "gate": gate, "step": waiting.model_dump(), "approval": challenge.model_dump() if challenge else None}
+                    accepted = challenge is not None and await approvals.wait(run_id, cancel_ev)
+                finally:
+                    if challenge is not None:
+                        approvals.discard(run_id)
+                if not accepted or policy.is_module_policy_disabled("workflows", root):
+                    status, err_msg = ("cancelled" if cancel_ev.is_set() else "needs_approval"), reason
+                    steps.append(waiting)
+                    break
             yield {"event": "step_start", "run_id": run_id, "node_id": node.id, "label": node.label, "kind": node.kind}
             t0 = time.monotonic()
             out_text, note, cond_val = await nodes.execute_node(node, user_input, prev_text, cfg, tutor_cfg, api_key, cancel_ev, callbacks, root)

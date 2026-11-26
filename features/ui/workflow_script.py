@@ -156,4 +156,32 @@ function bindWorkflowUX() {
   const gapModal = document.getElementById("gap-analysis-modal"), gapClose = document.getElementById("close-gap-modal");
   if (gapClose) { gapClose.addEventListener("click", () => gapModal && gapModal.close()); }
 }
+async function approveWorkflowStep(button) {
+  if (button.getAttribute("data-wf-approve-once") !== "mcp_tool") {
+    await runActiveWorkflowStream(wfPendingApprovalInput, true);
+    return;
+  }
+  if (!wfPendingMcpApproval) { return; }
+  const pending = wfPendingMcpApproval;
+  button.disabled = true;
+  try {
+    const reply = await areaFetch("/api/workflows/runs/" + encodeURIComponent(pending.runId) + "/approve", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: pending.token })
+    });
+    if (!reply.ok) {
+      const data = await safeJson(reply);
+      throw new Error(data.detail || "Workflow approval failed.");
+    }
+  } catch (err) {
+    button.disabled = false;
+    showToast(err.message || "Workflow approval failed.", 4000);
+  }
+}
+function renderWorkflowApprovalPreview(container, approval) {
+  const preview = container.querySelector("[data-wf-approval-preview]");
+  if (!preview || !approval) { return; }
+  preview.textContent = JSON.stringify({
+    server: approval.server_id, tool: approval.tool_name, arguments: approval.arguments
+  }, null, 2);
+}
 """

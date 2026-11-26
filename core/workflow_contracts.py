@@ -130,3 +130,16 @@ class WorkflowRunBody(StrictModel):
     model: str = Field(default="", max_length=120)
     trigger_source: str = Field(default="manual", max_length=40)
     approved: bool = False
+    interactive_approval: bool = False
+
+
+class WorkflowApproval(StrictModel):
+    token: str = Field(..., min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
+    node_id: str
+    server_id: str
+    tool_name: str
+    arguments: dict[str, object]
+
+
+class WorkflowApprovalBody(StrictModel):
+    token: str = Field(..., min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")

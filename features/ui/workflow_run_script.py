@@ -183,17 +183,19 @@ function renderWorkflowInspector(wf) {
   }
 }
 let wfPendingApprovalInput = "";
+let wfPendingMcpApproval = null;
 function renderWorkflowRuns() {
   const liveBox = document.getElementById("wf-live-console"), histBox = document.getElementById("wf-runs-history");
   if (liveBox) {
     liveBox.innerHTML = wfLiveSteps.map(function (s) {
-      const apprBtns = s.status === "needs_approval"
-        ? "<div class='flex items-center gap-1.5 pt-1'><button type='button' data-wf-approve-once class='wb-btn wb-btn-sm wb-btn-primary'>" + escapeHtml(t("aut_approve_once")) + "</button><button type='button' data-wf-open-aut class='wb-btn wb-btn-sm'>" + escapeHtml(t("aut_manage_tiers")) + "</button></div>" : "";
+      const apprBtns = s.status === "needs_approval" && (s.kind !== "mcp_tool" || (wfPendingMcpApproval && s.approval === wfPendingMcpApproval))
+        ? "<div class='flex items-center gap-1.5 pt-1'><button type='button' data-wf-approve-once='" + escapeHtml(s.kind) + "' class='wb-btn wb-btn-sm wb-btn-primary'>" + escapeHtml(t("aut_approve_once")) + "</button><button type='button' data-wf-open-aut class='wb-btn wb-btn-sm'>" + escapeHtml(t("aut_manage_tiers")) + "</button></div>" : "";
       return "<div class='wf-run-step'><div style='display:flex;justify-content:space-between;gap:0.4rem'><strong>" + escapeHtml(s.label) + "</strong><span class='wb-chip'>" + escapeHtml(s.status === "needs_approval" ? t("aut_needs_appr") : t(WF_STAT_KEYS[s.status] || "wf_st_completed")) + (s.duration_ms ? (" · " + s.duration_ms + "ms") : "") + "</span></div>"
         + (s.artifact_note ? "<div style='color:var(--accent);font-size:calc(0.8rem * var(--ui-scale,1))'>" + escapeHtml(s.artifact_note) + "</div>" : "")
-        + (s.output_preview ? "<div style='color:var(--text-muted);font-size:calc(0.78rem * var(--ui-scale,1));white-space:pre-wrap;max-height:5rem;overflow:auto'>" + escapeHtml(s.output_preview.slice(0, 260)) + "</div>" : "") + apprBtns + "</div>";
+        + (s.output_preview ? "<div style='color:var(--text-muted);font-size:calc(0.78rem * var(--ui-scale,1));white-space:pre-wrap;max-height:5rem;overflow:auto'>" + escapeHtml(s.output_preview.slice(0, 260)) + "</div>" : "") + (s.approval ? "<pre data-wf-approval-preview class='whitespace-pre-wrap break-words overflow-auto' style='max-height:15rem'></pre>" : "") + apprBtns + "</div>";
     }).join("");
-    liveBox.querySelectorAll("[data-wf-approve-once]").forEach(function (b) { b.addEventListener("click", function () { runActiveWorkflowStream(wfPendingApprovalInput, true); }); });
+    renderWorkflowApprovalPreview(liveBox, wfPendingMcpApproval);
+    liveBox.querySelectorAll("[data-wf-approve-once]").forEach(function (b) { b.addEventListener("click", function () { void approveWorkflowStep(b); }); });
     liveBox.querySelectorAll("[data-wf-open-aut]").forEach(function (b) { b.addEventListener("click", function () { if (typeof openProgrammingHub === "function") { openProgrammingHub("autonomy"); } }); });
   }
   if (histBox) {
@@ -226,6 +228,7 @@ function openWorkflowTemplatesModal() {
 async function runActiveWorkflowStream(inputText, approved) {
   const wf = activeWorkflow(); if (!wf) { return; }
   wfPendingApprovalInput = inputText || wf.name;
+  wfPendingMcpApproval = null;
   await persistActiveWorkflow(false);
   wfNodeRunState = {}; wfLiveSteps = []; wfActiveRunId = "pending";
   setWorkflowSideTab("runs");
@@ -235,12 +238,23 @@ async function runActiveWorkflowStream(inputText, approved) {
   const ctrl = new AbortController(); wfRunAbort = ctrl;
   const apiKey = getApiKey(), headers = Object.assign({ "Content-Type": "application/json" }, apiKey ? { "x-api-key": apiKey } : {});
   try {
-    const res = await areaFetch("/api/workflows/" + encodeURIComponent(wf.id) + "/run/stream", { method: "POST", headers: headers, signal: ctrl.signal, body: JSON.stringify({ input_text: inputText || wf.name, provider: providerEl ? providerEl.value : "ollama", model: (modelEl && modelEl.value) || "", trigger_source: "manual", approved: Boolean(approved) }) });
+    const res = await areaFetch("/api/workflows/" + encodeURIComponent(wf.id) + "/run/stream", { method: "POST", headers: headers, signal: ctrl.signal, body: JSON.stringify({ input_text: inputText || wf.name, provider: providerEl ? providerEl.value : "ollama", model: (modelEl && modelEl.value) || "", trigger_source: "manual", approved: Boolean(approved), interactive_approval: true }) });
     if (!res.ok) { const d = await safeJson(res); throw new Error(d.detail || "Workflow run failed"); }
     await readSseStream(res, function (evName, ev) {
       if (evName === "run_start") { wfActiveRunId = ev.run_id || ""; }
-      else if (evName === "step_start") { wfNodeRunState[ev.node_id] = "running"; renderWorkflowCanvas(wf); }
-      else if (evName === "approval_required" && ev.step) { wfNodeRunState[ev.step.node_id] = "needs_approval"; wfLiveSteps.push(ev.step); renderWorkflowCanvas(wf); renderWorkflowRuns(); showToast(ev.step.artifact_note || t("aut_needs_appr"), 4000); }
+      else if (evName === "step_start") {
+        if (wfPendingMcpApproval && wfPendingMcpApproval.node_id === ev.node_id) {
+          wfLiveSteps = wfLiveSteps.filter(function (step) { return step.approval !== wfPendingMcpApproval; });
+          wfPendingMcpApproval = null; renderWorkflowRuns();
+        }
+        wfNodeRunState[ev.node_id] = "running"; renderWorkflowCanvas(wf);
+      }
+      else if (evName === "approval_required" && ev.step) {
+        wfPendingMcpApproval = ev.approval ? Object.assign({}, ev.approval, { runId: ev.run_id }) : null;
+        wfNodeRunState[ev.step.node_id] = "needs_approval";
+        wfLiveSteps.push(Object.assign({}, ev.step, { approval: wfPendingMcpApproval }));
+        renderWorkflowCanvas(wf); renderWorkflowRuns(); showToast(ev.step.artifact_note || t("aut_needs_appr"), 4000);
+      }
       else if (evName === "step_done" && ev.step) { wfNodeRunState[ev.step.node_id] = ev.step.status; wfLiveSteps.push(ev.step); renderWorkflowCanvas(wf); renderWorkflowRuns(); }
       else if (evName === "step_skipped" && ev.step) { wfNodeRunState[ev.step.node_id] = "skipped"; wfLiveSteps.push(ev.step); renderWorkflowCanvas(wf); renderWorkflowRuns(); }
       else if (evName === "run_error") { showToast(ev.error || "Workflow failed", 4000); }
@@ -249,7 +263,7 @@ async function runActiveWorkflowStream(inputText, approved) {
   } catch (err) {
     if (!ctrl.signal.aborted) { showToast(err.message || "Workflow error", 3800); }
   } finally {
-    wfActiveRunId = ""; wfRunAbort = null;
+    wfActiveRunId = ""; wfRunAbort = null; wfPendingMcpApproval = null; renderWorkflowRuns();
     if (runBtn) { runBtn.hidden = false; } if (stopBtn) { stopBtn.hidden = true; }
     await loadWorkflowsSummary();
     if (typeof loadWorkBoardSummary === "function") { loadWorkBoardSummary(true); }

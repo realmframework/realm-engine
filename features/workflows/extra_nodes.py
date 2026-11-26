@@ -93,6 +93,15 @@ async def execute_extra_node(
         return body, f"Social Atomize preview ({plats})", None
 
     # mcp_tool (Tier 3 gated in engine before reaching execute_node)
+    server_id, tool_name, parsed_args = mcp_action(node, user_input, prev_output)
+    fn = callbacks.get("mcp_tool")
+    if callable(fn):
+        res = await asyncio.to_thread(fn, server_id, tool_name, parsed_args)
+        return str(res)[:4000], f"MCP {server_id}.{tool_name}", None
+    return json.dumps(parsed_args), f"MCP preview: {server_id}.{tool_name}", None
+
+
+def mcp_action(node: WorkflowNode, user_input: str, prev_output: str) -> tuple[str, str, dict[str, object]]:
     server_id = str(node.config.get("server_id") or "").strip()
     tool_name = str(node.config.get("tool_name") or "").strip()
     raw_args = str(node.config.get("arguments_json") or "{}").strip() or "{}"
@@ -104,8 +113,6 @@ async def execute_extra_node(
             raise ValueError("arguments_json must be a JSON object")
     except (ValueError, RecursionError) as exc:
         raise ValueError(f"Invalid MCP arguments JSON: {exc}") from exc
-    fn = callbacks.get("mcp_tool")
-    if callable(fn):
-        res = await asyncio.to_thread(fn, server_id, tool_name, parsed_args)
-        return str(res)[:4000], f"MCP {server_id}.{tool_name}", None
-    return json.dumps(parsed_args), f"MCP preview: {server_id}.{tool_name}", None
+    if len(json.dumps(parsed_args, ensure_ascii=False).encode("utf-8")) > 16_384:
+        raise ValueError("MCP workflow arguments exceed the review limit.")
+    return server_id, tool_name, parsed_args
