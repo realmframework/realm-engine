@@ -19,7 +19,7 @@ function syncRunMode() {
     if (mode === "search") { document.getElementById("tts-model").value = "disabled"; }
     appliedRunMode = mode; syncRagStudioUI();
   }
-  modelEl.disabled = mode === "search"; askTutorToggle.disabled = mode === "search";
+  modelEl.disabled = mode === "search"; askTutorToggle.disabled = mode === "search"; syncModelPicker(modelEl);
   for (const id of ["settings-model", "onboarding-model"]) { const m = document.getElementById(id); if (m) { m.disabled = modelEl.disabled; } }
 }
 async function applySelectedMode(prefix) {

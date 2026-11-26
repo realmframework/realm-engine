@@ -19,7 +19,8 @@ def area_lifespan(
     on_disk_change: Callable[[dict[str, list[str]]], None] | None = None,
     get_config: Callable[[], object] | None = None,
     workflow_tick: Callable[[], Awaitable[object]] | None = None,
-    on_shutdown: Callable[[], None] | None = None,
+    shutdown_callbacks: tuple[Callable[[], None], ...] = (),
+    maintenance_tick: Callable[[], Awaitable[object]] | None = None,
 ) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -47,28 +48,28 @@ def area_lifespan(
                 return resolved
 
         stop_event = start_vault_watcher(_active_dirs, on_disk_change or (lambda _c: None))
-        sched_task: asyncio.Task[None] | None = None
-        if workflow_tick is not None:
-            tick_fn = workflow_tick
+        async def _sched_loop(tick: Callable[[], Awaitable[object]], delay: int) -> None:
+            await asyncio.sleep(delay)
+            while True:
+                with suppress(Exception):
+                    await tick()
+                await asyncio.sleep(60)
 
-            async def _sched_loop() -> None:
-                while True:
-                    await asyncio.sleep(60)
-                    with suppress(Exception):
-                        await tick_fn()
-            sched_task = asyncio.create_task(_sched_loop())
+        tasks = [
+            asyncio.create_task(_sched_loop(tick, delay))
+            for tick, delay in ((workflow_tick, 60), (maintenance_tick, 2)) if tick is not None
+        ]
         try:
             yield
         finally:
-            if sched_task is not None:
-                sched_task.cancel()
-                with suppress(asyncio.CancelledError):
-                    await sched_task
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
             join_vault_watcher(stop_event, timeout=2.0)
             with suppress(Exception):
                 shutdown_sidecar()
-            if on_shutdown is not None:
+            for callback in shutdown_callbacks:
                 with suppress(Exception):
-                    on_shutdown()
+                    callback()
 
     return lifespan

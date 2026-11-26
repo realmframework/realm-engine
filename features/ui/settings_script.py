@@ -55,7 +55,7 @@ function activateSettingsTab(name, focus = false) {
   if (body) { body.scrollTop = 0; }
   if (focus) { selected.focus(); }
   if (name === "appearance" && typeof loadWorkspaceLogo === "function") { loadWorkspaceLogo(); }
-  if (name === "ai" || name === "voice") { refreshBudget(); loadKeyStatus(); }
+  if (name === "ai" || name === "voice") { refreshBudget(); loadKeyStatus(); syncSelectedProviderPanel(providerEl.value, true); }
   if (name === "rag") { syncRagStudioUI(); refreshSearchStatus(); }
   if (name === "privacy") { document.getElementById("compliance-area").textContent = activeKnowledgeArea || ""; runComplianceAudit(); }
   if (name === "desktop" && typeof syncHarnessSettingsUI === "function") { syncHarnessSettingsUI(); }

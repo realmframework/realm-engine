@@ -82,14 +82,13 @@ AI_CARDS_STYLES_CSS: str = r"""<style id="realm-ai-cards-styles">
 }
 .prov-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border-subtle); }
 .prov-region-pill { font-size: calc(0.68rem * var(--ui-scale, 1)); font-family: ui-monospace, monospace; padding: 0.14rem 0.52rem; border-radius: 999px; border: 1px solid var(--border-subtle); color: var(--text-muted); }
-.prov-model-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-.prov-model-chip {
-  padding: 0.28rem 0.62rem; border-radius: 0.55rem; border: 1px solid var(--border-subtle);
-  background: color-mix(in oklab, var(--background) 80%, transparent); color: var(--text-muted);
-  font-size: calc(0.74rem * var(--ui-scale, 1)); font-family: ui-monospace, monospace; cursor: pointer; transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
-}
-.prov-model-chip:hover { border-color: var(--accent); color: var(--text); }
-.prov-model-chip.is-selected { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; }
+.prov-model-search { width: 100%; padding: 0.45rem 0.6rem; border: 1px solid var(--border-control); border-radius: 0.45rem; background: var(--surface-raised); color: var(--text); font-size: 0.8rem; }
+.prov-model-list { max-height: min(22rem, 42vh); overflow: auto; overscroll-behavior: contain; }
+.prov-model-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 2.5rem; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border-subtle); cursor: pointer; font-size: 0.8rem; }
+.prov-model-row span { overflow-wrap: anywhere; }
+.prov-model-row small { display: block; color: var(--text-muted); font-size: 0.71rem; }
+.prov-model-row input { flex: none; }
+.prov-model-empty { color: var(--text-muted); font-size: 0.8rem; }
 
 /* Decision Models ("System One") Section */
 .dec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 0.5rem; }

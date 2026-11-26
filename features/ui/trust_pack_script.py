@@ -78,6 +78,7 @@ async function saveCustomEndpointSettings() {
     applyLocalPolicy();
     syncCustomEndpointBox();
     if (typeof loadModels === "function") { await loadModels(); }
+    if (providerEl.value === "custom") { await syncSelectedProviderPanel("custom", true); }
     if (st) { st.textContent = t("ce_saved"); }
   } catch (err) {
     if (st) { st.textContent = err.message || "Could not save endpoint."; }

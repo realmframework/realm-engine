@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Manage which chat models appear in the pickers in **Settings → AI & Voice**. REALM stores provider lists locally, checks configured cloud providers daily while running with cloud access allowed, and preserves the last list when a check fails.
 - Choose a workspace default in **Answer Formats**. Main chat and Copilot use an explicit choice first, then the agent’s format, then the workspace default.
 - Set and preview a speech model and voice for each agent from **Edit Agent**. Agents inherit the global **Voice & Audio** settings until you save an override.
 - **REALM Agentic Harness Core (`core/workspace_rules.py`, `core/harness_context.py`, `core/harness_hooks.py`, `core/harness_contracts.py`, `features/tutor_agent/tool_calling.py`, `features/agent_harness/`):**
@@ -61,6 +62,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Added [NOTICE](NOTICE) documenting MIT software licensing, REALM Framework v2.0 (CC BY-SA 4.0) attribution, Health & Vitality non-medical personal-wellness disclaimer (localized EN/DE/ES), and updated GDPR/EU AI Act audit scope text.
 
 ### Fixed
+- Keep the searchable Chat and Copilot model pickers attached to their buttons, including at the bottom of the desktop window.
 - Browser Pilot fits Copilot and chat browser steps to the selected model’s context window. Verification screens stop automated browsing and ask the user to continue in the open browser.
 - Agent editing starts at the top with Save Agent visible. Leaving with edits offers Save, Discard, or Keep editing.
 - The Agents and Answer Formats shortcuts show just their labels.

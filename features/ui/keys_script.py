@@ -226,9 +226,9 @@ async function saveAppApiKey(provider, rawKey, inputEl) {
   setSecretVisibility("onboarding-api-key", "toggle-onboarding-key-visibility", false);
   setSecretVisibility("tts-api-key", "toggle-tts-key-visibility", false);
   syncKeyStatusUI();
-  if (typeof provModelsCache === "object" && provModelsCache) { delete provModelsCache[provider]; }
-  if (typeof syncSelectedProviderPanel === "function" && PROVIDER_ORDER.includes(provider)) { syncSelectedProviderPanel(provider, true); }
-  if ((!localOnly() || isLocalProvider(provider)) && PROVIDER_ORDER.includes(provider)) { verifyAppApiKey(provider); }
+  if (PROVIDER_ORDER.includes(provider) && (!localOnly() || isLocalProvider(provider))) {
+    await checkProviderCatalog(provider);
+  }
   return true;
 }
 
@@ -242,6 +242,7 @@ async function removeAppApiKey(provider) {
   if (apiKeyEl) { apiKeyEl.value = ""; }
   syncKeyStatusUI();
   await loadModels();
+  if (provider === providerEl.value) { await syncSelectedProviderPanel(provider, true); }
   return true;
 }
 

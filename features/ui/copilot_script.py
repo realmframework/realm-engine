@@ -259,6 +259,8 @@ async function cpApplyAction(mIdx, aIdx) {
 async function cpSendPrompt(rawText) {
   const text = String(rawText || "").trim();
   if (!text || cpStreaming) { return; }
+  const cfg = cpResolveRequestConfig();
+  if (!cfg.model) { showToast("Choose an enabled model in Settings → AI & Voice.", 3500); return; }
   if (typeof consumeVoicePromptFlag === "function") { consumeVoicePromptFlag("copilot"); }
   if (typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && liveVoiceTarget === "copilot" && typeof setLiveVoiceState === "function") { setLiveVoiceState("thinking", text); }
   const inp = document.getElementById("cp-input");
@@ -266,7 +268,6 @@ async function cpSendPrompt(rawText) {
   if (typeof cpCloseFileMenu === "function") { cpCloseFileMenu(); }
   const thread = cpGetThread();
   thread.push({ role: "user", content: text });
-  const cfg = typeof cpResolveRequestConfig === "function" ? cpResolveRequestConfig() : { agentId: "saga", agentName: "Saga", agentClass: "", provider: "ollama", model: null, formatId: null, formatName: "" };
   const aiMsg = { role: "assistant", content: "", thinking: "", tools: [], telemetry: null, streaming: true, actions: [], error: "", meta: { agent_name: cfg.agentName, agent_class: cfg.agentClass || "", model: cfg.model || "", format_name: cfg.formatName || "" } };
   thread.push(aiMsg);
   renderCopilotThread(); cpSetBusy(true);
@@ -274,7 +275,7 @@ async function cpSendPrompt(rawText) {
   const ctrl = new AbortController(); cpController = ctrl;
   const payloadMsgs = thread.slice(0, -1).filter(function (m) { return m.content && (m.role === "user" || m.role === "assistant"); }).slice(-16).map(function (m) { return { role: m.role, content: m.content }; });
   try {
-    const apiKey = typeof getApiKey === "function" ? getApiKey() : "";
+    const apiKey = explicitKeyFor(cfg.provider);
     const headers = Object.assign({ "Content-Type": "application/json" }, apiKey ? { "x-api-key": apiKey } : {});
     const sendCtx = typeof cpBuildSendContext === "function" ? await cpBuildSendContext() : cpCollectContext();
     const res = await areaFetch("/api/copilot/chat/stream", {

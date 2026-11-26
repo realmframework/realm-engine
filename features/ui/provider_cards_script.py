@@ -28,7 +28,7 @@ const PROV_INFO = {
   mistral: { grp: "cloud", region: "Cloud · EU", desc: "European Mistral Large, Codestral & Ministral models." }
 };
 
-let provModelsCache = {}, provModelsFetchOp = 0, provDirFilter = "all", provDirQuery = "", aiActiveSubpane = "providers";
+let provModelsFetchOp = 0, provDirFilter = "all", provDirQuery = "", aiActiveSubpane = "providers";
 
 function providerCardMeta(prov) { return PROV_INFO[prov] || { grp: "cloud", region: "Cloud", desc: "AI model provider." }; }
 function providerLogoSvg(prov) { return PROV_LOGOS[prov] || PROV_LOGOS.custom; }
@@ -112,35 +112,92 @@ function renderProviderCardsGrid(barId, activeProv, locked) {
   return true;
 }
 
-function renderScopedProviderModels(prov, models) {
+function renderScopedProviderModels(provider, catalog) {
   const box = document.getElementById("provider-models-list");
-  if (!box) { return; }
-  const isCloud = !isLocalProvider(prov), configured = isProviderReady(prov);
-  if (isCloud && !configured) {
-    box.innerHTML = "<span class='text-xs text-[#738196]'>Save your " + escapeHtml(PROVIDER_LABELS[prov] || prov) + " API key above to unlock its models.</span>";
+  const search = document.getElementById("provider-model-search");
+  if (!box || !search) { return; }
+  const rows = catalog?.models || [];
+  const query = search.value.trim().toLowerCase();
+  const focusedModel = box.contains(document.activeElement) ? document.activeElement.dataset.model : null;
+  const matching = rows.filter(row => row.id.toLowerCase().includes(query));
+  search.hidden = !rows.length;
+  box.replaceChildren();
+  if (!matching.length) {
+    const empty = document.createElement("p");
+    empty.className = "prov-model-empty";
+    empty.textContent = query && rows.length ? "No matching models." :
+      provider === "builtin" ? "Install a Built-in Private AI tier to add models." :
+      !isProviderReady(provider) ? "Connect this provider to load its models." :
+      catalog?.checked_at ? "This provider reported no available chat models." : "Check for models to load this provider’s catalog.";
+    box.append(empty);
     return;
   }
-  if (!models || !models.length) {
-    box.innerHTML = "<span class='text-xs text-[#738196]'>" + escapeHtml(prov === "builtin" ? "Install a Built-in Private AI tier above to enable offline models." : (prov === "ollama" ? "No local Ollama chat models detected yet." : "No models loaded yet — click Reload or Test Key.")) + "</span>";
-    return;
-  }
-  const curModel = modelEl ? modelEl.value : "", curOpt = modelEl && modelEl.selectedIndex >= 0 ? modelEl.options[modelEl.selectedIndex] : null;
-  const curProv = (curOpt && curOpt.dataset && curOpt.dataset.provider) || providerEl.value;
-  box.innerHTML = models.slice(0, 24).map(function (m) {
-    const lbl = (prov === "builtin" && typeof formatBuiltinModelLabel === "function") ? formatBuiltinModelLabel(m) : m;
-    const isSel = m === curModel && curProv === prov;
-    return "<button type='button' data-prov-pick-model='" + escapeHtml(m) + "' data-prov-pick-p='" + escapeHtml(prov) + "' class='prov-model-chip" + (isSel ? " is-selected" : "") + "'>" + escapeHtml(lbl) + "</button>";
-  }).join("");
-  box.querySelectorAll("[data-prov-pick-model]").forEach(function (btn) {
-    btn.addEventListener("click", async function () {
-      const m = btn.getAttribute("data-prov-pick-model") || "", p = btn.getAttribute("data-prov-pick-p") || prov;
-      if (!m) { return; }
-      if (typeof loadModels === "function" && !Array.from(modelEl.options).some(function (o) { return o.value === m && o.dataset.provider === p; })) { await loadModels(); }
-      if (typeof selectActiveModel === "function") { selectActiveModel(m, p); }
-      renderScopedProviderModels(prov, models);
-      if (typeof showToast === "function") { showToast("Active model: " + m, 2000); }
+  const fragment = document.createDocumentFragment();
+  for (const row of matching) {
+    const label = document.createElement("label");
+    const name = document.createElement("span");
+    const toggle = document.createElement("input");
+    name.textContent = provider === "builtin" ? formatBuiltinModelLabel(row.id) : row.id;
+    if (!row.available) {
+      const unavailable = document.createElement("small");
+      unavailable.textContent = catalog?.checked_at ? "Unavailable" : "Awaiting provider check";
+      name.append(unavailable);
+    }
+    toggle.type = "checkbox";
+    toggle.dataset.model = row.id;
+    toggle.setAttribute("switch", "");
+    toggle.setAttribute("role", "switch");
+    toggle.checked = row.enabled;
+    toggle.disabled = !row.available && !row.enabled;
+    label.className = "prov-model-row";
+    label.append(name, toggle);
+    fragment.append(label);
+    toggle.addEventListener("change", async function () {
+      const enabled = toggle.checked;
+      toggle.disabled = true;
+      try {
+        const url = catalogProviderUrl(provider) + "&model=" + encodeURIComponent(row.id);
+        const res = await areaFetch(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) });
+        if (!res.ok) { throw new Error("Model visibility could not be saved."); }
+        modelCatalogRead = null;
+        await Promise.all([loadModels(), syncSelectedProviderPanel(providerEl.value, true)]);
+      } catch (error) {
+        toggle.checked = !enabled;
+        showToast(error.message, 3500);
+      } finally { toggle.disabled = !row.available && !toggle.checked; }
     });
-  });
+  }
+  box.append(fragment);
+  if (focusedModel) {
+    Array.from(box.querySelectorAll("input")).find(input => input.dataset.model === focusedModel)?.focus();
+  }
+}
+
+let scopedModelCatalog = null, scopedModelProvider = null;
+
+async function checkProviderCatalog(provider) {
+  const status = document.getElementById("provider-model-status");
+  const refresh = document.getElementById("prov-models-refresh");
+  if (provider === providerEl.value && refresh) { refresh.disabled = true; status.textContent = "Checking provider…"; }
+  let text;
+  try {
+    const result = await refreshModelInventory(provider);
+    text = {
+      updated: "Model catalog is up to date.",
+      busy: "A check is already in progress.",
+      recent: "A check just ran. Try again in a few seconds.",
+      unconfigured: "Connect this provider first.",
+      unsupported: "This endpoint has no chat model list.",
+      unauthorized: "The provider rejected the saved credentials. Check the key and try again.",
+      changed: "Provider settings changed during the check. Check again.",
+      failed: "Provider check failed. The last saved list is still available.",
+    }[result.status] || "Could not check this provider.";
+  } catch (error) { text = error.message; }
+  if (provider === providerEl.value) {
+    await syncSelectedProviderPanel(provider, true);
+    if (provider === providerEl.value && refresh) { refresh.disabled = false; status.textContent = text; }
+  }
+  await loadModels();
 }
 
 async function syncSelectedProviderPanel(prov, fetchModels) {
@@ -154,17 +211,29 @@ async function syncSelectedProviderPanel(prov, fetchModels) {
   if (regEl) { regEl.textContent = meta.region; }
   if (descEl) { descEl.textContent = meta.desc; }
   if (biWrap) { biWrap.hidden = p !== "builtin"; }
-  const isCloud = !isLocalProvider(p), configured = isProviderReady(p);
-  if ((isCloud && !configured) || (localOnly() && isCloud)) { renderScopedProviderModels(p, []); return; }
-  if (provModelsCache[p] && !fetchModels) { renderScopedProviderModels(p, provModelsCache[p]); return; }
-  const op = ++provModelsFetchOp, box = document.getElementById("provider-models-list");
-  if (box && !provModelsCache[p]) { box.innerHTML = "<span class='text-xs text-[#738196]'>Loading " + escapeHtml(PROVIDER_LABELS[p] || p) + " models…</span>"; }
+  const op = ++provModelsFetchOp, version = areaVersion;
+  const search = document.getElementById("provider-model-search");
+  const status = document.getElementById("provider-model-status");
+  const checked = document.getElementById("provider-model-checked");
+  if (scopedModelProvider !== p) {
+    scopedModelProvider = p;
+    scopedModelCatalog = null;
+    if (search) { search.value = ""; }
+    if (status) { status.textContent = ""; }
+    const refresh = document.getElementById("prov-models-refresh");
+    if (refresh) { refresh.disabled = false; }
+    if (checked) { checked.textContent = ""; }
+    renderScopedProviderModels(p, null);
+  }
+  if (scopedModelCatalog && !fetchModels) { return; }
   try {
-    const list = typeof fetchProviderChatModels === "function" ? await fetchProviderChatModels(p) : [];
-    if (op !== provModelsFetchOp) { return; }
-    provModelsCache[p] = list;
-    renderScopedProviderModels(p, list);
-  } catch (_e) { if (op === provModelsFetchOp) { renderScopedProviderModels(p, provModelsCache[p] || []); } }
+    const entry = await readProviderCatalog(p) || null;
+    if (op !== provModelsFetchOp || version !== areaVersion || p !== providerEl.value) { return; }
+    if (JSON.stringify(entry) === JSON.stringify(scopedModelCatalog)) { return; }
+    scopedModelCatalog = entry;
+    if (checked) { checked.textContent = entry?.checked_at ? "Last checked " + new Date(entry.checked_at * 1000).toLocaleString() : ""; }
+    renderScopedProviderModels(p, entry);
+  } catch (error) { if (status && op === provModelsFetchOp) { status.textContent = error.message; } }
 }
 
 function bindProviderCardsUX() {
@@ -187,14 +256,12 @@ function bindProviderCardsUX() {
     });
   }
   const refBtn = document.getElementById("prov-models-refresh");
-  if (refBtn) {
-    refBtn.addEventListener("click", async function () {
-      const p = providerEl ? providerEl.value : "builtin";
-      delete provModelsCache[p];
-      await syncSelectedProviderPanel(p, true);
-      if (typeof loadModels === "function") { await loadModels(); }
-    });
+  if (refBtn) { refBtn.addEventListener("click", () => checkProviderCatalog(providerEl.value)); }
+  const modelSearch = document.getElementById("provider-model-search");
+  if (modelSearch) {
+    modelSearch.addEventListener("input", () => renderScopedProviderModels(scopedModelProvider, scopedModelCatalog));
   }
+  startModelCatalogUpdates();
   setAiSubpane("providers");
   syncSelectedProviderPanel(providerEl ? providerEl.value : "builtin", false);
 }

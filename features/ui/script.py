@@ -14,6 +14,8 @@ from features.ui.install_script import INSTALL_SCRIPT
 from features.ui.interaction_script import INTERACTION_SCRIPT
 from features.ui.keys_script import KEYS_SCRIPT
 from features.ui.library_script import LIBRARY_SCRIPT
+from features.ui.model_catalog_script import MODEL_CATALOG_SCRIPT
+from features.ui.model_picker_script import MODEL_PICKER_SCRIPT
 from features.ui.onboarding_script import ONBOARDING_SCRIPT
 from features.ui.privacy_script import PRIVACY_SCRIPT
 from features.ui.scope_script import SCOPE_SCRIPT
@@ -69,6 +71,8 @@ function escapeHtml(value) { return String(value).replace(/&/g, "&amp;").replace
     + BACKUP_SCRIPT
     + INSTALL_SCRIPT
     + UX_BUNDLE_SCRIPT
+    + MODEL_CATALOG_SCRIPT
+    + MODEL_PICKER_SCRIPT
     + r"""
 function syncChunksToggle(tutorActive) {
   chunksHeader.classList.toggle("hidden", !tutorActive || chunkCount === 0); chunksHeader.classList.toggle("flex", tutorActive && chunkCount > 0);
@@ -134,7 +138,7 @@ async function toggleDictation() {
   rec.start();
 }
 function syncModelMirrors() {
-  if (typeof syncModelSelectWidth === "function") { syncModelSelectWidth(modelEl); }
+  syncModelPicker(modelEl);
   for (const id of ["settings-model", "onboarding-model"]) {
     const mirror = document.getElementById(id);
     if (mirror) { mirror.innerHTML = modelEl.innerHTML; if (modelEl.selectedIndex >= 0) { mirror.selectedIndex = modelEl.selectedIndex; } mirror.disabled = modelEl.disabled; }
@@ -146,6 +150,7 @@ function selectActiveModel(value, optProvider) {
   modelUserSelected = true;
   if (optProvider && optProvider !== providerEl.value && (!localOnly() || isLocalProvider(optProvider))) {
     providerEl.value = optProvider; document.getElementById("onboarding-provider").value = optProvider;
+    apiKeyEl.value = "";
     syncProviderPrivacyUI(optProvider, "settings-privacy-notice", "settings-api-key-group");
     syncProviderPrivacyUI(optProvider, "onboarding-privacy-notice", "onboarding-api-key-group");
     syncKeyStatusUI();
@@ -160,56 +165,6 @@ function selectActiveModel(value, optProvider) {
   if (typeof workspaceConfig === "object" && workspaceConfig) { workspaceConfig.preferred_provider = prov; workspaceConfig.preferred_model = value; }
   if (typeof persistAppearancePatch === "function") { persistAppearancePatch({ preferred_provider: prov, preferred_model: value }); }
   syncModelMirrors(); if (typeof syncOfflineStatusChrome === "function") { syncOfflineStatusChrome(); }
-}
-async function fetchProviderChatModels(provider) {
-  const apiKey = provider === providerEl.value ? getApiKey() : "";
-  const res = await areaFetch("/api/models?provider=" + encodeURIComponent(provider), { headers: apiKey ? { "x-api-key": apiKey } : {} });
-  if (!res.ok) { return []; }
-  const data = await safeJson(res);
-  return (data.chat_models || data.models || []).filter(function (m) { return !NON_CHAT_RE.test(m) && (!localOnly() || provider === "builtin" || !/cloud/i.test(m)); });
-}
-async function loadModels() {
-  const op = ++loadModelsOp, version = areaVersion, prevModel = modelUserSelected ? modelEl.value : "";
-  const wsProv = (typeof workspaceConfig !== "undefined" && workspaceConfig && workspaceConfig.preferred_provider) || "", wsModel = (typeof workspaceConfig !== "undefined" && workspaceConfig && workspaceConfig.preferred_model) || "";
-  const savedProv = wsProv || safeStorageGet("preferred_provider");
-  if (!modelUserSelected && savedProv && PROVIDER_ORDER.includes(savedProv) && savedProv !== providerEl.value && (!localOnly() || isLocalProvider(savedProv)) && (isLocalProvider(savedProv) || hasSavedKey(savedProv) || (savedProv === "custom" && Boolean(workspaceConfig && workspaceConfig.custom_base_url)))) {
-    providerEl.value = savedProv;
-    const obP = document.getElementById("onboarding-provider"); if (obP) { obP.value = savedProv; }
-    syncProviderPrivacyUI(savedProv, "settings-privacy-notice", "settings-api-key-group");
-    syncProviderPrivacyUI(savedProv, "onboarding-privacy-notice", "onboarding-api-key-group");
-  }
-  const activeProv = providerEl.value;
-  const providers = localOnly() ? (isLocalProvider("custom") ? ["builtin", "ollama", "custom"] : ["builtin", "ollama"]) : PROVIDER_ORDER.filter(function (p) { return isLocalProvider(p) || p === activeProv || hasSavedKey(p); });
-  const lists = await Promise.all(providers.map(function (p) { return fetchProviderChatModels(p).catch(function () { return []; }); }));
-  if (op !== loadModelsOp || version !== areaVersion) { return; }
-  modelEl.replaceChildren();
-  const grouped = providers.length > 1;
-  let activeModels = [];
-  providers.forEach(function (prov, idx) {
-    const models = lists[idx] || [];
-    if (prov === activeProv) { activeModels = models; }
-    if (!models.length) { return; }
-    const container = grouped ? document.createElement("optgroup") : modelEl;
-    if (grouped) { container.label = PROVIDER_LABELS[prov] || prov; modelEl.appendChild(container); }
-    for (const model of models) {
-      const opt = document.createElement("option");
-      opt.value = model; opt.textContent = (prov === "builtin" && typeof formatBuiltinModelLabel === "function") ? formatBuiltinModelLabel(model) : model; opt.dataset.provider = prov; opt.className = "bg-[#0B1020] text-[#EEF2F8]";
-      container.appendChild(opt);
-    }
-  });
-  const pool = activeModels.length ? activeModels : (lists.find(function (l) { return l.length; }) || []);
-  const preferred = (wsProv === activeProv && wsModel ? wsModel : null) || safeStorageGet("preferred_model:" + activeProv) || (savedProv === activeProv ? (wsModel || safeStorageGet("preferred_model")) : null) || (isLocalProvider(activeProv) ? safeStorageGet("preferred_local_model") : null);
-  const chosen = (prevModel && !NON_CHAT_RE.test(prevModel) && pool.includes(prevModel)) ? prevModel : ((preferred && pool.includes(preferred) ? preferred : null) || pool[0] || "");
-  if (!modelEl.options.length) {
-    const emptyOpt = document.createElement("option");
-    emptyOpt.value = ""; emptyOpt.disabled = true; emptyOpt.selected = true;
-    emptyOpt.textContent = typeof t === "function" ? t("no_models_avail") : "No models discovered";
-    modelEl.appendChild(emptyOpt);
-  } else {
-    const match = Array.from(modelEl.options).find(function (o) { return o.value === chosen && o.dataset.provider === activeProv; }) || Array.from(modelEl.options).find(function (o) { return o.value === chosen; });
-    if (match) { modelEl.selectedIndex = match.index; }
-  }
-  syncModelMirrors();
 }
 function setActiveTag(tag) { selectedTag = tag; renderLibraryTopics(); }
 function renderResults(results, tutorActive) {
@@ -259,6 +214,8 @@ async function runSearch(withTutor, opts) {
   if (areaSwitching) { return; }
   if (!q && !selectedTag) { resetHome(); return; }
   if (!q && selectedTag) { await openLibraryCatalog(selectedTag); return; }
+  const agentPinned = agentTeam.some(agent => agent.id === effAgentId && agent.model_provider && agent.model_name);
+  if (useTutor && !modelEl.value && !agentPinned) { showToast("Choose an enabled model in Settings → AI & Voice.", 3500); return; }
   if (!currentChatId) { currentChatId = newChatId(); }
   const runChatId = currentChatId;
   if (typeof syncCenterChatTab === "function") { syncCenterChatTab(runChatId, q.slice(0, 36)); }
@@ -270,17 +227,17 @@ async function runSearch(withTutor, opts) {
   const turnIdx = currentTurns.length - 1; queryEl.value = ""; if (typeof autoResizeQuery === "function") { autoResizeQuery(); } setViewMode(true); setLoadingState(true); renderChatStream();
   const newTurnEl = document.getElementById("turn-" + turnIdx); if (newTurnEl) { scrollIntoViewAsync(newTurnEl, { behavior: "smooth", block: "start" }); }
   try {
-    const apiKey = getApiKey(), headers = Object.assign({ "Content-Type": "application/json", "x-request-id": reqId }, apiKey ? { "x-api-key": apiKey } : {});
+    const provider = providerForCurrentModel(), apiKey = explicitKeyFor(provider), headers = Object.assign({ "Content-Type": "application/json", "x-request-id": reqId }, apiKey ? { "x-api-key": apiKey } : {});
     const useWeb = Boolean(typeof webSearchForMessage !== "undefined" && webSearchForMessage && !localOnly() && workspaceConfig && workspaceConfig.web_search_enabled);
-    const turnBody = { subfolder: activeScope.subfolder, doc_id: activeScope.doc_id, query: q, tag: selectedTag, ask_tutor: Boolean(useTutor), use_web_search: useWeb, free_chat: Boolean(typeof freeChatMode !== "undefined" && freeChatMode), format_id: (typeof pinnedFormatId !== "undefined" && pinnedFormatId) || null, agent_id: effAgentId, instruction_prefix: effInstr, provider: providerEl.value, model: modelEl.value.trim() || null, api_key: apiKey || null, top_k: ragConfig.top_k, retrieval_mode: ragConfig.retrieval_mode, rrf_k: ragConfig.rrf_k, temperature: ragConfig.temperature, muted_doc_ids: typeof xrayMutedDocs !== "undefined" ? xrayMutedDocs.slice() : [], pinned_doc_ids: typeof xrayPinnedDocs !== "undefined" ? xrayPinnedDocs.slice() : [] };
+    const turnBody = { subfolder: activeScope.subfolder, doc_id: activeScope.doc_id, query: q, tag: selectedTag, ask_tutor: Boolean(useTutor), use_web_search: useWeb, free_chat: Boolean(typeof freeChatMode !== "undefined" && freeChatMode), format_id: (typeof pinnedFormatId !== "undefined" && pinnedFormatId) || null, agent_id: effAgentId, instruction_prefix: effInstr, provider: provider, model: modelEl.value.trim() || null, api_key: apiKey || null, top_k: ragConfig.top_k, retrieval_mode: ragConfig.retrieval_mode, rrf_k: ragConfig.rrf_k, temperature: ragConfig.temperature, muted_doc_ids: typeof xrayMutedDocs !== "undefined" ? xrayMutedDocs.slice() : [], pinned_doc_ids: typeof xrayPinnedDocs !== "undefined" ? xrayPinnedDocs.slice() : [] };
     if (useTutor && typeof runStreamingTurn === "function") {
       const outcome = await runStreamingTurn(currentChatId, turnBody, headers, controller.signal, pendingTurn, turnIdx, version);
       if (!outcome || !outcome.fallback) { return; }
     }
     const fastParams = new URLSearchParams({ q: q, ask_tutor: "false", use_web_search: String(useWeb), top_k: String(ragConfig.top_k), retrieval_mode: ragConfig.retrieval_mode, rrf_k: String(ragConfig.rrf_k), temperature: String(ragConfig.temperature) });
     for (const [key, value] of Object.entries(activeScope)) { if (value !== null) { fastParams.set(key, value); } }
-    if (providerEl.value !== "ollama") { fastParams.set("retrieval_mode", "lexical"); }
-    fastParams.set("provider", providerEl.value); fastParams.set("model", modelEl.value); if (selectedTag) { fastParams.set("tag", selectedTag); }
+    if (provider !== "ollama") { fastParams.set("retrieval_mode", "lexical"); }
+    fastParams.set("provider", provider); fastParams.set("model", modelEl.value); if (selectedTag) { fastParams.set("tag", selectedTag); }
     const fastResponse = await areaFetch("/api/search?" + fastParams.toString(), { headers: headers, signal: controller.signal });
     if (fastResponse.status === 499 || controller.signal.aborted || version !== areaVersion) { return; }
     const fastData = await safeJson(fastResponse);
@@ -303,7 +260,7 @@ async function runSearch(withTutor, opts) {
 }
 async function askTutor() { askTutorToggle.checked = appliedRunMode !== "search"; await runSearch(askTutorToggle.checked); }
 function submitQuery() { if (typeof tryExpandInlineSlashSubmit === "function" && tryExpandInlineSlashSubmit()) { return; } const hasRec = typeof activeSlashRecipe !== "undefined" && Boolean(activeSlashRecipe); if (queryEl.value.trim() || selectedTag || hasRec) { runSearch(askTutorToggle.checked && (queryEl.value.trim().length > 0 || hasRec)); } else { queryEl.focus(); } }
-document.getElementById("search-form").addEventListener("submit", function (e) { e.preventDefault(); if (activeController) { stopActiveRequest(); return; } submitQuery(); }); document.getElementById("model-refresh").addEventListener("click", loadModels);
+document.getElementById("search-form").addEventListener("submit", function (e) { e.preventDefault(); if (activeController) { stopActiveRequest(); return; } submitQuery(); }); document.getElementById("model-refresh").addEventListener("click", () => checkProviderCatalog(providerEl.value));
 if (submitBtn) { submitBtn.addEventListener("click", function (e) { if (activeController) { e.preventDefault(); stopActiveRequest(); } }); }
 document.addEventListener("keydown", function (e) { if (e.key === "Escape" && activeController && !document.querySelector("dialog[open]")) { stopActiveRequest(); } });
 document.getElementById("chunks-toggle-btn").addEventListener("click", function () { chunksCollapsed = !chunksCollapsed; syncChunksToggle(true); });
@@ -344,7 +301,7 @@ document.getElementById("onboarding-save-key-btn").addEventListener("click", asy
 document.getElementById("toggle-cloud-access-btn").addEventListener("click", async function () { await setCloudAccess(localOnly()); });
 document.getElementById("save-tts-key-btn").addEventListener("click", async function () { const mVal = document.getElementById("tts-model").value, prov = mVal.startsWith("elevenlabs") ? "elevenlabs" : "openai", el = document.getElementById("tts-api-key"); if (await saveAppApiKey(prov, el.value, el) && currentTurns.length) { renderChatStream(); } });
 document.querySelectorAll(".seed-chip").forEach(function (chip) { chip.addEventListener("click", function () { queryEl.value = chip.getAttribute("data-seed") || ""; askTutor(); }); });
-bindSidebarDrawer();
+bindModelPicker(modelEl); bindSidebarDrawer();
 syncProviderPrivacyUI(providerEl.value, "settings-privacy-notice", "settings-api-key-group"); syncRagStudioUI(); initializeWorkspace();
 </script>"""
 )

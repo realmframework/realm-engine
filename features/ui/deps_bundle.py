@@ -2,6 +2,7 @@
 
 from features.ui import (
     cloud_access,
+    model_catalog_routes,
     public_config,
     public_rate_limit,
     route_helpers,
@@ -16,7 +17,7 @@ from features.ui import (
 )
 
 __all__ = [
-    "cloud_access", "public_config", "public_rate_limit", "route_helpers",
+    "cloud_access", "model_catalog_routes", "public_config", "public_rate_limit", "route_helpers",
     "selection", "slides_source", "startup", "ui_routers",
     "upload_guard", "work_bridge", "workflow_bridge", "workspace",
 ]

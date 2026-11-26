@@ -155,8 +155,7 @@ async function syncAgentModelChoices(selectedProvider, selectedModel) {
   mdlSel.innerHTML = "<option value=''>Loading…</option>";
   let list = [];
   try {
-    const res = await areaFetch("/api/models?provider=" + encodeURIComponent(selectedProvider));
-    if (res.ok) { const d = await safeJson(res); list = (d.chat_models || d.models || []).filter(m => !NON_CHAT_RE.test(m)); }
+    list = await fetchProviderChatModels(selectedProvider);
   } catch (_e) {}
   if (op !== agentModelOp) { return; }
   if (selectedModel && !list.includes(selectedModel)) { list = [selectedModel].concat(list); }

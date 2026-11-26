@@ -93,7 +93,8 @@ function positionPopoverNearTrigger(pop, trigger, opts) {
   let left = opt.align === "right" ? (box ? (br.right - pw - pad) : (tr.right - pw)) : (opt.side === "right" ? (tr.right + gap) : tr.left);
   let top = opt.side === "right" ? tr.top : (tr.bottom + gap);
   if (opt.side === "right" && opt.align === "bottom") { top = tr.bottom - ph; }
-  if (top + ph > window.innerHeight - pad) { top = opt.side === "right" ? (window.innerHeight - ph - pad) : (tr.top - ph - gap); }
+  if (opt.preferAbove && tr.top - ph - gap >= pad) { top = tr.top - ph - gap; }
+  else if (top + ph > window.innerHeight - pad) { top = opt.side === "right" ? (window.innerHeight - ph - pad) : (tr.top - ph - gap); }
   if (left + pw > br.right - pad) { left = br.right - pw - pad; }
   pop.style.left = Math.max(br.left + pad, Math.round(left)) + "px";
   pop.style.top = Math.max(pad, Math.round(top)) + "px";

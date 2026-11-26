@@ -108,11 +108,12 @@ function syncCopilotControls() {
       mdlSel.title = t("cp_model_aria");
       const opts = Array.from(mdlSel.options);
       const saved = cpModelOverride
-        ? (opts.find(function (o) { return o.value === cpModelOverride && (!cpProviderOverride || o.dataset.provider === cpProviderOverride); }) || opts.find(function (o) { return o.value === cpModelOverride; }))
+        ? opts.find(o => o.value === cpModelOverride && (!cpProviderOverride || o.dataset.provider === cpProviderOverride))
         : null;
       if (saved) { mdlSel.selectedIndex = saved.index; }
       else if (modelEl.selectedIndex >= 0 && modelEl.selectedIndex < opts.length) { mdlSel.selectedIndex = modelEl.selectedIndex; }
     }
+    syncModelPicker(mdlSel);
   }
   const fmtSel = document.getElementById("cp-format-select");
   if (fmtSel) {
@@ -140,8 +141,8 @@ function cpResolveRequestConfig() {
   const agentId = (ag && ag.id) || cpAgentId || (typeof activeAgentId !== "undefined" && activeAgentId) || "saga";
   const mdlSel = document.getElementById("cp-model-select");
   const opt = mdlSel && mdlSel.selectedIndex >= 0 ? mdlSel.options[mdlSel.selectedIndex] : null;
-  const prov = (opt && opt.dataset && opt.dataset.provider) || cpProviderOverride || (typeof providerEl !== "undefined" && providerEl && providerEl.value) || "ollama";
-  const model = (opt && opt.value) || cpModelOverride || (typeof modelEl !== "undefined" && modelEl && modelEl.value.trim()) || "";
+  const prov = opt?.dataset.provider || providerForCurrentModel();
+  const model = opt?.value || "";
   const fmtSel = document.getElementById("cp-format-select");
   const formatId = (fmtSel && fmtSel.value) || cpFormatId || "";
   const fmtObj = formatId && typeof availableFormats !== "undefined" && Array.isArray(availableFormats)
@@ -224,6 +225,7 @@ function bindCopilotControlsUX() {
   if (tierSel) { tierSel.addEventListener("change", function () { setCopilotAutonomyTier(tierSel.value); }); }
   loadCopilotAutonomyTier();
   if (mdlSel) {
+    bindModelPicker(mdlSel);
     mdlSel.addEventListener("change", function () {
       const opt = mdlSel.selectedOptions && mdlSel.selectedOptions[0];
       cpModelOverride = mdlSel.value || "";

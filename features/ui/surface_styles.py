@@ -88,6 +88,16 @@ details.export-menu[open] > summary .btn-chev, details#library-tools-menu[open] 
 .cp-dock-row { display: flex; align-items: flex-end; gap: 0.4rem; }
 .cp-meta-bar { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
 .cp-meta-select { flex: 1 1 0; min-width: 0; height: 1.85rem; line-height: 1.85rem; border-radius: 0.5rem; border: 1px solid var(--border-subtle); background-color: var(--surface-glass); color: var(--text-muted); font-size: calc(0.72rem * var(--ui-scale, 1)); padding: 0 1.65rem 0 0.5rem !important; outline: none; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; appearance: none !important; -webkit-appearance: none !important; }
+.model-picker-trigger { position: relative; display: block; max-width: min(14rem, 26vw); min-width: 0; padding: 0.35rem 1.25rem 0.35rem 0.55rem; border-radius: 0.55rem; color: var(--text-muted); font-size: calc(0.78rem * var(--ui-scale, 1)); text-align: left; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.model-picker-trigger::after { content: ""; position: absolute; inset-inline-end: 0.55rem; top: 43%; width: 0.34rem; height: 0.34rem; border: solid currentColor; border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.model-picker-trigger:hover:not(:disabled), .model-picker-trigger[aria-expanded="true"] { color: var(--text); background-color: var(--hover-tint); }
+.model-picker-trigger:focus-visible, .model-picker button:focus-visible, .model-picker input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.rail-popover.model-picker { width: min(19rem, calc(100vw - 1rem)); min-width: 0; max-width: calc(100vw - 1rem); }
+.model-picker input { display: block; width: 100%; padding: 0.45rem 0.6rem; margin-bottom: 0.25rem; border: 1px solid var(--border-control); border-radius: 0.45rem; background-color: var(--surface-raised); color: var(--text); font-size: 0.8rem; }
+.model-picker-list { overflow: auto; overscroll-behavior: contain; max-height: min(16rem, 45vh); }
+.model-picker-group { padding: 0.5rem 0.6rem 0.25rem; font-size: 0.73rem; color: var(--text-muted); }
+.model-picker .turn-popover-item { display: block; width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.model-picker .turn-popover-item[aria-pressed="true"] { background: var(--hover-tint); color: var(--accent); }
 .cp-meta-select:hover:not(:disabled) { border-color: color-mix(in oklab, var(--accent) 44%, var(--border)); color: var(--text); }
 .cp-meta-select:focus-visible { border-color: var(--accent); color: var(--text); }
 .cp-meta-select:disabled { opacity: 0.85; cursor: default; color: var(--accent); border-color: color-mix(in oklab, var(--accent) 32%, transparent); }

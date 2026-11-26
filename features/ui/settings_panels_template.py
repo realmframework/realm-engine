@@ -45,7 +45,17 @@ AI_PROVIDERS_FIELDS: str = (
             </div>
             <span id="api-key-status" role="status" class="text-xs text-[#A0B0C8]"></span>
           </div>
-          <div class="flex flex-col gap-1.5 pt-2 border-t border-[rgba(238,242,248,0.08)]"><div class="flex items-center justify-between gap-2"><span class="text-xs font-medium text-[#A0B0C8]">Available models from this provider (click to activate)</span><button id="prov-models-refresh" type="button" class="text-2xs text-[#4BB8E8] hover:underline">↻ Reload</button></div><div id="provider-models-list" class="prov-model-chips"></div></div>
+          <section aria-labelledby="provider-model-heading" class="flex flex-col gap-2 pt-3 border-t border-[rgba(238,242,248,0.08)]">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <h3 id="provider-model-heading" class="text-sm font-medium">Chat models</h3>
+              <button id="prov-models-refresh" type="button" class="wb-btn wb-btn-sm">Check for models</button>
+            </div>
+            <p class="text-xs text-[#A0B0C8]">Enable the models you want in the pickers. Existing agent pins stay as configured.</p>
+            <input id="provider-model-search" type="search" aria-label="Filter provider models" placeholder="Filter models" hidden class="prov-model-search">
+            <div id="provider-models-list" class="prov-model-list"></div>
+            <p id="provider-model-checked" class="text-xs text-[#A0B0C8]"></p>
+            <p id="provider-model-status" role="status" class="text-xs text-[#A0B0C8]"></p>
+          </section>
         </div>
       </div>
     </div>"""

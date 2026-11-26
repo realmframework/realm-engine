@@ -18,11 +18,11 @@ VERIFY_TIMEOUT_SECONDS = 8.0
 ELEVENLABS_USER_URL = "https://api.elevenlabs.io/v1/user"
 
 
-def _probe_url_and_headers(provider: str, key: str) -> tuple[str, dict[str, str]] | None:
+def model_discovery_target(provider: str, key: str, custom_base: str = "") -> tuple[str, dict[str, str]] | None:
     if provider == "ollama":
         return f"{ollama_base_url()}/api/tags", {}
     if provider == "custom":
-        base, _ = resolve_custom_settings()
+        base, _ = resolve_custom_settings(custom_base)
         return (custom_models_url(base), {"Authorization": f"Bearer {key}"} if key else {}) if base else None
     if provider == "elevenlabs":
         return ELEVENLABS_USER_URL, {"xi-api-key": key}
@@ -57,7 +57,7 @@ def verify_provider_key(provider: str, api_key: str | None = None) -> dict[str, 
     key = "" if clean_provider == "ollama" else (get_api_key(clean_provider, api_key) or "")
     if clean_provider not in {"ollama", "custom"} and not key:
         return {"ok": False, "status": "missing", "models_count": 0}
-    target = _probe_url_and_headers(clean_provider, key)
+    target = model_discovery_target(clean_provider, key)
     if target is None:
         return {"ok": True, "status": "saved", "models_count": 0}
     url, headers = target

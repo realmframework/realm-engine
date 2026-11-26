@@ -40,6 +40,7 @@ from features.social import router as social_router
 from features.terminal import router as terminal_router
 from features.terminal import service as terminal_service
 from features.tutor_agent import budget, key_verify, providers, streaming, tool_calling
+from features.tutor_agent.catalog_fetch import fetch_catalog_models
 from features.tutor_agent.models_discovery import discover_models
 from features.tutor_agent.service import ask_tutor as run_tutor
 from features.ui import deps_bundle as ui_deps
@@ -98,6 +99,7 @@ def _invalidate_index(_changes: dict[str, list[str]]) -> None:
 def build_public_app(data_dir: Path | None = None, quota_check: ui_deps.public_rate_limit.QuotaChecker | None = None) -> FastAPI:
     return ui_deps.public_config.build_public_fastapi(lambda d: ingest_directory(d, read_only=True), route_query_intent, hybrid_search, lambda *a, **kw: embed_text(*a, **kw), lambda *a, **kw: run_tutor(*a, skip_local_budget=True, public_mode=True, **kw), budget.estimate_usage, data_dir=data_dir, quota_check=quota_check, hydrate=embedder.hydrate_embeddings, prepare_search=lambda chunks: prepare_public_search(chunks, hybrid_search))
 def _build_local_app() -> FastAPI:
+    model_router, model_tick = ui_deps.model_catalog_routes.build_catalog(lambda: WORKSPACE_CONFIG, key_verify.model_discovery_target, fetch_catalog_models)
     cloud_guard = ui_deps.cloud_access.build_guard(lambda: WORKSPACE_CONFIG, budget.check_and_record_budget, budget.estimate_usage)
     wf_cbs = lambda cfg: ui_deps.workflow_bridge.build_workflow_callbacks(cfg, get_index, _reindex, hybrid_search, stream_messages_events, cloud_guard, slides_service.export_deck_bytes, work_board_service.add_tasks_from_text, impact_router.log_workflow_impact, social_atomize=lambda t, b, p: social_atomizer.atomize_sync(workspace.REPO_ROOT, cfg.knowledge_dir or "knowledge_base", t, b, p), mcp_reviewed_tool=lambda sid, tn, args, target: str(mcp_hub_service.invoke_tool_guarded(workspace.REPO_ROOT, sid, tn, args, approved=True, local_only=WORKSPACE_CONFIG.strict_local_only, expected_target=target).get("result") or "ok"), mcp_target=lambda sid: mcp_hub_service.describe_target(workspace.REPO_ROOT, sid))  # noqa: E731
     async def _bg_tick() -> None:
@@ -105,11 +107,8 @@ def _build_local_app() -> FastAPI:
         await workflow_engine.tick_scheduled_workflows(WORKSPACE_CONFIG, cbs, workspace.REPO_ROOT)
         await routines_service.tick_scheduled_routines(WORKSPACE_CONFIG, stream_messages_events, search_fn=lambda q: str(cbs["vault_search"](q, 5)), save_note_fn=lambda title, md: str(cbs["save_guide"](title, md, "routines")), root=workspace.REPO_ROOT)  # type: ignore[operator]
         memory_heartbeat.run_heartbeat(workspace.REPO_ROOT, WORKSPACE_CONFIG.knowledge_dir, work_enabled=modules_service.is_module_enabled(workspace.REPO_ROOT, "work_os"), health_enabled=modules_service.is_module_enabled(workspace.REPO_ROOT, "health_vitality"))
-    def _on_shutdown() -> None:
-        terminal_service.close_all_sessions()
-        browser_service.close_session()
-        harness_router.cleanup_worktrees()
-    local = FastAPI(title="REALM Engine", version=version.APP_VERSION, lifespan=ui_deps.startup.area_lifespan(converters.repair_directory_topics, _invalidate_index, lambda: WORKSPACE_CONFIG, _bg_tick, _on_shutdown))
+    local = FastAPI(title="REALM Engine", version=version.APP_VERSION, lifespan=ui_deps.startup.area_lifespan(converters.repair_directory_topics, _invalidate_index, lambda: WORKSPACE_CONFIG, _bg_tick, (terminal_service.close_all_sessions, browser_service.close_session, harness_router.cleanup_worktrees), model_tick))
+    local.include_router(model_router)
     http_guard.install_safe_error_handlers(local)
     local.add_middleware(ui_deps.upload_guard.upload_body_guard)
     local.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
