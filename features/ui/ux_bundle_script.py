@@ -48,6 +48,7 @@ from features.ui.person_card_script import PERSON_CARD_SCRIPT
 from features.ui.power_script import POWER_SCRIPT
 from features.ui.prog_script import PROG_SCRIPT
 from features.ui.provider_cards_script import PROVIDER_CARDS_SCRIPT
+from features.ui.provider_models_script import PROVIDER_MODELS_SCRIPT
 from features.ui.realm_classes_script import REALM_CLASSES_SCRIPT
 from features.ui.req_script import REQ_SCRIPT
 from features.ui.routines_script import ROUTINES_SCRIPT
@@ -135,6 +136,7 @@ UX_BUNDLE_SCRIPT: str = (
     + AGENT_VOICE_SCRIPT
     + VOICE_CONTROL_SCRIPT
     + LIVE_VOICE_SCRIPT
+    + PROVIDER_MODELS_SCRIPT
     + PROVIDER_CARDS_SCRIPT
     + DECISIONS_SCRIPT
     + PERSON_CARD_SCRIPT

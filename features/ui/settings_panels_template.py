@@ -4,19 +4,17 @@ from features.ui.experience_template import CUSTOM_ENDPOINT_HTML
 from features.ui.local_ai_template import BUILTIN_AI_SETTINGS_PANEL
 
 AI_PROVIDERS_FIELDS: str = (
-    r"""    <div class="flex flex-col gap-3.5 text-sm">
+    r"""    <div class="ai-provider-workspace flex flex-col gap-3.5 text-sm">
       <div id="policy-ai-banner" hidden role="status" class="rounded-lg bg-[#4BB8E8]/10 border border-[#4BB8E8]/35 px-3 py-2 text-xs text-[#EEF2F8]"></div>
       <div class="ai-active-strip">
         <div class="flex items-center gap-2.5 flex-1 min-w-0 flex-wrap">
-          <label for="settings-model" data-i18n="active_model" class="text-xs uppercase tracking-wider text-[#738196] font-mono shrink-0">Active Chat Model</label>
+          <label for="settings-model" class="text-sm font-medium shrink-0">Active chat model</label>
           <select id="settings-model" aria-label="Active AI Model" class="flex-1 min-w-[12rem] bg-[#04060F] border border-[rgba(238,242,248,0.12)] focus:border-[#4BB8E8] px-3 py-1.5 rounded-lg text-sm text-[#EEF2F8] outline-none cursor-pointer"></select>
         </div>
         <div class="flex items-center gap-2 shrink-0 flex-wrap">
-          <button id="model-refresh" type="button" title="Refresh models" aria-label="Refresh models" data-i18n-title="aria_refresh_models" data-i18n-aria-label="aria_refresh_models" class="bg-[#0B1020] border border-[rgba(238,242,248,0.12)] hover:border-[#4BB8E8] px-2.5 py-1.5 rounded-lg text-xs text-[#A0B0C8] hover:text-[#EEF2F8] transition">↻ Refresh</button>
           <button id="toggle-cloud-access-btn" type="button" data-i18n="allow_cloud" class="px-2.5 py-1.5 rounded-lg bg-[#04060F] border border-[#4BB8E8]/40 text-xs font-medium text-[#4BB8E8] hover:bg-[#4BB8E8]/10 transition">Allow Cloud APIs</button>
         </div>
       </div>
-      <div id="cloud-access-banner" role="status" class="rounded-lg bg-[#04060F] border border-[rgba(238,242,248,0.08)] px-3.5 py-2 text-xs text-[#A0B0C8]">Local-Only Lock is ON — click <strong class="text-[#EEF2F8]">Allow Cloud APIs</strong> to use paid API keys alongside Built-in Private AI &amp; Ollama.</div>
       <select id="provider" aria-label="AI Provider" class="visually-hidden"><option value="builtin">Built-in Private AI</option><option value="ollama" selected>Ollama Local</option><option value="custom">Custom / Gateway (OpenAI-Compatible)</option><option value="kimi">Kimi / Moonshot</option><option value="deepseek">DeepSeek</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option><option value="anthropic">Anthropic</option><option value="xai">xAI</option><option value="mistral">Mistral</option></select>
       <div class="prov-directory">
         <aside class="prov-sidebar" aria-label="AI provider directory">
@@ -25,8 +23,9 @@ AI_PROVIDERS_FIELDS: str = (
           <div id="saved-keys-bar" role="group" aria-label="AI providers and saved keys" class="prov-list"></div>
         </aside>
         <div id="provider-detail-card" class="prov-detail-card">
-          <div class="prov-detail-head"><div class="flex items-start gap-3 min-w-0"><span id="prov-detail-logo" class="prov-logo" aria-hidden="true"></span><div class="min-w-0"><div class="flex items-center gap-2 flex-wrap"><strong id="prov-detail-name" class="text-sm font-semibold text-[#EEF2F8]">Ollama (Local)</strong><span id="prov-detail-region" class="prov-region-pill">100% Local</span></div><p id="prov-detail-desc" class="text-xs text-[#A0B0C8] m-0 mt-0.5">Local Ollama server — chat, embeddings, Phonon TTS &amp; System One decisions.</p></div></div><button type="button" data-open-settings-tab="privacy" data-i18n="manage_local_policy" class="text-xs text-[#4BB8E8] hover:underline shrink-0">Privacy policy</button></div>
+          <div class="prov-detail-head"><div class="flex items-start gap-3 min-w-0"><span id="prov-detail-logo" class="prov-logo" aria-hidden="true"></span><div class="min-w-0"><div class="flex items-center gap-2 flex-wrap"><strong id="prov-detail-name" class="text-sm font-semibold text-[#EEF2F8]">Ollama (Local)</strong><span id="prov-detail-region" class="prov-region-pill">100% Local</span></div></div></div><button type="button" data-open-settings-tab="privacy" data-i18n="manage_local_policy" class="text-xs text-[#4BB8E8] hover:underline shrink-0">Privacy policy</button></div>
           <div id="settings-privacy-notice" role="status" data-i18n="local_exec_notice" class="text-xs text-[#738196]">Local execution — data stays on this device</div>
+          <details id="provider-connection" class="prov-connection"><summary>Connection settings</summary>
           <div id="prov-builtin-wrap" hidden>"""
     + BUILTIN_AI_SETTINGS_PANEL
     + r"""</div>"""
@@ -45,16 +44,24 @@ AI_PROVIDERS_FIELDS: str = (
             </div>
             <span id="api-key-status" role="status" class="text-xs text-[#A0B0C8]"></span>
           </div>
-          <section aria-labelledby="provider-model-heading" class="flex flex-col gap-2 pt-3 border-t border-[rgba(238,242,248,0.08)]">
-            <div class="flex items-center justify-between gap-2 flex-wrap">
-              <h3 id="provider-model-heading" class="text-sm font-medium">Chat models</h3>
+          </details>
+          <section aria-labelledby="provider-model-heading" class="prov-model-section">
+            <div class="prov-model-toolbar">
+              <div><h3 id="provider-model-heading">Model catalog</h3><p id="provider-model-checked" class="prov-model-meta"></p></div>
               <button id="prov-models-refresh" type="button" class="wb-btn wb-btn-sm">Check for models</button>
             </div>
-            <p class="text-xs text-[#A0B0C8]">Enable the models you want in the pickers. Existing agent pins stay as configured.</p>
-            <input id="provider-model-search" type="search" aria-label="Filter provider models" placeholder="Filter models" hidden class="prov-model-search">
-            <div id="provider-models-list" class="prov-model-list"></div>
-            <p id="provider-model-checked" class="text-xs text-[#A0B0C8]"></p>
-            <p id="provider-model-status" role="status" class="text-xs text-[#A0B0C8]"></p>
+            <div id="provider-model-filters" class="prov-model-filters" hidden>
+              <input id="provider-model-search" type="search" aria-label="Filter models" placeholder="Find a model" class="prov-model-search">
+              <select id="provider-model-kind" aria-label="Model type" class="prov-model-search"><option value="chat">Chat models</option><option value="all">All types</option><option value="specialized">Specialized models</option></select>
+              <select id="provider-model-sort" aria-label="Sort models" class="prov-model-search"><option value="latest">Newest first</option><option value="input">Lowest input price</option><option value="output">Lowest output price</option></select>
+            </div>
+            <p id="provider-model-status" role="status" class="prov-model-meta"></p>
+            <p id="provider-model-empty" class="prov-model-meta"></p>
+            <p id="provider-model-pricing" class="prov-model-meta" hidden><span id="provider-model-price-note"></span> <a id="provider-model-price-source" target="_blank" rel="noopener noreferrer">Provider pricing ↗</a></p>
+            <table id="provider-model-table" class="prov-model-table" aria-label="Models and prices" aria-describedby="provider-model-pricing" hidden>
+              <thead><tr><th scope="col">Model</th><th scope="col">Input</th><th scope="col">Output</th><th scope="col">In picker</th></tr></thead>
+              <tbody id="provider-models-list"></tbody>
+            </table>
           </section>
         </div>
       </div>

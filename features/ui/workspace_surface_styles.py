@@ -71,6 +71,7 @@ dialog.is-canvas-page::backdrop { display: none; }
 #settings-modal .cfg-content input:not([type="checkbox"]):not([type="range"]):not([type="color"]),
 #settings-modal .cfg-content select, #settings-modal .cfg-content textarea { background-color: color-mix(in oklab, var(--background) 85%, var(--surface-raised)) !important; background-image: none; box-shadow: none; }
 .cfg-content-inner { max-inline-size: 56rem; width: 100%; margin-inline: auto; }
+.cfg-content-inner:has(#settings-panel-ai:not([hidden])) { max-inline-size: 74rem; }
 .cfg-page-head { margin-bottom: 1.5rem; padding-bottom: 1rem; border-bottom: 1px solid var(--border-subtle); }
 .cfg-page-title { margin: 0; font-size: calc(1.55rem * var(--ui-scale, 1)) !important; font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
 .cfg-page-sub { margin: 0.35rem 0 0; font-size: calc(0.88rem * var(--ui-scale, 1)); color: var(--text-muted); }

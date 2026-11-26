@@ -1,6 +1,7 @@
 """Dedicated CSS for Per-Provider AI Cards, Decision Models Playground & Live Voice Overlay."""
 
 from features.ui.live_voice_styles import LIVE_VOICE_STYLES_CSS
+from features.ui.provider_models_styles import PROVIDER_MODELS_STYLES_CSS
 
 AI_CARDS_STYLES_CSS: str = r"""<style id="realm-ai-cards-styles">
 /* Scalable Settings -> AI & Models Sub-Navigation & Master-Detail Provider Directory */
@@ -19,8 +20,10 @@ AI_CARDS_STYLES_CSS: str = r"""<style id="realm-ai-cards-styles">
   display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;
   padding: 0.7rem 0.95rem; border-radius: 0.9rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 86%, var(--surface-raised));
 }
-.prov-directory { display: grid; grid-template-columns: minmax(14rem, 16.5rem) minmax(0, 1fr); gap: 0.9rem; align-items: start; }
-@media (max-width: 820px) { .prov-directory { grid-template-columns: minmax(0, 1fr); } }
+.ai-provider-workspace { container-type: inline-size; }
+.prov-directory { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+@container (min-width: 46rem) { .prov-directory { grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr); } }
+@container (max-width: 45.99rem) { .prov-sidebar .prov-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); } .prov-grp-lbl { grid-column: 1 / -1; } }
 .prov-sidebar {
   display: flex; flex-direction: column; gap: 0.55rem; padding: 0.7rem; border-radius: 0.95rem;
   border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 88%, transparent);
@@ -37,17 +40,18 @@ AI_CARDS_STYLES_CSS: str = r"""<style id="realm-ai-cards-styles">
   color: var(--text-muted); font-size: calc(0.69rem * var(--ui-scale, 1)); font-weight: 500; cursor: pointer;
 }
 .prov-filter-btn[aria-pressed="true"] { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 16%, transparent); color: var(--accent); font-weight: 600; }
-.prov-list { display: flex; flex-direction: column; gap: 0.24rem; max-height: 28rem; overflow-y: auto; padding-right: 0.1rem; }
+.prov-list { display: flex; flex-direction: column; gap: 0.24rem;  }
 .prov-grp-lbl {
   font-size: calc(0.64rem * var(--ui-scale, 1)); font-family: ui-monospace, monospace; text-transform: uppercase;
   letter-spacing: 0.07em; color: var(--text-subtle); padding: 0.42rem 0.35rem 0.12rem;
 }
 .prov-row {
-  width: 100%; display: flex; align-items: center; gap: 0.55rem; padding: 0.48rem 0.55rem; border-radius: 0.68rem;
+  width: 100%; display: flex; align-items: center; gap: 0.55rem; padding: 0.35rem 0.55rem; border-radius: 0.68rem;
   border: 1px solid transparent; background: transparent; color: var(--text); text-align: left; cursor: pointer;
   transition: border-color 0.12s ease, background-color 0.12s ease;
 }
 .prov-row:hover:not(:disabled) { background: color-mix(in oklab, var(--surface-raised) 82%, transparent); border-color: var(--border-subtle); }
+.prov-sidebar .prov-row .prov-desc { display: none; }
 .prov-row.is-active { border-color: var(--accent); background: color-mix(in oklab, var(--accent) 13%, var(--surface-raised)); }
 .prov-row:disabled { opacity: 0.4; cursor: not-allowed; }
 .prov-row-logo {
@@ -82,13 +86,9 @@ AI_CARDS_STYLES_CSS: str = r"""<style id="realm-ai-cards-styles">
 }
 .prov-detail-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border-subtle); }
 .prov-region-pill { font-size: calc(0.68rem * var(--ui-scale, 1)); font-family: ui-monospace, monospace; padding: 0.14rem 0.52rem; border-radius: 999px; border: 1px solid var(--border-subtle); color: var(--text-muted); }
-.prov-model-search { width: 100%; padding: 0.45rem 0.6rem; border: 1px solid var(--border-control); border-radius: 0.45rem; background: var(--surface-raised); color: var(--text); font-size: 0.8rem; }
-.prov-model-list { max-height: min(22rem, 42vh); overflow: auto; overscroll-behavior: contain; }
-.prov-model-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 2.5rem; padding: 0.4rem 0.5rem; border-bottom: 1px solid var(--border-subtle); cursor: pointer; font-size: 0.8rem; }
-.prov-model-row span { overflow-wrap: anywhere; }
-.prov-model-row small { display: block; color: var(--text-muted); font-size: 0.71rem; }
-.prov-model-row input { flex: none; }
-.prov-model-empty { color: var(--text-muted); font-size: 0.8rem; }
+.prov-connection { border-block: 1px solid var(--border-subtle); padding-block: 0.55rem; }
+.prov-connection summary { color: var(--text-muted); cursor: pointer; font-size: 0.84rem; }
+.prov-connection[open] summary { margin-block-end: 0.65rem; }
 
 /* Decision Models ("System One") Section */
 .dec-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(11.5rem, 1fr)); gap: 0.5rem; }
@@ -137,4 +137,4 @@ AI_CARDS_STYLES_CSS: str = r"""<style id="realm-ai-cards-styles">
   background: color-mix(in oklab, var(--accent) 16%, transparent) !important;
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent) 55%, transparent);
 }
-</style>""" + LIVE_VOICE_STYLES_CSS
+</style>""" + LIVE_VOICE_STYLES_CSS + PROVIDER_MODELS_STYLES_CSS

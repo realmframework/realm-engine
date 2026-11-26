@@ -18,12 +18,13 @@ from core.model_catalog import (
     valid_model_id,
     write_catalog,
 )
+from core.model_catalog_metadata import DiscoveredCatalog
 from core.runtime import is_loopback_url
 from core.secrets import get_api_key
 from features.ui import workspace
 
 Target = Callable[[str, str, str], tuple[str, dict[str, str]] | None]
-Fetch = Callable[[ProviderName, str, dict[str, str]], Awaitable[list[str]]]
+Fetch = Callable[[ProviderName, str, dict[str, str]], Awaitable[DiscoveredCatalog]]
 _ACTIVE: set[ProviderName] = set()
 _ATTEMPTS: dict[ProviderName, tuple[Path, str, float]] = {}
 _DAY = 24 * 60 * 60
@@ -79,7 +80,7 @@ async def refresh(
             if provider == "custom" and not saved["checked_at"] and (headers or not is_loopback_url(url)):
                 return "unchecked"
             interval = 300 if provider == "ollama" and is_loopback_url(url) else _DAY
-            if 0 <= time.time() - saved["checked_at"] < interval:
+            if "details" in saved and 0 <= time.time() - saved["checked_at"] < interval:
                 return "recent"
         if provider in _ACTIVE:
             return "busy"
@@ -96,7 +97,8 @@ async def refresh(
             if workspace.REPO_ROOT != root or not allowed(current, provider) or identity(current, provider, target)[0] != scope:
                 return "changed"
             saved = read_catalog(root, provider, scope)
-            saved["models"] = discovered
+            saved["models"] = discovered["models"]
+            saved["details"] = discovered.get("details", {})
             saved["checked_at"] = int(time.time())
             write_catalog(root, provider, saved)
         return "updated"

@@ -25,9 +25,8 @@ function applyLocalPolicy() {
   const cpMic = document.getElementById("cp-mic-btn");
   if (cpMic) { cpMic.disabled = locked && !localSttOk; cpMic.title = localSttOk ? t("cp_mic_tip") : micTip; }
   document.getElementById("governance-lock-state").textContent = locked ? t("priv_lock_on") : t("priv_lock_off");
-  const cloudBtn = document.getElementById("toggle-cloud-access-btn"), cloudBanner = document.getElementById("cloud-access-banner");
+  const cloudBtn = document.getElementById("toggle-cloud-access-btn");
   if (cloudBtn) { cloudBtn.textContent = locked ? t("allow_cloud") : t("lock_local"); }
-  if (cloudBanner) { cloudBanner.innerHTML = locked ? t("cloud_banner_locked") : t("cloud_banner_open"); }
   if (typeof renderProviderPills === "function") { renderProviderPills(); }
   if (typeof syncWebSearchUI === "function") { syncWebSearchUI(workspaceConfig); }
   syncProviderPrivacyUI(providerEl.value, "settings-privacy-notice", "settings-api-key-group");

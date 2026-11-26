@@ -15,6 +15,7 @@ from core.model_catalog import (
     valid_model_id,
     write_catalog,
 )
+from core.model_catalog_metadata import can_use_for_chat
 from features.ui import model_catalog_refresh as service
 from features.ui import workspace
 from features.ui.privacy import require_local
@@ -38,8 +39,13 @@ def build_catalog(
             for p in providers:
                 if service.allowed(active, p):
                     entry = service.view(workspace.REPO_ROOT, active, p, target)
-                    entry["models"] = [row for row in entry["models"] if row["enabled"] and row["available"]]
-                    entries[p] = entry
+                    entries[p] = {
+                        "checked_at": entry["checked_at"],
+                        "models": [
+                            {"id": row["id"], "available": True, "enabled": True}
+                            for row in entry["models"] if row["enabled"] and row["available"]
+                        ],
+                    }
             return entries
 
     @router.post("/api/model-catalog/refresh")
@@ -68,8 +74,11 @@ def build_catalog(
             scope = service.identity(active, provider, target)[0]
             catalog = read_catalog(root, provider, scope)
             rows = service.view(root, active, provider, target)["models"]
-            if not valid_model_id(model) or not any(row["id"] == model and (row["available"] or not enabled) for row in rows):
+            row = next((row for row in rows if row["id"] == model), None)
+            if not valid_model_id(model) or row is None or (enabled and not row["available"]):
                 raise HTTPException(404, "This model is no longer available from this provider.")
+            if enabled and not can_use_for_chat(row.get("details", {})):
+                raise HTTPException(422, "This model is for a different task and cannot be used in the chat picker.")
             if len(catalog["choices"]) >= MAX_MODELS * 2 and model not in catalog["choices"]:
                 catalog["choices"] = {m: v for m, v in catalog["choices"].items() if m in catalog["models"]}
             catalog["choices"][model] = enabled

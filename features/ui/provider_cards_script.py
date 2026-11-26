@@ -112,67 +112,6 @@ function renderProviderCardsGrid(barId, activeProv, locked) {
   return true;
 }
 
-function renderScopedProviderModels(provider, catalog) {
-  const box = document.getElementById("provider-models-list");
-  const search = document.getElementById("provider-model-search");
-  if (!box || !search) { return; }
-  const rows = catalog?.models || [];
-  const query = search.value.trim().toLowerCase();
-  const focusedModel = box.contains(document.activeElement) ? document.activeElement.dataset.model : null;
-  const matching = rows.filter(row => row.id.toLowerCase().includes(query));
-  search.hidden = !rows.length;
-  box.replaceChildren();
-  if (!matching.length) {
-    const empty = document.createElement("p");
-    empty.className = "prov-model-empty";
-    empty.textContent = query && rows.length ? "No matching models." :
-      provider === "builtin" ? "Install a Built-in Private AI tier to add models." :
-      !isProviderReady(provider) ? "Connect this provider to load its models." :
-      catalog?.checked_at ? "This provider reported no available chat models." : "Check for models to load this provider’s catalog.";
-    box.append(empty);
-    return;
-  }
-  const fragment = document.createDocumentFragment();
-  for (const row of matching) {
-    const label = document.createElement("label");
-    const name = document.createElement("span");
-    const toggle = document.createElement("input");
-    name.textContent = provider === "builtin" ? formatBuiltinModelLabel(row.id) : row.id;
-    if (!row.available) {
-      const unavailable = document.createElement("small");
-      unavailable.textContent = catalog?.checked_at ? "Unavailable" : "Awaiting provider check";
-      name.append(unavailable);
-    }
-    toggle.type = "checkbox";
-    toggle.dataset.model = row.id;
-    toggle.setAttribute("switch", "");
-    toggle.setAttribute("role", "switch");
-    toggle.checked = row.enabled;
-    toggle.disabled = !row.available && !row.enabled;
-    label.className = "prov-model-row";
-    label.append(name, toggle);
-    fragment.append(label);
-    toggle.addEventListener("change", async function () {
-      const enabled = toggle.checked;
-      toggle.disabled = true;
-      try {
-        const url = catalogProviderUrl(provider) + "&model=" + encodeURIComponent(row.id);
-        const res = await areaFetch(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) });
-        if (!res.ok) { throw new Error("Model visibility could not be saved."); }
-        modelCatalogRead = null;
-        await Promise.all([loadModels(), syncSelectedProviderPanel(providerEl.value, true)]);
-      } catch (error) {
-        toggle.checked = !enabled;
-        showToast(error.message, 3500);
-      } finally { toggle.disabled = !row.available && !toggle.checked; }
-    });
-  }
-  box.append(fragment);
-  if (focusedModel) {
-    Array.from(box.querySelectorAll("input")).find(input => input.dataset.model === focusedModel)?.focus();
-  }
-}
-
 let scopedModelCatalog = null, scopedModelProvider = null;
 
 async function checkProviderCatalog(provider) {
@@ -187,7 +126,7 @@ async function checkProviderCatalog(provider) {
       busy: "A check is already in progress.",
       recent: "A check just ran. Try again in a few seconds.",
       unconfigured: "Connect this provider first.",
-      unsupported: "This endpoint has no chat model list.",
+      unsupported: "This endpoint has no model list.",
       unauthorized: "The provider rejected the saved credentials. Check the key and try again.",
       changed: "Provider settings changed during the check. Check again.",
       failed: "Provider check failed. The last saved list is still available.",
@@ -204,21 +143,24 @@ async function syncSelectedProviderPanel(prov, fetchModels) {
   const raw = prov || (providerEl ? providerEl.value : "builtin");
   const p = PROVIDER_ORDER.includes(raw) ? raw : (providerEl && PROVIDER_ORDER.includes(providerEl.value) ? providerEl.value : "builtin");
   const logoEl = document.getElementById("prov-detail-logo"), nameEl = document.getElementById("prov-detail-name");
-  const regEl = document.getElementById("prov-detail-region"), descEl = document.getElementById("prov-detail-desc");
+  const regEl = document.getElementById("prov-detail-region");
   const biWrap = document.getElementById("prov-builtin-wrap"), meta = providerCardMeta(p);
   if (logoEl) { logoEl.innerHTML = providerLogoSvg(p); }
   if (nameEl) { nameEl.textContent = PROVIDER_LABELS[p] || p; }
   if (regEl) { regEl.textContent = meta.region; }
-  if (descEl) { descEl.textContent = meta.desc; }
   if (biWrap) { biWrap.hidden = p !== "builtin"; }
   const op = ++provModelsFetchOp, version = areaVersion;
   const search = document.getElementById("provider-model-search");
   const status = document.getElementById("provider-model-status");
   const checked = document.getElementById("provider-model-checked");
+  const connection = document.getElementById("provider-connection");
+  connection.hidden = p === "ollama";
   if (scopedModelProvider !== p) {
+    connection.open = !isProviderReady(p);
     scopedModelProvider = p;
     scopedModelCatalog = null;
     if (search) { search.value = ""; }
+    document.getElementById("provider-model-kind").value = "chat";
     if (status) { status.textContent = ""; }
     const refresh = document.getElementById("prov-models-refresh");
     if (refresh) { refresh.disabled = false; }
@@ -258,8 +200,10 @@ function bindProviderCardsUX() {
   const refBtn = document.getElementById("prov-models-refresh");
   if (refBtn) { refBtn.addEventListener("click", () => checkProviderCatalog(providerEl.value)); }
   const modelSearch = document.getElementById("provider-model-search");
-  if (modelSearch) {
-    modelSearch.addEventListener("input", () => renderScopedProviderModels(scopedModelProvider, scopedModelCatalog));
+  const renderCatalog = () => renderScopedProviderModels(scopedModelProvider, scopedModelCatalog);
+  if (modelSearch) { modelSearch.addEventListener("input", renderCatalog); }
+  for (const id of ["provider-model-kind", "provider-model-sort"]) {
+    document.getElementById(id).addEventListener("change", renderCatalog);
   }
   startModelCatalogUpdates();
   setAiSubpane("providers");

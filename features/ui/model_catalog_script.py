@@ -5,13 +5,16 @@ async function loadModels() {
   const op = ++loadModelsOp, version = areaVersion, prevModel = modelUserSelected ? modelEl.value : "";
   const wsProv = (typeof workspaceConfig !== "undefined" && workspaceConfig && workspaceConfig.preferred_provider) || "", wsModel = (typeof workspaceConfig !== "undefined" && workspaceConfig && workspaceConfig.preferred_model) || "";
   const savedProv = wsProv || safeStorageGet("preferred_provider");
-  if (!modelUserSelected && savedProv && PROVIDER_ORDER.includes(savedProv) && savedProv !== providerEl.value && (!localOnly() || isLocalProvider(savedProv)) && (isLocalProvider(savedProv) || hasSavedKey(savedProv) || (savedProv === "custom" && Boolean(workspaceConfig && workspaceConfig.custom_base_url)))) {
+  const browsingProviders = settingsModal.open && !document.getElementById("settings-panel-ai").hidden;
+  if (!browsingProviders && !modelUserSelected && savedProv && PROVIDER_ORDER.includes(savedProv) && savedProv !== providerEl.value && (!localOnly() || isLocalProvider(savedProv)) && (isLocalProvider(savedProv) || hasSavedKey(savedProv) || (savedProv === "custom" && Boolean(workspaceConfig && workspaceConfig.custom_base_url)))) {
     providerEl.value = savedProv;
     const obP = document.getElementById("onboarding-provider"); if (obP) { obP.value = savedProv; }
     syncProviderPrivacyUI(savedProv, "settings-privacy-notice", "settings-api-key-group");
     syncProviderPrivacyUI(savedProv, "onboarding-privacy-notice", "onboarding-api-key-group");
   }
-  const activeProv = providerEl.value;
+  const currentProvider = modelEl.selectedOptions[0]?.dataset.provider;
+  const keepCurrent = browsingProviders || currentProvider === savedProv;
+  const activeProv = (keepCurrent && (currentProvider || savedProv)) || providerEl.value;
   const providers = localOnly() ? (isLocalProvider("custom") ? ["builtin", "ollama", "custom"] : ["builtin", "ollama"]) : PROVIDER_ORDER.filter(function (p) { return isLocalProvider(p) || p === activeProv || hasSavedKey(p); });
   let catalog;
   try { catalog = await readModelCatalog(); } catch (_error) { return; }
