@@ -1,5 +1,4 @@
 """Multi-tab native 120Hz macOS WKWebView child subviews with persistent isolated cookie store."""
-from __future__ import annotations
 
 import importlib
 import json
@@ -10,22 +9,25 @@ from pathlib import Path
 from typing import Any
 
 from core import native_browser
+from core.native_browser_actions import (
+    dispose_webview,
+    navigate_history_step,
+    reset_tabs,
+)
 from core.native_browser_store import (
     apply_tab_frames,
     build_meta_sync_js,
     build_native_snapshot,
     create_child_webview,
-    dispose_webview,
     ephemeral_data_store,
     make_wk_delegate,
     persistent_data_store,
+    url_allowed,
 )
 
 _REFS: list[Any] = []
 
-
 def attach_native_browser(win: Any, data_dir: Path) -> bool:
-    """Attach multi-tab persistent-profile child WKWebViews inside the macOS pywebview window."""
     if sys.platform != "darwin":
         return False
     try:
@@ -48,10 +50,13 @@ def attach_native_browser(win: Any, data_dir: Path) -> bool:
         u = str(wv.URL().absoluteString() or "") if wv.URL() else ""
         if not u or u == "about:blank":
             return
-        tb = next((x for x in st["tabs"] if x["wv"] is wv), None) or _active()
+        if (tb := next((x for x in st["tabs"] if x["wv"] is wv), None)) is None:
+            return
         tb["url"], tb["title"], tb["running"] = u, str(wv.title() or u), True
         _push_ui(tb)
     def _ensure_wv(tb: dict[str, Any]) -> Any:
+        if tb not in st["tabs"]:
+            return None
         if tb["wv"] is not None:
             return tb["wv"]
         ns_win = getattr(win, "native", None)
@@ -62,7 +67,6 @@ def attach_native_browser(win: Any, data_dir: Path) -> bool:
         else:
             if st["data_store"] is None:
                 st["data_store"] = persistent_data_store(webkit, foundation, data_dir)
-                _REFS.append(st["data_store"])
             store = st["data_store"]
         tb["wv"] = wv = create_child_webview(appkit, webkit, parent, store, delegate)
         _REFS.append(wv)
@@ -102,7 +106,7 @@ def attach_native_browser(win: Any, data_dir: Path) -> bool:
         tb = _active()
         tb["running"], tb["url"] = True, url
         def _go() -> None:
-            if (wv := _ensure_wv(tb)) is None or (ns_u := foundation.NSURL.URLWithString_(url)) is None:
+            if not url_allowed(url, data_dir) or (wv := _ensure_wv(tb)) is None or (ns_u := foundation.NSURL.URLWithString_(url)) is None:
                 nav_ev.set()
                 return
             _apply_frames()
@@ -111,16 +115,7 @@ def attach_native_browser(win: Any, data_dir: Path) -> bool:
         nav_ev.wait(timeout=2.6)
         return _refresh()
     def _nav_step(action: str) -> None:
-        nav_ev.clear()
-        tb = _active()
-        def _step() -> None:
-            wv = tb["wv"]
-            if wv is None or (action == "back" and not wv.canGoBack()) or (action == "forward" and not wv.canGoForward()):
-                nav_ev.set()
-            else:
-                (wv.goBack if action == "back" else (wv.goForward if action == "forward" else wv.reload))()
-        app_helper.callAfter(_step)
-        nav_ev.wait(timeout=2.0)
+        navigate_history_step(_active(), action, nav_ev, app_helper.callAfter)
     def _switch_tab(tid: str) -> None:
         if any(tb["id"] == tid for tb in st["tabs"]):
             st["active_id"] = tid
@@ -135,10 +130,16 @@ def attach_native_browser(win: Any, data_dir: Path) -> bool:
             st["tabs"].append({"id": f"bt_{st['seq']}", "wv": None, "url": "", "title": "", "running": False, "private": False})
         if st["active_id"] == tid:
             st["active_id"] = st["tabs"][min(idx, len(st["tabs"]) - 1)]["id"]
-        app_helper.callAfter(lambda: (dispose_webview(foundation, wv), _apply_frames()))
+        app_helper.callAfter(lambda: (dispose_webview(foundation, wv, _REFS), _apply_frames()))
+    def _close_all() -> None:
+        def dispose_tabs() -> None:
+            for wv in reset_tabs(st):
+                dispose_webview(foundation, wv, _REFS)
+            _push_ui(_active())
+        app_helper.callAfter(dispose_tabs)
     native_browser.register_provider({
         "is_running": lambda: bool(_active()["running"]), "navigate": _navigate, "nav_step": _nav_step, "refresh_meta": _refresh,
-        "new_tab": _new_tab, "switch_tab": _switch_tab, "close_tab": _close_tab, "close": lambda: _close_tab(str(st["active_id"])),
+        "new_tab": _new_tab, "switch_tab": _switch_tab, "close_tab": _close_tab, "close": _close_all,
         "snapshot": lambda: build_native_snapshot(st, _active()),
         "set_bounds": lambda vis, x, y, w, h, sc: (st.update({"visible": vis, "x": x, "y": y, "w": w, "h": h, "scheme": sc}), app_helper.callAfter(_apply_frames)),
         "interact": lambda k, x, y, txt, key, dx, dy: _eval(native_browser.build_dom_interact_js(k, x, y, txt, key, dx, dy), timeout=2.5),

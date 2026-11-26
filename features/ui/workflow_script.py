@@ -157,12 +157,8 @@ function bindWorkflowUX() {
   if (gapClose) { gapClose.addEventListener("click", () => gapModal && gapModal.close()); }
 }
 async function approveWorkflowStep(button) {
-  if (button.getAttribute("data-wf-approve-once") !== "mcp_tool") {
-    await runActiveWorkflowStream(wfPendingApprovalInput, true);
-    return;
-  }
-  if (!wfPendingMcpApproval) { return; }
-  const pending = wfPendingMcpApproval;
+  if (!wfPendingStepApproval) { return; }
+  const pending = wfPendingStepApproval;
   button.disabled = true;
   try {
     const reply = await areaFetch("/api/workflows/runs/" + encodeURIComponent(pending.runId) + "/approve", {
@@ -180,8 +176,6 @@ async function approveWorkflowStep(button) {
 function renderWorkflowApprovalPreview(container, approval) {
   const preview = container.querySelector("[data-wf-approval-preview]");
   if (!preview || !approval) { return; }
-  preview.textContent = JSON.stringify({
-    server: approval.server_id, tool: approval.tool_name, arguments: approval.arguments
-  }, null, 2);
+  preview.textContent = approval.preview;
 }
 """

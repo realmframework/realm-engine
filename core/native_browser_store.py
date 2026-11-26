@@ -71,16 +71,6 @@ def create_child_webview(appkit: Any, webkit: Any, parent: Any, data_store: Any,
     return wv
 
 
-def dispose_webview(foundation: Any, wv: Any) -> None:
-    if wv is None:
-        return
-    with suppress(Exception):
-        wv.setHidden_(True)
-        if (u := foundation.NSURL.URLWithString_("about:blank")) is not None:
-            wv.loadRequest_(foundation.NSURLRequest.requestWithURL_(u))
-        wv.removeFromSuperview()
-
-
 def apply_tab_frames(appkit: Any, st: dict[str, Any], act: dict[str, Any], ensure_wv: Callable[[dict[str, Any]], Any]) -> None:
     x, y, w, h = float(st["x"]), float(st["y"]), max(1.0, float(st["w"])), max(1.0, float(st["h"]))
     app_name = appkit.NSAppearanceNameAqua if st["scheme"] == "light" else appkit.NSAppearanceNameDarkAqua

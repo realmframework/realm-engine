@@ -7,6 +7,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from core.contracts import TutorResponse
 from features.ui import app as ui_app
 from features.ui.public_rate_limit import create_memory_limiter, hash_client_ip
 
@@ -112,3 +113,20 @@ def test_memory_limiter_hashes_ip_and_enforces_daily_and_usd_caps() -> None:
     assert limiter("198.51.100.7", 0.02) is None
     assert "Daily visitor limit" in str(limiter("198.51.100.7", 0.005))
     assert "Daily public AI budget" in str(limiter("198.51.100.8", 0.02))
+
+def test_public_vector_ask_uses_one_quota_for_embedding_and_tutor(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = _seed_public_vaults(tmp_path)
+    monkeypatch.setenv("REALM_PUBLIC_AREAS", "my_docs")
+    monkeypatch.setenv("REALM_PUBLIC_EMBED_PROVIDER", "ollama")
+    ordinary_ingest = ui_app.ingest_directory
+    monkeypatch.setattr(ui_app, "ingest_directory", lambda directory, **kwargs: [c.model_copy(update={"embedding": [1.0]}) for c in ordinary_ingest(directory, **kwargs)])
+    vector_calls: list[str] = []
+    monkeypatch.setattr(ui_app, "embed_text", lambda query, **_kwargs: vector_calls.append(query) or [1.0])
+    monkeypatch.setattr(ui_app, "run_tutor", lambda *_args, **_kwargs: TutorResponse(answer="RRF merges rankings.", cited_titles=[], knowledge_gap_detected=False, recommended_topics=[]))
+    limiter = create_memory_limiter(ip_rpm=1, ip_daily=1, global_daily=1, global_usd=1.0)
+    client = TestClient(ui_app.build_public_app(data_dir=root, quota_check=limiter))
+    first = client.post("/api/public/ask", json={"query": "Does RRF rerank?"}).json()
+    assert first["tutor"]["answer"] == "RRF merges rankings."
+    assert len(vector_calls) == 1
+    second = client.post("/api/public/ask", json={"query": "Does RRF rerank?"}).json()
+    assert second["fallback_mode"] == "search_only" and len(vector_calls) == 1

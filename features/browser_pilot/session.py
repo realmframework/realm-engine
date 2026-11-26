@@ -1,6 +1,3 @@
-"""Isolated CDP / Native macOS WKWebView multi-tab browser session lifecycle & input dispatch."""
-from __future__ import annotations
-
 import atexit
 import json
 import threading
@@ -10,6 +7,7 @@ from typing import Any
 
 from core import browser_contracts as bc
 from core import native_browser as nb
+from core.native_browser_store import url_allowed
 from features.browser_pilot import cdp_ws, launcher, tabs_cdp
 
 _LOCK = threading.RLock()
@@ -58,7 +56,8 @@ def _parse_meta(res_item: dict[str, object]) -> None:
         tb["url"], tb["title"] = str(meta.get("url") or ""), str(meta.get("title") or "")
         tabs_cdp.sync_session_from_active(_SESSION)
 def _capture_state(ws_url: str) -> None:
-    res = cdp_ws.cdp_send_batch(ws_url, [("Runtime.evaluate", {"expression": "JSON.stringify({url: location.href, title: document.title})", "returnByValue": True}), ("Page.captureScreenshot", {"format": "jpeg", "quality": 84})])
+    clip = tabs_cdp.screenshot_clip(_SESSION)
+    res = cdp_ws.cdp_send_batch(ws_url, [("Runtime.evaluate", {"expression": "JSON.stringify({url: location.href, title: document.title})", "returnByValue": True}), ("Page.captureScreenshot", {"format": "jpeg", "quality": 84, "clip": clip})])
     _parse_meta(res[0])
     tabs_cdp.active_tab(_SESSION)["screenshot_b64"] = str(res[1].get("data") or "")
     tabs_cdp.sync_session_from_active(_SESSION)
@@ -93,6 +92,8 @@ def run_navigate(root: Path, safe_url: str, *, viewport_w: int = 0, viewport_h: 
     if nb.is_available():
         return nb.navigate(safe_url)
     with _LOCK:
+        if not url_allowed(safe_url, root):
+            raise PermissionError("The current privacy policy blocks this browser destination.")
         changed, was_alive = tabs_cdp.update_viewport(_SESSION, viewport_w, viewport_h, dpr, color_scheme), is_alive()
         ws_url = _ensure_tab_ws(root)
         if was_alive and changed:

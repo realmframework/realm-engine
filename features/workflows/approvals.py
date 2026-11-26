@@ -12,12 +12,12 @@ _MAX_PENDING = 16
 _PENDING: dict[str, tuple[str, WorkflowApproval, asyncio.Event, float]] = {}
 
 
-def prepare(run_id: str, area: str, node_id: str, server_id: str, tool_name: str, arguments: dict[str, object]) -> WorkflowApproval:
+def prepare(run_id: str, area: str, node_id: str, server_id: str, tool_name: str, arguments: dict[str, object], destination: dict[str, object]) -> WorkflowApproval:
     if len(_PENDING) >= _MAX_PENDING:
         raise ValueError("Too many workflows are waiting for approval.")
     approval = WorkflowApproval(
         token=secrets.token_urlsafe(24), node_id=node_id, server_id=server_id,
-        tool_name=tool_name, arguments=arguments,
+        tool_name=tool_name, arguments=arguments, destination=destination,
     )
     _PENDING[run_id] = (area, approval, asyncio.Event(), time.monotonic() + _TIMEOUT_SECONDS)
     return approval

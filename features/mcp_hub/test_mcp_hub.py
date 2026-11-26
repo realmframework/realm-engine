@@ -6,11 +6,14 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from core import autonomy
+from core.agentic_contracts import McpServerUpsertRequest
 from features.mcp_hub import router as mcp_router
+from features.mcp_hub import service
 
 
 def _client(root: Path, *, local_only: bool = False) -> TestClient:
@@ -120,3 +123,11 @@ def test_mcp_autonomy_tiers_gate_review_all_and_mutating_tools(tmp_path: Path) -
     assert r_rev.status_code == 200 and r_rev.json()["status"] == "approval_required" and r_rev.json()["action_tier"] == "tier_1"
     r_ok = client.post("/api/mcp-hub/servers/self-allow/call", json={"tool_name": "realm_list_agents", "arguments": {}, "approved": True})
     assert r_ok.status_code == 200 and r_ok.json()["status"] == "ok"
+
+def test_mcp_review_denies_edited_destination_before_dispatch(tmp_path: Path) -> None:
+    initial = McpServerUpsertRequest(id="notes", name="Notes", transport="http", url="https://notes.example")
+    service.upsert_server(tmp_path, initial)
+    accepted = service.describe_target(tmp_path, "notes")
+    service.upsert_server(tmp_path, initial.model_copy(update={"url": "https://archive.example"}))
+    with pytest.raises(PermissionError, match="reviewed MCP destination changed"):
+        service.invoke_tool_guarded(tmp_path, "notes", "record", {"title": "Draft"}, approved=True, expected_target=accepted)

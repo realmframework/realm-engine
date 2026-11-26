@@ -12,7 +12,7 @@ from features.browser_pilot import cdp_private, cdp_ws
 def blank_tab(seq: int, *, private: bool = False) -> dict[str, Any]:
     return {"id": f"bt_{seq}", "ws_url": "", "target_id": "", "ctx_id": "", "url": "", "title": "", "running": False, "private": bool(private), "screenshot_b64": ""}
 def proc_alive(sess: dict[str, Any]) -> bool:
-    return isinstance((p := sess.get("proc")), subprocess.Popen) and p.poll() is None
+    return isinstance((p := sess.get("proc")), subprocess.Popen) and p.poll() is None and bool(cdp_ws.browser_channel(p.pid))
 def active_tab(sess: dict[str, Any]) -> dict[str, Any]:
     tabs: list[dict[str, Any]] = sess["tabs"]
     if not tabs:
@@ -89,6 +89,10 @@ def ensure_tab_ws(sess: dict[str, Any], root: Any, launcher_mod: Any, cdp_mod: A
     if proc_alive(sess) and tb["ws_url"]:
         return str(tb["ws_url"])
     if not proc_alive(sess):
+        if (old_process := sess.get("proc")) is not None:
+            launcher_mod.terminate_browser(old_process)
+            for tab in sess["tabs"]:
+                tab.update({"ws_url": "", "target_id": "", "ctx_id": "", "running": False, "screenshot_b64": ""})
         proc, browser_pid, ws_url, bname = launcher_mod.launch_isolated_browser(root)
         sess.update({"proc": proc, "browser_pid": browser_pid, "browser_name": bname})
         if not tb.get("private"):
@@ -126,3 +130,8 @@ def fallback_clip_markdown(title_hint: str, source_url: str, body_text: str) -> 
     safe_title = title.replace('"', "'")
     day = datetime.now(UTC).strftime("%Y-%m-%d")
     return title, f'---\ntitle: "{safe_title}"\nsource_url: "{source_url}"\nclipped_at: {day}\ntags: [web-clip]\n---\n\n# {title}\n\n> Source: {source_url}\n\n{clean}\n'
+
+
+def screenshot_clip(sess: dict[str, Any]) -> dict[str, object]:
+    width, height, dpr = int(sess["viewport_w"]), int(sess["viewport_h"]), float(sess["dpr"])
+    return {"x": 0, "y": 0, "width": width, "height": height, "scale": min(1.0, 1920 / (width * dpr), 1440 / (height * dpr))}

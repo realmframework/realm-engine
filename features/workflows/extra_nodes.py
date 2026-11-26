@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import json
+from collections.abc import Callable
 from pathlib import Path
 
 from core import decision_models, web_clipper
 from core.contracts import WorkspaceConfig
-from core.workflow_contracts import WorkflowNode
+from core.workflow_contracts import WorkflowApproval, WorkflowNode
 
 
 def _render(raw: str, user_input: str, prev_output: str) -> str:
@@ -113,6 +114,21 @@ def mcp_action(node: WorkflowNode, user_input: str, prev_output: str) -> tuple[s
             raise ValueError("arguments_json must be a JSON object")
     except (ValueError, RecursionError) as exc:
         raise ValueError(f"Invalid MCP arguments JSON: {exc}") from exc
-    if len(json.dumps(parsed_args, ensure_ascii=False).encode("utf-8")) > 16_384:
+    if len(json.dumps(parsed_args, ensure_ascii=True, allow_nan=False).encode("utf-8")) > 16_384:
         raise ValueError("MCP workflow arguments exceed the review limit.")
     return server_id, tool_name, parsed_args
+
+async def execute_reviewed_mcp(approval: WorkflowApproval, callbacks: dict[str, object], cancelled: Callable[[], bool]) -> tuple[str, str, None]:
+    def invoke() -> object:
+        if cancelled():
+            raise asyncio.CancelledError
+        action = callbacks.get("mcp_reviewed_tool")
+        if callable(action):
+            return action(approval.server_id, approval.tool_name, approval.arguments, approval.destination)
+        fallback = callbacks.get("mcp_tool")
+        if callable(fallback):
+            return fallback(approval.server_id, approval.tool_name, approval.arguments)
+        return json.dumps(approval.arguments)
+
+    result = await asyncio.to_thread(invoke)
+    return str(result)[:4000], f"MCP {approval.server_id}.{approval.tool_name}", None

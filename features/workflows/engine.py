@@ -1,6 +1,7 @@
 """Async DAG executor with conditional branching, live SSE events, thread-safe cancel & scheduler."""
 
 import asyncio
+import json
 import threading
 import time
 from collections.abc import AsyncIterator, Callable
@@ -51,8 +52,8 @@ async def run_workflow_stream(
     active_nodes: set[str] = set()
     conds: dict[str, bool] = {}
     status, err_msg = "completed", ""
-    yield {"event": "run_start", "run_id": run_id, "workflow_id": wf.id, "workflow_name": wf.name, "total_steps": len(ordered)}
     try:
+        yield {"event": "run_start", "run_id": run_id, "workflow_id": wf.id, "workflow_name": wf.name, "total_steps": len(ordered)}
         for node in ordered:
             if cancel_ev.is_set():
                 status = "cancelled"
@@ -70,15 +71,22 @@ async def run_workflow_stream(
                 prev_text = user_input
             is_mcp = node.kind == "mcp_tool"
             gate = nodes.check_node_autonomy(node, root, approved and not is_mcp)
+            challenge = None
             if gate is not None:
                 reason = str(gate.get("reason") or "Player approval required.")
                 waiting = wc.WorkflowStepResult(node_id=node.id, label=node.label, kind=node.kind, status="needs_approval", artifact_note=reason[:290])
-                challenge = None
-                if is_mcp and interactive_approval and trigger_source == "manual":
-                    action = extra_nodes.mcp_action(node, user_input, prev_text)
-                    challenge = approvals.prepare(run_id, cfg.knowledge_dir, node.id, *action)
+                preview = ""
+                if interactive_approval and trigger_source == "manual":
+                    server, tool, arguments = extra_nodes.mcp_action(node, user_input, prev_text) if is_mcp else ("", "", {})
+                    get_target = callbacks.get("mcp_target")
+                    target = get_target(server) if is_mcp and callable(get_target) else {}
+                    if not isinstance(target, dict):
+                        raise ValueError("The MCP destination could not be verified.")
+                    if is_mcp:
+                        preview = json.dumps({"server": server, "destination": target, "tool": tool, "arguments": arguments}, ensure_ascii=True, allow_nan=False, indent=2)
+                    challenge = approvals.prepare(run_id, cfg.knowledge_dir, node.id, server, tool, arguments, target)
                 try:
-                    yield {"event": "approval_required", "run_id": run_id, "node_id": node.id, "label": node.label, "kind": node.kind, "gate": gate, "step": waiting.model_dump(), "approval": challenge.model_dump() if challenge else None}
+                    yield {"event": "approval_required", "run_id": run_id, "node_id": node.id, "label": node.label, "kind": node.kind, "gate": gate, "step": waiting.model_dump(), "approval": {"token": challenge.token, "node_id": node.id, "preview": preview} if challenge else None}
                     accepted = challenge is not None and await approvals.wait(run_id, cancel_ev)
                 finally:
                     if challenge is not None:
@@ -89,7 +97,13 @@ async def run_workflow_stream(
                     break
             yield {"event": "step_start", "run_id": run_id, "node_id": node.id, "label": node.label, "kind": node.kind}
             t0 = time.monotonic()
-            out_text, note, cond_val = await nodes.execute_node(node, user_input, prev_text, cfg, tutor_cfg, api_key, cancel_ev, callbacks, root)
+            if cancel_ev.is_set():
+                status = "cancelled"
+                break
+            if is_mcp and challenge is not None:
+                out_text, note, cond_val = await extra_nodes.execute_reviewed_mcp(challenge, callbacks, cancel_ev.is_set)
+            else:
+                out_text, note, cond_val = await nodes.execute_node(node, user_input, prev_text, cfg, tutor_cfg, api_key, cancel_ev, callbacks, root)
             ms = max(0, int((time.monotonic() - t0) * 1000))
             outputs[node.id] = out_text
             active_nodes.add(node.id)

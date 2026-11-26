@@ -20,7 +20,8 @@ def register(pid: int, reader: IO[bytes], writer: IO[bytes]) -> str:
 
 
 def browser_channel(pid: int) -> str:
-    return f"pipe://{pid}/browser" if pid in _CHANNELS else ""
+    state = _CHANNELS.get(pid)
+    return f"pipe://{pid}/browser" if state is not None and not state["closed"].is_set() else ""
 
 
 def page_channel(pid: int, target: str) -> str:

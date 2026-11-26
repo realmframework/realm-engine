@@ -139,6 +139,7 @@ class WorkflowApproval(StrictModel):
     server_id: str
     tool_name: str
     arguments: dict[str, object]
+    destination: dict[str, object]
 
 
 class WorkflowApprovalBody(StrictModel):

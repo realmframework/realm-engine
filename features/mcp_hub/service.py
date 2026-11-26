@@ -9,7 +9,9 @@ from pathlib import Path
 
 from core import agentic_contracts as ac
 from core import autonomy_rules, mcp_presets
+from core import policy as admin_policy
 from core.json_store import load_model_json, save_model_json, store_lock, utc_now
+from core.mcp_target import execution_target
 from core.net_security import scrub_secrets
 from core.runtime import is_frozen
 from features.mcp_hub import client as mcp_client
@@ -37,8 +39,6 @@ def get_hub_overview(root: Path, *, local_only: bool = False) -> dict[str, objec
     self_args = ["mcp", "--data-dir", str(root)] if is_frozen() else ["-m", "core.cli_commands", "mcp", "--data-dir", str(root)]
     preset = {"id": "realm-local-mcp", "name": "REALM Vault MCP (Built-In)", "transport": "stdio", "command": sys.executable, "args": self_args, "default_policy": "allow"}
     return {"servers": [s.model_dump() for s in state.servers], "local_only": local_only, "self_preset": preset, "creator_presets": mcp_presets.list_creator_presets()}
-
-
 def upsert_server(root: Path, payload: ac.McpServerUpsertRequest, *, local_only: bool = False) -> dict[str, object]:
     sid = _slug(payload.id or payload.name)
     if not sid:
@@ -64,7 +64,6 @@ def upsert_server(root: Path, payload: ac.McpServerUpsertRequest, *, local_only:
         _save_state(root, state)
     return {"server": cfg.model_dump(), "overview": get_hub_overview(root, local_only=local_only)}
 
-
 def import_mcp_json(root: Path, raw_json: str, *, local_only: bool = False) -> dict[str, object]:
     try:
         parsed = json.loads(raw_json)
@@ -88,7 +87,6 @@ def import_mcp_json(root: Path, raw_json: str, *, local_only: bool = False) -> d
         raise ValueError("No valid stdio or HTTP MCP servers found in JSON")
     return {"imported": added, "overview": get_hub_overview(root, local_only=local_only)}
 
-
 def delete_server(root: Path, server_id: str, *, local_only: bool = False) -> dict[str, object]:
     path = _store_path(root)
     with store_lock(path):
@@ -98,7 +96,6 @@ def delete_server(root: Path, server_id: str, *, local_only: bool = False) -> di
         state.servers = [s for s in state.servers if s.id != server_id]
         _save_state(root, state)
     return get_hub_overview(root, local_only=local_only)
-
 
 def test_server(root: Path, server_id: str, *, local_only: bool = False) -> dict[str, object]:
     srv = next((s for s in load_state(root).servers if s.id == server_id), None)
@@ -117,7 +114,6 @@ def test_server(root: Path, server_id: str, *, local_only: bool = False) -> dict
         _save_state(root, state)
     return {"ok": not err, "error": err, "tools_count": len(tools), "overview": get_hub_overview(root, local_only=local_only)}
 
-
 def set_tool_policy(root: Path, server_id: str, tool_name: str, policy: ac.ToolPolicy, *, local_only: bool = False) -> dict[str, object]:
     path = _store_path(root)
     with store_lock(path):
@@ -131,11 +127,17 @@ def set_tool_policy(root: Path, server_id: str, tool_name: str, policy: ac.ToolP
         _save_state(root, state)
     return get_hub_overview(root, local_only=local_only)
 
+def describe_target(root: Path, server_id: str) -> dict[str, object]:
+    if (server := next((s for s in load_state(root).servers if s.id == server_id and s.enabled), None)) is None:
+        raise ValueError("The selected MCP server is unavailable.")
+    return execution_target(server)
 
-def invoke_tool_guarded(root: Path, server_id: str, tool_name: str, arguments: dict[str, object], *, approved: bool = False, local_only: bool = False, agent_id: str = "") -> dict[str, object]:
+def invoke_tool_guarded(root: Path, server_id: str, tool_name: str, arguments: dict[str, object], *, approved: bool = False, local_only: bool = False, agent_id: str = "", expected_target: dict[str, object] | None = None) -> dict[str, object]:
     srv = next((s for s in load_state(root).servers if s.id == server_id), None)
     if srv is None:
         raise KeyError(f"Unknown MCP server: {server_id}")
+    if expected_target is not None and execution_target(srv) != expected_target:
+        raise PermissionError("The reviewed MCP destination changed. Review a new run.")
     if not srv.enabled:
         raise ValueError("MCP server is disabled")
     policy = srv.tool_policies.get(tool_name, srv.default_policy)
@@ -145,4 +147,4 @@ def invoke_tool_guarded(root: Path, server_id: str, tool_name: str, arguments: d
     gate = autonomy_rules.check_action_gate(root, tier, agent_id=agent_id, approved=approved)
     if (policy == "ask" and not approved) or gate.get("needs_approval"):
         return {"status": "approval_required", "server_id": srv.id, "server_name": srv.name, "tool_name": tool_name, "arguments": arguments, "policy": policy, "action_tier": tier, "effective_ceiling": gate["effective_ceiling"], "reason": gate["reason"]}
-    return {"status": "ok", "server_id": srv.id, "tool_name": tool_name, "policy": policy, "action_tier": tier, "result": mcp_client.call_server_tool(srv, tool_name, arguments, local_only=local_only)}
+    return {"status": "ok", "server_id": srv.id, "tool_name": tool_name, "policy": policy, "action_tier": tier, "result": mcp_client.call_server_tool(srv, tool_name, arguments, local_only=local_only or admin_policy.load_admin_policy(root).enforce_local_only)}

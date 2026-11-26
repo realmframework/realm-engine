@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from pathlib import Path
 
 from core import autonomy
@@ -82,8 +83,9 @@ def test_mcp_approval_continues_only_the_reviewed_workflow_call(tmp_path: Path) 
         review = await anext(stream)
         approval = review["approval"]
         assert isinstance(approval, dict)
-        assert approval["server_id"] == "notes" and approval["tool_name"] == "record"
-        assert approval["arguments"] == {"title": title} and not calls
+        preview = json.loads(approval["preview"])
+        assert preview["server"] == "notes" and preview["tool"] == "record"
+        assert preview["arguments"] == {"title": title} and not calls
         run_id, token = str(review["run_id"]), str(approval["token"])
         assert not approvals.approve(run_id, "other", token)
         assert not approvals.approve(run_id, "kb", "another-token")
@@ -91,5 +93,16 @@ def test_mcp_approval_continues_only_the_reviewed_workflow_call(tmp_path: Path) 
         assert not approvals.approve(run_id, "kb", token)
         assert [ev["event"] async for ev in stream] == ["step_start", "step_done", "run_done"]
         assert calls == [("notes", "record", {"title": title})]
+
+        cancelled = engine.run_workflow_stream(wf, title, "manual", cfg, TutorConfig(), None, cbs, tmp_path, interactive_approval=True)
+        await anext(cancelled)
+        waiting = await anext(cancelled)
+        assert isinstance(next_approval := waiting["approval"], dict)
+        run_id = str(waiting["run_id"])
+        assert approvals.approve(run_id, "kb", str(next_approval["token"]))
+        assert (await anext(cancelled))["event"] == "step_start"
+        assert engine.cancel_run(run_id)
+        assert [ev["event"] async for ev in cancelled] == ["run_done"]
+        assert len(calls) == 1
 
     asyncio.run(check())

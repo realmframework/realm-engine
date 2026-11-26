@@ -52,8 +52,8 @@ workspace, embed_text, ingest_directory, list_provider_models, stream_messages_e
 STATIC_DIR, AUTO_EMBED = runtime.bundle_root() / "features" / "ui" / "static", os.environ.get("REALM_AUTO_EMBED", "1").strip().lower() not in {"0", "false", "no"}
 secrets.load_dotenv_files()
 WORKSPACE_CONFIG, INDEX, _INDEX_KEY = workspace.load_workspace_config(), [], None
-def _load_area(target: Path) -> list[contracts.KnowledgeChunk]:
-    return ui_deps.ui_routers.load_area_chunks(target, workspace.REPO_ROOT, auto_embed=AUTO_EMBED and ai_stream.is_local_policy_satisfied(WORKSPACE_CONFIG, "ollama"), ingest_dir=ingest_directory, hydrate_embeddings=embedder.hydrate_embeddings, default_embed_model=embedder.DEFAULT_EMBED_MODEL, on_hydrated=lambda: _invalidate_index({}))
+def _load_area(target: Path, active: contracts.WorkspaceConfig | None = None) -> list[contracts.KnowledgeChunk]:
+    return ui_deps.ui_routers.load_area_chunks(target, workspace.REPO_ROOT, auto_embed=AUTO_EMBED and ai_stream.is_local_policy_satisfied(active or WORKSPACE_CONFIG, "ollama"), ingest_dir=ingest_directory, hydrate_embeddings=embedder.hydrate_embeddings, default_embed_model=embedder.DEFAULT_EMBED_MODEL, on_hydrated=lambda: _invalidate_index({}))
 def _reindex(target_dir: Path) -> list[contracts.KnowledgeChunk]:
     global INDEX, _INDEX_KEY
     INDEX = ui_deps.selection.merge(WORKSPACE_CONFIG, workspace.REPO_ROOT, _load_area) if len(WORKSPACE_CONFIG.active_dirs) > 1 else ui_deps.selection.filter_chunks(_load_area(target_dir), WORKSPACE_CONFIG.knowledge_dir, WORKSPACE_CONFIG)
@@ -79,7 +79,7 @@ def activate_workspace(config: contracts.WorkspaceConfig) -> dict[str, object]:
     global INDEX, _INDEX_KEY
     with workspace.STATE_LOCK:
         try:
-            chunks = [] if not config.active_dirs else (ui_deps.selection.merge(config, workspace.REPO_ROOT, _load_area) if len(config.active_dirs) > 1 else ui_deps.selection.filter_chunks(_load_area(workspace.resolve_safe_knowledge_dir(config.knowledge_dir, create=True)), config.knowledge_dir, config))
+            chunks = [] if not config.active_dirs else (ui_deps.selection.merge(config, workspace.REPO_ROOT, lambda directory: _load_area(directory, config)) if len(config.active_dirs) > 1 else ui_deps.selection.filter_chunks(_load_area(workspace.resolve_safe_knowledge_dir(config.knowledge_dir, create=True), config), config.knowledge_dir, config))
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         workspace.save_workspace_config(config)
@@ -88,9 +88,9 @@ def activate_workspace(config: contracts.WorkspaceConfig) -> dict[str, object]:
         return workspace.build_workspace_payload(config, chunks)
 def _set_workspace_config(config: contracts.WorkspaceConfig) -> None:
     global WORKSPACE_CONFIG
-    if config.strict_local_only and not WORKSPACE_CONFIG.strict_local_only:
+    closing_browser, WORKSPACE_CONFIG = config.strict_local_only and not WORKSPACE_CONFIG.strict_local_only, config
+    if closing_browser:
         browser_service.close_session()
-    WORKSPACE_CONFIG = config
 def _invalidate_index(_changes: dict[str, list[str]]) -> None:
     global INDEX, _INDEX_KEY
     with workspace.STATE_LOCK:
@@ -99,7 +99,7 @@ def build_public_app(data_dir: Path | None = None, quota_check: ui_deps.public_r
     return ui_deps.public_config.build_public_fastapi(lambda d: ingest_directory(d, read_only=True), route_query_intent, hybrid_search, lambda *a, **kw: embed_text(*a, **kw), lambda *a, **kw: run_tutor(*a, skip_local_budget=True, public_mode=True, **kw), budget.estimate_usage, data_dir=data_dir, quota_check=quota_check, hydrate=embedder.hydrate_embeddings)
 def _build_local_app() -> FastAPI:
     cloud_guard = ui_deps.cloud_access.build_guard(lambda: WORKSPACE_CONFIG, budget.check_and_record_budget, budget.estimate_usage)
-    wf_cbs = lambda cfg: ui_deps.workflow_bridge.build_workflow_callbacks(cfg, get_index, _reindex, hybrid_search, stream_messages_events, cloud_guard, slides_service.export_deck_bytes, work_board_service.add_tasks_from_text, impact_router.log_workflow_impact, social_atomize=lambda t, b, p: social_atomizer.atomize_sync(workspace.REPO_ROOT, cfg.knowledge_dir or "knowledge_base", t, b, p), mcp_tool=lambda sid, tn, args: str(mcp_hub_service.invoke_tool_guarded(workspace.REPO_ROOT, sid, tn, args, approved=True, local_only=WORKSPACE_CONFIG.strict_local_only).get("result") or "ok"))  # noqa: E731
+    wf_cbs = lambda cfg: ui_deps.workflow_bridge.build_workflow_callbacks(cfg, get_index, _reindex, hybrid_search, stream_messages_events, cloud_guard, slides_service.export_deck_bytes, work_board_service.add_tasks_from_text, impact_router.log_workflow_impact, social_atomize=lambda t, b, p: social_atomizer.atomize_sync(workspace.REPO_ROOT, cfg.knowledge_dir or "knowledge_base", t, b, p), mcp_reviewed_tool=lambda sid, tn, args, target: str(mcp_hub_service.invoke_tool_guarded(workspace.REPO_ROOT, sid, tn, args, approved=True, local_only=WORKSPACE_CONFIG.strict_local_only, expected_target=target).get("result") or "ok"), mcp_target=lambda sid: mcp_hub_service.describe_target(workspace.REPO_ROOT, sid))  # noqa: E731
     async def _bg_tick() -> None:
         cbs = wf_cbs(WORKSPACE_CONFIG)
         await workflow_engine.tick_scheduled_workflows(WORKSPACE_CONFIG, cbs, workspace.REPO_ROOT)
