@@ -23,7 +23,7 @@ def test_macos_spec_includes_permissions_and_quartz_hiddenimport() -> None:
 
 def test_build_macos_script_syntax_sha1_auto_sign_and_inner_app_staple() -> None:
     script_path = ROOT / "packaging" / "build_macos.sh"
-    if shutil.which("bash"):
+    if os.name != "nt" and shutil.which("bash"):
         res = subprocess.run(["bash", "-n", str(script_path)], capture_output=True, text=True, check=False)
         assert res.returncode == 0, res.stderr
     src = script_path.read_text(encoding="utf-8")

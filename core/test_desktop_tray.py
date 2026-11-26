@@ -29,6 +29,8 @@ def test_minimize_to_tray_hides_window_instead_of_quitting(tmp_path: Path, monke
     assert desktop_tray.is_minimize_to_tray_enabled(tmp_path) is True
     state = {"hidden": False, "quit": False, "tray_calls": 0}
     monkeypatch.setattr(desktop_tray, "_TRAY_INSTALLED", False)
+    monkeypatch.setattr(desktop_tray, "is_tray_supported", lambda: True)
+    monkeypatch.setattr(desktop_tray, "_is_macos_app_terminating", lambda: False)
 
     def _fake_tray(_w: object, _q: object, _u: str, *, on_main_thread: bool = False) -> bool:
         assert on_main_thread is True
@@ -52,8 +54,7 @@ def test_minimize_to_tray_hides_window_instead_of_quitting(tmp_path: Path, monke
     # Mid-session enablement installs macOS Menu Bar icon before hiding
     res = desktop_tray.handle_window_closing(_FakeWin(), tmp_path, lambda: state.__setitem__("quit", True), url="http://127.0.0.1:8000")
     assert res is False and state["hidden"] is True and state["quit"] is False
-    if sys.platform == "darwin":
-        assert state["tray_calls"] == 1
+    assert state["tray_calls"] == 1
 
     # App Menu Quit (applicationShouldTerminate_) bypasses hide-to-tray AND runs cleanup even when confirm_close=True
     state["hidden"], state["quit"] = False, False
@@ -69,16 +70,13 @@ def test_minimize_to_tray_hides_window_instead_of_quitting(tmp_path: Path, monke
     monkeypatch.setattr(desktop_tray, "is_tray_supported", lambda: False)
     res_notray = desktop_tray.handle_window_closing(_FakeWin(), tmp_path, lambda: state.__setitem__("quit", True))
     assert res_notray is None and state["hidden"] is False and state["quit"] is True
-    monkeypatch.setattr(desktop_tray, "is_tray_supported", lambda: sys.platform == "darwin")
+    monkeypatch.setattr(desktop_tray, "is_tray_supported", lambda: True)
 
     # If macOS tray cannot be installed, never trap the user with an invisible hidden window
-    if sys.platform == "darwin":
-        state["hidden"] = False
-        state["quit"] = False
-        monkeypatch.setattr(desktop_tray, "_TRAY_INSTALLED", False)
-        monkeypatch.setattr(desktop_tray, "start_macos_menu_bar", lambda *a, **kw: False)
-        res_fail = desktop_tray.handle_window_closing(_FakeWin(), tmp_path, lambda: state.__setitem__("quit", True))
-        assert res_fail is None and state["hidden"] is False and state["quit"] is True
+    state["hidden"], state["quit"] = False, False
+    monkeypatch.setattr(desktop_tray, "start_macos_menu_bar", lambda *a, **kw: False)
+    res_fail = desktop_tray.handle_window_closing(_FakeWin(), tmp_path, lambda: state.__setitem__("quit", True))
+    assert res_fail is None and state["hidden"] is False and state["quit"] is True
 
     # When disabled, window closes cleanly and invokes on_quit without touching evaluate_js
     state["quit"] = False

@@ -19,12 +19,13 @@ def test_app_mode_uses_detected_chromium_browser(monkeypatch: pytest.MonkeyPatch
 
 def test_browser_fallback_never_reuses_an_occupied_port(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     import socket
-    from urllib.parse import unquote, urlsplit
+    from urllib.parse import urlsplit
+    from urllib.request import url2pathname
 
     opened: list[str] = []
     def open_handoff(uri: str, **_kw: object) -> bool:
         assert uri.startswith("file:")
-        opened.append(Path(unquote(urlsplit(uri).path)).read_text())
+        opened.append(Path(url2pathname(urlsplit(uri).path)).read_text(encoding="utf-8"))
         return True
     monkeypatch.setattr(launcher, "data_root", lambda: tmp_path)
     monkeypatch.setattr(launcher, "find_app_browser", lambda: None)
