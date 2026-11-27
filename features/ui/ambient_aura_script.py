@@ -159,8 +159,8 @@ function paintShadowHunt(ctx, w, h, t, pal, aim, gain, _compact, tap) {
   });
 }
 
-function solarHorizonY(u, h, compact) {
-  return h * ((compact ? 0.56 : 0.64) + (u - 0.5) * 0.06 + (u - 0.5) ** 2 * 0.09);
+function solarAxisX(w, compact) {
+  return w * (compact ? 0.50 : 0.56);
 }
 
 function solarRippleStrength(age) {
@@ -169,33 +169,40 @@ function solarRippleStrength(age) {
 }
 
 function paintSolarAegis(ctx, w, h, t, pal, aim, gain, compact, tap) {
-  const d = Math.min(w, h), horizon = new Path2D();
-  const ivory = mixRgb(pal.core, [255, 242, 210], 0.70);
-  const amber = mixRgb(pal.accent, ivory, 0.30);
-  const breath = Math.sin(t * 0.28) * d * 0.009;
-  const tapStrength = solarRippleStrength(tap.age);
-  const rippleDistance = tap.age * d * 0.22;
-  for (let i = 0; i <= 48; i++) {
-    const u = i / 48, x = u * w, y = solarHorizonY(u, h, compact) + breath;
-    const near = auraFalloff(x - aim.x, y - aim.y, d * 0.28) * aim.strength;
-    const wave = tapStrength
-      ? Math.max(0, 1 - Math.abs(Math.hypot(x - tap.x, y - tap.y) - rippleDistance) / (d * 0.23)) ** 2 : 0;
-    const crest = y - d * (near * 0.010 + wave * tapStrength * 0.015);
-    if (i) { horizon.lineTo(x, crest); } else { horizon.moveTo(x, crest); }
-  }
-  const centerY = solarHorizonY(0.56, h, compact) + breath;
-  velvetLight(ctx, w * 0.56, centerY + h * 0.069, w * 0.47, h * 0.24, 0.06,
-    amber, pal.accent, pal.accent, gain * 0.32);
+  const d = Math.min(w, h), centerX = solarAxisX(w, compact), stream = new Path2D();
+  const gold = mixRgb(pal.accent, pal.glow, 0.48);
+  const core = pal.isDark ? mixRgb(gold, pal.core, 0.40) : mixRgb(gold, [162, 107, 38], 0.26);
+  const breath = 0.97 + 0.03 * Math.sin(t * 0.32);
+  const poolY = h * (compact ? 0.51 : 0.45);
+  const spread = compact ? 1 : 1.15;
 
-  const edge = ctx.createLinearGradient(0, 0, w, 0);
-  edge.addColorStop(0, rgbaStr(amber, 0));
-  edge.addColorStop(0.22, rgbaStr(amber, gain * 0.18));
-  edge.addColorStop(0.57, rgbaStr(ivory, gain * 0.53));
-  edge.addColorStop(0.79, rgbaStr(amber, gain * 0.24));
-  edge.addColorStop(1, rgbaStr(amber, 0));
+  // The spill and the column share one axis. The outer light fills the desktop softly.
+  velvetLight(ctx, centerX, poolY + h * 0.035, w * 0.43 * spread, h * 0.43, 0,
+    gold, pal.accent, pal.accent, gain * 0.35);
+  velvetLight(ctx, centerX, h * 0.09, w * 0.26 * spread, h * 0.65, 0,
+    core, gold, pal.accent, gain * 0.54 * breath);
+  velvetLight(ctx, centerX, poolY, w * 0.29 * spread, h * 0.31, 0,
+    core, pal.glow, pal.accent, gain * 0.57 * breath);
+
+  const tapStrength = solarRippleStrength(tap.age) * Math.max(0, 1 - Math.abs(tap.x - centerX) / (w * 0.24)) ** 2;
+  const pulseY = tap.y + tap.age * d * 0.21;
+  for (let i = 0; i <= 36; i++) {
+    const u = i / 36, y = h * (u * 0.93 - 0.1);
+    const near = auraFalloff(centerX - aim.x, y - aim.y, d * 0.26) * aim.strength;
+    const pulse = Math.max(0, 1 - Math.abs(y - pulseY) / (d * 0.17)) ** 2 * tapStrength;
+    const bend = Math.tanh((centerX - aim.x) / (d * 0.10)) * near * 0.016 + pulse * 0.010;
+    const x = centerX + bend * d;
+    if (i) { stream.lineTo(x, y); } else { stream.moveTo(x, y); }
+  }
+  const light = ctx.createLinearGradient(0, -h * 0.1, 0, h * 0.83);
+  light.addColorStop(0, rgbaStr(gold, gain * 0.19));
+  light.addColorStop(0.40, rgbaStr(core, gain * 0.25));
+  light.addColorStop(0.65, rgbaStr(gold, gain * 0.38));
+  light.addColorStop(1, rgbaStr(gold, 0));
   ctx.lineCap = "round";
-  ctx.strokeStyle = edge;
-  ctx.lineWidth = d * 0.063; ctx.stroke(horizon);
+  ctx.strokeStyle = light;
+  ctx.lineWidth = w * (compact ? 0.11 : 0.125);
+  ctx.stroke(stream);
 }
 
 function paintResonantTide(ctx, w, h, t, pal, aim, gain, _compact, tap) {

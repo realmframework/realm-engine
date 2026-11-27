@@ -108,9 +108,11 @@ function positionAmbientPoint(scene, i, a, b, depth, sweep) {
     return [w * ((a + 1 + t * (0.002 + depth * 0.004)) % 1), b * h + Math.sin(t * 0.4 + i) * 7, twinkle * 0.32];
   }
   if (touch === "ripples") {
-    const x = w * a + Math.sin(t * (0.19 + depth * 0.14) + i) * (2 + depth * 3);
-    const y = i % 4 === 0 ? b * h : solarHorizonY(a, h, scene.compact) + h * (b - 0.5) * 0.43;
-    return [x, y + Math.sin(t * 0.21 + i * 1.7) * (1 + depth * 2), twinkle * 0.08];
+    const side = a * 2 - 1;
+    const driftX = Math.sin(t * (0.19 + depth * 0.14) + i) * (2 + depth * 3);
+    const x = i % 4 === 0 ? w * a : solarAxisX(w, scene.compact) + Math.sign(side) * Math.abs(side) ** 1.55 * w * 0.35;
+    const y = h * b ** 1.10 + Math.sin(t * 0.21 + i * 1.7) * (1 + depth * 2);
+    return [x + driftX, y, twinkle * 0.08];
   }
   if (touch === "equalizer") {
     const strings = 6, row = i % strings, count = Math.ceil(points.length / strings);
@@ -138,7 +140,11 @@ function paintAmbientTouch(scene, dt) {
   const ink = palette.isDark ? [238, 242, 248] : [15, 23, 42];
   const alpha = opacity * (palette.isDark ? 1 : 0.85);
   const warmInk = touch === "embers" ? mixRgb(palette.accent, [255, 145, 64], 0.55) : palette.accent;
-  const colors = [
+  const colors = solar ? [
+    rgbaStr(mixRgb(ink, palette.accent, 0.61), alpha * 0.84),
+    rgbaStr(mixRgb(ink, palette.glow, 0.69), alpha),
+    rgbaStr(mixRgb(ink, palette.accent, 0.81), alpha * 1.18),
+  ] : [
     rgbaStr(mixRgb(ink, palette.glow, 0.31), alpha * 0.84),
     rgbaStr(mixRgb(ink, warmInk, touch === "embers" && palette.isDark ? 0.53 : 0.22), alpha),
     rgbaStr(mixRgb(ink, warmInk, touch === "embers" && palette.isDark ? 0.39 : 0.11), alpha * 1.18),

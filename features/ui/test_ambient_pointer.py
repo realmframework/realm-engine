@@ -83,7 +83,7 @@ function render(paint, signal) {
 for (const atmosphere of Object.keys(AURA_PAINTERS)) {
   scene.atmosphere = atmosphere;
   const paint = scene => paintAmbientAura(scene, 0);
-  const location = { lava: { x: 420, y: 670 }, halo: { x: 610, y: 535 } }[atmosphere] || at;
+  const location = { lava: { x: 420, y: 670 }, halo: { x: 745, y: 365 } }[atmosphere] || at;
   const base = render(paint, idle), moved = render(paint, { ...hover, smoothPointer: location });
   const tapped = render(paint, { ...tap, tapOrigin: location });
   assert(JSON.stringify(moved.marks) !== JSON.stringify(base.marks), atmosphere + " should move on hover");
@@ -94,8 +94,10 @@ for (const atmosphere of Object.keys(AURA_PAINTERS)) {
   }
   if (atmosphere === "halo") {
     const path = base.marks.at(-1), bent = moved.marks.at(-1);
-    assert.equal(base.gradients, 1);
-    assert(Math.max(...bent.map((point, i) => Math.hypot(point[0] - path[i][0], point[1] - path[i][1]))) < 3);
+    assert.equal(base.gradients, 3);
+    assert(path.every(point => point[0] === path[0][0]), "The resting light should stay on one vertical axis");
+    assert.deepEqual(moved.marks.slice(0, -1), base.marks.slice(0, -1), "The pointer should not move the main light");
+    assert(Math.max(...bent.map((point, i) => Math.hypot(point[0] - path[i][0], point[1] - path[i][1]))) < 5);
     assert.equal(solarRippleStrength(0), 0);
     assert(solarRippleStrength(0.3) > solarRippleStrength(0.04));
   }
@@ -106,7 +108,7 @@ for (const touch of Object.keys(AMBIENT_FIELD_CONFIG)) {
   scene.touch = touch;
   scene.points = buildAmbientPoints(scene);
   const paint = scene => paintAmbientTouch(scene, 1 / 24);
-  const location = touch === "ripples" ? { x: 610, y: 535 } : at;
+  const location = touch === "ripples" ? { x: 745, y: 365 } : at;
   const base = render(paint, idle), moved = render(paint, { ...hover, smoothPointer: location });
   const tapped = render(paint, { ...tap, tapOrigin: location });
   assert.equal(base.fills.length, 3);
