@@ -134,7 +134,7 @@ def ensure_sidecar_running(model_id: str | None = None, *, root: Path | None = N
     state, installed, binary = _paths.load_local_ai_state(base), _paths.list_installed_builtin_models(base), _paths.runtime_binary_path(base)
     if binary is None or not installed:
         raise HTTPException(status_code=503, detail="Built-in Private AI is not set up yet. Open Settings → AI & Voice to install it.")
-    target_id = model_id if (model_id and model_id in installed) else (state.active_model_id if state.active_model_id in installed else installed[0])
+    target_id = _paths.select_builtin_model(model_id or "", state, installed)
     preset = _cat.MODEL_BY_ID[target_id]
     threads, ctx, _ = _cat.compute_runtime_limits(physical_ram_gb(), state.profile, preset)
     with _LOCK:

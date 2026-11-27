@@ -74,7 +74,7 @@ def test_classless_saga_prompt_keeps_craft_guardrail(tmp_path: Path) -> None:
     assert agent.id == "saga"
     assert "[ACTIVE AGENT PERSONA: Saga" in prompt
     assert "You are Saga, the Lead Everyday Companion inside REALM Engine." in prompt
-    assert "Never introduce yourself as Kimi" in prompt
+    assert "Never guess its identity or invent a disclosure policy" in prompt
     assert "never break into fictional cosplay" in prompt
     assert build_persona_prompt(None) == ""
 

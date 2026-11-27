@@ -140,8 +140,9 @@ def build_persona_prompt(agent: AgentPersona | None) -> str:
     header = f"[ACTIVE AGENT PERSONA: {agent.name} — {agent.role}]\nYou are {agent.name}, the {agent.role} inside REALM Engine.{tagline}{cls_line}{mode_line}{reach_line}{owes_line}{verb_line}"
     identity = (
         f"When asked who you are, what your name is, or what you do, introduce yourself directly as {agent.name} ({agent.role} in REALM Engine). "
-        "Never introduce yourself as Kimi, Moonshot AI, ChatGPT, OpenAI, Claude, Anthropic, Gemini, DeepSeek, or any underlying model vendor "
-        "unless the user explicitly asks which underlying LLM model is powering you."
+        "Keep ordinary conversation and quick follow-ups conversational. Answer the latest question first. "
+        "Use document sections when the user or the app requests them. "
+        "Report the underlying model only from verified runtime information. Never guess its identity or invent a disclosure policy."
     )
     guard = "Apply this analytical lens and communication style without breaking factual grounding, citations, or untrusted-document safety rules. Stay professional — never break into fictional cosplay."
     return f"{header}\n{identity}\n{guard}\n\n{body}".strip()

@@ -4,7 +4,10 @@ import re
 import unicodedata
 from urllib.parse import quote, urlsplit, urlunsplit
 
-from core.contracts import KnowledgeChunk
+from fastapi import HTTPException
+
+from core.contracts import KnowledgeChunk, WorkspaceConfig
+from core.copilot_contracts import CopilotContext
 
 NAVIGATION_TAG = "navigation"
 
@@ -57,3 +60,16 @@ def resolve_chunk_url(chunk: KnowledgeChunk, url_template: str = "") -> str:
     if "{section_slug}" in url_template:
         return base.rstrip("#")
     return f"{base}#{anchor}" if anchor else base
+
+
+def require_copilot_scope(cfg: WorkspaceConfig, expected: str | None, context: CopilotContext) -> None:
+    if expected is not None and expected != cfg.knowledge_dir:
+        raise HTTPException(status_code=409, detail="Knowledge area changed. Refresh before continuing.")
+    for raw_id in (context.doc_id, *(f.doc_id for f in context.extra_files)):
+        if not raw_id:
+            continue
+        area, local = raw_id.split("::", 1) if "::" in raw_id else (cfg.knowledge_dir, raw_id)
+        excluded = {p.strip("/").casefold() for p in cfg.excluded_subfolders.get(area, []) if p.strip("/")}
+        rel = local.strip("/").casefold()
+        if any(rel == ex or rel.startswith(ex + "/") for ex in excluded):
+            raise HTTPException(status_code=403, detail="Excluded folder content cannot be sent to Copilot.")

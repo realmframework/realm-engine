@@ -14,7 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Simplify Edit Agent around the agent’s name, role, and instructions, with expandable Model and replies, Voice output, and Advanced settings. Provider catalogs suggest a shorter list when price data is available and retain the full chat catalog otherwise.
 - Compare provider models by release date, capability, and published text-token rates in **Settings → AI & Models**. The provider directory and model table share the Settings page scroll.
 - Manage which chat models appear in the pickers in **Settings → AI & Voice**. REALM stores provider lists locally, checks configured cloud providers daily while running with cloud access allowed, and preserves the last list when a check fails.
-- Choose a workspace default in **Answer Formats**. Main chat and Copilot use an explicit choice first, then the agent’s format, then the workspace default.
+- Choose a workspace default in **Answer Formats**. For structured deliverables, main chat and Copilot use an explicit choice first, then the agent’s format, then the workspace default.
 - Set and preview a speech model and voice for each agent from **Edit Agent**. Agents inherit the global **Voice & Audio** settings until you save an override.
 - **REALM Agentic Harness Core (`core/workspace_rules.py`, `core/harness_context.py`, `core/harness_hooks.py`, `core/harness_contracts.py`, `features/tutor_agent/tool_calling.py`, `features/agent_harness/`):**
   - **Prefix-Stable Prompt Caching & Context Engineering:** Switched multi-turn prompts to canonical `messages` arrays with stable system prefixes, Anthropic `cache_control: {"type": "ephemeral"}` breakpoints, `cache_read_tokens` telemetry in Engine Inspector and Agent Mode, automatic threshold context compaction (`>= 78%`), and Head/Tail tool-output spooling (`.realm_spool/`).
@@ -71,7 +71,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Open the Built-In Browser from the globe in the top toolbar while its module is enabled.
 
 ### Fixed
-- Standalone greetings receive a short reply without vault retrieval or the agent’s default answer format. Explicit format requests still work.
+- Everyday chat and voice prompts receive conversational replies. REALM answers questions about the selected model from its model settings.
 - Keep the searchable Chat and Copilot model pickers attached to their buttons, including at the bottom of the desktop window.
 - Browser Pilot fits Copilot and chat browser steps to the selected model’s context window. Verification screens stop automated browsing and ask the user to continue in the open browser.
 - Agent editing starts at the top with Save Agent visible. Leaving with edits offers Save, Discard, or Keep editing.

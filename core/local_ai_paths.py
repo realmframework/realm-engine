@@ -63,6 +63,10 @@ def list_installed_builtin_models(root: Path | None = None) -> list[str]:
     return [p.id for p in MODEL_PRESETS if (mdir / p.filename).is_file() and not (mdir / p.filename).is_symlink()]
 
 
+def select_builtin_model(requested: str, state: LocalAiState, installed: list[str]) -> str:
+    return next((model for model in (requested, state.active_model_id) if model in installed), installed[0] if installed else "")
+
+
 def runtime_binary_path(root: Path | None = None) -> Path | None:
     pkey = detect_platform_key()
     if pkey is None:

@@ -7,7 +7,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from core import agent_personas, local_ai_paths
 from core.contracts import KnowledgeChunk, SearchResult, TutorResponse, WorkspaceConfig
+from core.local_ai_contracts import LocalAiState
 from features.ui import chat_store, query_routes, workspace
 
 
@@ -33,6 +35,11 @@ def test_bare_greeting_ignores_workspace_context_and_default_dossier(
         calls.append("model")
         yield "Normal answer"
 
+    agent_personas.save_agent(
+        tmp_path, agent_id="lisbeth", name="Lisbeth", role="Forensic Analyst", default_format="lisbeth_dossier",
+    )
+    monkeypatch.setattr(local_ai_paths, "load_local_ai_state", lambda _root=None: LocalAiState())
+    monkeypatch.setattr(local_ai_paths, "list_installed_builtin_models", lambda _root=None: ["compact-qwen35-4b"])
     app = FastAPI()
     app.include_router(query_routes.build_router(
         lambda: WorkspaceConfig(active_agent="lisbeth", language="de"),
@@ -47,6 +54,18 @@ def test_bare_greeting_ignores_workspace_context_and_default_dossier(
     assert turn.agent_id == "lisbeth" and turn.format_name == "" and not turn.results
     assert turn.tutor is not None and turn.tutor.answer == "Hallo! Wie kann ich dir helfen?"
     assert calls == []
+
+    prompt = "which model are you using"
+    picker = {"provider": "builtin", "model": "ultra-qwen35-2b", "agent_id": "lisbeth"}
+    expected = "Dieser Chat verwendet Qwen3.5 4B (Built-in Private AI)."
+    assert client.post(path, json={**picker, "query": prompt}).status_code == 200
+    saved = chat_store.get_chat_session("hello", chat_store.area_chat_path("knowledge_base"))
+    assert saved is not None
+    turn = saved.turns[-1]
+    assert turn.format_name == "" and not turn.results and turn.telemetry == {"mode": "model_identity"}
+    assert turn.tutor is not None and turn.tutor.answer == expected
+    assert calls == []
+
     assert client.post(path, json={"query": "Hi! Explain the brief."}).status_code == 200
     assert calls == ["retrieval", "model"]
     calls.clear()

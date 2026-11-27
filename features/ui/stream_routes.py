@@ -13,10 +13,10 @@ import core.context_meter as cm
 import core.model_routing as mr
 from core import agent_personas, ai_stream, browser_tools, cancellation, contracts
 from core.agent_presets import AgentPersona
+from core.conversation import DirectIntent, direct_reply
 from core.format_presets import OutputFormat
 from core.harness_context import compact_history_deterministic, should_auto_compact
-from core.output_formats import build_format_instruction, resolve_answer_format
-from core.web_search import search_web_context
+from core.output_formats import build_format_instruction, resolve_chat_answer_format
 from features.ui import chat_store, query_engine, selection, workspace
 from features.ui.areas import area_identity
 from features.ui.privacy import require_local
@@ -31,7 +31,7 @@ def build_router(config: Callable[[], contracts.WorkspaceConfig], index: Callabl
 
     @router.post("/api/chats/{chat_id}/turn/stream")
     async def append_stream(chat_id: str, payload: contracts.ChatTurnRequest, request: Request, x_api_key: str | None = Header(default=None, alias="x-api-key"), x_request_id: str | None = Header(default=None, alias="x-request-id")) -> StreamingResponse:
-        def _prepare() -> tuple[contracts.WorkspaceConfig, bool, str, list[str], list[contracts.KnowledgeChunk], Path, dict[str, str], contracts.ChatSession | None, contracts.ChatTurnRequest, OutputFormat | None, AgentPersona, str, str, str, str | None, bool, str, contracts.TutorResponse | None]:
+        def _prepare() -> tuple[contracts.WorkspaceConfig, bool, str, list[str], list[contracts.KnowledgeChunk], Path, dict[str, str], contracts.ChatSession | None, contracts.ChatTurnRequest, OutputFormat | None, AgentPersona, str, str, str, str | None, bool, str, DirectIntent | None]:
             with workspace.STATE_LOCK:
                 active = config()
                 require_local(active, payload.provider, payload.model)
@@ -41,8 +41,8 @@ def build_router(config: Callable[[], contracts.WorkspaceConfig], index: Callabl
                     if not active.active_dirs:
                         raise HTTPException(status_code=400, detail="Create or link a workspace first, or use Free Chat.")
                 area, dirs = (chat_store.FREE_CHAT_AREA if is_free else active.knowledge_dir), ([chat_store.FREE_CHAT_AREA] if is_free else active.active_dirs)
-                greeting = query_engine.standalone_greeting(payload, active.language)
-                chunks, path = ([] if is_free or greeting else list(index())), chat_store.area_chat_path(area)
+                intent = query_engine.chat_direct_intent(payload)
+                chunks, path = ([] if is_free or intent else list(index())), chat_store.area_chat_path(area)
                 identities = {} if is_free else {name: area_identity(name, workspace.REPO_ROOT) for name in active.active_dirs}
                 existing = chat_store.get_chat_session(chat_id, path)
                 if not is_free and existing and not selection.chat_matches(existing, active):
@@ -54,35 +54,33 @@ def build_router(config: Callable[[], contracts.WorkspaceConfig], index: Callabl
                     eff = eff.model_copy(update={"subfolder": existing.subfolder, "doc_id": existing.doc_id})
                 eff = eff.model_copy(update={"api_key": x_api_key or eff.api_key})
                 base_ag = agent_personas.get_agent(workspace.REPO_ROOT, eff.agent_id or active.active_agent, saga_name_override=active.agent_name)
-                fmt = None if greeting else resolve_answer_format(workspace.REPO_ROOT, eff.format_id, base_ag.default_format, active.default_answer_format)
+                fmt = None if intent else resolve_chat_answer_format(workspace.REPO_ROOT, eff.format_id, base_ag.default_format, active.default_answer_format, eff.query)
                 eff_prov, eff_model, eff_key, is_pinned, model_notice = mr.resolve_agent_model(base_ag, active, eff.provider, eff.model, eff.api_key)
                 require_local(active, eff_prov, eff_model)
-                agent, persona_instr = (base_ag, "") if greeting else agent_personas.active_persona_prompt(workspace.REPO_ROOT, base_ag.id, active.agent_name, area="" if is_free else area, query=eff.query, is_local_model=ai_stream.is_local_model_call(active, eff_prov, eff_model))
-                return active, is_free, area, dirs, chunks, path, identities, existing, eff, fmt, agent, persona_instr, eff_prov, eff_model, eff_key, is_pinned, model_notice, greeting
-        active, is_free, area, dirs, chunks, path, identities, existing, payload, fmt, agent, persona_instr, eff_prov, eff_model, eff_key, is_pinned, model_notice, greeting = await asyncio.to_thread(_prepare)
-        summary, history, notes = ("", [], []) if greeting else cm.active_history_for_session(existing)
+                agent, persona_instr = (base_ag, "") if intent else agent_personas.active_persona_prompt(workspace.REPO_ROOT, base_ag.id, active.agent_name, area="" if is_free else area, query=eff.query, is_local_model=ai_stream.is_local_model_call(active, eff_prov, eff_model))
+                return active, is_free, area, dirs, chunks, path, identities, existing, eff, fmt, agent, persona_instr, eff_prov, eff_model, eff_key, is_pinned, model_notice, intent
+        active, is_free, area, dirs, chunks, path, identities, existing, payload, fmt, agent, persona_instr, eff_prov, eff_model, eff_key, is_pinned, model_notice, intent = await asyncio.to_thread(_prepare)
+        summary, history, notes = ("", [], []) if intent else cm.active_history_for_session(existing)
         if should_auto_compact(sum(cm.approx_tokens(q + a) for q, a in history), cm.model_context_window(eff_prov, eff_model or ""), len(history)):
             summary, history = compact_history_deterministic(history, summary)
         history = mr.trim_history_for_model(history[-2:] if active.eco_mode else history, eff_prov, eff_model, summary)
         fmt_instr = "\n\n".join(p for p in (build_format_instruction(fmt) if fmt else "", payload.instruction_prefix.strip()) if p)
         p_tokens = cm.approx_tokens(persona_instr)
-        use_browser = bool(payload.ask_tutor and call_tools is not None and browser_tools.should_use_browser_tools(payload.query, browser_bridge))
+        use_browser = bool(not intent and payload.ask_tutor and call_tools is not None and browser_tools.should_use_browser_tools(payload.query, browser_bridge))
         async def _generate() -> AsyncIterator[str]:
             token, emitted, thought, meta = cancellation.begin_request(x_request_id), [], [], {}
             try:
-                if greeting:
-                    query, results, routed = query_engine.greeting_retrieval(payload)
+                if intent:
+                    query, results, routed = query_engine.direct_retrieval(payload, intent)
                 elif is_free:
-                    query = workspace.build_search_query(payload.query, None, payload.top_k, "lexical", payload.rrf_k)
-                    results = await asyncio.to_thread(search_web_context, payload.query, active) if payload.use_web_search else []
-                    routed: dict[str, object] = {"label": "Free Chat (No Vault)", "intent": "free_chat", "routed_query": payload.query, "top_k": payload.top_k, "retrieval_mode": "lexical", "rrf_k": payload.rrf_k}
+                    query, results, routed = await asyncio.to_thread(query_engine.free_chat_retrieval, payload, active)
                 else:
                     query, results, routed = await asyncio.to_thread(query_engine.retrieve, payload, chunks, history, route, search, embed, active)
                 cancellation.check_cancelled()
                 yield _sse("retrieval", {"results": [r.model_dump() for r in results], "router_decision": routed, "rag_config": {"retrieval_mode": query.retrieval_mode, "top_k": query.top_k, "rrf_k": query.rrf_k, "temperature": payload.temperature, "router_label": routed["label"]}})
-                if greeting:
-                    response: contracts.TutorResponse | None = greeting
-                    yield _sse("token", {"delta": greeting.answer})
+                if intent:
+                    response: contracts.TutorResponse | None = query_engine.direct_response(await asyncio.to_thread(direct_reply, intent, active, agent.name, agent.role, eff_prov, eff_model))
+                    yield _sse("token", {"delta": response.answer})
                 elif not payload.ask_tutor:
                     response = None
                 elif not use_browser and not is_free and not results and not notes and not (history and payload.instruction_prefix.strip()):
@@ -122,7 +120,7 @@ def build_router(config: Callable[[], contracts.WorkspaceConfig], index: Callabl
                         raw_answer = _THINK_RE.sub("", raw_answer).strip()
                     response = contracts.TutorResponse(answer=raw_answer or ("The model reached its thinking limit before writing a final reply. Try again or switch to a faster model." if thought else "No answer was generated."), cited_titles=query_engine.cited_titles(results), knowledge_gap_detected=not use_browser and not is_free and not results and not notes, recommended_topics=[])
                 cancellation.check_cancelled()
-                meta = dict[str, object](mode="greeting") if greeting else {**meta, "provider": eff_prov, "model": str(meta.get("model") or eff_model), "pinned_agent_model": is_pinned, **({"notice": model_notice} if model_notice else {})}
+                meta = dict[str, object](mode=intent) if intent else {**meta, "provider": eff_prov, "model": str(meta.get("model") or eff_model), "pinned_agent_model": is_pinned, **({"notice": model_notice} if model_notice else {})}
                 turn = contracts.ChatTurn(query=payload.query, tag=payload.tag, ask_tutor=payload.ask_tutor, tutor=response, results=results, created_at=chat_store.utc_now_iso(), top_k=query.top_k, retrieval_mode=query.retrieval_mode, rrf_k=query.rrf_k, temperature=payload.temperature, subfolder=payload.subfolder, doc_id=payload.doc_id, thinking="".join(thought).strip(), telemetry=meta, format_name=fmt.name if fmt else "", agent_id=agent.id, agent_name=agent.name)
                 def _commit() -> tuple[contracts.ChatSession | None, str]:
                     with workspace.STATE_LOCK:

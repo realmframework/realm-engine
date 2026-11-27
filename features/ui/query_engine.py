@@ -1,7 +1,6 @@
 """Compose scoped retrieval and deterministic refusal before any answer generation."""
 
 import inspect
-import re
 from collections.abc import Callable
 
 from core.contracts import (
@@ -12,28 +11,35 @@ from core.contracts import (
     TutorResponse,
     WorkspaceConfig,
 )
+from core.conversation import DirectIntent, direct_intent
 from core.scope import is_navigation, matches_scope
 from core.web_search import search_web_context
 from features.ui import workspace
 
-_GREETINGS = {
-    "en": "Hi! How can I help?",
-    "de": "Hallo! Wie kann ich dir helfen?",
-    "es": "¡Hola! ¿En qué puedo ayudarte?",
-}
 
-
-def standalone_greeting(payload: ChatTurnRequest, language: str) -> TutorResponse | None:
-    if not payload.ask_tutor or payload.format_id or payload.instruction_prefix.strip() or payload.use_web_search:
+def chat_direct_intent(payload: ChatTurnRequest) -> DirectIntent | None:
+    if not payload.ask_tutor:
         return None
-    if not re.fullmatch(r"[¡¿]?(?:hi|hello|hey|hiya|hallo|hola|moin|guten morgen|guten tag|good morning|buenos días)[.!?]*", payload.query.strip().casefold()):
-        return None
-    return TutorResponse(answer=_GREETINGS[language], cited_titles=[], knowledge_gap_detected=False, recommended_topics=[])
+    return direct_intent(payload.query, payload.format_id, instructed=bool(payload.instruction_prefix.strip() or payload.use_web_search))
 
 
-def greeting_retrieval(payload: ChatTurnRequest) -> tuple[SearchQuery, list[SearchResult], dict[str, object]]:
+def direct_retrieval(payload: ChatTurnRequest, intent: DirectIntent) -> tuple[SearchQuery, list[SearchResult], dict[str, object]]:
     query = workspace.build_search_query(payload.query, None, payload.top_k, "lexical", payload.rrf_k)
-    return query, [], {"label": "Greeting", "intent": "greeting", "routed_query": payload.query, "top_k": query.top_k, "retrieval_mode": query.retrieval_mode, "rrf_k": query.rrf_k}
+    return query, [], {"label": intent.replace("_", " ").capitalize(), "intent": intent, "routed_query": payload.query, "top_k": query.top_k, "retrieval_mode": query.retrieval_mode, "rrf_k": query.rrf_k}
+
+
+def direct_response(reply: str) -> TutorResponse:
+    return TutorResponse(answer=reply, cited_titles=[], knowledge_gap_detected=False, recommended_topics=[])
+
+
+def free_chat_retrieval(payload: ChatTurnRequest, policy: WorkspaceConfig) -> tuple[SearchQuery, list[SearchResult], dict[str, object]]:
+    query = workspace.build_search_query(payload.query, None, payload.top_k, "lexical", payload.rrf_k)
+    results = search_web_context(payload.query, policy) if payload.use_web_search else []
+    routed: dict[str, object] = {
+        "label": "Free Chat (No Vault)", "intent": "free_chat", "routed_query": payload.query,
+        "top_k": payload.top_k, "retrieval_mode": "lexical", "rrf_k": payload.rrf_k,
+    }
+    return query, results, routed
 
 
 def cited_titles(results: list[SearchResult]) -> list[str]:

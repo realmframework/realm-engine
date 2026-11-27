@@ -9,7 +9,7 @@ from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import cast
 
-from fastapi import APIRouter, Header, HTTPException, Request
+from fastapi import APIRouter, Header, Request
 from fastapi.responses import StreamingResponse
 
 from core import autonomy, autonomy_rules, browser_tools, model_routing
@@ -21,27 +21,15 @@ from core.ai_stream import (
     require_local_policy,
 )
 from core.contracts import ProviderName, WorkspaceConfig
+from core.conversation import direct_intent, direct_reply
 from core.copilot_contracts import CopilotChatRequest
-from core.output_formats import build_format_instruction, resolve_answer_format
+from core.output_formats import build_format_instruction, resolve_chat_answer_format
+from core.scope import require_copilot_scope
 from features.copilot import service
 
 
 def _sse(event: str, data: dict[str, object]) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
-
-
-def _assert_copilot_scope(cfg: WorkspaceConfig, request: Request, body: CopilotChatRequest) -> None:
-    expected = request.headers.get("x-knowledge-area")
-    if expected is not None and expected != cfg.knowledge_dir:
-        raise HTTPException(status_code=409, detail="Knowledge area changed. Refresh before continuing.")
-    for raw_id in (body.context.doc_id, *(f.doc_id for f in body.context.extra_files)):
-        if not raw_id:
-            continue
-        area, local = raw_id.split("::", 1) if "::" in raw_id else (cfg.knowledge_dir, raw_id)
-        excluded = {p.strip("/").casefold() for p in cfg.excluded_subfolders.get(area, []) if p.strip("/")}
-        rel = local.strip("/").casefold()
-        if any(rel == ex or rel.startswith(ex + "/") for ex in excluded):
-            raise HTTPException(status_code=403, detail="Excluded folder content cannot be sent to Copilot.")
 
 
 def build_router(
@@ -60,7 +48,7 @@ def build_router(
         x_api_key: str | None = Header(default=None, alias="x-api-key"),
     ) -> StreamingResponse:
         cfg = get_config()
-        _assert_copilot_scope(cfg, request, body)
+        require_copilot_scope(cfg, request.headers.get("x-knowledge-area"), body.context)
         root = get_data_root() if get_data_root is not None else Path.cwd()
         api_key = x_api_key or body.api_key
         base_ag = await asyncio.to_thread(get_agent, root, body.agent_id or cfg.active_agent, saga_name_override=cfg.agent_name)
@@ -68,16 +56,18 @@ def build_router(
             model_routing.resolve_agent_model, base_ag, cfg, body.provider, body.model, api_key
         )
         require_local_policy(cfg, eff_prov, eff_model)
-        agent, persona_instr = await asyncio.to_thread(
-            active_persona_prompt, root, base_ag.id, cfg.agent_name, area=cfg.knowledge_dir, query=body.messages[-1].content, is_local_model=is_local_model_call(cfg, eff_prov, eff_model)
+        latest = body.messages[-1]
+        intent = direct_intent(latest.content, body.format_id) if latest.role == "user" else None
+        agent, persona_instr = (base_ag, "") if intent else await asyncio.to_thread(
+            active_persona_prompt, root, base_ag.id, cfg.agent_name, area=cfg.knowledge_dir, query=latest.content, is_local_model=is_local_model_call(cfg, eff_prov, eff_model)
         )
-        fmt = await asyncio.to_thread(resolve_answer_format, root, body.format_id, agent.default_format, cfg.default_answer_format)
+        fmt = None if intent else await asyncio.to_thread(resolve_chat_answer_format, root, body.format_id, agent.default_format, cfg.default_answer_format, latest.content)
         fmt_instr = build_format_instruction(fmt) if fmt else ""
         eff_temp = max(0.0, min(1.0, float(agent.temperature)))
         eff_provider = cast(ProviderName, eff_prov)
         tcfg = build_workspace_tutor_config(cfg, eff_provider, eff_model, eff_key, temperature=eff_temp)
-        use_browser = call_tools is not None and browser_tools.should_use_browser_tools(body.messages[-1].content, browser_bridge)
-        prompt_msgs = service.build_copilot_messages(body, cfg.language, agent.name, persona_instr, fmt_instr, include_context=not use_browser)
+        use_browser = not intent and call_tools is not None and browser_tools.should_use_browser_tools(latest.content, browser_bridge)
+        prompt_msgs = [] if intent else service.build_copilot_messages(body, cfg.language, agent.name, persona_instr, fmt_instr, include_context=not use_browser)
         aut_state = await asyncio.to_thread(autonomy.load_autonomy_state, root)
         run_meta: dict[str, object] = {
             "agent_id": agent.id, "agent_name": agent.name, "autonomy_ceiling": autonomy.effective_ceiling(aut_state, agent.id),
@@ -90,6 +80,12 @@ def build_router(
             started, thinking_chars, tool_steps = time.monotonic(), 0, 0
             prompt_chars = sum(len(str(m.get("content") or "")) for m in prompt_msgs)
             try:
+                if intent:
+                    reply = await asyncio.to_thread(direct_reply, intent, cfg, agent.name, agent.role, eff_prov, eff_model)
+                    yield _sse("meta", run_meta)
+                    yield _sse("token", {"delta": reply})
+                    yield _sse("done", {"reply": reply, "actions": [], "meta": run_meta, "telemetry": {"mode": intent}})
+                    return
                 await asyncio.to_thread(model_routing.maybe_unload_previous_ollama, eff_prov, eff_model or "")
                 yield _sse("meta", run_meta)
                 ev_stream = (
