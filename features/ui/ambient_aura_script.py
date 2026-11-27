@@ -167,23 +167,37 @@ function solarRippleStrength(age) {
 function paintSolarAegis(ctx, w, h, t, pal, aim, gain, _compact, tap) {
   const d = Math.min(w, h);
   const centerX = (aim.solarCenter + 0.06) / 1.12 * w;
-  const gold = mixRgb(pal.accent, pal.glow, 0.36);
-  const core = pal.isDark ? mixRgb(gold, pal.core, 0.43) : mixRgb(gold, [157, 88, 27], 0.44);
-  const breath = 0.975 + 0.025 * Math.sin(t * 0.32);
-  const tapStrength = solarRippleStrength(tap.age) * Math.max(0, 1 - Math.abs(tap.x - centerX) / (w * 0.19)) ** 2;
-  const pulseY = tap.y + tap.age * d * 0.25;
+  const reach = Math.min(w * 0.36, h * 0.65);
+  const amber = mixRgb(pal.accent, pal.glow, 0.40);
+  const honey = mixRgb(amber, pal.core, pal.isDark ? 0.42 : 0.18);
+  const gold = pal.isDark ? mixRgb(honey, [255, 224, 155], 0.52) : mixRgb(honey, [174, 103, 39], 0.38);
+  const breath = 0.94 + 0.06 * Math.sin(t * 0.56);
 
-  // Overlapping sections carry one light column. Moving the pointer parts only the nearby sections.
-  for (let i = 0; i <= 10; i++) {
-    const u = i / 10, y = h * (u * 0.78 - 0.08), dx = centerX - aim.x;
-    const near = auraFalloff(dx, y - aim.y, d * 0.34) * aim.strength;
-    const pulse = Math.max(0, 1 - Math.abs(y - pulseY) / (d * 0.17)) ** 2 * tapStrength;
-    const x = centerX + d * 0.072 * Math.tanh(dx / (d * 0.095)) * near;
-    const height = (u - 0.57) / 0.29;
-    const swell = Math.exp(-height * height);
-    const width = w * (0.082 + swell * 0.073) * (1 - near * 0.39 - pulse * 0.18);
-    const intensity = (0.13 + swell * 0.125) * (1 - 0.75 * u ** 4) * (1 - near * 0.20);
-    velvetLight(ctx, x, y, width, h * 0.19, 0, core, gold, pal.accent, intensity * gain * breath);
+  // Faint light from above opens into a shallow pool of warmth behind the emblem.
+  velvetLight(ctx, centerX, h * 0.08, reach * 0.38, h * 0.33, 0, honey, amber, pal.glow, gain * 0.20);
+  velvetLight(ctx, centerX, h * 0.44, reach * 0.95, h * 0.29, 0, honey, amber, pal.glow, gain * 0.40 * breath);
+
+  // Each fold starts close to the source and spreads into the same canopy.
+  // Nearby folds open around the pointer and return to their original path as it leaves.
+  const pulse = solarRippleStrength(tap.age);
+  for (let fold = -2; fold <= 2; fold++) {
+    const side = fold / 2, edge = Math.abs(side);
+    for (let i = 0; i <= 12; i++) {
+      const u = i / 12, spread = u * u * (3 - 2 * u);
+      const curve = spread * 0.095 * Math.sin(u * 5.6 + fold * 1.4 + t * 0.32);
+      let x = centerX + reach * (side * (0.045 + spread * 0.73) + curve);
+      let y = h * (0.10 + u * (0.50 + edge * 0.08) + spread * 0.014 * Math.sin(t * 0.3 - side));
+      const dx = x - aim.x, dy = y - aim.y;
+      const near = auraFalloff(dx, dy, d * 0.31) * aim.strength;
+      const wave = auraFalloff(x - tap.x, y - tap.y - d * tap.age * 0.19, d * 0.30) * pulse;
+      x += near * d * 0.095 * Math.tanh(dx / (d * 0.09));
+      y += d * (near * 0.042 * Math.tanh(dy / (d * 0.09)) + wave * 0.06);
+      const fade = Math.sin(Math.PI * u) ** 1.65 * (0.44 + u * 1.04);
+      const width = reach * (0.16 - edge * 0.046 + spread * 0.049) * (1 + near * 0.13);
+      const intensity = gain * breath * fade * (0.23 - edge * 0.035) * (1 - near * 0.16);
+      velvetLight(ctx, x, y, width, h * (0.105 + spread * 0.038), -side * 0.54,
+        gold, honey, amber, intensity);
+    }
   }
 }
 

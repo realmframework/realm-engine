@@ -31,7 +31,7 @@ AURA_EFFECTS = (
     ("lava", "Crimson Forge", "Molten channels part around your pointer while embers rise from the forge."),
     ("nebula", "Astral Vortex", "A full-sky galaxy whose nearest arm drifts as your pointer passes."),
     ("radar", "Shadow Hunt", "Two anchored searchlights that gently turn as you move and spread on a tap."),
-    ("halo", "Solar Aegis", "A centered column of golden Cleric light that parts as your pointer passes through."),
+    ("halo", "Solar Aegis", "Soft golden light spreads over the workspace, and its folds part around your pointer."),
     ("waves", "Resonant Tide", "Rolling liquid-silk musical swells strummed directly by your finger."),
     ("eclipse", "Stockholm Eclipse", "Glacial silver lunar eclipse slicing crimson Nordic storm velvet."),
 )

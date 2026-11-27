@@ -94,14 +94,17 @@ for (const atmosphere of Object.keys(AURA_PAINTERS)) {
   }
   if (atmosphere === "halo") {
     const centers = base.marks.filter((_, i) => i % 2 === 0);
-    const displacements = centers.map(([x], i) => Math.abs(moved.marks[i * 2][0] - x));
-    assert.equal(base.gradients, 11);
-    assert(centers.every(([x]) => x === centers[0][0]), "The resting light should stay on one vertical axis");
-    assert(base.marks.every(([width], i) => i % 2 === 0 || width <= scene.aura.width * 0.16));
-    assert(Math.max(...displacements) > 3 && Math.max(...displacements) < 15);
-    assert(displacements.some(distance => distance === 0), "Far sections should stay anchored");
-    assert(moved.marks.some(([width], i) => i % 2 === 1 && width < base.marks[i][0] * 0.80));
-    const away = render(paint, { ...hover, smoothPointer: { x: 100, y: 130 } });
+    const [source, pool, ...folds] = centers;
+    const spread = (points) => Math.max(...points.map(([x]) => Math.abs(x - source[0])));
+    const upper = folds.filter(([, y]) => y < scene.aura.height * 0.24);
+    const lower = folds.filter(([, y]) => y > scene.aura.height * 0.50);
+    assert(spread(lower) > 1.8 * spread(upper), "The light should open into the workspace");
+    assert(pool[1] > source[1] && base.marks[3][0] > base.marks[1][0] * 2);
+    assert.deepEqual(moved.marks.slice(0, 4), base.marks.slice(0, 4), "The underlying light should stay anchored");
+    const displacements = centers.map(([x, y], i) => Math.hypot(moved.marks[i * 2][0] - x, moved.marks[i * 2][1] - y));
+    assert(Math.max(...displacements) > 6 && Math.max(...displacements) < 30, "Nearby folds should part");
+    assert(displacements.slice(2).some(distance => distance === 0), "Distant folds should stay anchored");
+    const away = render(paint, { ...hover, smoothPointer: { x: 1400, y: 40 } });
     assert.deepEqual(away.marks, base.marks, "A pointer outside the light should leave it anchored");
     assert.equal(solarRippleStrength(0), 0);
     assert(solarRippleStrength(0.3) > solarRippleStrength(0.04));
