@@ -2,7 +2,9 @@
 
 from features.ui.advisor_script import ADVISOR_SCRIPT
 from features.ui.agent_script import AGENT_SCRIPT
+from features.ui.ambient_aura_script import AMBIENT_AURA_SCRIPT
 from features.ui.ambient_script import AMBIENT_SCRIPT
+from features.ui.ambient_touch_script import AMBIENT_TOUCH_SCRIPT
 from features.ui.backup_script import BACKUP_SCRIPT
 from features.ui.budget_script import BUDGET_SCRIPT
 from features.ui.chat_actions import CHAT_ACTIONS_SCRIPT
@@ -53,6 +55,8 @@ function escapeHtml(value) { return String(value).replace(/&/g, "&amp;").replace
     + KEYS_SCRIPT
     + THEME_SCRIPT
     + THEME_LIBRARY_SCRIPT
+    + AMBIENT_AURA_SCRIPT
+    + AMBIENT_TOUCH_SCRIPT
     + AMBIENT_SCRIPT
     + ONBOARDING_SCRIPT
     + TOPICS_SCRIPT

@@ -14,7 +14,7 @@ def test_default_team_seeds_six_persona_md_files(tmp_path: Path) -> None:
     ids = [a.id for a in agents]
     assert ids == ["saga", "lisbeth", "salander", "wasp", "mikael", "erika"]
     assert [(a.realm_class, a.palette, a.follow_class_theme) for a in agents] == [
-        ("", "realm", False), ("mage", "mage", True), ("warrior", "warrior", True),
+        ("", "realm", True), ("mage", "mage", True), ("warrior", "warrior", True),
         ("hunter", "hunter", True), ("bard", "bard", True), ("cleric", "cleric", True),
     ]
     for agent in agents:
@@ -42,13 +42,13 @@ def test_custom_agent_edit_raw_markdown_delete_and_restore(tmp_path: Path) -> No
 
     # Customize a built-in agent via raw persona.md
     lisbeth = agent_personas.get_agent(tmp_path, "lisbeth")
-    edited_md = render_persona_md(lisbeth).replace("Evidence & Strategy Analyst", "Lead Forensic Investigator")
+    edited_md = render_persona_md(lisbeth).replace("Strategy & Systems Mage", "Lead Forensic Investigator")
     updated = agent_personas.save_agent(tmp_path, agent_id="lisbeth", raw_markdown=edited_md)
     assert updated.role == "Lead Forensic Investigator" and updated.customized is True
 
     # Reset restores original built-in persona.md
     reset = agent_personas.reset_agent(tmp_path, "lisbeth")
-    assert reset.role == "Evidence & Strategy Analyst" and reset.customized is False
+    assert reset.role == "Strategy & Systems Mage" and reset.customized is False
 
     assert agent_personas.delete_agent(tmp_path, "ireb_examiner")
     assert {a.id for a in agent_personas.restore_default_team(tmp_path)} == {
@@ -73,7 +73,7 @@ def test_classless_saga_prompt_keeps_craft_guardrail(tmp_path: Path) -> None:
     agent, prompt = agent_personas.active_persona_prompt(tmp_path, "saga")
     assert agent.id == "saga"
     assert "[ACTIVE AGENT PERSONA: Saga" in prompt
-    assert "You are Saga, the Lead Knowledge Agent inside REALM Engine." in prompt
+    assert "You are Saga, the Lead Everyday Companion inside REALM Engine." in prompt
     assert "Never introduce yourself as Kimi" in prompt
     assert "never break into fictional cosplay" in prompt
     assert build_persona_prompt(None) == ""
@@ -130,7 +130,7 @@ def test_pre_release_upgrade_excludes_edited_retired_agents_by_id(tmp_path: Path
     assert [a.id for a in agent_personas.list_agents(tmp_path)] == [
         "saga", "lisbeth", "salander", "wasp", "mikael", "erika", "my_specialist",
     ]
-    assert agent_personas.get_agent(tmp_path, "blomkvist").id == "saga"
+    assert agent_personas.get_agent(tmp_path, "blomkvist").id == "mikael"
     assert "Local test edits." in (tmp_path / "agents" / "blomkvist" / "persona.md").read_text(encoding="utf-8")
     with pytest.raises(ValueError, match="starter agent ID is retired"):
         agent_personas.save_agent(tmp_path, agent_id="blomkvist", name="A reimported starter")

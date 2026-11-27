@@ -1,21 +1,11 @@
 """Appearance controls: System/Dark/Light scheme, dual-tone palettes, custom logo."""
 
-import json
-
-from core.theme_catalog import BUILTIN_THEMES, LEGACY_THEMES
-
-
-def _theme_json(presets: tuple[tuple[str, str, str, str], ...]) -> str:
-    return json.dumps([{"id": key, "name": name, "accent": accent, "glow": glow} for key, name, accent, glow in presets])
-
-
 THEME_SCRIPT: str = r"""
-const THEME_PRESETS = __BUILTIN_THEME_DATA__;
-const LEGACY_THEME_PRESETS = __LEGACY_THEME_DATA__;
 const systemDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 let activeLogoUrl = "/static/logo-512.png";
 let activeAgentLabel = "Saga";
 let themeSaveTimer = null, pendingAppearancePatch = {}, appearanceSaveSeq = 0;
+let appearanceWrites = Promise.resolve();
 
 function activeLogoSrc() { return activeLogoUrl || "/static/logo-512.png"; }
 function activeAgentName() {
@@ -73,6 +63,7 @@ function applyThemeTokens(mode, accent, glow, persistLocal) {
   if (safeMode === "system") { delete document.documentElement.dataset.theme; } else { document.documentElement.dataset.theme = safeMode; }
   document.documentElement.style.setProperty("--accent-seed", safeAccent);
   document.documentElement.style.setProperty("--accent-glow", safeGlow);
+  document.documentElement.style.setProperty("--accent-light-weight", themeRelativeLuminance(safeAccent) > 0.55 ? "42%" : "50%");
   applyTextOnAccentFallback(safeMode, safeAccent);
   if (persistLocal !== false) {
     if (typeof workspaceConfig === "object" && workspaceConfig) { workspaceConfig.theme_mode = safeMode; }
@@ -103,8 +94,8 @@ function syncThemeControlsUI(mode, accent, glow) {
   const accHex = document.getElementById("theme-accent-hex"), glowHex = document.getElementById("theme-glow-hex");
   if (accHex) { accHex.textContent = accent; }
   if (glowHex) { glowHex.textContent = glow; }
-  const selected = (!syncAgentPalette && workspaceConfig.theme_selection) ||
-    THEME_PRESETS.find(preset => preset.accent === accent && preset.glow === glow)?.id;
+  const selected = syncAgentPalette ? activeAppearanceTheme().id :
+    workspaceConfig.theme_selection || THEME_PRESETS.find(preset => preset.accent === accent && preset.glow === glow)?.id;
   document.querySelectorAll("[data-theme-preset]").forEach(function (btn) {
     btn.setAttribute("aria-pressed", String(btn.dataset.themePreset === selected));
   });
@@ -112,14 +103,18 @@ function syncThemeControlsUI(mode, accent, glow) {
 function persistAppearancePatch(patch) {
   pendingAppearancePatch = Object.assign({}, pendingAppearancePatch, patch || {});
   clearTimeout(themeSaveTimer);
-  themeSaveTimer = setTimeout(async function () {
+  themeSaveTimer = setTimeout(function () {
     const body = pendingAppearancePatch;
     pendingAppearancePatch = {};
     const version = areaVersion, seq = ++appearanceSaveSeq;
-    try {
-      const res = await areaFetch("/api/workspace/appearance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true });
-      if (res.ok && version === areaVersion && seq === appearanceSaveSeq) { const data = await safeJson(res); if (data && data.config) { workspaceConfig = data.config; } }
-    } catch (_e) {}
+    appearanceWrites = appearanceWrites.then(async () => {
+      if (version !== areaVersion) { return; }
+      try {
+        const res = await areaFetch("/api/workspace/appearance", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true });
+        const data = res.ok ? await safeJson(res) : null;
+        if (data?.config && version === areaVersion && seq === appearanceSaveSeq && !Object.keys(pendingAppearancePatch).length) { workspaceConfig = data.config; }
+      } catch (_e) {}
+    });
   }, 150);
 }
 function persistThemeWorkspace(mode, accent, glow) {
@@ -184,8 +179,9 @@ function setFixedGlobalTheme(locked, persist) {
   syncFixedThemeControlsUI();
   const mode = (workspaceConfig && workspaceConfig.theme_mode) || safeStorageGet("color-scheme") || "system";
   if (isLocked) {
-    const accent = (workspaceConfig && workspaceConfig.theme_accent) || "#4BB8E8";
-    const glow = (workspaceConfig && workspaceConfig.theme_glow) || "#6366F1";
+    const named = findTheme(workspaceConfig.theme_selection);
+    const accent = named?.accent || (workspaceConfig && workspaceConfig.theme_accent) || "#4BB8E8";
+    const glow = named?.glow || (workspaceConfig && workspaceConfig.theme_glow) || "#6366F1";
     applyThemeTokens(mode, accent, glow, true);
   } else if (typeof applyPaletteForAgent === "function" && typeof activeAgentObj === "function" && activeAgentObj()) {
     applyPaletteForAgent(activeAgentObj(), false);
@@ -216,6 +212,8 @@ function syncThemeFromWorkspace(cfg, refreshLibrary = true) {
     const p = typeof paletteColorsFor === "function" ? agentPaletteColors(activeAgentObj()) : null;
     if (p) { accent = p.accent; glow = p.glow; }
   }
+  const named = !syncAgentPalette && findTheme(cfg?.theme_selection);
+  if (named) { ({ accent, glow } = named); }
   applyThemeTokens(mode, accent, glow, !isEmbed);
   if (typeof setAmbientEffects === "function" && cfg && typeof cfg.ambient_effects === "boolean") {
     setAmbientEffects(cfg.ambient_effects, !isEmbed);
@@ -239,6 +237,7 @@ function applyFixedGlobalColors(accent, glow, themeId = "") {
 }
 function resetDynamicThemeDefaults() {
   if (typeof workspaceConfig === "object" && workspaceConfig) { workspaceConfig.theme_mode = "system"; workspaceConfig.theme_accent = "#4BB8E8"; workspaceConfig.theme_glow = "#6366F1"; workspaceConfig.theme_selection = ""; workspaceConfig.sync_agent_palette = true; workspaceConfig.sync_terminal_theme = true; }
+  Object.assign(workspaceConfig, { atmosphere_override: "", surface_override: "" });
   setFixedGlobalTheme(false, false);
   if (typeof setAmbientEffects === "function") { setAmbientEffects(true, true); }
   if (typeof setTerminalThemeSync === "function") { setTerminalThemeSync(true, false); safeStorageRemove("realm_term_theme_sync"); }
@@ -269,7 +268,7 @@ function bindAppearanceControls() {
   if (resetThemeBtn) {
     resetThemeBtn.addEventListener("click", function () {
       resetDynamicThemeDefaults();
-      persistAppearancePatch({ theme_mode: "system", theme_accent: "#4BB8E8", theme_glow: "#6366F1", sync_agent_palette: true, sync_terminal_theme: true, ambient_effects: true });
+      persistAppearancePatch({ theme_mode: "system", theme_accent: "#4BB8E8", theme_glow: "#6366F1", sync_agent_palette: true, sync_terminal_theme: true, ambient_effects: true, theme_selection: "", atmosphere_override: "", surface_override: "" });
     });
   }
   const resetAppearanceBtn = document.getElementById("reset-appearance-btn");
@@ -277,7 +276,7 @@ function bindAppearanceControls() {
     resetAppearanceBtn.addEventListener("click", async function () {
       syncAgentNameUI("Saga"); resetDynamicThemeDefaults();
       if (typeof applyReadingComfort === "function") { applyReadingComfort({ reading_font: "default", reading_scale: "md", reading_width: "standard", high_contrast_focus: false, reduce_motion: false }, true); }
-      persistAppearancePatch({ theme_mode: "system", theme_accent: "#4BB8E8", theme_glow: "#6366F1", sync_agent_palette: true, sync_terminal_theme: true, ambient_effects: true, agent_name: "Saga", reading_font: "default", reading_scale: "md", reading_width: "standard", high_contrast_focus: false, reduce_motion: false });
+      persistAppearancePatch({ theme_mode: "system", theme_accent: "#4BB8E8", theme_glow: "#6366F1", sync_agent_palette: true, sync_terminal_theme: true, ambient_effects: true, theme_selection: "", atmosphere_override: "", surface_override: "", agent_name: "Saga", reading_font: "default", reading_scale: "md", reading_width: "standard", high_contrast_focus: false, reduce_motion: false });
       await resetCustomLogo();
     });
   }
@@ -330,6 +329,3 @@ function bindAppearanceControls() {
   loadWorkspaceLogo();
 }
 """
-
-THEME_SCRIPT = THEME_SCRIPT.replace("__BUILTIN_THEME_DATA__", _theme_json(BUILTIN_THEMES))
-THEME_SCRIPT = THEME_SCRIPT.replace("__LEGACY_THEME_DATA__", _theme_json(LEGACY_THEMES))

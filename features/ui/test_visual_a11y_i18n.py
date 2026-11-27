@@ -10,7 +10,7 @@ import subprocess
 from html.parser import HTMLParser
 from pathlib import Path
 
-from core.theme_catalog import BUILTIN_THEMES, LEGACY_THEMES
+from core.theme_catalog import BUILTIN_THEMES
 from features.ui.i18n_script import I18N_SCRIPT
 from features.ui.markdown_script import MARKDOWN_SCRIPT
 from features.ui.template import HTML_PAGE
@@ -56,9 +56,11 @@ def _mix_oklab(h1: str, pct1: float, h2: str) -> tuple[float, float, float]:
 
 def test_theme_presets_and_semantic_tokens_pass_wcag_aa_contrast() -> None:
     assert len(BUILTIN_THEMES) == 7
-    presets = [accent for _, _, accent, _ in (*BUILTIN_THEMES, *LEGACY_THEMES)]
+    presets = [accent for _, _, accent, _ in BUILTIN_THEMES]
     for acc in presets:
-        acc_l, bg_l, surf_l = _mix_oklab(acc, 50, "#04060F"), _mix_oklab("#F3F7FC", 92, acc), _mix_oklab("#FFFFFF", 96, acc)
+        r, g, b = map(_lin, _hex_rgb(acc))
+        light_weight = 42 if 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.55 else 50
+        acc_l, bg_l, surf_l = _mix_oklab(acc, light_weight, "#04060F"), _mix_oklab("#F3F7FC", 92, acc), _mix_oklab("#FFFFFF", 96, acc)
         acc_d, surf_d = _mix_oklab(acc, 88, "#FFFFFF"), _mix_oklab("#0B1020", 90, acc)
         assert _contrast(acc_l, bg_l) >= 4.5 and _contrast(acc_l, surf_l) >= 4.5
         assert _contrast(acc_l, (1.0, 1.0, 1.0)) >= 4.5

@@ -11,5 +11,16 @@ _FACTORY_DIGESTS = {
 }
 
 
+_RECENT_FACTORY_DIGESTS = {
+    "saga": "f35f763ca159adfbf3bd7a228bc1492b9f757779faaac81a786da227cec79146",
+    "lisbeth": "c7f9f82b3209c6073b95c536871a7ad2ef1c19c67e042b4ab517d016b97843d1",
+    "salander": "04352deff1caaf6fae7c20a6074ebddb81b0b6ca0ad98360d1eb7752d7caa074",
+    "wasp": "d7ae633b37eb66d5c50e0790f91c111e5ed25d1157a5e7cbdab35788cb12f39c",
+    "mikael": "87c7047b92a0a52e309e82d9f3d97ae3a51a5c5df1a3fab5954fdf1c7d4c12bf",
+    "erika": "34af9c6e97e87aced19301cecb42eae2c44f745c08d04541761a263d758c8379",
+}
+
+
 def is_old_factory_persona(agent_id: str, raw: str) -> bool:
-    return agent_id in _FACTORY_DIGESTS and sha256(raw.encode()).hexdigest() == _FACTORY_DIGESTS[agent_id]
+    digests = (_FACTORY_DIGESTS.get(agent_id), _RECENT_FACTORY_DIGESTS.get(agent_id))
+    return bool(any(digests) and sha256(raw.encode()).hexdigest() in digests)

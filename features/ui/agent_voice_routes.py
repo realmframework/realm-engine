@@ -7,6 +7,7 @@ from fastapi import APIRouter, HTTPException
 
 from core import agent_personas, agent_voice
 from core.contracts import AgentSpeechProfile, WorkspaceConfig
+from core.visual_identity import canonical_agent_id
 from features.ui import workspace
 from features.ui.privacy import require_local
 
@@ -27,7 +28,7 @@ def confirm_reply_voice(payload: dict[str, object]) -> None:
     profiles = read_profiles(workspace.REPO_ROOT)
     if profiles is None:
         raise HTTPException(status_code=503, detail="Could not read agent voice preferences.")
-    saved = profiles.get(agent_id)
+    saved = profiles.get(canonical_agent_id(agent_id))
     exact = payload.get("exact_voice") is True
     if saved is None and not exact:
         return

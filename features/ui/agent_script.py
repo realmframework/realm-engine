@@ -2,12 +2,13 @@
 
 AGENT_SCRIPT: str = r"""
 let agentTeam = [], defaultAgentId = "saga", activeAgentId = "saga", syncAgentPalette = true, agentEditorRawMode = false, agentModelOp = 0;
+function canonicalAgentId(id) { return (Object.hasOwn(AGENT_ID_ALIASES, id) ? AGENT_ID_ALIASES[id] : id); }
 function activeAgentObj() {
   return agentTeam.find(a => a.id === activeAgentId) || agentTeam[0] || null;
 }
 function agentNameById(agentId) {
   if (agentId && Array.isArray(agentTeam)) {
-    const found = agentTeam.find(a => a.id === agentId);
+    const found = agentTeam.find(a => a.id === canonicalAgentId(agentId));
     if (found && found.name) { return found.name; }
   }
   return activeAgentName();
@@ -18,14 +19,14 @@ function isInsideChat() {
 function turnAuthorName(turn) {
   if (turn && turn.agent_name) { return turn.agent_name; }
   if (turn && turn.agent_id && Array.isArray(agentTeam)) {
-    const found = agentTeam.find(a => a.id === turn.agent_id);
+    const found = agentTeam.find(a => a.id === canonicalAgentId(turn.agent_id));
     if (found && found.name) { return found.name; }
   }
   return (workspaceConfig && workspaceConfig.agent_name) || "Saga";
 }
 function turnAuthorColor(turn) {
   if (!syncAgentPalette || !turn || !Array.isArray(agentTeam) || !agentTeam.length) { return ""; }
-  const ag = (turn.agent_id && agentTeam.find(a => a.id === turn.agent_id))
+  const ag = (turn.agent_id && agentTeam.find(a => a.id === canonicalAgentId(turn.agent_id)))
     || (turn.agent_name && agentTeam.find(a => String(a.name || "").toLowerCase() === String(turn.agent_name).toLowerCase()));
   return (ag && ag.palette) ? (agentPaletteColors(ag).accent || "") : "";
 }
@@ -51,6 +52,7 @@ function resolveSessionAgentId(session) {
       if (turns[i] && turns[i].agent_id) { chatAgentId = turns[i].agent_id; break; }
     }
   }
+  chatAgentId = canonicalAgentId(chatAgentId);
   if (chatAgentId && agentTeam.some(a => a.id === chatAgentId)) { return chatAgentId; }
   if (turns.length && agentTeam.some(a => a.id === "saga")) { return "saga"; }
   return defaultAgentId;
@@ -80,7 +82,7 @@ async function loadAgentTeam() {
     if (Array.isArray(d.realm_classes) && typeof realmClassesCatalog !== "undefined") { realmClassesCatalog = d.realm_classes; }
     const isSplit = isSplitChatEmbed();
     if (isSplit) {
-      const wanted = window._embedRequestedAgentId || (typeof EMBED_AGENT_ID !== "undefined" && EMBED_AGENT_ID) || activeAgentId || defaultAgentId;
+      const wanted = canonicalAgentId(window._embedRequestedAgentId || (typeof EMBED_AGENT_ID !== "undefined" && EMBED_AGENT_ID) || activeAgentId || defaultAgentId);
       activeAgentId = agentTeam.some(a => a.id === wanted) ? wanted : defaultAgentId;
     } else if (!currentChatId || !agentTeam.some(a => a.id === activeAgentId)) { activeAgentId = defaultAgentId; }
     syncAgentPalette = d.sync_agent_palette !== false;

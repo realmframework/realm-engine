@@ -33,7 +33,7 @@ THEME_BRIDGE_CSS: str = (
   --specular-light: rgba(255, 255, 255, 0.92);
   --card-shadow-light: inset 0 1px 0 var(--specular-light), 0 10px 28px -12px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.05);
   --card-hover-light: inset 0 1px 0 var(--specular-light), 0 16px 36px -12px color-mix(in oklab, var(--accent-seed) 22%, rgba(15, 23, 42, 0.16)), 0 0 0 1px color-mix(in oklab, var(--accent-light) 26%, transparent);
-  --accent-light: color-mix(in oklab, var(--accent-seed) 50%, #04060F);
+  --accent-light: color-mix(in oklab, var(--accent-seed) var(--accent-light-weight, 50%), #04060F);
   --border-light: color-mix(in oklab, rgba(11, 16, 32, 0.28) 82%, var(--accent-seed));
   --border-subtle-light: color-mix(in oklab, rgba(11, 16, 32, 0.14) 84%, var(--accent-seed));
   --border-control-light: color-mix(in oklab, rgba(11, 16, 32, 0.48) 86%, var(--accent-seed));
@@ -100,7 +100,7 @@ html, body { background-color: var(--background) !important; color: var(--text) 
 .ambient-stage { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; content-visibility: auto; contain-intrinsic-size: auto 100vw auto 100vh; transition: opacity 0.45s ease; }
 .ambient-stage.is-dimmed { opacity: 0.48; }
 .ambient-stage.is-dimmed.is-speaking { opacity: 0.66; }
-.ambient-stage.is-off { display: none; }
+.ambient-stage.is-off, .ambient-stage canvas[hidden] { display: none; }
 .turn-themed { --turn-accent: color-mix(in oklab, var(--turn-seed, var(--accent-seed)) 50%, #04060F); }
 .turn-author-heading { color: var(--turn-accent, var(--accent)); }
 .turn-themed .md-list-marker { color: var(--turn-accent, var(--accent)) !important; }
@@ -117,8 +117,8 @@ html, body { background-color: var(--background) !important; color: var(--text) 
 }
 @keyframes realm-stream-dot { 0%, 100% { opacity: 0.92; transform: scale(1); } 50% { opacity: 0.32; transform: scale(0.8); } }
 #global-drop-overlay { background: color-mix(in oklab, var(--background) 74%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-#ambient-aurora-canvas { position: absolute; inset: -6%; width: 112%; height: 112%; display: block; filter: blur(22px); opacity: 0.94; transform: translateZ(0); }
-#ambient-dots-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#ambient-aurora-canvas, .ambient-preview-aura { position: absolute; inset: -6%; width: 112%; height: 112%; display: block; filter: blur(24px); opacity: 0.94; transform: translateZ(0); }
+#ambient-dots-canvas, .ambient-preview-field { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 #hero-logo { border-radius: 0.875rem; object-fit: cover; filter: drop-shadow(0 0 18px color-mix(in oklab, var(--accent) 42%, transparent)); }
 #hero-greeting-text { text-shadow: 0 2px 24px color-mix(in oklab, var(--background) 85%, transparent); }
 #seed-chips { position: relative; padding-inline-start: 0.5rem; gap: 0.5rem; }

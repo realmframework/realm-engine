@@ -28,11 +28,11 @@ REALM_CLASSES_STYLES_CSS: str = r"""<style id="realm-classes-styles">
 .rc-detail-row strong { color: var(--text); font-weight: 600; }
 .rc-detail-chips { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .rc-chip { font-size: calc(0.7rem * var(--ui-scale, 1)); padding: 0.12rem 0.48rem; border-radius: 999px; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--surface-raised) 70%, transparent); color: var(--text-muted); }
-[data-rc="warrior"] { --rc-fg: light-dark(#991B1B, #F87171); }
-[data-rc="mage"] { --rc-fg: light-dark(#5B21B6, #C084FC); }
+[data-rc="warrior"] { --rc-fg: light-dark(#B91C1C, #F87171); }
+[data-rc="mage"] { --rc-fg: light-dark(#7E22CE, #C084FC); }
 [data-rc="hunter"] { --rc-fg: light-dark(#047857, #34D399); }
-[data-rc="cleric"] { --rc-fg: light-dark(#92400E, #FBBF24); }
-[data-rc="bard"] { --rc-fg: light-dark(#9D174D, #F472D0); }
+[data-rc="cleric"] { --rc-fg: light-dark(#B45309, #FBBF24); }
+[data-rc="bard"] { --rc-fg: light-dark(#A21CAF, #E879F9); }
 .rc-badge { display: inline-flex; align-items: center; gap: 0.28rem; padding: 0.1rem 0.48rem; border-radius: 999px; border: 1px solid color-mix(in oklab, var(--rc-fg, var(--accent)) 34%, transparent); background: color-mix(in oklab, var(--rc-fg, var(--accent)) 11%, transparent); color: var(--rc-fg, var(--accent)); font-family: ui-monospace, monospace; font-size: calc(0.67rem * var(--ui-scale, 1)); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; white-space: nowrap; line-height: 1.3; }
 .rc-badge.is-compact { padding: 0.06rem 0.4rem; font-size: calc(0.62rem * var(--ui-scale, 1)); gap: 0.24rem; }
 .rc-icon-inline { display: inline-flex; align-items: center; color: var(--rc-fg, var(--accent)); vertical-align: middle; flex-shrink: 0; }

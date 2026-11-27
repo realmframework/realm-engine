@@ -8,6 +8,7 @@ from core.realm_classes import (
     normalize_realm_class,
     normalize_secondary_classes,
 )
+from core.visual_identity import canonical_theme_id
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
 _FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n?(.*)$", re.DOTALL)
@@ -80,8 +81,7 @@ def parse_persona_md(raw: str, fallback_id: str, file_path: str = "") -> AgentPe
     name = (meta.get("name") or aid.title()).strip()[:40]
     role = (meta.get("role") or "Specialist").strip()[:64]
     tagline = (meta.get("tagline") or "").strip()[:160]
-    palette = slugify_agent(meta.get("palette") or "realm") or "realm"
-    follow_class_theme = meta.get("follow_class_theme", "").lower() == "true"
+    palette = canonical_theme_id(slugify_agent(meta.get("palette") or meta.get("palette_id") or "realm") or "realm")
     default_format = slugify_agent(meta.get("default_format") or "")
     raw_prov = slugify_agent(meta.get("model_provider") or "")
     valid_provs = {"ollama", "openai", "kimi", "deepseek", "gemini", "xai", "mistral", "anthropic"}
@@ -93,6 +93,10 @@ def parse_persona_md(raw: str, fallback_id: str, file_path: str = "") -> AgentPe
         temp = 0.2
     ref = BUILTIN_AGENT_MAP.get(aid)
     realm_class = normalize_realm_class(meta["realm_class"]) if "realm_class" in meta else (ref.realm_class if ref else "")
+    follow_class_theme = (
+        meta["follow_class_theme"].lower() == "true" if "follow_class_theme" in meta
+        else palette == (realm_class or "realm")
+    )
     secondary_classes = normalize_secondary_classes((meta.get("secondary_classes") or "").split(","), realm_class) if "secondary_classes" in meta else (list(ref.secondary_classes) if ref else [])
     mode = "summoned" if meta.get("mode", "").strip().lower() == "summoned" else (ref.mode if ref and "mode" not in meta else "permanent")
     reach = meta.get("reach", "").strip().lower() in {"true", "yes", "1"} if "reach" in meta else (ref.reach if ref else False)

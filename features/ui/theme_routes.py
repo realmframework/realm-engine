@@ -5,9 +5,10 @@ from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException
 
-from core import agent_personas
-from core.contracts import CUSTOM_THEME_LIMIT, SavedTheme, ThemeColors, WorkspaceConfig
-from core.theme_catalog import BUILTIN_THEMES
+from core import agent_personas, persona_codec
+from core.contracts import SavedTheme, ThemeColors, WorkspaceConfig
+from core.theme_catalog import BUILTIN_THEME_MAP, BUILTIN_THEMES
+from core.visual_identity import THEME_ALIASES
 from features.ui import workspace
 
 
@@ -24,10 +25,8 @@ def build_router(get_config: Callable[[], WorkspaceConfig], set_config: Callable
             config = get_config()
             themes = config.custom_themes
             existing = next((theme for theme in themes if theme.id == theme_id), None)
-            if theme_id and existing is None:
+            if theme_id and (theme_id in BUILTIN_THEME_MAP or existing is None):
                 raise HTTPException(status_code=404, detail="Custom theme not found.")
-            if existing is None and len(themes) >= CUSTOM_THEME_LIMIT:
-                raise HTTPException(status_code=409, detail="Remove a custom theme before adding another.")
             name = colors.name.strip()
             if not name:
                 raise HTTPException(status_code=422, detail="Give the theme a name.")
@@ -35,8 +34,13 @@ def build_router(get_config: Callable[[], WorkspaceConfig], set_config: Callable
             used = {theme.name.casefold() for theme in themes if theme.id != theme_id}
             if name.casefold() in reserved | used:
                 raise HTTPException(status_code=409, detail="Choose a different theme name.")
-            new_theme = SavedTheme(id=theme_id or f"theme_{uuid4().hex[:20]}", name=name,
-                                   accent=colors.accent.upper(), glow=colors.glow.upper())
+            slug = persona_codec.slugify_agent(name)[:32].rstrip("_")
+            used_ids = {theme.id for theme in themes} | set(THEME_ALIASES) | {item[0] for item in BUILTIN_THEMES}
+            generated_id = slug if slug and slug not in used_ids else f"theme_{uuid4().hex[:20]}"
+            effects = colors.model_dump(include={"atmosphere_effect", "surface_effect"}, exclude_unset=existing is not None)
+            record = existing.model_dump() if existing else {}
+            record.update(effects, id=theme_id or generated_id, name=name, accent=colors.accent.upper(), glow=colors.glow.upper())
+            new_theme = SavedTheme.model_validate(record)
             updated = [new_theme if theme.id == theme_id else theme for theme in themes] if existing else [*themes, new_theme]
             patch: dict[str, object] = {"custom_themes": updated}
             if config.theme_selection == new_theme.id:
@@ -56,7 +60,7 @@ def build_router(get_config: Callable[[], WorkspaceConfig], set_config: Callable
         with workspace.STATE_LOCK:
             config = get_config()
             remaining = [theme for theme in config.custom_themes if theme.id != theme_id]
-            if len(remaining) == len(config.custom_themes):
+            if theme_id in BUILTIN_THEME_MAP or len(remaining) == len(config.custom_themes):
                 raise HTTPException(status_code=404, detail="Custom theme not found.")
             if config.theme_selection == theme_id or any(
                 agent.palette == theme_id for agent in agent_personas.list_agents(workspace.REPO_ROOT)

@@ -8,6 +8,7 @@ from pydantic import Field, TypeAdapter
 from core.contracts import AgentSpeechProfile
 from core.db import atomic_write_text
 from core.json_store import store_lock
+from core.visual_identity import AGENT_ID_ALIASES, canonical_agent_id
 
 _PROFILES = TypeAdapter(Annotated[dict[str, AgentSpeechProfile], Field(max_length=256)])
 _MAX_BYTES = 256 * 1024
@@ -28,7 +29,12 @@ def _read(path: Path) -> dict[str, AgentSpeechProfile]:
         return {}
     if len(raw) > _MAX_BYTES:
         raise ValueError("Voice preferences exceed the storage limit.")
-    return _PROFILES.validate_json(raw)
+    saved = _PROFILES.validate_json(raw)
+    for old_id, active_id in AGENT_ID_ALIASES.items():
+        legacy = saved.pop(old_id, None)
+        if legacy is not None:
+            saved.setdefault(active_id, legacy)
+    return saved
 
 
 def profiles(root: Path) -> dict[str, AgentSpeechProfile]:
@@ -41,6 +47,7 @@ def update(root: Path, agent_id: str, profile: AgentSpeechProfile | None) -> Non
     path = _path(root)
     with store_lock(path):
         saved = _read(path)
+        agent_id = canonical_agent_id(agent_id)
         if profile is None:
             if saved.pop(agent_id, None) is None:
                 return

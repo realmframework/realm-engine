@@ -5,9 +5,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from core.prefs_contracts import AppearancePrefs, BudgetLimits, ReasoningEffort
 from core.public_contracts import PublicAskRequest, PublicHistoryTurn  # noqa: F401
+from core.visual_identity import AuraEffect, TouchEffect
 
 ProviderName = Literal["builtin", "ollama", "custom", "openai", "kimi", "deepseek", "gemini", "anthropic", "xai", "mistral"]
-CUSTOM_THEME_LIMIT = 30
 RetrievalMode = Literal["hybrid", "lexical", "vector"]
 class StrictModel(BaseModel):
     model_config = ConfigDict(strict=True)
@@ -18,8 +18,11 @@ class ThemeColors(StrictModel, extra="forbid"):
     name: str = Field(min_length=1, max_length=48, pattern=r"^[^\x00-\x1f\x7f]+$")
     accent: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
     glow: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
+    atmosphere_effect: AuraEffect = "supernova"
+    surface_effect: TouchEffect = "stitch_dots"
 class SavedTheme(ThemeColors):
-    id: str = Field(pattern=r"^theme_[a-f0-9]{20}$")
+    id: str = Field(pattern=r"^[a-z0-9][a-z0-9_]{0,31}$")
+    is_built_in: Literal[False] = False
 class KnowledgeChunk(StrictModel):
     id: str
     title: str
@@ -57,7 +60,6 @@ class TutorConfig(BudgetLimits):
     reasoning_effort: ReasoningEffort | None = None
     response_language: Literal["en", "de", "es"] = "en"
 class AppearanceUpdate(AppearancePrefs):
-    theme_selection: str = Field(default="", max_length=32, pattern=r"^[a-z0-9_]*$")
     agent_name: str = Field(default="Saga", min_length=1, max_length=40)
     active_agent: str = Field(default="saga", min_length=1, max_length=64)
     language: Literal["en", "de", "es"] = "en"
@@ -76,7 +78,7 @@ class AppearanceUpdate(AppearancePrefs):
     shortcuts_enabled: bool = True
     trusted_rule_areas: list[str] = Field(default_factory=list, max_length=64)
 class WorkspaceConfig(BudgetLimits, AppearanceUpdate):
-    custom_themes: list[SavedTheme] = Field(default_factory=list, max_length=CUSTOM_THEME_LIMIT)
+    custom_themes: list[SavedTheme] = Field(default_factory=list)
     app_title: str = "My Knowledge Base"
     hero_greeting: str = "Where should we start?"
     search_placeholder: str = "Ask or search guides..."

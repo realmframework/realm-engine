@@ -46,9 +46,13 @@ APPEARANCE_FIELDS = r"""    <div class="flex flex-col gap-3 text-sm">
       </div>
       """ + THEME_LIBRARY_CONTROLS + r"""
       <label for="theme-ambient-toggle" class="flex items-center justify-between gap-3 rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] px-4 py-3 cursor-pointer select-none">
-        <span><span data-i18n="ambient_toggle" class="block text-sm font-medium text-[#EEF2F8]">Ambient Background</span><span data-i18n="ambient_desc" class="block text-xs text-[#A0B0C8] mt-0.5">Subtle animated light gradient and interactive dot grid.</span></span>
+        <span><span data-i18n="ambient_toggle" class="block text-sm font-medium text-[#EEF2F8]">Ambient Backdrop Effects</span><span data-i18n="ambient_desc" class="block text-xs text-[#A0B0C8] mt-0.5">Soft light and interactive particles that follow your theme.</span></span>
         <input id="theme-ambient-toggle" type="checkbox" switch role="switch" checked class="shrink-0" />
       </label>
+      <div class="ambient-layer-options">
+        <label><span data-i18n="themes_aura_layer">Aura Layer</span><select id="ambient-aura-override"></select></label>
+        <label><span data-i18n="themes_field_layer">Touch Field Layer</span><select id="ambient-field-override"></select></label>
+      </div>
       <label for="theme-terminal-sync-toggle" class="flex items-center justify-between gap-3 rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] px-4 py-3 cursor-pointer select-none">
         <span><span data-i18n="term_theme_sync" class="block text-sm font-medium text-[#EEF2F8]">Sync Terminal Theme</span><span data-i18n="term_theme_sync_desc" class="block text-xs text-[#A0B0C8] mt-0.5">Match the integrated terminal to the active agent or global theme. Turn off for a classic neutral terminal.</span></span>
         <input id="theme-terminal-sync-toggle" type="checkbox" switch role="switch" checked class="shrink-0" />

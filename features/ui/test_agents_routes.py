@@ -55,7 +55,7 @@ def test_retired_active_starter_is_replaced_in_upgrade_roster(
     profile.write_text("---\nid: blomkvist\nname: Blomkvist\n---\nUser changed the tester persona.\n", encoding="utf-8")
     monkeypatch.setattr(ui_app, "WORKSPACE_CONFIG", ui_app.WORKSPACE_CONFIG.model_copy(update={"active_agent": "blomkvist"}))
     team = area_client.get("/api/agents").json()
-    assert team["active_agent"] == "saga"
+    assert team["active_agent"] == "mikael"
     assert [agent["id"] for agent in team["agents"]] == ["saga", "lisbeth", "salander", "wasp", "mikael", "erika"]
     assert area_client.post("/api/agents/restore-defaults").json()["agents"] == team["agents"]
 

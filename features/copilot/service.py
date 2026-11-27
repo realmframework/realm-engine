@@ -15,7 +15,7 @@ _ACTION_RE = re.compile(r"<copilot_action>\s*(\{[\s\S]*?\})\s*</copilot_action>"
 _LANG_MAP = {"de": "German", "es": "Spanish", "en": "English"}
 _VALID_KINDS = frozenset({"update_document", "create_note", "create_task", "update_task", "create_event", "create_goal", "upsert_agent", "upsert_workflow"})
 _VALID_NODES = frozenset({"trigger", "vault_search", "run_agent", "condition", "extract_tasks", "generate_slides", "save_guide", "log_impact"})
-_VALID_PALETTES = frozenset(p[0] for p in (*theme_catalog.BUILTIN_THEMES, *theme_catalog.LEGACY_THEMES))
+_VALID_PALETTES = frozenset(theme_catalog.BUILTIN_THEME_MAP)
 
 
 def context_block(ctx: cc.CopilotContext) -> str:

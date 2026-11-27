@@ -13,6 +13,7 @@ from core.agent_presets import BUILTIN_AGENTS
 from core.contracts import WorkspaceConfig
 from core.persona_codec import render_persona_md
 from core.realm_classes import REALM_CLASSES
+from core.visual_identity import canonical_agent_id
 from features.ui import agent_voice_routes, workspace
 
 
@@ -30,11 +31,11 @@ async def _read_json(request: Request) -> dict[str, object]:
 def _serialize_team(cfg: WorkspaceConfig) -> dict[str, object]:
     agents = agent_personas.list_agents(workspace.REPO_ROOT, saga_name_override=cfg.agent_name)
     ids = {a.id for a in agents}
-    active_id = cfg.active_agent if cfg.active_agent in ids else (agents[0].id if agents else "saga")
+    active_id = canonical_agent_id(cfg.active_agent)
     return {
         "agents": [{**a.model_dump(), "raw_markdown": render_persona_md(a)} for a in agents],
         "realm_classes": [c.model_dump() for c in REALM_CLASSES],
-        "active_agent": active_id, "sync_agent_palette": cfg.sync_agent_palette,
+        "active_agent": active_id if active_id in ids else "saga", "sync_agent_palette": cfg.sync_agent_palette,
         "speech_profiles": agent_voice_routes.read_profiles(workspace.REPO_ROOT),
         "agents_dir": str(agent_personas.agents_root(workspace.REPO_ROOT)),
         "has_missing_defaults": any(b.id not in ids for b in BUILTIN_AGENTS),
@@ -79,8 +80,8 @@ def build_router(get_config: Callable[[], WorkspaceConfig], set_config: Callable
                         workspace.REPO_ROOT, name=str(body.get("name") or ""), role=str(body.get("role") or "Specialist"),
                         realm_class=str(body.get("realm_class") or ""), secondary_classes=sec_list,
                         mode=str(body.get("mode") or "permanent"), reach=bool(body.get("reach", False)), owes_back=str(body.get("owes_back") or ""),
-                        tagline=str(body.get("tagline") or ""), palette=str(body.get("palette") or "realm"),
-                        follow_class_theme=body.get("follow_class_theme") is True, default_format=str(body.get("default_format") or ""),
+                        tagline=str(body.get("tagline") or ""), palette=str(body.get("palette") or ""),
+                        follow_class_theme=body["follow_class_theme"] is True if "follow_class_theme" in body else None, default_format=str(body.get("default_format") or ""),
                         verbosity=str(body.get("verbosity") or "raw"), model_provider=str(body.get("model_provider") or ""), model_name=str(body.get("model_name") or ""),
                         temperature=temp_val, instructions=str(body.get("instructions") or ""), agent_id=str(body.get("id") or ""), raw_markdown=str(body.get("raw_markdown") or ""),
                     )

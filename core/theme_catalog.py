@@ -1,6 +1,7 @@
-"""Trusted built-in palettes and compatibility colors for previously saved agents."""
+"""Trusted built-in palettes and paired ambient effects."""
 
 from core.contracts import WorkspaceConfig
+from core.visual_identity import canonical_theme_id
 
 # These are Engine palettes. The website has its own color tokens.
 BUILTIN_THEMES = (
@@ -10,28 +11,45 @@ BUILTIN_THEMES = (
     ("hunter", "Hunter", "#10B981", "#06B6D4"),
     ("cleric", "Cleric", "#F59E0B", "#FACC15"),
     ("mage", "Mage", "#A855F7", "#22D3EE"),
-    ("millennium", "Millennium", "#9CB8CB", "#A2384A"),
+    ("millennium", "Millennium", "#CBD5E1", "#E11D48"),
 )
 BUILTIN_THEME_MAP = {key: (accent, glow) for key, _, accent, glow in BUILTIN_THEMES}
 
-LEGACY_THEMES = (
-    ("lisbeth", "Lisbeth", "#A855F7", "#22D3EE"),
-    ("salander", "Salander", "#F43F5E", "#9333EA"),
-    ("wasp", "Wasp", "#F59E0B", "#FACC15"),
-    ("plague", "Plague", "#10B981", "#06B6D4"),
-    ("blomkvist", "Blomkvist", "#3B82F6", "#2DD4BF"),
-    ("erika", "Erika", "#EC4899", "#818CF8"),
-    ("harriet", "Harriet", "#38BDF8", "#34D399"),
-    ("milton", "Milton", "#60A5FA", "#0EA5E9"),
-    ("dragon", "Dragon", "#EF4444", "#F97316"),
-    ("hacker", "Hacker", "#84CC16", "#10B981"),
-    ("stieg", "Stieg", "#818CF8", "#4F46E5"),
-    ("annika", "Annika", "#D946EF", "#F43F5E"),
-    ("palmgren", "Palmgren", "#14B8A6", "#EAB308"),
+BUILTIN_EFFECTS = {
+    "realm": ("supernova", "stitch_dots"),
+    "warrior": ("lava", "embers"),
+    "mage": ("nebula", "starfield"),
+    "hunter": ("radar", "crosshairs"),
+    "cleric": ("halo", "ripples"),
+    "bard": ("waves", "equalizer"),
+    "millennium": ("eclipse", "scanlines"),
+}
+
+AURA_EFFECTS = (
+    ("none", "Off", "Pure calm background with no ambient aura."),
+    ("supernova", "Supernova", "Intersecting Northern Lights silk curtains across the Codex."),
+    ("lava", "Crimson Forge", "Molten bottom hearth & rising plasma columns that ignite under touch."),
+    ("nebula", "Astral Vortex", "Upper-sky cosmic spiral revealing hidden patterns around a gravity lens."),
+    ("radar", "Shadow Hunt", "Dual stealth searchlights that swing and lock onto your fingertip."),
+    ("halo", "Solar Aegis", "Symmetrical cathedral light pillar & warm breathing sanctuary dome."),
+    ("waves", "Resonant Tide", "Rolling liquid-silk musical swells strummed directly by your finger."),
+    ("eclipse", "Stockholm Eclipse", "Glacial silver lunar eclipse slicing crimson Nordic storm velvet."),
+)
+
+TOUCH_EFFECTS = (
+    ("none", "Off", "Pure velvet light with no micro-particles."),
+    ("stitch_dots", "Codex Matrix", "3D magnetic depth dot-matrix that parts and glows around your touch."),
+    ("embers", "Forge Cinders", "Rising volcanic sparks whipped upward into a hot vortex under drag."),
+    ("starfield", "Runic Orbit", "Deep starlight pulled inward into a swirling arcane orbit around touch."),
+    ("crosshairs", "Living Trail", "Stealth diamond pinpoints that snap bright and fire a radial lock ping."),
+    ("ripples", "Aegis Ripples", "Golden-spiral field sending tranquil 3D water ripples from every tap."),
+    ("equalizer", "Lyre Strings", "Flowing stardust ribbons that bow, vibrate, and shimmer when plucked."),
+    ("scanlines", "Nordic Snow", "Diagonal Stockholm night-snow carved into an icy wake by your swipe."),
 )
 
 
 def theme_colors(config: WorkspaceConfig, theme_id: str) -> tuple[str, str] | None:
+    theme_id = canonical_theme_id(theme_id)
     if theme_id in BUILTIN_THEME_MAP:
         return BUILTIN_THEME_MAP[theme_id]
     for theme in config.custom_themes:

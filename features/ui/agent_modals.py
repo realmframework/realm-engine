@@ -69,7 +69,7 @@ AGENT_MODAL_HTML: str = r"""<dialog id="agent-studio-modal" closedby="any" aria-
                 <label class="agent-theme-follow"><span data-i18n="agents_theme_follow">Follow class theme</span><input id="agent-ed-follow-theme" type="checkbox" switch role="switch"></label>
                 <div id="agent-manual-theme" class="agent-theme-actions">
                   <label><span data-i18n="agents_ed_palette">Theme</span><select id="agent-ed-palette" class="w-full rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-sm"></select></label>
-                  <button id="agent-create-theme" type="button" data-i18n="themes_custom" class="wb-btn wb-btn-sm">Custom…</button>
+                  <button id="agent-create-theme" type="button" data-i18n="themes_new" class="wb-btn wb-btn-sm">+ New Theme</button>
                 </div>
               </div>
             </details>

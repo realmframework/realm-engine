@@ -13,12 +13,16 @@ def test_theme_library_create_select_edit_and_delete(area_client: TestClient, tm
     colors = {"name": "Night Shift", "accent": "#b2ccdf", "glow": "#812542"}
     assert area_client.post(path, json={**colors, "accent": "url(https://example.org/)"}).status_code == 422
     assert area_client.post(path, json={**colors, "name": "REALM"}).status_code == 409
+    assert area_client.post(path, json={**colors, "name": "Custom"}).status_code == 409
+    assert area_client.post(path, json={**colors, "surface_effect": "eclipse"}).status_code == 422
     assert area_client.patch(path + "/millennium", json=colors).status_code == 404
     assert area_client.delete(path + "/millennium").status_code == 404
     response = area_client.post(path, json=colors)
     assert response.status_code == 200
     saved = response.json()["theme"]
     theme_id = saved["id"]
+    assert theme_id == "night_shift" and not saved["is_built_in"]
+    assert saved["atmosphere_effect"] == "supernova" and saved["surface_effect"] == "stitch_dots"
     assert saved["accent"] == "#B2CCDF" and saved["glow"] == colors["glow"]
     assert area_client.post(path, json=colors).status_code == 409
     assert area_client.post(appearance, json={"theme_selection": "unavailable"}).status_code == 400
@@ -27,8 +31,9 @@ def test_theme_library_create_select_edit_and_delete(area_client: TestClient, tm
     assert selected["theme_selection"] == theme_id and selected["theme_accent"] == "#B2CCDF"
     named = path + "/" + theme_id
     assert area_client.delete(named).status_code == 409
-    updated = area_client.patch(named, json={**colors, "accent": "#C8D9E5"})
+    updated = area_client.patch(named, json={**colors, "accent": "#C8D9E5", "atmosphere_effect": "eclipse", "surface_effect": "none"})
     assert updated.status_code == 200
+    assert area_client.patch(named, json={**colors, "accent": "#C8D9E5"}).json()["theme"]["surface_effect"] == "none"
     reloaded = workspace.load_workspace_config(tmp_path / "workspace.json")
     assert reloaded.custom_themes[0].id == theme_id and reloaded.theme_accent == "#C8D9E5"
 
@@ -51,3 +56,16 @@ def test_saved_palette_library_survives_settings_reset(area_client: TestClient) 
     assert created.status_code == 200
     reset = area_client.post("/api/workspace/reset-defaults").json()["config"]
     assert reset["theme_selection"] == "" and reset["custom_themes"][0]["name"] == "Nordic"
+
+
+def test_theme_alias_and_layer_choices_survive_reload(area_client: TestClient, tmp_path: Path) -> None:
+    appearance = "/api/workspace/appearance"
+    assert area_client.post(appearance, json={"atmosphere_override": "embers"}).status_code == 422
+    response = area_client.post(appearance, json={
+        "theme_selection": "custom", "atmosphere_override": "none", "surface_override": "ripples",
+    })
+    assert response.status_code == 200
+    cfg = workspace.load_workspace_config(tmp_path / "workspace.json")
+    assert (cfg.theme_selection, cfg.theme_accent, cfg.theme_glow) == ("millennium", "#CBD5E1", "#E11D48")
+    assert (cfg.ambient_effects, cfg.atmosphere_override, cfg.surface_override) == (True, "none", "ripples")
+    assert area_client.post(appearance, json={"surface_override": ""}).json()["config"]["surface_override"] == ""

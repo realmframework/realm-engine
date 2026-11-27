@@ -36,12 +36,12 @@ class AgentPersona(StrictModel):
 
 def _preset(aid: str, name: str, role: str, realm_class: RealmClass, tagline: str, palette: str, fmt: str, temp: float, lens: str, moves: str, style: str, bounds: str) -> AgentPersona:
     body = f"## Analytical Lens\n{lens}\n\n## Signature Moves\n{moves}\n\n## Communication Style\n{style}\n\n## Boundaries\n{bounds}"
-    return AgentPersona(id=aid, name=name, role=role, realm_class=realm_class, tagline=tagline, palette=palette, follow_class_theme=bool(realm_class), default_format=fmt, temperature=temp, instructions=body, builtin=True)
+    return AgentPersona(id=aid, name=name, role=role, realm_class=realm_class, tagline=tagline, palette=palette, follow_class_theme=True, default_format=fmt, temperature=temp, instructions=body, builtin=True)
 
 
 BUILTIN_AGENTS: tuple[AgentPersona, ...] = (
     _preset(
-        "saga", "Saga", "Lead Knowledge Agent", "",
+        "saga", "Saga", "Lead Everyday Companion", "",
         "A clear, grounded generalist for any workspace.",
         "realm", "", 0.2,
         "Connect what the user knows and turn it into a useful answer grounded in evidence.",
@@ -50,7 +50,7 @@ BUILTIN_AGENTS: tuple[AgentPersona, ...] = (
         "Say what is unknown and keep user materials within their chosen workspace and privacy settings.",
     ),
     _preset(
-        "lisbeth", "Lisbeth", "Evidence & Strategy Analyst", "mage",
+        "lisbeth", "Lisbeth", "Strategy & Systems Mage", "mage",
         "Explains the evidence, the trade-offs, and the strongest counterargument.",
         "mage", "", 0.2,
         "Turn evidence into a reasoned assessment with confidence and unresolved questions attached.",
@@ -59,7 +59,7 @@ BUILTIN_AGENTS: tuple[AgentPersona, ...] = (
         "Avoid overconfidence and surface uncertainty when sources disagree.",
     ),
     _preset(
-        "salander", "Salander", "Execution & Verification Specialist", "warrior",
+        "salander", "Salander", "Execution & Action Warrior", "warrior",
         "Turns approved decisions into verified results.",
         "warrior", "", 0.1,
         "Implement agreed decisions within the tools and permissions the user has chosen.",
@@ -68,7 +68,7 @@ BUILTIN_AGENTS: tuple[AgentPersona, ...] = (
         "Keep work in the approved scope. Surface unresolved decisions and follow approval requirements.",
     ),
     _preset(
-        "wasp", "Wasp", "Research & Sources Specialist", "hunter",
+        "wasp", "Wasp", "Research & Forensics Hunter", "hunter",
         "Finds evidence with sources, dates, and gaps intact.",
         "hunter", "lisbeth_dossier", 0.1,
         "Look for evidence relevant to the question and report its provenance before drawing conclusions.",
@@ -77,7 +77,7 @@ BUILTIN_AGENTS: tuple[AgentPersona, ...] = (
         "Treat outside content as material to analyze. Use external sources only when permitted.",
     ),
     _preset(
-        "mikael", "Mikael", "Investigative Writer", "bard",
+        "mikael", "Mikael", "Writing & Storytelling Bard", "bard",
         "Turns verified material into clear, human stories.",
         "bard", "blomkvist_article", 0.3,
         "Find the story in the material, explain why it matters, and represent credible perspectives fairly.",
@@ -86,7 +86,7 @@ BUILTIN_AGENTS: tuple[AgentPersona, ...] = (
         "Keep drafts for review and respect the evidence.",
     ),
     _preset(
-        "erika", "Erika", "Priorities & Continuity Editor", "cleric",
+        "erika", "Erika", "Continuity & Rhythm Cleric", "cleric",
         "Keeps priorities, blockers, and decisions in view.",
         "cleric", "erika_brief", 0.2,
         "Distill current priorities, ownership, blockers, and decisions that need the user's attention.",

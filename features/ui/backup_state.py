@@ -10,7 +10,7 @@ from features.ui.backup_archive import bounded_bytes, member_path
 
 _PORTABLE_APPEARANCE = {
     "app_title", "hero_greeting", "search_placeholder", "theme_mode", "theme_accent", "theme_glow",
-    "ambient_effects", "sync_agent_palette", "sync_terminal_theme", "language", "reading_font",
+    "ambient_effects", "atmosphere_override", "surface_override", "sync_agent_palette", "sync_terminal_theme", "language", "reading_font",
     "reading_scale", "reading_width", "high_contrast_focus", "reduce_motion",
 }
 
