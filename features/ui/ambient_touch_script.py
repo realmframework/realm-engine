@@ -3,10 +3,12 @@
 AMBIENT_TOUCH_SCRIPT = r"""
 const AMBIENT_TAU = Math.PI * 2;
 const AMBIENT_FIELD_CONFIG = {
-  embers: [55, 0.18, 8, 0.24, 0.19],
-  starfield: [75, 0.19, -26, 0.55, 0.09], crosshairs: [0, 0.14, -8, 0, 0.06],
-  ripples: [150, 0.18, 8, 0.04, 0.04], equalizer: [144, 0.17, 5, 0.12, 0.14],
-  scanlines: [74, 0.19, 24, 0.16, 0.46],
+  embers: { count: 108, size: 1.20, opacity: 0.31, repel: 8, spin: 17, drag: 0.24, tapPush: 10, tapLift: -19 },
+  starfield: { count: 128, size: 1.19, opacity: 0.29, repel: -32, spin: 30, drag: 0.12, tapPush: -21, tapLift: 0 },
+  crosshairs: { count: 0, size: 0.99, opacity: 0.25, repel: 18, spin: 0, drag: 0.11, tapPush: 15, tapLift: 0 },
+  ripples: { count: 180, size: 1.24, opacity: 0.30, repel: 12, spin: 2, drag: 0.06, tapPush: 16, tapLift: -14 },
+  equalizer: { count: 210, size: 1.17, opacity: 0.29, repel: 5, spin: 5, drag: 0.13, tapPush: 4, tapLift: -12 },
+  scanlines: { count: 124, size: 1.14, opacity: 0.29, repel: 28, spin: 7, drag: 0.59, tapPush: 18, tapLift: 3 },
 };
 
 function ambientNoise(index, seed) {
@@ -14,21 +16,24 @@ function ambientNoise(index, seed) {
   return n - Math.floor(n);
 }
 function buildAmbientPoints(scene) {
-  const { width: w, height: h, compact, touch } = scene;
+  const { width: w, height: h, touch } = scene;
   const isMatrix = touch === "stitch_dots";
   const config = AMBIENT_FIELD_CONFIG[touch];
   if (!isMatrix && !config) { return []; }
-  const count = config?.[0];
+  const count = config?.count;
   if (count) {
-    return Array.from({ length: compact ? Math.ceil(count / 2) : count }, (_, i) => [
+    // Scale sparse patterns with the viewport while keeping work bounded on large displays.
+    const density = Math.max(0.52, Math.min(1.5, Math.sqrt(w * h / 1296000)));
+    const step = touch === "equalizer" ? 6 : 1;
+    return Array.from({ length: Math.round(count * density / step) * step }, (_, i) => [
       ambientNoise(i, 1), ambientNoise(i, 2), ambientNoise(i, 3),
     ]);
   }
-  const points = [], gap = isMatrix ? 22 : 28;
+  const points = [], gap = isMatrix ? 22 : Math.max(30, Math.ceil(Math.sqrt(w * h / 1750)));
   for (let row = 0, y = (h % gap) / 2; y < h; y += gap, row++) {
     const stagger = !isMatrix && row % 2 ? gap / 2 : 0;
     for (let x = (w % gap) / 2 + stagger; x < w; x += gap) {
-      points.push(isMatrix ? { originX: x, originY: y, x, y, depth: 0 } : [x, y, 0.5]);
+      points.push(isMatrix ? { originX: x, originY: y, x, y, depth: 0 } : [x, y, 0.38 + (row % 3) * 0.14]);
     }
   }
   return points;
@@ -83,8 +88,11 @@ function paintCodexMatrix(scene, dt) {
     ctx.fill();
   }
 }
-function positionAmbientPoint(scene, i, a, b, depth) {
+function positionAmbientPoint(scene, i, a, b, depth, sweep) {
   const { width: w, height: h, clock: t, touch, points } = scene;
+  if (touch === "crosshairs") {
+    return [a, b, Math.max(0, 1 - Math.abs(b - sweep) / 58) * 0.38];
+  }
   const twinkle = Math.sin(t * (0.9 + depth) + i * 2.34);
   if (touch === "embers") {
     const life = (b + t * (0.045 + depth * 0.045)) % 1;
@@ -92,10 +100,6 @@ function positionAmbientPoint(scene, i, a, b, depth) {
   }
   if (touch === "starfield") {
     return [w * ((a + 1 + t * (0.002 + depth * 0.004)) % 1), b * h + Math.sin(t * 0.4 + i) * 7, twinkle * 0.32];
-  }
-  if (touch === "crosshairs") {
-    const sweep = h * (0.5 + 0.47 * Math.sin(t * 0.24));
-    return [a, b, Math.max(0, 1 - Math.abs(b - sweep) / 58) * 0.38];
   }
   if (touch === "ripples") {
     const angle = i * 2.3999632297 + Math.sin(t * 0.19) * 0.10;
@@ -115,45 +119,52 @@ function paintAmbientTouch(scene, dt) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   if (touch === "stitch_dots") { paintCodexMatrix(scene, dt); return; }
-  const [_, baseAlpha, repel, twist, drag] = AMBIENT_FIELD_CONFIG[touch];
+  const { size, opacity, repel, spin, drag, tapPush, tapLift } = AMBIENT_FIELD_CONFIG[touch];
   const { smoothPointer: pointer, pointerStrength, pointerVx, pointerVy, tapOrigin, tapAge } = signal;
-  const nearRange = scene.compact ? 77 : 138, pingWidth = touch === "crosshairs" ? 17 : 27;
-  const pingRadius = Math.min(w, h) * (0.05 + tapAge * 0.68);
-  const pingLife = Math.max(0, 1 - tapAge / 1.6);
-  ctx.beginPath();
-  const highlights = [];
+  const nearRange = scene.compact ? 92 : 162, nearArea = nearRange ** 2;
+  const pingWidth = scene.compact ? 19 : 30, pingRadius = Math.min(w, h) * (0.04 + tapAge * 0.54);
+  const pingLife = dt ? Math.max(0, 1 - tapAge / 1.4) : 0;
+  const strength = dt ? pointerStrength : 0;
+  const sweep = touch === "crosshairs" ? h * (0.5 + 0.47 * Math.sin(t * 0.24)) : 0;
+  // Batch the dots by tone. Their colors stay independent of pointer position.
+  const ink = palette.isDark ? [238, 242, 248] : [15, 23, 42];
+  const alpha = opacity * (palette.isDark ? 1 : 0.85);
+  const colors = [
+    rgbaStr(mixRgb(ink, palette.glow, 0.31), alpha * 0.84),
+    rgbaStr(mixRgb(ink, palette.accent, 0.22), alpha),
+    rgbaStr(mixRgb(ink, palette.accent, 0.11), alpha * 1.18),
+  ];
+  const paths = colors.map(() => new Path2D());
   for (let i = 0; i < points.length; i++) {
     const [a, b, depth] = points[i];
-    let [x, y, shimmer] = positionAmbientPoint(scene, i, a, b, depth);
-    const dx = x - pointer.x, dy = y - pointer.y;
-    const distance = Math.hypot(dx, dy);
-    const near = Math.max(0, 1 - distance / nearRange) ** 1.7 * pointerStrength;
-    const ping = pingLife ? Math.max(0, 1 - Math.abs(Math.hypot(x - tapOrigin.x, y - tapOrigin.y) - pingRadius) / pingWidth) * pingLife : 0;
-    if (near) {
-      const inv = 1 / Math.max(12, distance);
-      x += near * ((dx * repel - dy * twist * 42) * inv + pointerVx * drag);
-      y += near * ((dy * repel + dx * twist * 42) * inv + pointerVy * drag);
-      if (touch === "embers") { y -= near * 35; }
-      if (touch === "equalizer") { y += near * (Math.sign(dy) * 14 + Math.sin(t * 15 + i * 0.54) * 8); }
+    let [x, y, shimmer] = positionAmbientPoint(scene, i, a, b, depth, sweep);
+    let near = 0;
+    if (strength > 0.004) {
+      const dx = x - pointer.x, dy = y - pointer.y, distanceSquared = dx * dx + dy * dy;
+      if (distanceSquared < nearArea) {
+        const distance = Math.sqrt(distanceSquared), inv = 1 / Math.max(12, distance);
+        near = (1 - distanceSquared / nearArea) ** 2 * strength;
+        x += near * ((dx * repel - dy * spin) * inv + pointerVx * drag);
+        y += near * ((dy * repel + dx * spin) * inv + pointerVy * drag);
+        if (touch === "embers") { y -= near * 35; }
+        if (touch === "equalizer") { y += near * (Math.sign(dy) * 18 + Math.sin(t * 15 + i * 0.54) * 8); }
+      }
     }
-    if (ping) { y -= ping * (touch === "ripples" ? 17 : 5); }
-    const radius = Math.max(0.4, Math.min(1.2, 0.51 + depth * 0.35 + shimmer * 0.36 + (near + ping) * 0.28));
-    if (near > 0.03 || ping > 0.03 || shimmer > 0.15) {
-      highlights.push([x, y, radius, near, ping, shimmer, depth]);
-    } else {
-      ctx.moveTo(x + radius, y);
-      ctx.arc(x, y, radius, 0, AMBIENT_TAU);
+    if (pingLife) {
+      const dx = x - tapOrigin.x, dy = y - tapOrigin.y, distance = Math.hypot(dx, dy);
+      const wave = Math.max(0, 1 - Math.abs(distance - pingRadius) / pingWidth) ** 2 * pingLife;
+      const push = wave * tapPush / Math.max(12, distance);
+      x += dx * push;
+      y += dy * push + wave * tapLift;
     }
+    const radius = Math.max(0.85, size + (depth - 0.5) * 0.78 + shimmer * 0.44 - near * 0.13);
+    const path = paths[Math.min(2, Math.floor(depth * 3))];
+    path.moveTo(x + radius, y);
+    path.arc(x, y, radius, 0, AMBIENT_TAU);
   }
-  ctx.fillStyle = "rgba(" + palette.dotRgb + "," + (palette.isDark ? baseAlpha : baseAlpha * 0.88) + ")";
-  ctx.fill();
-  for (const [x, y, radius, near, ping, shimmer, depth] of highlights) {
-    const light = Math.min(0.83, near * 0.7 + ping * 0.63);
-    const color = palette.isDark && (near > 0.45 || ping > 0.45) ? palette.core : depth > 0.64 ? palette.glow : palette.accent;
-    ctx.fillStyle = rgbaStr(color, baseAlpha + Math.max(0, shimmer * 0.25) + light);
-    ctx.beginPath();
-    ctx.arc(x, y, radius, 0, AMBIENT_TAU);
-    ctx.fill();
+  for (let i = 0; i < paths.length; i++) {
+    ctx.fillStyle = colors[i];
+    ctx.fill(paths[i]);
   }
 }
 """

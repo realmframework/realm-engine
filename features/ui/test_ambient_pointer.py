@@ -1,4 +1,4 @@
-"""REALM's ambient pointer response stays subtle on the shared canvases."""
+"""Backdrop renderers respond to the pointer without adding a tracking glow."""
 
 from features.ui.ambient_aura_script import AMBIENT_AURA_SCRIPT
 from features.ui.ambient_script import AMBIENT_SCRIPT
@@ -38,5 +38,67 @@ signal.pointerStrength = 0;
 signal.tapAge = 2;
 for (let frame = 0; frame < 60; frame++) paintAmbientTouch(scene, 1 / 24);
 assert(Math.abs(dot.x - dot.originX) < 0.01, "Dots should ease back when the pointer leaves");
+"""
+    )
+
+
+def test_other_ambient_effects_move_instead_of_adding_pointer_lights() -> None:
+    _run_node(
+        "const assert = require('node:assert/strict'), window = { matchMedia: () => ({}) };"
+        + AMBIENT_AURA_SCRIPT
+        + AMBIENT_TOUCH_SCRIPT
+        + AMBIENT_SCRIPT
+        + """
+class Path2D {
+  points = [];
+  moveTo() {}
+  lineTo(...args) { this.points.push(args); }
+  arc(...args) { this.points.push(args); }
+}
+const noop = () => {};
+let marks, fills, gradients;
+const ctx = {
+  setTransform: noop, clearRect: noop, beginPath: noop, save: noop, restore: noop,
+  rotate: noop, arc: noop, fillRect: noop,
+  createRadialGradient() { gradients++; return { addColorStop: noop }; },
+  translate(...args) { marks.push(args); },
+  scale(...args) { marks.push(args); },
+  stroke(path) { marks.push(path.points); },
+  fill(path) { if (path) { fills.push(this.fillStyle); marks.push(path.points); } },
+};
+const at = { x: 420, y: 340 };
+const idle = { smoothPointer: at, pointerStrength: 0, pointerVx: 0, pointerVy: 0, tapOrigin: at, tapAge: 3 };
+const hover = { ...idle, pointerStrength: 1, pointerVx: 30, pointerVy: -14 };
+const tap = { ...idle, tapAge: 0.21 };
+const palette = { isDark: true, accent: [75,184,232], glow: [99,102,241], core: [151,214,242] };
+const scene = { clock: 4.2, compact: false, palette, aura: { width: 420, height: 262 },
+  auraContext: ctx, surfaceContext: ctx, width: 1440, height: 900, dpr: 1 };
+function render(paint, signal) {
+  scene.signal = signal;
+  marks = []; fills = []; gradients = 0;
+  paint(scene);
+  return { marks, fills, gradients };
+}
+for (const atmosphere of Object.keys(AURA_PAINTERS)) {
+  scene.atmosphere = atmosphere;
+  const paint = scene => paintAmbientAura(scene, 0);
+  const base = render(paint, idle), moved = render(paint, hover), tapped = render(paint, tap);
+  assert.notDeepEqual(moved.marks, base.marks, atmosphere + " should move on hover");
+  assert.notDeepEqual(tapped.marks, base.marks, atmosphere + " should move on tap");
+  assert.equal(moved.gradients, base.gradients, atmosphere + " added an extra cursor light");
+  assert.equal(tapped.gradients, base.gradients, atmosphere + " added an extra tap light");
+}
+for (const touch of Object.keys(AMBIENT_FIELD_CONFIG)) {
+  scene.touch = touch;
+  scene.points = buildAmbientPoints(scene);
+  const paint = scene => paintAmbientTouch(scene, 1 / 24);
+  const base = render(paint, idle), moved = render(paint, hover), tapped = render(paint, tap);
+  assert.equal(base.fills.length, 3);
+  assert.deepEqual(moved.fills, base.fills, touch + " changed its colors on hover");
+  assert.deepEqual(tapped.fills, base.fills, touch + " changed its colors on tap");
+  assert.notDeepEqual(moved.marks, base.marks, touch + " should move on hover");
+  assert.notDeepEqual(tapped.marks, base.marks, touch + " should move on tap");
+  assert(base.marks.flat().some(([, , radius]) => radius >= 1.1), touch + " lacks visible desktop details");
+}
 """
     )

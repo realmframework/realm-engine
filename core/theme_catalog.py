@@ -28,9 +28,9 @@ BUILTIN_EFFECTS = {
 AURA_EFFECTS = (
     ("none", "Off", "Pure calm background with no ambient aura."),
     ("supernova", "Supernova", "Intersecting Northern Lights silk curtains across the Codex."),
-    ("lava", "Crimson Forge", "Molten bottom hearth & rising plasma columns that ignite under touch."),
+    ("lava", "Crimson Forge", "Molten hearth with rising plasma columns that bend and surge as you move."),
     ("nebula", "Astral Vortex", "Upper-sky cosmic spiral revealing hidden patterns around a gravity lens."),
-    ("radar", "Shadow Hunt", "Dual stealth searchlights that swing and lock onto your fingertip."),
+    ("radar", "Shadow Hunt", "Two anchored searchlights that gently turn as you move and spread on a tap."),
     ("halo", "Solar Aegis", "Symmetrical cathedral light pillar & warm breathing sanctuary dome."),
     ("waves", "Resonant Tide", "Rolling liquid-silk musical swells strummed directly by your finger."),
     ("eclipse", "Stockholm Eclipse", "Glacial silver lunar eclipse slicing crimson Nordic storm velvet."),
@@ -38,10 +38,10 @@ AURA_EFFECTS = (
 
 TOUCH_EFFECTS = (
     ("none", "Off", "Pure velvet light with no micro-particles."),
-    ("stitch_dots", "Codex Matrix", "3D magnetic depth dot-matrix that parts and glows around your touch."),
+    ("stitch_dots", "Codex Matrix", "A dot grid that gently parts and recedes around your touch."),
     ("embers", "Forge Cinders", "Rising volcanic sparks whipped upward into a hot vortex under drag."),
     ("starfield", "Runic Orbit", "Deep starlight pulled inward into a swirling arcane orbit around touch."),
-    ("crosshairs", "Living Trail", "Stealth diamond pinpoints that snap bright and fire a radial lock ping."),
+    ("crosshairs", "Living Trail", "Diamond pinpoints that part as you pass and ripple outward from a tap."),
     ("ripples", "Aegis Ripples", "Golden-spiral field sending tranquil 3D water ripples from every tap."),
     ("equalizer", "Lyre Strings", "Flowing stardust ribbons that bow, vibrate, and shimmer when plucked."),
     ("scanlines", "Nordic Snow", "Diagonal Stockholm night-snow carved into an icy wake by your swipe."),
