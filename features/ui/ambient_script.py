@@ -140,7 +140,7 @@ function updateAmbientSignal(signal, dt) {
 function updateSolarPointer(signal, dt) {
   const pointer = signal.solarPointer ??= { ...signal.smoothPointer, strength: 0 };
   if (pointer.strength < 0.01) { Object.assign(pointer, signal.smoothPointer); }
-  const ease = 1 - Math.exp(-3.0 * dt);
+  const ease = 1 - Math.exp(-5.6 * dt);
   pointer.x += (signal.smoothPointer.x - pointer.x) * ease;
   pointer.y += (signal.smoothPointer.y - pointer.y) * ease;
   pointer.strength += (signal.pointerStrength - pointer.strength) * ease;
@@ -298,7 +298,15 @@ function bindAmbientBackdrop() {
   bindAmbientPointer(ambientScene, window);
   refreshAmbientPalette();
   setAmbientEffects(safeStorageGet("realm_ambient_effects") !== "0", false);
-  new ResizeObserver(() => { ambientScene.needsPaint = true; syncAmbientMotion(); }).observe(stage);
+  const center = document.getElementById("workbench-center-col");
+  const resize = new ResizeObserver(() => {
+    const rect = center?.getBoundingClientRect(), width = stage.clientWidth;
+    ambientScene.solarCenter = rect?.width && width ? (rect.left + rect.width * 0.5) / width : undefined;
+    ambientScene.needsPaint = true;
+    syncAmbientMotion();
+  });
+  resize.observe(stage);
+  if (center) { resize.observe(center); }
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) { stopAmbientPointer(ambientScene.signal); }
     syncAmbientMotion();

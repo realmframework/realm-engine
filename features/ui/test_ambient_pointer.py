@@ -93,11 +93,16 @@ for (const atmosphere of Object.keys(AURA_PAINTERS)) {
     assert.deepEqual(away.marks, base.marks, "A pointer outside the lava should not move the forge");
   }
   if (atmosphere === "halo") {
-    const path = base.marks.at(-1), bent = moved.marks.at(-1);
-    assert.equal(base.gradients, 3);
-    assert(path.every(point => point[0] === path[0][0]), "The resting light should stay on one vertical axis");
-    assert.deepEqual(moved.marks.slice(0, -1), base.marks.slice(0, -1), "The pointer should not move the main light");
-    assert(Math.max(...bent.map((point, i) => Math.hypot(point[0] - path[i][0], point[1] - path[i][1]))) < 5);
+    const centers = base.marks.filter((_, i) => i % 2 === 0);
+    const displacements = centers.map(([x], i) => Math.abs(moved.marks[i * 2][0] - x));
+    assert.equal(base.gradients, 11);
+    assert(centers.every(([x]) => x === centers[0][0]), "The resting light should stay on one vertical axis");
+    assert(base.marks.every(([width], i) => i % 2 === 0 || width <= scene.aura.width * 0.16));
+    assert(Math.max(...displacements) > 3 && Math.max(...displacements) < 15);
+    assert(displacements.some(distance => distance === 0), "Far sections should stay anchored");
+    assert(moved.marks.some(([width], i) => i % 2 === 1 && width < base.marks[i][0] * 0.80));
+    const away = render(paint, { ...hover, smoothPointer: { x: 100, y: 130 } });
+    assert.deepEqual(away.marks, base.marks, "A pointer outside the light should leave it anchored");
     assert.equal(solarRippleStrength(0), 0);
     assert(solarRippleStrength(0.3) > solarRippleStrength(0.04));
   }
@@ -120,7 +125,11 @@ for (const touch of Object.keys(AMBIENT_FIELD_CONFIG)) {
   if (touch === "ripples") {
     const dots = base.marks.flat();
     const movedDots = moved.marks.flat();
-    assert(movedDots.every(([x, y], i) => Math.hypot(x - dots[i][0], y - dots[i][1]) <= 6.01));
+    const distanceFromRest = ([x, y], i) => Math.hypot(x - dots[i][0], y - dots[i][1]);
+    const greatestMovement = Math.max(...movedDots.map(distanceFromRest));
+    assert(greatestMovement > 17 && greatestMovement <= 30.01);
+    const edge = render(paint, { ...hover, smoothPointer: { x: 200, y: 430 } }).marks.flat();
+    assert(edge.map(distanceFromRest).filter(distance => distance >= 8).length >= 2);
   }
 }
 """

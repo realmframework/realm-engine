@@ -6,7 +6,7 @@ const AMBIENT_FIELD_CONFIG = {
   embers: { count: 136, size: 1.24, opacity: 0.35, repel: 28, spin: 17, drag: 0.24, tapPush: 16, tapLift: -23 },
   starfield: { count: 158, size: 1.27, opacity: 0.32, repel: -30, spin: 48, drag: 0.16, tapPush: -17, tapLift: 0 },
   crosshairs: { count: 0, size: 0.99, opacity: 0.25, repel: 18, spin: 0, drag: 0.11, tapPush: 15, tapLift: 0 },
-  ripples: { count: 144, size: 1.21, opacity: 0.29, repel: 6, spin: 0, drag: 0, tapPush: 6, tapLift: -5 },
+  ripples: { count: 350, size: 1.21, opacity: 0.35, repel: 30, spin: 0, drag: 0, tapPush: 17, tapLift: -8 },
   equalizer: { count: 210, size: 1.17, opacity: 0.29, repel: 5, spin: 5, drag: 0.13, tapPush: 4, tapLift: -12 },
   scanlines: { count: 124, size: 1.14, opacity: 0.29, repel: 28, spin: 7, drag: 0.59, tapPush: 18, tapLift: 3 },
 };
@@ -25,7 +25,17 @@ function buildAmbientPoints(scene) {
     // Scale sparse patterns with the viewport while keeping work bounded on large displays.
     const density = Math.max(0.52, Math.min(1.5, Math.sqrt(w * h / 1296000)));
     const step = touch === "equalizer" ? 6 : 1;
-    return Array.from({ length: Math.round(count * density / step) * step }, (_, i) => [
+    const total = Math.round(count * density / step) * step;
+    if (touch === "ripples") {
+      const columns = Math.max(1, Math.min(total, Math.round(Math.sqrt(total * w / h))));
+      const rows = Math.ceil(total / columns);
+      return Array.from({ length: columns * rows }, (_, i) => [
+        (i % columns + 0.10 + ambientNoise(i, 1) * 0.80) / columns,
+        (Math.floor(i / columns) + 0.10 + ambientNoise(i, 2) * 0.80) / rows,
+        ambientNoise(i, 3),
+      ]);
+    }
+    return Array.from({ length: total }, (_, i) => [
       ambientNoise(i, 1), ambientNoise(i, 2), ambientNoise(i, 3),
     ]);
   }
@@ -108,11 +118,9 @@ function positionAmbientPoint(scene, i, a, b, depth, sweep) {
     return [w * ((a + 1 + t * (0.002 + depth * 0.004)) % 1), b * h + Math.sin(t * 0.4 + i) * 7, twinkle * 0.32];
   }
   if (touch === "ripples") {
-    const side = a * 2 - 1;
-    const driftX = Math.sin(t * (0.19 + depth * 0.14) + i) * (2 + depth * 3);
-    const x = i % 4 === 0 ? w * a : solarAxisX(w, scene.compact) + Math.sign(side) * Math.abs(side) ** 1.55 * w * 0.35;
-    const y = h * b ** 1.10 + Math.sin(t * 0.21 + i * 1.7) * (1 + depth * 2);
-    return [x + driftX, y, twinkle * 0.08];
+    const x = w * a + Math.sin(t * (0.19 + depth * 0.14) + i) * (2 + depth * 3);
+    const y = h * b + Math.sin(t * 0.21 + i * 1.7) * (1 + depth * 2);
+    return [x, y, twinkle * 0.08];
   }
   if (touch === "equalizer") {
     const strings = 6, row = i % strings, count = Math.ceil(points.length / strings);
@@ -159,8 +167,9 @@ function paintAmbientTouch(scene, dt) {
       if (distanceSquared < nearArea) {
         const distance = Math.sqrt(distanceSquared), inv = 1 / Math.max(12, distance);
         near = (1 - distanceSquared / nearArea) ** 2 * strength;
-        x += near * ((dx * repel - dy * spin) * inv + pointerVx * drag);
-        y += near * ((dy * repel + dx * spin) * inv + pointerVy * drag);
+        const push = solar ? repel * Math.min(1, distance / 55) : repel;
+        x += near * ((dx * push - dy * spin) * inv + pointerVx * drag);
+        y += near * ((dy * push + dx * spin) * inv + pointerVy * drag);
         if (touch === "embers") { y -= near * 35; }
         if (touch === "equalizer") { y += near * (Math.sign(dy) * 18 + Math.sin(t * 15 + i * 0.54) * 8); }
       }
@@ -172,7 +181,7 @@ function paintAmbientTouch(scene, dt) {
       x += dx * push;
       y += dy * push + wave * tapLift;
     }
-    const radius = Math.max(0.85, size + (depth - 0.5) * 0.78 + shimmer * 0.44 - near * 0.13);
+    const radius = Math.max(0.85, size + (depth - 0.5) * 0.78 + shimmer * 0.44 - near * (solar ? 0.30 : 0.13));
     const path = paths[Math.min(2, Math.floor(depth * 3))];
     path.moveTo(x + radius, y);
     path.arc(x, y, radius, 0, AMBIENT_TAU);

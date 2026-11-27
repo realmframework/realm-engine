@@ -31,7 +31,7 @@ AURA_EFFECTS = (
     ("lava", "Crimson Forge", "Molten channels part around your pointer while embers rise from the forge."),
     ("nebula", "Astral Vortex", "A full-sky galaxy whose nearest arm drifts as your pointer passes."),
     ("radar", "Shadow Hunt", "Two anchored searchlights that gently turn as you move and spread on a tap."),
-    ("halo", "Solar Aegis", "A column of golden Cleric light that spreads softly around the workspace."),
+    ("halo", "Solar Aegis", "A centered column of golden Cleric light that parts as your pointer passes through."),
     ("waves", "Resonant Tide", "Rolling liquid-silk musical swells strummed directly by your finger."),
     ("eclipse", "Stockholm Eclipse", "Glacial silver lunar eclipse slicing crimson Nordic storm velvet."),
 )
@@ -42,7 +42,7 @@ TOUCH_EFFECTS = (
     ("embers", "Forge Cinders", "Rising volcanic sparks whipped upward into a hot vortex under drag."),
     ("starfield", "Runic Orbit", "Deep starlight pulled inward into a swirling arcane orbit around touch."),
     ("crosshairs", "Living Trail", "Diamond pinpoints that part as you pass and ripple outward from a tap."),
-    ("ripples", "Aegis Ripples", "Slow golden motes that gather in the light and ripple gently on a tap."),
+    ("ripples", "Aegis Ripples", "Drifting golden motes that part around your pointer and ripple on a tap."),
     ("equalizer", "Lyre Strings", "Flowing stardust ribbons that bow, vibrate, and shimmer when plucked."),
     ("scanlines", "Nordic Snow", "Diagonal Stockholm night-snow carved into an icy wake by your swipe."),
 )
