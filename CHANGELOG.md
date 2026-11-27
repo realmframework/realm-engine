@@ -7,7 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
-- Start with Saga and five protected class agents. Choose a class theme or a separate palette, and create named themes from the shared Millennium-based editor.
+- Start with Saga and five protected class agents. Upgrading removes the retired starter agents from the roster, including edited copies. Choose a class theme or a separate palette, and create named themes from the shared Millennium-based editor.
 - Simplify Edit Agent around the agent’s name, role, and instructions, with expandable Model and replies, Voice output, and Advanced settings. Provider catalogs suggest a shorter list when price data is available and retain the full chat catalog otherwise.
 - Compare provider models by release date, capability, and published text-token rates in **Settings → AI & Models**. The provider directory and model table share the Settings page scroll.
 - Manage which chat models appear in the pickers in **Settings → AI & Voice**. REALM stores provider lists locally, checks configured cloud providers daily while running with cloud access allowed, and preserves the last list when a check fails.

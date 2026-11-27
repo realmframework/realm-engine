@@ -94,6 +94,18 @@ def test_export_inspect_and_roundtrip_import_preserves_privacy(tmp_path: Path) -
     assert imp2.status_code == 200 and imp2.json()["imported"]["workflows"] == 0
 
 
+def test_import_restores_custom_agents_and_skips_retired_starters(tmp_path: Path) -> None:
+    archive = _zip_from_entries({
+        "pack.json": json.dumps({"schema_version": 1, "pack_id": "old-test", "name": "Old test pack"}),
+        "agents/blomkvist/persona.md": "---\nid: blomkvist\nname: Edited Blomkvist\n---\nOld persona.\n",
+        "agents/technical_editor/persona.md": "---\nid: technical_editor\nname: Technical Editor\n---\nNew persona.\n",
+    })
+    response = _client(tmp_path).post("/api/creator-packs/import", files={"file": ("old.zip", archive, "application/zip")})
+    assert response.status_code == 200 and response.json()["imported"]["agents"] == 1
+    assert (tmp_path / "agents" / "technical_editor" / "persona.md").is_file()
+    assert not (tmp_path / "agents" / "blomkvist").exists()
+
+
 def test_pack_import_rejects_scripts_traversal_symlinks_and_corrupt_zips(tmp_path: Path) -> None:
     client = _client(tmp_path)
     valid_manifest = json.dumps({"schema_version": 1, "pack_id": "bad-pack", "name": "Bad Pack"})

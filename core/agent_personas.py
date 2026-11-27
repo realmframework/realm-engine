@@ -4,7 +4,7 @@ from pathlib import Path
 
 from core import living_memory, persona_codec, skills_store, workspace_rules
 from core.agent_presets import BUILTIN_AGENT_MAP, BUILTIN_AGENTS, AgentPersona
-from core.agent_upgrade import is_old_factory_persona
+from core.agent_upgrade import RETIRED_AGENT_IDS, is_old_factory_persona
 from core.agent_voice import update as update_agent_voice
 from core.db import atomic_write_text
 from core.realm_classes import normalize_realm_class, normalize_secondary_classes
@@ -39,20 +39,22 @@ def seed_default_agents(root: Path) -> Path:
 def list_agents(root: Path, saga_name_override: str = "") -> list[AgentPersona]:
     folder, loaded = seed_default_agents(root), {}
     for entry in sorted(folder.iterdir()):
+        if entry.name in RETIRED_AGENT_IDS:
+            continue
         pfile = entry / "persona.md"
         if not entry.is_dir() or entry.is_symlink() or entry.name.startswith(".") or not pfile.is_file() or pfile.is_symlink():
             continue
         try:
             raw = pfile.read_text(encoding="utf-8")
             if is_old_factory_persona(entry.name, raw):
-                preset = BUILTIN_AGENT_MAP.get(entry.name)
-                if preset is not None:
-                    loaded[entry.name] = preset.model_copy(update={"file_path": str(pfile)})
-                continue
-            parsed = persona_codec.parse_persona_md(raw, entry.name, str(pfile))
+                parsed = BUILTIN_AGENT_MAP[entry.name].model_copy(update={"file_path": str(pfile)})
+            else:
+                parsed = persona_codec.parse_persona_md(raw, entry.name, str(pfile))
         except (OSError, UnicodeError):
             continue
-        if parsed is not None and (not parsed.builtin or parsed.id == entry.name):
+        if parsed is None or parsed.id in RETIRED_AGENT_IDS:
+            continue
+        if not parsed.builtin or parsed.id == entry.name:
             loaded[parsed.id] = parsed
     override = saga_name_override.strip()[:40]
     if "saga" in loaded and override and not loaded["saga"].customized and override != "Saga":
@@ -97,6 +99,8 @@ def save_agent(root: Path, *, name: str = "", role: str = "Specialist", realm_cl
             model_provider=prov, model_name=model_name.strip()[:120] if prov else "",
             temperature=max(0.0, min(1.0, float(temperature))), instructions=instructions.strip()[:3000], builtin=aid in BUILTIN_AGENT_MAP,
         )
+    if persona.id in RETIRED_AGENT_IDS:
+        raise ValueError("This starter agent ID is retired. Choose another name or ID.")
     target = _write_persona(root, persona)
     return persona_codec.parse_persona_md(target.read_text(encoding="utf-8"), persona.id, str(target)) or persona
 def set_agent_verbosity(root: Path, agent_id: str, verbosity: str) -> AgentPersona:

@@ -8,6 +8,7 @@ from typing import cast
 
 from core import agent_personas, persona_codec, skills_store
 from core.agent_presets import AgentPersona
+from core.agent_upgrade import RETIRED_AGENT_IDS
 from core.agentic_contracts import SkillSpec
 from core.json_store import (
     area_store_path,
@@ -112,7 +113,7 @@ def import_pack_bytes(root: Path, area: str, raw_bytes: bytes) -> dict[str, obje
     skills = cast(list[SkillSpec], parsed["skills"])
     workflows = cast(list[WorkflowDefinition], parsed["workflows"])
 
-    existing_agents = {ag.id for ag in agent_personas.list_agents(root)}
+    existing_agents = {ag.id for ag in agent_personas.list_agents(root)} | RETIRED_AGENT_IDS
     existing_skills = {sk.slug for sk in skills_store.list_skills(root)}
     new_agents = {ag.id: ag for ag in agents if ag.id not in existing_agents}
     new_skills = {sk.slug: sk for sk in skills if sk.slug not in existing_skills}

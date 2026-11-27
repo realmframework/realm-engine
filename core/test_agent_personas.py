@@ -109,15 +109,28 @@ def test_realm_classes_catalog_and_legacy_persona_backwards_compat(tmp_path: Pat
     assert agent_personas.reset_agent(tmp_path, "salander").realm_class == "warrior"
 
 
-def test_pre_release_upgrade_retires_only_an_untouched_factory_persona(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    raw = "---\nid: blomkvist\nname: Blomkvist\n---\nOld starter.\n"
-    retired = tmp_path / "agents" / "blomkvist" / "persona.md"
-    retired.parent.mkdir(parents=True)
-    retired.write_text(raw, encoding="utf-8")
-    monkeypatch.setitem(agent_upgrade._FACTORY_DIGESTS, "blomkvist", sha256(raw.encode()).hexdigest())
-    agents = {agent.id: agent for agent in agent_personas.list_agents(tmp_path)}
-    assert "blomkvist" not in agents and agents["mikael"].name == "Mikael"
-    assert retired.read_text(encoding="utf-8") == raw
-    retired.write_text(raw + "My custom setting.\n", encoding="utf-8")
-    agents = {agent.id: agent for agent in agent_personas.list_agents(tmp_path)}
-    assert not agents["blomkvist"].builtin and "My custom setting." in agents["blomkvist"].instructions
+def test_pre_release_upgrade_updates_only_the_unchanged_kept_starter(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    raw = "---\nid: saga\nname: Saga\nrealm_class: cleric\n---\nOld starter.\n"
+    old_saga = tmp_path / "agents" / "saga" / "persona.md"
+    old_saga.parent.mkdir(parents=True)
+    old_saga.write_text(raw, encoding="utf-8")
+    monkeypatch.setitem(agent_upgrade._FACTORY_DIGESTS, "saga", sha256(raw.encode()).hexdigest())
+    assert agent_personas.get_agent(tmp_path, "saga").realm_class == ""
+    old_saga.write_text(raw + "My custom instructions.\n", encoding="utf-8")
+    upgraded = agent_personas.get_agent(tmp_path, "saga")
+    assert upgraded.realm_class == "cleric" and "My custom instructions." in upgraded.instructions
+
+
+def test_pre_release_upgrade_excludes_edited_retired_agents_by_id(tmp_path: Path) -> None:
+    for aid in ("blomkvist", "plague", "milton", "annika", "palmgren"):
+        old = tmp_path / "agents" / aid / "persona.md"
+        old.parent.mkdir(parents=True)
+        old.write_text(f"---\nid: {aid}\nname: Edited {aid}\n---\nLocal test edits.\n", encoding="utf-8")
+    agent_personas.save_agent(tmp_path, name="My specialist")
+    assert [a.id for a in agent_personas.list_agents(tmp_path)] == [
+        "saga", "lisbeth", "salander", "wasp", "mikael", "erika", "my_specialist",
+    ]
+    assert agent_personas.get_agent(tmp_path, "blomkvist").id == "saga"
+    assert "Local test edits." in (tmp_path / "agents" / "blomkvist" / "persona.md").read_text(encoding="utf-8")
+    with pytest.raises(ValueError, match="starter agent ID is retired"):
+        agent_personas.save_agent(tmp_path, agent_id="blomkvist", name="A reimported starter")
