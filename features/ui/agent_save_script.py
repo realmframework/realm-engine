@@ -57,7 +57,7 @@ async function saveAgentForm() {
   const v2 = typeof readAgentV2Fields === "function" ? readAgentV2Fields() : {};
   const payload = agentEditorRawMode
     ? { id: document.getElementById("agent-edit-id").value.trim(), name: document.getElementById("agent-ed-name").value.trim(), raw_markdown: document.getElementById("agent-ed-raw").value }
-    : Object.assign({ id: document.getElementById("agent-edit-id").value.trim(), name: document.getElementById("agent-ed-name").value.trim(), role: document.getElementById("agent-ed-role").value.trim(), realm_class: (document.getElementById("agent-ed-class") && document.getElementById("agent-ed-class").value) || "", tagline: document.getElementById("agent-ed-tagline").value.trim(), palette: document.getElementById("agent-ed-palette").value, default_format: document.getElementById("agent-ed-format").value, model_provider: edProv ? edProv.value : "", model_name: edProv && edProv.value && edMdl ? edMdl.value : "", temperature: Number(document.getElementById("agent-ed-temp").value || 0.2), instructions: document.getElementById("agent-ed-instructions").value }, v2);
+    : Object.assign({ id: document.getElementById("agent-edit-id").value.trim(), name: document.getElementById("agent-ed-name").value.trim(), role: document.getElementById("agent-ed-role").value.trim(), realm_class: (document.getElementById("agent-ed-class") && document.getElementById("agent-ed-class").value) || "", tagline: document.getElementById("agent-ed-tagline").value.trim(), palette: document.getElementById("agent-ed-palette").value, follow_class_theme: document.getElementById("agent-ed-follow-theme").checked, default_format: document.getElementById("agent-ed-format").value, model_provider: edProv ? edProv.value : "", model_name: edProv && edProv.value && edMdl ? edMdl.value : "", temperature: Number(document.getElementById("agent-ed-temp").value || 0.2), instructions: document.getElementById("agent-ed-instructions").value }, v2);
   agentEditorSaving = true;
   save.disabled = true;
   form.inert = true;
@@ -70,7 +70,7 @@ async function saveAgentForm() {
     agentVoiceDraft.agentId = d.agent.id;
     agentTeam = d.agents || agentTeam; defaultAgentId = d.active_agent || defaultAgentId;
     if (d.agent && d.agent.id === "saga" && typeof syncAgentNameUI === "function") { syncAgentNameUI(d.agent.name); }
-    syncActiveAgentBadge(); renderAgentRoster(); updateAgentSpeechProfiles(d.speech_profiles);
+    syncActiveAgentBadge(); applyPaletteForAgent(activeAgentObj(), true); renderAgentRoster(); updateAgentSpeechProfiles(d.speech_profiles);
     if (selection !== undefined) { await saveAgentVoice(d.agent.id, selection); }
     ugSnapshotDialog(document.getElementById("agent-studio-modal"));
     ugScheduleDesktopSync();

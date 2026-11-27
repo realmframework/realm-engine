@@ -196,7 +196,6 @@ function applyRealmClassDefaultsToEditor(cid, overwriteAll) {
   if (!spec) { return; }
   const roleEl = document.getElementById("agent-ed-role");
   const tagEl = document.getElementById("agent-ed-tagline");
-  const palEl = document.getElementById("agent-ed-palette");
   const tmpEl = document.getElementById("agent-ed-temp");
   const insEl = document.getElementById("agent-ed-instructions");
   const owesEl = document.getElementById("agent-ed-owes");
@@ -210,7 +209,6 @@ function applyRealmClassDefaultsToEditor(cid, overwriteAll) {
   const isBrandNew = !document.getElementById("agent-edit-id").value && !agentEditorCloning;
   if (roleEl && (overwriteAll || isDefaultRole(roleEl.value.trim()))) { roleEl.value = spec.default_role; }
   if (tagEl && (overwriteAll || isDefaultTag(tagEl.value.trim()))) { tagEl.value = spec.default_tagline; }
-  if (palEl && (overwriteAll || isBrandNew)) { palEl.value = spec.default_palette || "realm"; }
   if (tmpEl && (overwriteAll || isBrandNew)) { tmpEl.value = String(spec.default_temperature ?? 0.2); }
   if (insEl && (overwriteAll || isStarterBlank(insEl.value))) { insEl.value = spec.starter_instructions; }
   if (owesEl && (overwriteAll || !owesEl.value.trim())) { owesEl.value = spec.owes_back || ""; }
@@ -280,6 +278,7 @@ function renderRealmClassPicker(selectedId) {
     });
   });
   renderRealmClassDetail(current);
+  syncAgentFormTheme();
 }
 
 function bindRealmClassesUX() {

@@ -64,7 +64,7 @@ function buildCommandPaletteItems() {
   }
   if (typeof agentTeam !== "undefined" && Array.isArray(agentTeam)) {
     for (const ag of agentTeam) {
-      items.push({ group: "cmd_grp_agents", id: "ag-" + ag.id, label: ag.name, sub: ag.role || ag.tagline || "", color: (typeof paletteColorsFor === "function" ? paletteColorsFor(ag.palette).accent : "#4BB8E8"), run: () => { if (typeof selectAgentUI === "function") { selectAgentUI(ag.id); } } });
+      items.push({ group: "cmd_grp_agents", id: "ag-" + ag.id, label: ag.name, sub: ag.role || ag.tagline || "", color: (typeof paletteColorsFor === "function" ? agentPaletteColors(ag).accent : "#4BB8E8"), run: () => { if (typeof selectAgentUI === "function") { selectAgentUI(ag.id); } } });
     }
   }
   if (Array.isArray(knowledgeAreas)) {
@@ -171,7 +171,7 @@ function buildSlashCommands() {
     for (const ag of agentTeam) {
       const slug = String(ag.id || ag.name || "").toLowerCase().replace(/[^a-z0-9_-]+/g, "");
       if (slug) {
-        cmds.push({ group: "slash_grp_agents", slug: slug, label: "/" + slug, desc: ag.name + (ag.role ? " — " + ag.role : ""), kind: "agent", agentId: ag.id, agentName: ag.name, color: (typeof paletteColorsFor === "function" ? paletteColorsFor(ag.palette).accent : "#4BB8E8") });
+        cmds.push({ group: "slash_grp_agents", slug: slug, label: "/" + slug, desc: ag.name + (ag.role ? " — " + ag.role : ""), kind: "agent", agentId: ag.id, agentName: ag.name, color: (typeof paletteColorsFor === "function" ? agentPaletteColors(ag).accent : "#4BB8E8") });
       }
     }
   }

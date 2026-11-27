@@ -25,7 +25,7 @@ def test_formats_api_and_millennium_themes_ui(area_client: TestClient) -> None:
 
     html = area_client.get("/").text
     for marker in (
-        '"Milton"', '"Dragon"', '"Hacker"', '"Stieg"', '"Annika"', '"Palmgren"',
+        '"Millennium"', 'id="agent-ed-follow-theme"', 'id="agent-create-theme"',
         'id="format-studio-modal"', 'id="clear-areas-btn"', 'id="sidebar-formats-btn"',
         'id="upload-mode-chat-btn"', 'id="layout-right-btn"', 'id="inspector-sidebar"',
         "Link Local Folder", "Answer in Format", "Answer Formats", "runCompactContext", "runFormatSynthesis", "exportFullChatPdf",

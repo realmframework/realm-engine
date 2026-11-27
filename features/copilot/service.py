@@ -8,13 +8,14 @@ import re
 from uuid import uuid4
 
 from core import copilot_contracts as cc
+from core import theme_catalog
 
 ACTION_TAG_OPEN = "<copilot_action>"
 _ACTION_RE = re.compile(r"<copilot_action>\s*(\{[\s\S]*?\})\s*</copilot_action>", re.IGNORECASE)
 _LANG_MAP = {"de": "German", "es": "Spanish", "en": "English"}
 _VALID_KINDS = frozenset({"update_document", "create_note", "create_task", "update_task", "create_event", "create_goal", "upsert_agent", "upsert_workflow"})
 _VALID_NODES = frozenset({"trigger", "vault_search", "run_agent", "condition", "extract_tasks", "generate_slides", "save_guide", "log_impact"})
-_VALID_PALETTES = frozenset({"realm", "lisbeth", "salander", "wasp", "plague", "blomkvist", "millennium", "erika", "harriet", "milton", "dragon", "hacker", "stieg", "annika", "palmgren"})
+_VALID_PALETTES = frozenset(p[0] for p in (*theme_catalog.BUILTIN_THEMES, *theme_catalog.LEGACY_THEMES))
 
 
 def context_block(ctx: cc.CopilotContext) -> str:
@@ -47,7 +48,7 @@ def build_copilot_messages(req: cc.CopilotChatRequest, language: str, agent_name
         'update_task ({"task_id","title?","description?","priority?","due_date?","column_id?"}), '
         'create_event ({"title","date":"YYYY-MM-DD","start_time":"HH:MM","end_time":"HH:MM","kind":"event|focus|milestone|deadline","notes":""}), '
         'create_goal ({"title","why":"","target_hours":20,"start_date":"YYYY-MM-DD","end_date":"YYYY-MM-DD"}), '
-        'upsert_agent ({"id?","name","role","tagline":"","palette":"realm|lisbeth|wasp|...","temperature":0.2,"instructions":"## Analytical Lens\\n..."}), '
+        'upsert_agent ({"id?","name","role","tagline":"","palette":"realm|warrior|mage|hunter|cleric|bard|millennium","temperature":0.2,"instructions":"## Analytical Lens\\n..."}), '
         'upsert_workflow ({"workflow_id?","name","description":"","trigger_kind":"manual|schedule|file_imported|task_done","nodes":[{"id":"n1","kind":"trigger|vault_search|run_agent|condition|extract_tasks|generate_slides|save_guide|log_impact","label":"...","config":{}}],"edges":[{"id":"e1","source":"n1","target":"n2","branch":"default|true|false"}]}).\n'
     ) + (f"\nLIVE CONTEXT:\n{context_block(req.context)}" if include_context else "")
     return [{"role": "system", "content": system}, *({"role": m.role, "content": m.content} for m in req.messages[-16:])]

@@ -47,7 +47,7 @@ function renderDrawerDynamicLists() {
   if (agList && typeof agentTeam !== "undefined" && Array.isArray(agentTeam)) {
     agList.innerHTML = agentTeam.map(function (ag) {
       const act = typeof activeAgentId !== "undefined" && activeAgentId === ag.id;
-      const col = typeof paletteColorsFor === "function" ? paletteColorsFor(ag.palette).accent : "#4BB8E8";
+      const col = typeof paletteColorsFor === "function" ? agentPaletteColors(ag).accent : "#4BB8E8";
       return "<button type='button' data-drawer-agent='" + escapeHtml(ag.id) + "' class='drawer-item" + (act ? " is-active" : "") + "' title='" + escapeHtml(ag.tagline || ag.role || ag.name) + "'><span class='drawer-item-lead'><span class='w-2 h-2 rounded-full shrink-0' style='background:" + escapeHtml(col) + "'></span><span>" + escapeHtml(ag.name) + "</span></span></button>";
     }).join("");
     agList.querySelectorAll("[data-drawer-agent]").forEach(function (btn) {

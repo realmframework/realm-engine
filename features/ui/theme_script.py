@@ -1,23 +1,17 @@
 """Appearance controls: System/Dark/Light scheme, dual-tone palettes, custom logo."""
 
+import json
+
+from core.theme_catalog import BUILTIN_THEMES, LEGACY_THEMES
+
+
+def _theme_json(presets: tuple[tuple[str, str, str, str], ...]) -> str:
+    return json.dumps([{"id": key, "name": name, "accent": accent, "glow": glow} for key, name, accent, glow in presets])
+
+
 THEME_SCRIPT: str = r"""
-const THEME_PRESETS = [
-  { id: "realm", name: "Realm", accent: "#4BB8E8", glow: "#6366F1" },
-  { id: "lisbeth", name: "Lisbeth", accent: "#A855F7", glow: "#22D3EE" },
-  { id: "salander", name: "Salander", accent: "#F43F5E", glow: "#9333EA" },
-  { id: "wasp", name: "Wasp", accent: "#F59E0B", glow: "#FACC15" },
-  { id: "plague", name: "Plague", accent: "#10B981", glow: "#06B6D4" },
-  { id: "blomkvist", name: "Blomkvist", accent: "#3B82F6", glow: "#2DD4BF" },
-  { id: "millennium", name: "Millennium", accent: "#F97316", glow: "#EC4899" },
-  { id: "erika", name: "Erika", accent: "#EC4899", glow: "#818CF8" },
-  { id: "harriet", name: "Harriet", accent: "#38BDF8", glow: "#34D399" },
-  { id: "milton", name: "Milton", accent: "#60A5FA", glow: "#0EA5E9" },
-  { id: "dragon", name: "Dragon", accent: "#EF4444", glow: "#F97316" },
-  { id: "hacker", name: "Hacker", accent: "#84CC16", glow: "#10B981" },
-  { id: "stieg", name: "Stieg", accent: "#818CF8", glow: "#4F46E5" },
-  { id: "annika", name: "Annika", accent: "#D946EF", glow: "#F43F5E" },
-  { id: "palmgren", name: "Palmgren", accent: "#14B8A6", glow: "#EAB308" }
-];
+const THEME_PRESETS = __BUILTIN_THEME_DATA__;
+const LEGACY_THEME_PRESETS = __LEGACY_THEME_DATA__;
 const systemDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
 let activeLogoUrl = "/static/logo-512.png";
 let activeAgentLabel = "Saga";
@@ -55,15 +49,18 @@ function computeHarmonicGlow(accentHex) {
   const [h, s, l] = hexToHsl(accentHex);
   return hslToHex(h + 48, Math.max(0.55, Math.min(0.92, s || 0.75)), Math.max(0.48, Math.min(0.68, l || 0.58)));
 }
+function themeRelativeLuminance(accentHex) {
+  const c = /^#[0-9a-f]{6}$/i.test(accentHex || "") ? accentHex : "#4BB8E8";
+  const rgb = [1, 3, 5].map(function (i) { const v = parseInt(c.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
+  return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+}
 function applyTextOnAccentFallback(mode, accentHex) {
   if (typeof CSS !== "undefined" && CSS.supports && (CSS.supports("color", "contrast-color(red)") || CSS.supports("color", "color(from red xyz-d65 calc(sign(1)) 0 0)"))) {
     document.documentElement.style.removeProperty("--text-on-accent");
     return;
   }
   const isDark = mode === "dark" || (mode === "system" && systemDarkQuery.matches);
-  const c = /^#[0-9a-f]{6}$/i.test(accentHex || "") ? accentHex : "#4BB8E8";
-  const rgb = [1, 3, 5].map(function (i) { const v = parseInt(c.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); });
-  const lum = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  const lum = themeRelativeLuminance(accentHex);
   const approx = isDark ? (lum * 0.88 + 0.12) : (lum * 0.25);
   document.documentElement.style.setProperty("--text-on-accent", approx > 0.179 ? "#04060F" : "#FFFFFF");
 }
@@ -106,10 +103,10 @@ function syncThemeControlsUI(mode, accent, glow) {
   const accHex = document.getElementById("theme-accent-hex"), glowHex = document.getElementById("theme-glow-hex");
   if (accHex) { accHex.textContent = accent; }
   if (glowHex) { glowHex.textContent = glow; }
+  const selected = (!syncAgentPalette && workspaceConfig.theme_selection) ||
+    THEME_PRESETS.find(preset => preset.accent === accent && preset.glow === glow)?.id;
   document.querySelectorAll("[data-theme-preset]").forEach(function (btn) {
-    const active = (btn.dataset.accent || "").toUpperCase() === accent && (btn.dataset.glow || "").toUpperCase() === glow;
-    btn.setAttribute("aria-pressed", String(active));
-    btn.classList.toggle("border-[#4BB8E8]", active);
+    btn.setAttribute("aria-pressed", String(btn.dataset.themePreset === selected));
   });
 }
 function persistAppearancePatch(patch) {
@@ -200,7 +197,8 @@ function setFixedGlobalTheme(locked, persist) {
   if (typeof currentTurns !== "undefined" && currentTurns.length && typeof renderChatStream === "function") { renderChatStream(); }
   if (persist !== false) { persistAppearancePatch({ sync_agent_palette: !isLocked }); }
 }
-function syncThemeFromWorkspace(cfg) {
+function syncThemeFromWorkspace(cfg, refreshLibrary = true) {
+  if (refreshLibrary) { renderPresetBars(); }
   const isEmbed = typeof IS_EMBED !== "undefined" && IS_EMBED;
   const isSplitChat = isEmbed && typeof EMBED_ROLE !== "undefined" && EMBED_ROLE === "split-chat";
   const mode = (cfg && cfg.theme_mode) || safeStorageGet("color-scheme") || "system";
@@ -215,7 +213,7 @@ function syncThemeFromWorkspace(cfg) {
     if (!currentChatId && !isSplitChat) { activeAgentId = defaultAgentId; }
   }
   if (typeof syncAgentPalette !== "undefined" && syncAgentPalette && typeof activeAgentObj === "function" && activeAgentObj()) {
-    const p = typeof paletteColorsFor === "function" ? paletteColorsFor(activeAgentObj().palette) : null;
+    const p = typeof paletteColorsFor === "function" ? agentPaletteColors(activeAgentObj()) : null;
     if (p) { accent = p.accent; glow = p.glow; }
   }
   applyThemeTokens(mode, accent, glow, !isEmbed);
@@ -232,37 +230,22 @@ function syncThemeFromWorkspace(cfg) {
   syncFixedThemeControlsUI();
   if (typeof syncWebSearchUI === "function") { syncWebSearchUI(cfg || {}); }
 }
-function applyFixedGlobalColors(accent, glow) {
+function applyFixedGlobalColors(accent, glow, themeId = "") {
   if (typeof syncAgentPalette !== "undefined" && syncAgentPalette) { return; }
   const mode = (workspaceConfig && workspaceConfig.theme_mode) || safeStorageGet("color-scheme") || "system";
-  if (typeof workspaceConfig === "object" && workspaceConfig) { workspaceConfig.theme_accent = accent; workspaceConfig.theme_glow = glow; }
+  if (typeof workspaceConfig === "object" && workspaceConfig) { workspaceConfig.theme_accent = accent; workspaceConfig.theme_glow = glow; workspaceConfig.theme_selection = themeId; }
   applyThemeTokens(mode, accent, glow, true);
-  persistAppearancePatch({ theme_mode: mode, theme_accent: accent, theme_glow: glow, sync_agent_palette: false });
+  persistAppearancePatch({ theme_mode: mode, theme_accent: accent, theme_glow: glow, theme_selection: themeId, sync_agent_palette: false });
 }
 function resetDynamicThemeDefaults() {
-  if (typeof workspaceConfig === "object" && workspaceConfig) { workspaceConfig.theme_mode = "system"; workspaceConfig.theme_accent = "#4BB8E8"; workspaceConfig.theme_glow = "#6366F1"; workspaceConfig.sync_agent_palette = true; workspaceConfig.sync_terminal_theme = true; }
+  if (typeof workspaceConfig === "object" && workspaceConfig) { workspaceConfig.theme_mode = "system"; workspaceConfig.theme_accent = "#4BB8E8"; workspaceConfig.theme_glow = "#6366F1"; workspaceConfig.theme_selection = ""; workspaceConfig.sync_agent_palette = true; workspaceConfig.sync_terminal_theme = true; }
   setFixedGlobalTheme(false, false);
   if (typeof setAmbientEffects === "function") { setAmbientEffects(true, true); }
   if (typeof setTerminalThemeSync === "function") { setTerminalThemeSync(true, false); safeStorageRemove("realm_term_theme_sync"); }
 }
-function renderPresetBars() {
-  const markup = THEME_PRESETS.map(function (p) {
-    return "<button type='button' data-theme-preset='" + p.id + "' data-accent='" + p.accent + "' data-glow='" + p.glow
-      + "' aria-pressed='false' class='flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#04060F] border border-[rgba(238,242,248,0.12)] hover:border-[#4BB8E8] text-xs text-[#EEF2F8] transition'>"
-      + "<span aria-hidden='true' class='theme-swatch w-3.5 h-3.5 rounded-full shrink-0' style='background:linear-gradient(135deg," + p.accent + "," + p.glow + ")'></span>"
-      + "<span>" + escapeHtml(p.name) + "</span></button>";
-  }).join("");
-  for (const barId of ["theme-presets-bar", "onboarding-presets-bar"]) {
-    const bar = document.getElementById(barId); if (!bar) { continue; }
-    bar.innerHTML = markup;
-    bar.querySelectorAll("[data-theme-preset]").forEach(function (btn) {
-      btn.addEventListener("click", function () { applyFixedGlobalColors(btn.dataset.accent, btn.dataset.glow); });
-    });
-  }
-  syncFixedThemeControlsUI();
-}
 function bindAppearanceControls() {
   renderPresetBars();
+  bindThemeLibrary();
   for (const id of ["theme-fixed-toggle", "onboarding-fixed-theme-toggle"]) {
     const chk = document.getElementById(id);
     if (chk) { chk.addEventListener("change", function () { setFixedGlobalTheme(Boolean(chk.checked), true); }); }
@@ -347,3 +330,6 @@ function bindAppearanceControls() {
   loadWorkspaceLogo();
 }
 """
+
+THEME_SCRIPT = THEME_SCRIPT.replace("__BUILTIN_THEME_DATA__", _theme_json(BUILTIN_THEMES))
+THEME_SCRIPT = THEME_SCRIPT.replace("__LEGACY_THEME_DATA__", _theme_json(LEGACY_THEMES))

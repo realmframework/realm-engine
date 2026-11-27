@@ -74,7 +74,7 @@ function updateMentionMenu() {
   mentionActiveIdx = Math.min(mentionActiveIdx, mentionFiltered.length - 1);
   let html = "<div role='presentation' class='px-2.5 pt-2 pb-1 text-2xs font-mono uppercase tracking-wider text-[#738196]'>" + escapeHtml(t("mention_grp_agents")) + "</div>";
   mentionFiltered.forEach(function (ag, idx) {
-    const col = typeof paletteColorsFor === "function" ? paletteColorsFor(ag.palette).accent : "#4BB8E8";
+    const col = typeof paletteColorsFor === "function" ? agentPaletteColors(ag).accent : "#4BB8E8";
     const clsPill = ag.realm_class && typeof realmClassBadgeHtml === "function" ? realmClassBadgeHtml(ag.realm_class, true) : "";
     const modelTag = ag.model_name ? "<span class='ml-auto text-xs font-mono text-[#738196] truncate' style='max-width:9rem'>" + escapeHtml(ag.model_name) + "</span>" : "";
     html += "<button type='button' id='mention-opt-" + idx + "' role='option' aria-selected='" + (idx === mentionActiveIdx ? "true" : "false") + "' data-mention-idx='" + idx + "' class='slash-item'>"

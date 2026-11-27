@@ -1,4 +1,4 @@
-"""Strict Pydantic v2 persisted user preference mixins (model & voice selection on disk)."""
+"""Strict Pydantic v2 persisted user preference models."""
 
 from __future__ import annotations
 
@@ -21,3 +21,17 @@ class ModelVoicePrefs(BaseModel):
     preferred_tts_model: str = Field(default="", max_length=120)
     preferred_tts_voice: str = Field(default="", max_length=120)
     default_answer_format: str = Field(default="", max_length=64)
+
+
+class AppearancePrefs(ModelVoicePrefs):
+    theme_mode: Literal["system", "dark", "light"] = "system"
+    theme_accent: str = Field(default="#4BB8E8", pattern=r"^#[0-9A-Fa-f]{6}$")
+    theme_glow: str = Field(default="#6366F1", pattern=r"^#[0-9A-Fa-f]{6}$")
+    ambient_effects: bool = True
+    sync_agent_palette: bool = True
+    sync_terminal_theme: bool = True
+    reading_font: Literal["default", "legible", "dyslexic"] = "default"
+    reading_scale: Literal["sm", "md", "lg", "xl"] = "md"
+    reading_width: Literal["narrow", "standard", "wide"] = "standard"
+    high_contrast_focus: bool = False
+    reduce_motion: bool = False

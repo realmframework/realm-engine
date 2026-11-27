@@ -42,7 +42,7 @@ function populateAgentSelect(sel, selectedId) {
   if (!sel) { return ""; }
   const list = typeof agentTeam !== "undefined" && Array.isArray(agentTeam) && agentTeam.length
     ? agentTeam
-    : [{ id: "saga", name: "Saga" }, { id: "lisbeth", name: "Lisbeth" }, { id: "plague", name: "Plague" }];
+    : [{ id: "saga", name: "Saga" }, { id: "lisbeth", name: "Lisbeth" }, { id: "salander", name: "Salander" }];
   const chosen = list.some(function (a) { return a.id === selectedId; }) ? selectedId : list[0].id;
   sel.innerHTML = list.map(function (a) {
     return "<option value='" + escapeHtml(a.id) + "'" + (a.id === chosen ? " selected" : "") + ">" + escapeHtml(a.name) + "</option>";

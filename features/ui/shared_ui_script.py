@@ -248,7 +248,7 @@ function bindEmbedMessageBridge() {
         if (msg.mode && typeof workspaceConfig === "object" && workspaceConfig) { workspaceConfig.theme_mode = msg.mode; }
         if (msg.mode && typeof applyThemeTokens === "function") {
           const ownAg = EMBED_ROLE === "split-chat" && typeof syncAgentPalette !== "undefined" && syncAgentPalette && typeof activeAgentObj === "function" ? activeAgentObj() : null;
-          const ownPal = ownAg && typeof paletteColorsFor === "function" ? paletteColorsFor(ownAg.palette) : null;
+          const ownPal = ownAg && typeof paletteColorsFor === "function" ? agentPaletteColors(ownAg) : null;
           applyThemeTokens(msg.mode, ownPal ? ownPal.accent : msg.accent, ownPal ? ownPal.glow : msg.glow, false);
         }
         if (msg.lang && typeof applyLanguage === "function") { applyLanguage(msg.lang, false); }

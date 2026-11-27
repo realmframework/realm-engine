@@ -30,7 +30,7 @@ def test_main_chat_and_copilot_resolve_answer_formats(
     client = TestClient(ui_app._build_local_app())
     for agent, override, expected, marker in (
         ("saga", None, "adr", "Architecture Decision Record"),
-        ("lisbeth", None, "lisbeth_dossier", "Investigation Dossier"),
+        ("wasp", None, "lisbeth_dossier", "Investigation Dossier"),
         ("lisbeth", "user_stories", "user_stories", "Agile User Stories"),
         ("lisbeth", "", "", ""),
     ):

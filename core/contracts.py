@@ -3,16 +3,23 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from core.prefs_contracts import BudgetLimits, ModelVoicePrefs, ReasoningEffort
+from core.prefs_contracts import AppearancePrefs, BudgetLimits, ReasoningEffort
 from core.public_contracts import PublicAskRequest, PublicHistoryTurn  # noqa: F401
 
 ProviderName = Literal["builtin", "ollama", "custom", "openai", "kimi", "deepseek", "gemini", "anthropic", "xai", "mistral"]
+CUSTOM_THEME_LIMIT = 30
 RetrievalMode = Literal["hybrid", "lexical", "vector"]
 class StrictModel(BaseModel):
     model_config = ConfigDict(strict=True)
 class AgentSpeechProfile(StrictModel, extra="forbid"):
     model: str = Field(min_length=1, max_length=120, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
     voice: str = Field(min_length=1, max_length=120, pattern=r"^[^\x00-\x1f\x7f]+$")
+class ThemeColors(StrictModel, extra="forbid"):
+    name: str = Field(min_length=1, max_length=48, pattern=r"^[^\x00-\x1f\x7f]+$")
+    accent: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
+    glow: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
+class SavedTheme(ThemeColors):
+    id: str = Field(pattern=r"^theme_[a-f0-9]{20}$")
 class KnowledgeChunk(StrictModel):
     id: str
     title: str
@@ -49,24 +56,14 @@ class TutorConfig(BudgetLimits):
     temperature: float = Field(default=0.2, ge=0.0, le=1.0)
     reasoning_effort: ReasoningEffort | None = None
     response_language: Literal["en", "de", "es"] = "en"
-class AppearanceUpdate(ModelVoicePrefs):
-    theme_mode: Literal["system", "dark", "light"] = "system"
-    theme_accent: str = Field(default="#4BB8E8", pattern=r"^#[0-9A-Fa-f]{6}$")
-    theme_glow: str = Field(default="#6366F1", pattern=r"^#[0-9A-Fa-f]{6}$")
-    ambient_effects: bool = True
+class AppearanceUpdate(AppearancePrefs):
+    theme_selection: str = Field(default="", max_length=32, pattern=r"^[a-z0-9_]*$")
     agent_name: str = Field(default="Saga", min_length=1, max_length=40)
     active_agent: str = Field(default="saga", min_length=1, max_length=64)
-    sync_agent_palette: bool = True
-    sync_terminal_theme: bool = True
     language: Literal["en", "de", "es"] = "en"
     web_search_enabled: bool = False
     web_search_provider: Literal["duckduckgo", "ollama", "searxng"] = "duckduckgo"
     searxng_url: str = Field(default="", max_length=255)
-    reading_font: Literal["default", "legible", "dyslexic"] = "default"
-    reading_scale: Literal["sm", "md", "lg", "xl"] = "md"
-    reading_width: Literal["narrow", "standard", "wide"] = "standard"
-    high_contrast_focus: bool = False
-    reduce_motion: bool = False
     eco_mode: bool = False
     enable_local_api: bool = False
     minimize_to_tray: bool = False
@@ -79,6 +76,7 @@ class AppearanceUpdate(ModelVoicePrefs):
     shortcuts_enabled: bool = True
     trusted_rule_areas: list[str] = Field(default_factory=list, max_length=64)
 class WorkspaceConfig(BudgetLimits, AppearanceUpdate):
+    custom_themes: list[SavedTheme] = Field(default_factory=list, max_length=CUSTOM_THEME_LIMIT)
     app_title: str = "My Knowledge Base"
     hero_greeting: str = "Where should we start?"
     search_placeholder: str = "Ask or search guides..."

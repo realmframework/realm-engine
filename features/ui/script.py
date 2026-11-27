@@ -23,6 +23,7 @@ from features.ui.settings_script import SETTINGS_SCRIPT
 from features.ui.shared_ui_script import SHARED_UI_SCRIPT
 from features.ui.stream_script import STREAM_SCRIPT
 from features.ui.studio_script import STUDIO_SCRIPT
+from features.ui.theme_library_script import THEME_LIBRARY_SCRIPT
 from features.ui.theme_script import THEME_SCRIPT
 from features.ui.topics_script import TOPICS_SCRIPT
 from features.ui.ux_bundle_script import UX_BUNDLE_SCRIPT
@@ -51,6 +52,7 @@ function escapeHtml(value) { return String(value).replace(/&/g, "&amp;").replace
     + I18N_SCRIPT
     + KEYS_SCRIPT
     + THEME_SCRIPT
+    + THEME_LIBRARY_SCRIPT
     + AMBIENT_SCRIPT
     + ONBOARDING_SCRIPT
     + TOPICS_SCRIPT

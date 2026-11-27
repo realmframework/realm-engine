@@ -63,7 +63,7 @@ BUILTIN_FORMATS: tuple[OutputFormat, ...] = (
     ),
     OutputFormat(
         id="blomkvist_article",
-        name="Blomkvist's Investigative Article",
+        name="Mikael's Investigative Article",
         category="Editorial",
         description="Publication-ready deep-dive report turning raw notes and sources into clear journalism.",
         sections=["Headline & Standfirst", "The Core Story (What Happened & Why It Matters)", "Verified Facts & Source Evidence", "Key Voices & Perspectives", "Counterarguments & Context", "Impact & Open Questions"],

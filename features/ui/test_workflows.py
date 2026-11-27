@@ -49,22 +49,22 @@ def test_chat_fork_and_gap_scan_endpoints(area_client: TestClient) -> None:
 
 
 def test_cross_examine_agent_override_and_instruction_prefix(area_client: TestClient) -> None:
-    assert area_client.post("/api/agents/select", json={"agent_id": "plague"}).status_code == 200
+    assert area_client.post("/api/agents/select", json={"agent_id": "salander"}).status_code == 200
     t1 = area_client.post("/api/chats/cx/turn", json={"query": "First question", "ask_tutor": False})
-    assert t1.status_code == 200 and t1.json()["turns"][0]["agent_id"] == "plague"
-    assert t1.json()["turns"][0]["agent_name"] == "Plague"
+    assert t1.status_code == 200 and t1.json()["turns"][0]["agent_id"] == "salander"
+    assert t1.json()["turns"][0]["agent_name"] == "Salander"
     t2 = area_client.post(
         "/api/chats/cx/turn",
         json={
-            "query": "Second opinion from Annika — First question",
-            "agent_id": "annika",
-            "instruction_prefix": "Critically verify Plague's previous answer.",
+            "query": "Second opinion from Erika — First question",
+            "agent_id": "erika",
+            "instruction_prefix": "Critically verify Salander's previous answer.",
             "ask_tutor": False,
         },
     )
     assert t2.status_code == 200
     turns = t2.json()["turns"]
-    assert turns[0]["agent_name"] == "Plague"
-    assert turns[1]["agent_id"] == "annika" and turns[1]["agent_name"] == "Annika"
-    assert turns[1]["query"] == "Second opinion from Annika — First question"
+    assert turns[0]["agent_name"] == "Salander"
+    assert turns[1]["agent_id"] == "erika" and turns[1]["agent_name"] == "Erika"
+    assert turns[1]["query"] == "Second opinion from Erika — First question"
     assert "Critically verify" not in turns[1]["query"]

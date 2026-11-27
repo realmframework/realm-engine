@@ -149,7 +149,7 @@ When shortcuts are enabled, press **`?`** (when not typing) or **`⌘/`** (`Ctrl
 | `⌘S` / `Ctrl+S` | Save the active Markdown or Code Editor tab |
 | `⌘/` / `Ctrl+/` or `?` | Open **Quick Guide & Shortcuts** |
 | `/` (in main chat) | Open **Slash Commands** (`/explain`, `/summarize`, `/quiz`, `/compare`, `/factcheck`, `/translate`, or `/<format>`) |
-| `@` (in main chat) | Summon any specialist agent for a single turn (e.g., `@Lisbeth`, `@Erika`, `@Plague`) |
+| `@` (in main chat) | Summon any specialist agent for a single turn (e.g., `@Lisbeth`, `@Erika`, `@Salander`) |
 | `#` (in Copilot) | Attach additional workspace files (`#API.md`, `#server.js`) as context chips |
 | `F` (in Graph View) | Focus the 2D Knowledge Graph filter |
 | `Esc` | Stop an answer or close the open dialog/popover |

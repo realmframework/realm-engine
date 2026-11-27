@@ -64,7 +64,7 @@ function syncCopilotPaneAccent() {
   if (!pane) { return; }
   const syncOn = typeof syncAgentPalette === "undefined" || syncAgentPalette;
   const ag = syncOn ? cpSelectedAgent() : null;
-  const pal = ag && typeof paletteColorsFor === "function" ? paletteColorsFor(ag.palette) : null;
+  const pal = ag && typeof paletteColorsFor === "function" ? agentPaletteColors(ag) : null;
   const onCopilot = typeof wbLayout === "undefined" || wbLayout.rightTab !== "inspector";
   if (pal && pal.accent) {
     const glow = pal.glow || pal.accent;

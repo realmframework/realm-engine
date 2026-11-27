@@ -105,7 +105,7 @@ function syncSplitPaneAccent() {
   const ag = syncOn && typeof agentTeam !== "undefined" && Array.isArray(agentTeam)
     ? agentTeam.find(function (a) { return a.id === wbLayout.splitAgentId; })
     : null;
-  const pal = ag && typeof paletteColorsFor === "function" ? paletteColorsFor(ag.palette) : null;
+  const pal = ag && typeof paletteColorsFor === "function" ? agentPaletteColors(ag) : null;
   if (pal && pal.accent) {
     pane.style.setProperty("--accent-seed", pal.accent);
     pane.style.setProperty("--accent", pal.accent);

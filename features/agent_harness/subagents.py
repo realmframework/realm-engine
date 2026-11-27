@@ -51,7 +51,7 @@ async def run_isolated_subagent(
     """Run a bounded read/verify specialist subagent in a fresh isolated context window."""
     sub_cfg, route_lbl = resolve_utility_tutor_config(cfg, primary_cfg, api_key_lookup)
     ai_stream.require_local_policy(cfg, sub_cfg.provider, sub_cfg.model)
-    default_aid = "lisbeth" if role == "research" else "plague"
+    default_aid = "wasp" if role == "research" else "lisbeth"
     ag, persona = agent_personas.active_persona_prompt(root, agent_id or default_aid, cfg.agent_name, area=area, query=prompt, is_local_model=ai_stream.is_local_model_call(cfg, sub_cfg.provider, sub_cfg.model))
     tool_map = _SUBAGENT_READ_TOOLS
     sys_msg = (

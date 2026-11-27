@@ -79,7 +79,8 @@ def build_router(get_config: Callable[[], WorkspaceConfig], set_config: Callable
                         workspace.REPO_ROOT, name=str(body.get("name") or ""), role=str(body.get("role") or "Specialist"),
                         realm_class=str(body.get("realm_class") or ""), secondary_classes=sec_list,
                         mode=str(body.get("mode") or "permanent"), reach=bool(body.get("reach", False)), owes_back=str(body.get("owes_back") or ""),
-                        tagline=str(body.get("tagline") or ""), palette=str(body.get("palette") or "realm"), default_format=str(body.get("default_format") or ""),
+                        tagline=str(body.get("tagline") or ""), palette=str(body.get("palette") or "realm"),
+                        follow_class_theme=body.get("follow_class_theme") is True, default_format=str(body.get("default_format") or ""),
                         verbosity=str(body.get("verbosity") or "raw"), model_provider=str(body.get("model_provider") or ""), model_name=str(body.get("model_name") or ""),
                         temperature=temp_val, instructions=str(body.get("instructions") or ""), agent_id=str(body.get("id") or ""), raw_markdown=str(body.get("raw_markdown") or ""),
                     )

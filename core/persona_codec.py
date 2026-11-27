@@ -48,6 +48,7 @@ def render_persona_md(agent: AgentPersona) -> str:
         f"owes_back: {_one_line(agent.owes_back)}",
         f"tagline: {_one_line(agent.tagline)}",
         f"palette: {_one_line(agent.palette or 'realm')}",
+        f"follow_class_theme: {str(agent.follow_class_theme).lower()}",
         f"default_format: {_one_line(agent.default_format)}",
         f"verbosity: {agent.verbosity}",
         f"model_provider: {_one_line(agent.model_provider)}",
@@ -80,6 +81,7 @@ def parse_persona_md(raw: str, fallback_id: str, file_path: str = "") -> AgentPe
     role = (meta.get("role") or "Specialist").strip()[:64]
     tagline = (meta.get("tagline") or "").strip()[:160]
     palette = slugify_agent(meta.get("palette") or "realm") or "realm"
+    follow_class_theme = meta.get("follow_class_theme", "").lower() == "true"
     default_format = slugify_agent(meta.get("default_format") or "")
     raw_prov = slugify_agent(meta.get("model_provider") or "")
     valid_provs = {"ollama", "openai", "kimi", "deepseek", "gemini", "xai", "mistral", "anthropic"}
@@ -101,14 +103,14 @@ def parse_persona_md(raw: str, fallback_id: str, file_path: str = "") -> AgentPe
         and (
             name != ref.name or role != ref.role or realm_class != ref.realm_class or secondary_classes != ref.secondary_classes
             or mode != ref.mode or reach != ref.reach or owes_back != ref.owes_back or tagline != ref.tagline
-            or palette != ref.palette or default_format != ref.default_format or verbosity != ref.verbosity
+            or palette != ref.palette or follow_class_theme != ref.follow_class_theme or default_format != ref.default_format or verbosity != ref.verbosity
             or model_provider != ref.model_provider or model_name != ref.model_name
             or abs(temp - ref.temperature) > 0.01 or body.strip() != ref.instructions.strip()
         )
     )
     return AgentPersona(
         id=aid, name=name or "Agent", role=role, realm_class=realm_class, secondary_classes=secondary_classes,
-        mode=mode, reach=reach, owes_back=owes_back, tagline=tagline, palette=palette,
+        mode=mode, reach=reach, owes_back=owes_back, tagline=tagline, palette=palette, follow_class_theme=follow_class_theme,
         default_format=default_format, verbosity=verbosity, model_provider=model_provider, model_name=model_name,
         temperature=temp, instructions=body[:3000],
         builtin=ref is not None, customized=customized, file_path=file_path,

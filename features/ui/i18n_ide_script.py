@@ -98,7 +98,7 @@ const I18N_IDE = {
     rc_best_for_lbl: "Best for",
     rc_apply_defaults: "Apply Class Defaults",
     rc_applied_toast: "Applied {name} class defaults.",
-    rc_none_name: "Custom",
+    rc_none_name: "No class",
     rc_none_sub: "No class",
     rc_empty_class: "No agents in this REALM class yet."
   },
@@ -198,7 +198,7 @@ const I18N_IDE = {
     rc_best_for_lbl: "Ideal für",
     rc_apply_defaults: "Klassen-Vorlage laden",
     rc_applied_toast: "Vorlage für Klasse {name} übernommen.",
-    rc_none_name: "Frei",
+    rc_none_name: "Keine Klasse",
     rc_none_sub: "Ohne Klasse",
     rc_empty_class: "Noch keine Agenten in dieser REALM-Klasse."
   },
@@ -298,7 +298,7 @@ const I18N_IDE = {
     rc_best_for_lbl: "Ideal para",
     rc_apply_defaults: "Aplicar plantilla",
     rc_applied_toast: "Plantilla de clase {name} aplicada.",
-    rc_none_name: "Libre",
+    rc_none_name: "Sin clase",
     rc_none_sub: "Sin clase",
     rc_empty_class: "Aún no hay agentes en esta clase REALM."
   }

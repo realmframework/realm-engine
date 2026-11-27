@@ -27,15 +27,11 @@ function turnAuthorColor(turn) {
   if (!syncAgentPalette || !turn || !Array.isArray(agentTeam) || !agentTeam.length) { return ""; }
   const ag = (turn.agent_id && agentTeam.find(a => a.id === turn.agent_id))
     || (turn.agent_name && agentTeam.find(a => String(a.name || "").toLowerCase() === String(turn.agent_name).toLowerCase()));
-  return (ag && ag.palette) ? (paletteColorsFor(ag.palette).accent || "") : "";
-}
-function paletteColorsFor(paletteId) {
-  const presets = typeof THEME_PRESETS !== "undefined" ? THEME_PRESETS : [];
-  return presets.find(p => p.id === paletteId) || presets[0] || { accent: "#4BB8E8", glow: "#6366F1" };
+  return (ag && ag.palette) ? (agentPaletteColors(ag).accent || "") : "";
 }
 function applyPaletteForAgent(agent, persist) {
   if (!syncAgentPalette || !agent || typeof applyThemeTokens !== "function") { return; }
-  const pal = paletteColorsFor(agent.palette);
+  const pal = agentPaletteColors(agent);
   const mode = (workspaceConfig && workspaceConfig.theme_mode) || safeStorageGet("color-scheme") || "system";
   applyThemeTokens(mode, pal.accent, pal.glow, Boolean(persist));
 }
@@ -121,14 +117,14 @@ function buildRawMarkdownFromGuided() {
   const role = document.getElementById("agent-ed-role").value.trim() || "Specialist";
   const rClass = (document.getElementById("agent-ed-class") && document.getElementById("agent-ed-class").value.trim()) || "";
   const tagline = document.getElementById("agent-ed-tagline").value.trim();
-  const palette = document.getElementById("agent-ed-palette").value || "realm";
+  const palette = document.getElementById("agent-ed-palette").value || "realm", followTheme = document.getElementById("agent-ed-follow-theme").checked;
   const fmt = document.getElementById("agent-ed-format").value || "";
   const prov = (document.getElementById("agent-ed-provider") && document.getElementById("agent-ed-provider").value) || "";
   const mdl = prov && document.getElementById("agent-ed-model") ? (document.getElementById("agent-ed-model").value || "") : "";
   const temp = document.getElementById("agent-ed-temp").value || "0.2";
   const body = document.getElementById("agent-ed-instructions").value.trim();
   const v2 = typeof readAgentV2Fields === "function" ? readAgentV2Fields() : { mode: "permanent", reach: false, owes_back: "", verbosity: "raw" };
-  return "---\nid: " + id + "\nname: " + name + "\nrole: " + role + "\nrealm_class: " + rClass + "\nmode: " + v2.mode + "\nreach: " + (v2.reach ? "true" : "false") + (v2.owes_back ? ("\nowes_back: " + v2.owes_back) : "") + "\ntagline: " + tagline + "\npalette: " + palette + "\ndefault_format: " + fmt + "\nverbosity: " + (v2.verbosity || "raw") + "\nmodel_provider: " + prov + "\nmodel_name: " + mdl + "\ntemperature: " + temp + "\n---\n\n" + body + "\n";
+  return "---\nid: " + id + "\nname: " + name + "\nrole: " + role + "\nrealm_class: " + rClass + "\nmode: " + v2.mode + "\nreach: " + (v2.reach ? "true" : "false") + (v2.owes_back ? ("\nowes_back: " + v2.owes_back) : "") + "\ntagline: " + tagline + "\npalette: " + palette + "\nfollow_class_theme: " + followTheme + "\ndefault_format: " + fmt + "\nverbosity: " + (v2.verbosity || "raw") + "\nmodel_provider: " + prov + "\nmodel_name: " + mdl + "\ntemperature: " + temp + "\n---\n\n" + body + "\n";
 }
 function setAgentEditorMode(raw, focus) {
   agentEditorRawMode = Boolean(raw);
@@ -163,10 +159,7 @@ async function syncAgentModelChoices(selectedProvider, selectedModel, chooseFirs
   mdlSel.value = selectedModel || (chooseFirst ? list[0] : "");
 }
 function populateAgentEditorSelects() {
-  const palSel = document.getElementById("agent-ed-palette"), fmtSel = document.getElementById("agent-ed-format"), provSel = document.getElementById("agent-ed-provider");
-  if (palSel && !palSel.options.length && typeof THEME_PRESETS !== "undefined") {
-    palSel.innerHTML = THEME_PRESETS.map(p => "<option value='" + escapeHtml(p.id) + "'>" + escapeHtml(p.name) + "</option>").join("");
-  }
+  const fmtSel = document.getElementById("agent-ed-format"), provSel = document.getElementById("agent-ed-provider");
   if (fmtSel) {
     const fmts = typeof availableFormats !== "undefined" ? availableFormats : [], cur = fmtSel.value;
     fmtSel.innerHTML = "<option value=''>" + escapeHtml(t("agents_none_fmt")) + "</option>" + fmts.map(f => "<option value='" + escapeHtml(f.id) + "'>" + escapeHtml(f.name) + "</option>").join("");
@@ -189,7 +182,6 @@ function openAgentEditor(agent) {
   document.getElementById("agent-ed-name").value = isNew ? "" : agent.name;
   document.getElementById("agent-ed-role").value = isNew ? "" : (agent.role || "");
   document.getElementById("agent-ed-tagline").value = isNew ? "" : (agent.tagline || "");
-  document.getElementById("agent-ed-palette").value = isNew ? "realm" : (agent.palette || "realm");
   document.getElementById("agent-ed-format").value = isNew ? "" : (agent.default_format || "");
   const provSel = document.getElementById("agent-ed-provider");
   const pinProv = isNew ? "" : (agent.model_provider || ""), pinMdl = isNew ? "" : (agent.model_name || "");
@@ -200,6 +192,7 @@ function openAgentEditor(agent) {
   if (typeof agentEditorCloning !== "undefined") { agentEditorCloning = false; agentCloneBaseName = ""; }
   if (typeof fillAgentV2Fields === "function") { fillAgentV2Fields(isNew ? null : agent); }
   if (typeof renderRealmClassPicker === "function") { renderRealmClassPicker(isNew ? "" : (agent.realm_class || "")); }
+  setAgentFormTheme(agent);
   const rawEl = document.getElementById("agent-ed-raw");
   if (rawEl) { rawEl.value = isNew ? "" : (agent.raw_markdown || ""); rawEl.dataset.synced = isNew ? "0" : "1"; }
   setAgentVoiceDraft(agent?.id || ""); renderAgentEditorVoice();
@@ -226,14 +219,14 @@ function renderAgentRoster() {
     return;
   }
   grid.innerHTML = list.map(function (a) {
-    const isAct = a.id === activeAgentId, isDef = a.id === defaultAgentId, pal = paletteColorsFor(a.palette);
+    const isAct = a.id === activeAgentId, isDef = a.id === defaultAgentId, pal = agentPaletteColors(a);
     const pairedFmt = a.default_format ? (fmts.find(f => f.id === a.default_format) || { name: a.default_format }).name : "";
     const clsBadge = (typeof realmClassBadgeHtml === "function" ? realmClassBadgeHtml(a.realm_class) : "") + (typeof agentAutonomyBadgeHtml === "function" ? agentAutonomyBadgeHtml(a.id) : "");
     const tagChip = isAct ? "<span class='px-2 py-0.5 rounded-full bg-[#4BB8E8]/15 text-[#4BB8E8] text-2xs font-mono'>" + escapeHtml(inChat ? t("agents_tag_chat") : t("agents_btn_active")) + "</span>" : (isDef ? "<span class='px-2 py-0.5 rounded-full bg-white/[0.06] text-[#A0B0C8] text-2xs font-mono'>" + escapeHtml(t("agents_tag_default")) + "</span>" : (a.customized ? "<span class='px-2 py-0.5 rounded-full bg-white/[0.06] text-[#A0B0C8] text-2xs font-mono'>" + escapeHtml(t("agents_tag_edited")) + "</span>" : (!a.builtin ? "<span class='px-2 py-0.5 rounded-full bg-white/[0.06] text-[#A0B0C8] text-2xs font-mono'>" + escapeHtml(t("agents_tag_custom")) + "</span>" : "")));
     const resetBtn = a.builtin && a.customized ? "<button type='button' data-reset-agent='" + escapeHtml(a.id) + "' title='Restore default persona.md' class='px-2 py-1.5 rounded-lg border border-white/10 text-xs text-[#A0B0C8] hover:text-[#EEF2F8] transition'>" + escapeHtml(t("agents_btn_reset")) + "</button>" : "";
-    const delBtn = agentTeam.length > 1 ? "<button type='button' data-del-agent='" + escapeHtml(a.id) + "' title='Remove agent' aria-label='Remove " + escapeHtml(a.name) + "' class='px-1.5 py-1 text-xs text-[#738196] hover:text-[#EF4444] transition'>✕</button>" : "";
+    const delBtn = !a.builtin ? "<button type='button' data-del-agent='" + escapeHtml(a.id) + "' title='Remove agent' aria-label='Remove " + escapeHtml(a.name) + "' class='px-1.5 py-1 text-xs text-[#738196] hover:text-[#EF4444] transition'>✕</button>" : "";
     return "<article class='rounded-xl bg-[#04060F] border " + (isAct ? "border-[#4BB8E8]" : "border-white/10") + " p-3.5 flex flex-col gap-2.5'>"
-      + "<div class='flex items-start justify-between gap-2'><div class='flex items-center gap-2 min-w-0'><span aria-hidden='true' class='w-3 h-3 rounded-full shrink-0' style='background:linear-gradient(135deg," + pal.accent + "," + pal.glow + ")'></span><div class='min-w-0'><div class='flex items-center gap-1.5 flex-wrap'><h3 class='text-sm font-semibold text-[#EEF2F8] truncate'>" + escapeHtml(a.name) + "</h3>" + clsBadge + "</div><div class='text-xs font-mono text-[#4BB8E8] truncate'>" + escapeHtml(a.role) + "</div></div></div><div class='flex items-center gap-1 shrink-0'>" + tagChip + delBtn + "</div></div>"
+      + "<div class='flex items-start justify-between gap-2'><div class='flex items-center gap-2 min-w-0'><span aria-hidden='true' class='w-3 h-3 rounded-full shrink-0' style='background:linear-gradient(135deg," + pal.accent + "," + pal.glow + ")'></span><div class='min-w-0'><div class='flex items-center gap-1.5 flex-wrap'><h3 class='text-sm font-semibold text-[#EEF2F8] truncate'>" + escapeHtml(a.name) + "</h3>" + clsBadge + "</div><div class='text-xs font-mono text-[#4BB8E8] truncate'>" + escapeHtml(a.role) + "</div></div></div><div class='flex items-center gap-1 shrink-0'>" + (a.builtin ? "<span class='theme-starter-label'>" + escapeHtml(t("agents_starter")) + "</span>" : "") + tagChip + delBtn + "</div></div>"
       + (a.tagline ? "<p class='text-xs text-[#A0B0C8] leading-relaxed'>" + escapeHtml(a.tagline) + "</p>" : "")
       + "<div class='text-xs font-mono text-[#738196] truncate'>persona.md" + (a.model_name ? " · " + escapeHtml(a.model_name) : "") + " · temp " + Number(a.temperature ?? 0.2).toFixed(2) + (pairedFmt ? " · " + escapeHtml(pairedFmt) : "") + "</div>" + (typeof agentVerbosityRowHtml === "function" ? agentVerbosityRowHtml(a) : "")
       + "<div class='flex items-center gap-1.5 mt-auto pt-2 border-t border-white/[0.06]'>"

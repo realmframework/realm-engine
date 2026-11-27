@@ -99,7 +99,8 @@ def test_ui_exposes_adaptive_color_scheme_and_custom_theme_controls(area_client:
         'data-theme-mode="system"', 'data-theme-mode="light"', 'id="ambient-aurora-canvas"', 'id="ambient-dots-canvas"', 'class="supernova-beam',
         'id="theme-ambient-toggle"', 'id="theme-terminal-sync-toggle"', 'id="term-theme-btn"', 'data-lang-choice="de"', 'data-lang-choice="es"',
         'id="onboarding-step-1"', 'id="onboarding-step-4"', 'id="onboarding-skip-btn"',
-        '"Realm"', '"Lisbeth"', '"Salander"', '"Wasp"', '"Plague"', '"Blomkvist"', '"Millennium"', '"Erika"', '"Harriet"',
+        '"REALM"', '"Warrior"', '"Bard"', '"Hunter"', '"Cleric"', '"Mage"', '"Millennium"',
+        'id="theme-library-dialog"', 'id="theme-create-btn"', 'id="theme-manage-select"',
         'id="cfg-new-folder-btn" type="button" data-i18n="new_area_btn"', 'openNewAreaDialog();', 'chat_err_badge',
     ):
         assert marker in html

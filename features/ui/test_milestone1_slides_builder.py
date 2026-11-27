@@ -43,7 +43,7 @@ def test_interactive_agent_builder_drafts_validates_lock_and_saves(area_client: 
             "delta": (
                 "Great! Here is your personal Project Clarity Coach.\n\n"
                 '<agent_draft>{"name":"Clara","role":"Project & Impact Coach","tagline":"Turns messy notes into clear plans and impact logs.",'
-                '"palette":"harriet","default_format":"presentation_deck","temperature":0.25,'
+                '"palette":"hunter","default_format":"presentation_deck","temperature":0.25,'
                 '"instructions":"## Analytical Lens\\nFocus on clarity and measurable outcomes.\\n\\n## Boundaries\\nNever invent metrics."}</agent_draft>'
             ),
         }
@@ -66,7 +66,7 @@ def test_interactive_agent_builder_drafts_validates_lock_and_saves(area_client: 
     body = res.json()
     assert "Project Clarity Coach" in body["reply"]
     draft = body["draft"]
-    assert draft is not None and draft["name"] == "Clara" and draft["palette"] == "harriet" and draft["default_format"] == "presentation_deck"
+    assert draft is not None and draft["name"] == "Clara" and draft["palette"] == "hunter" and draft["default_format"] == "presentation_deck"
 
     saved = mini_client.post("/api/agents", json=draft)
     assert saved.status_code == 200 and saved.json()["agent"]["name"] == "Clara"

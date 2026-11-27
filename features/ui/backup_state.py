@@ -52,7 +52,8 @@ def restored_state(entries: dict[str, bytes], active: WorkspaceConfig, target: P
     incoming = WorkspaceConfig.model_validate_json(entries["workspace.json"]) if "workspace.json" in entries else active
     strict = active.strict_local_only or incoming.strict_local_only
     config = active.model_copy(update={
-        **incoming.model_dump(include=_PORTABLE_APPEARANCE), "strict_local_only": strict,
+        **incoming.model_dump(include=_PORTABLE_APPEARANCE),
+        "theme_selection": "" if "workspace.json" in entries else active.theme_selection, "strict_local_only": strict,
         "anonymize_uploads": active.anonymize_uploads or incoming.anonymize_uploads,
         "daily_cloud_request_limit": min(active.daily_cloud_request_limit, incoming.daily_cloud_request_limit),
         "daily_budget_usd_limit": min(active.daily_budget_usd_limit, incoming.daily_budget_usd_limit),

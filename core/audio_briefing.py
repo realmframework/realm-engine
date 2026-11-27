@@ -25,7 +25,7 @@ def build_briefing_script(
     chunks: list[KnowledgeChunk],
     mode: str = "solo",
     host_a: str = "Saga",
-    host_b: str = "Blomkvist",
+    host_b: str = "Mikael",
     doc_ids: list[str] | None = None,
     subfolder: str | None = None,
     area_label: str = "your workspace",
@@ -43,7 +43,7 @@ def build_briefing_script(
     docs = list(by_doc.values())[:6]
     if not docs:
         return []
-    a_name, b_name, duo = host_a.strip() or "Saga", host_b.strip() or "Blomkvist", mode == "duo"
+    a_name, b_name, duo = host_a.strip() or "Saga", host_b.strip() or "Mikael", mode == "duo"
     lines: list[dict[str, str]] = []
     if duo:
         lines.append({"speaker": a_name, "voice_slot": "a", "text": f"Welcome to your local REALM audio briefing for {area_label}. Today we're covering {len(docs)} key guides."})

@@ -1,5 +1,6 @@
 """Adaptive Dark/Light/System, dual-tone palette tokens, and Supernova ambient backdrop CSS."""
 
+from features.ui.theme_library_styles import THEME_LIBRARY_STYLES
 from features.ui.theme_overrides import THEME_OVERRIDES_CSS
 
 THEME_BRIDGE_CSS: str = (
@@ -143,6 +144,6 @@ dialog::backdrop { background: rgba(4, 6, 15, 0.48) !important; background: ligh
 #upload-redaction-inspector { scrollbar-color: var(--scrollbar-thumb) var(--background) !important; }
 #upload-redaction-inspector::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb) !important; }
 """
-    + THEME_OVERRIDES_CSS
+    + (THEME_OVERRIDES_CSS + THEME_LIBRARY_STYLES)
     + "</style>"
 )

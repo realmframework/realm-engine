@@ -1,0 +1,53 @@
+"""Exercise the local theme library and agent settings contract."""
+
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from features.ui import workspace
+
+
+def test_theme_library_create_select_edit_and_delete(area_client: TestClient, tmp_path: Path) -> None:
+    path = "/api/workspace/themes"
+    appearance = "/api/workspace/appearance"
+    colors = {"name": "Night Shift", "accent": "#b2ccdf", "glow": "#812542"}
+    assert area_client.post(path, json={**colors, "accent": "url(https://example.org/)"}).status_code == 422
+    assert area_client.post(path, json={**colors, "name": "REALM"}).status_code == 409
+    assert area_client.patch(path + "/millennium", json=colors).status_code == 404
+    assert area_client.delete(path + "/millennium").status_code == 404
+    response = area_client.post(path, json=colors)
+    assert response.status_code == 200
+    saved = response.json()["theme"]
+    theme_id = saved["id"]
+    assert saved["accent"] == "#B2CCDF" and saved["glow"] == colors["glow"]
+    assert area_client.post(path, json=colors).status_code == 409
+    assert area_client.post(appearance, json={"theme_selection": "unavailable"}).status_code == 400
+
+    selected = area_client.post(appearance, json={"theme_selection": theme_id, "sync_agent_palette": False}).json()["config"]
+    assert selected["theme_selection"] == theme_id and selected["theme_accent"] == "#B2CCDF"
+    named = path + "/" + theme_id
+    assert area_client.delete(named).status_code == 409
+    updated = area_client.patch(named, json={**colors, "accent": "#C8D9E5"})
+    assert updated.status_code == 200
+    reloaded = workspace.load_workspace_config(tmp_path / "workspace.json")
+    assert reloaded.custom_themes[0].id == theme_id and reloaded.theme_accent == "#C8D9E5"
+
+    # Temporarily following a class theme retains the manual choice for later.
+    agent = {"name": "Reviewer", "realm_class": "mage", "palette": theme_id, "follow_class_theme": True}
+    response = area_client.post("/api/agents", json=agent)
+    assert response.status_code == 200 and response.json()["agent"]["follow_class_theme"]
+    assert "follow_class_theme: true" in response.json()["agent"]["raw_markdown"]
+    assert area_client.post(appearance, json={"theme_selection": "realm"}).status_code == 200
+    assert area_client.delete(named).status_code == 409
+    updated = area_client.post("/api/agents", json={**agent, "id": "reviewer", "palette": "realm", "follow_class_theme": False})
+    assert updated.status_code == 200 and not updated.json()["agent"]["follow_class_theme"]
+    assert area_client.delete(named).status_code == 200
+    assert workspace.load_workspace_config(tmp_path / "workspace.json").custom_themes == []
+
+
+def test_saved_palette_library_survives_settings_reset(area_client: TestClient) -> None:
+    colors = {"name": "Nordic", "accent": "#90AAC2", "glow": "#9B3647"}
+    created = area_client.post("/api/workspace/themes", json=colors)
+    assert created.status_code == 200
+    reset = area_client.post("/api/workspace/reset-defaults").json()["config"]
+    assert reset["theme_selection"] == "" and reset["custom_themes"][0]["name"] == "Nordic"

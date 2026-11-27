@@ -115,7 +115,7 @@ def test_skill_synthesizer_from_brief_chat_and_workflow(tmp_path: Path) -> None:
             "nodes": [
                 {"id": "n1", "kind": "trigger", "label": "Start"},
                 {"id": "n2", "kind": "vault_search", "label": "Find configs", "config": {"query": "security policy"}},
-                {"id": "n3", "kind": "run_agent", "label": "Lisbeth review", "config": {"agent_id": "lisbeth", "prompt": "Find flaws"}},
+                {"id": "n3", "kind": "run_agent", "label": "Wasp review", "config": {"agent_id": "wasp", "prompt": "Find flaws"}},
             ],
             "edges": [{"id": "e1", "source": "n1", "target": "n2"}, {"id": "e2", "source": "n2", "target": "n3"}],
         }],

@@ -16,7 +16,7 @@ function openCrossExamineModal(tIdx) {
     : [{ id: "lisbeth", name: "Lisbeth", role: "Investigator", tagline: "Verify facts & expose weak assumptions", palette: "lisbeth" }];
   const ordered = agents.toSorted((a, b) => (a.id === origId ? 1 : 0) - (b.id === origId ? 1 : 0));
   listEl.innerHTML = ordered.map(function (ag) {
-    const col = typeof paletteColorsFor === "function" ? paletteColorsFor(ag.palette).accent : "#4BB8E8";
+    const col = typeof paletteColorsFor === "function" ? agentPaletteColors(ag).accent : "#4BB8E8";
     const same = ag.id === origId || ag.name === origAuthor;
     return "<button type='button' data-cx-agent='" + escapeHtml(ag.id) + "' class='w-full text-left p-3 rounded-xl bg-[#04060F] border border-white/10 hover:border-[#4BB8E8] transition flex items-start gap-3'>"
       + "<span aria-hidden='true' class='w-2.5 h-2.5 rounded-full mt-1.5 shrink-0' style='background:" + col + "'></span>"

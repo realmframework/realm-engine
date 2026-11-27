@@ -1,5 +1,7 @@
 """Appearance customization panel and safe workspace settings reset controls."""
 
+from features.ui.theme_library_template import THEME_LIBRARY_CONTROLS
+
 APPEARANCE_FIELDS = r"""    <div class="flex flex-col gap-3 text-sm">
       <div class="flex items-center justify-between gap-2"><span data-i18n="appearance_logo_title" class="text-xs uppercase tracking-wider text-[#738196] font-mono">Workspace Logo</span><button id="reset-logo-btn" type="button" hidden data-i18n="reset_logo" class="text-xs text-[#4BB8E8] hover:underline">Reset Logo</button></div>
       <div class="flex items-center gap-3 rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] p-3.5">
@@ -42,6 +44,7 @@ APPEARANCE_FIELDS = r"""    <div class="flex flex-col gap-3 text-sm">
           </label>
         </div>
       </div>
+      """ + THEME_LIBRARY_CONTROLS + r"""
       <label for="theme-ambient-toggle" class="flex items-center justify-between gap-3 rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] px-4 py-3 cursor-pointer select-none">
         <span><span data-i18n="ambient_toggle" class="block text-sm font-medium text-[#EEF2F8]">Ambient Background</span><span data-i18n="ambient_desc" class="block text-xs text-[#A0B0C8] mt-0.5">Subtle animated light gradient and interactive dot grid.</span></span>
         <input id="theme-ambient-toggle" type="checkbox" switch role="switch" checked class="shrink-0" />

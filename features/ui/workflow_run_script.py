@@ -81,7 +81,7 @@ function renderWorkflowInspector(wf) {
   const box = document.getElementById("wf-node-inspector"); if (!box) { return; }
   const node = (wf.nodes || []).find(function (n) { return n.id === wfSelectedNodeId; });
   if (!node) { box.innerHTML = "<div class='wb-empty'>" + escapeHtml(t("wf_select_hint")) + "</div>"; return; }
-  const cfg = node.config || {}, agents = (typeof agentTeam !== "undefined" && Array.isArray(agentTeam) && agentTeam.length) ? agentTeam : [{ id: "saga", name: "Saga" }, { id: "lisbeth", name: "Lisbeth" }, { id: "plague", name: "Plague" }];
+  const cfg = node.config || {}, agents = (typeof agentTeam !== "undefined" && Array.isArray(agentTeam) && agentTeam.length) ? agentTeam : [{ id: "saga", name: "Saga" }, { id: "lisbeth", name: "Lisbeth" }, { id: "salander", name: "Salander" }];
   let fields = "<div class='wb-field'><label for='wfi-label'>" + escapeHtml(t("wf_step_label")) + "</label><input id='wfi-label' type='text' maxlength='120' value='" + escapeHtml(node.label) + "' class='wb-input'/></div>";
   if (node.kind === "run_agent") {
     fields += "<div class='wb-field'><label for='wfi-agent'>" + escapeHtml(t("wf_agent_lbl")) + "</label><select id='wfi-agent' class='wb-select'>"

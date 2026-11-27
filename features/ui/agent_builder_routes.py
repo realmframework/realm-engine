@@ -9,12 +9,13 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from core.contracts import WorkspaceConfig
 from core.format_presets import BUILTIN_FORMATS
 from core.realm_classes import normalize_realm_class
+from core.theme_catalog import BUILTIN_THEME_MAP
 from core.work_contracts import AgentDraft
 from features.ui import route_helpers, workspace
 from features.ui.privacy import require_local
 
 StreamMessagesFn = Callable[..., AsyncIterator[dict[str, object]]]
-_VALID_PALETTES = ("realm", "lisbeth", "salander", "wasp", "plague", "blomkvist", "millennium", "erika", "harriet", "milton", "dragon", "hacker", "stieg", "annika", "palmgren")
+_VALID_PALETTES = tuple(BUILTIN_THEME_MAP)
 _VALID_FORMATS = {f.id for f in BUILTIN_FORMATS}
 _DRAFT_RE = re.compile(r"<agent_draft>\s*(\{[\s\S]*?\})\s*</agent_draft>", re.IGNORECASE)
 _LANG_MAP = {"de": "German", "es": "Spanish", "en": "English"}
@@ -80,7 +81,7 @@ def _fallback_draft(user_texts: list[str]) -> AgentDraft:
         name=short_topic[:24] or "Work Partner",
         role="Personal Specialist",
         tagline=(combined[:140] if combined else "Focused personal work assistant."),
-        palette="harriet",
+        palette="realm",
         default_format="",
         temperature=0.25,
         instructions=(

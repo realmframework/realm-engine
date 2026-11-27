@@ -62,7 +62,7 @@ def starter_templates(now: str) -> list[RoutineDefinition]:
         RoutineDefinition(
             id="tpl_weekly_digest",
             name="Friday Knowledge Digest",
-            agent_id="blomkvist",
+            agent_id="mikael",
             prompt="Synthesize key themes, decisions, and open questions across my workspace documents into a structured weekly digest note.",
             schedule_kind="weekly", schedule_time="16:00", schedule_days=[5],
             delivery_mode="both", include_workspace_rag=True, include_work_summary=False,

@@ -102,7 +102,7 @@ async def atomize_content(
         return drafts
     prov, model = ai_stream.resolve_background_provider(cfg)
     is_local = ai_stream.is_local_model_call(cfg, prov, model)
-    _, persona = agent_personas.active_persona_prompt(root, req.agent_id or "blomkvist", cfg.agent_name, area=area, query=title, is_local_model=is_local)
+    _, persona = agent_personas.active_persona_prompt(root, req.agent_id or "mikael", cfg.agent_name, area=area, query=title, is_local_model=is_local)
     sys_msg = (
         f"{persona}\n\nBrand Voice: tone='{voice.tone}', audience='{voice.audience}', CTA='{voice.default_cta}', avoid clichés={voice.banned_cliches}.\n"
         'Return ONLY JSON mapping platform key -> {"content":"...","hashtags":["#tag"]}. Platforms: ' + ", ".join(platforms)

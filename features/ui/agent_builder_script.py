@@ -160,7 +160,7 @@ function openBuilderDraftInEditor() {
   document.getElementById("agent-ed-name").value = d.name || "";
   document.getElementById("agent-ed-role").value = d.role || "Specialist";
   document.getElementById("agent-ed-tagline").value = d.tagline || "";
-  document.getElementById("agent-ed-palette").value = d.palette || "realm";
+  setAgentFormTheme(d);
   document.getElementById("agent-ed-format").value = d.default_format || "";
   document.getElementById("agent-ed-temp").value = String(d.temperature ?? 0.25);
   document.getElementById("agent-ed-instructions").value = d.instructions || "";

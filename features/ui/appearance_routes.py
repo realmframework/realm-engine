@@ -14,7 +14,8 @@ from core.custom_endpoint import normalize_custom_base
 from core.db import atomic_write_bytes
 from core.output_formats import get_format
 from core.runtime import bundle_root
-from features.ui import agent_routes, workspace
+from core.theme_catalog import theme_colors
+from features.ui import agent_routes, theme_routes, workspace
 
 MAX_LOGO_BYTES = 2 * 1024 * 1024
 LOGO_MEDIA_TYPES: dict[str, str] = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp"}
@@ -67,7 +68,15 @@ def build_router(
         with workspace.STATE_LOCK:
             if update.default_answer_format and not get_format(workspace.REPO_ROOT, update.default_answer_format):
                 raise HTTPException(status_code=400, detail="Choose an available answer format.")
-            updated = policy.apply_policy_to_workspace(get_config().model_copy(update=patch), workspace.REPO_ROOT)
+            current = get_config()
+            if update.theme_selection:
+                colors = theme_colors(current, update.theme_selection)
+                if colors is None:
+                    raise HTTPException(status_code=400, detail="Choose an available theme.")
+                patch.update(theme_accent=colors[0], theme_glow=colors[1])
+            elif {"theme_accent", "theme_glow"} & patch.keys():
+                patch["theme_selection"] = ""
+            updated = policy.apply_policy_to_workspace(current.model_copy(update=patch), workspace.REPO_ROOT)
             workspace.save_workspace_config(updated)
             set_config(updated)
         autostart: dict[str, object] | None = None
@@ -85,7 +94,7 @@ def build_router(
             current = get_config()
             _clear_custom_logos(workspace.REPO_ROOT)
             restored = policy.apply_policy_to_workspace(
-                WorkspaceConfig(knowledge_dir=current.knowledge_dir, active_dirs=list(current.active_dirs)),
+                WorkspaceConfig(knowledge_dir=current.knowledge_dir, active_dirs=list(current.active_dirs), custom_themes=current.custom_themes),
                 workspace.REPO_ROOT,
             )
             workspace.save_workspace_config(restored)
@@ -136,6 +145,6 @@ def build_router(
         with workspace.STATE_LOCK:
             _clear_custom_logos(workspace.REPO_ROOT)
         return {"custom": False, "url": "/static/logo-512.png"}
-
     router.include_router(agent_routes.build_router(get_config, set_config))
+    router.include_router(theme_routes.build_router(get_config, set_config))
     return router

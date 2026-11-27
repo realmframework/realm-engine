@@ -6,6 +6,7 @@ from features.ui.local_ai_template import BUILTIN_AI_ONBOARDING_PANEL
 from features.ui.settings_template import SETTINGS_HTML
 from features.ui.setup_template import mode_cards
 from features.ui.studio_modals import STUDIO_MODAL_HTML
+from features.ui.theme_library_template import THEME_LIBRARY_DIALOG
 
 MODALS_HTML: str = f"""<dialog id="upload-modal" closedby="any" aria-labelledby="upload-modal-title" class="m-auto w-full max-w-2xl max-h-[85vh] overflow-hidden flex-col gap-4 rounded-2xl bg-[#0B1020] text-[#EEF2F8] border border-[rgba(238,242,248,0.16)] p-6 shadow-2xl">
   <div class="shrink-0 flex flex-col gap-3 text-left">
@@ -81,6 +82,7 @@ MODALS_HTML: str = f"""<dialog id="upload-modal" closedby="any" aria-labelledby=
 {SETTINGS_HTML}
 {STUDIO_MODAL_HTML}
 {AGENT_MODAL_HTML}
+{THEME_LIBRARY_DIALOG}
 <dialog id="onboarding-modal" closedby="any" aria-labelledby="onboarding-modal-title" class="m-auto w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl bg-[#0B1020] text-[#EEF2F8] border border-[rgba(238,242,248,0.16)] p-6 shadow-2xl">
   <div class="flex flex-col gap-4 text-left">
     <div class="flex items-center justify-between gap-2 border-b border-[rgba(238,242,248,0.08)] pb-3">

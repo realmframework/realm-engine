@@ -56,6 +56,24 @@ AGENT_MODAL_HTML: str = r"""<dialog id="agent-studio-modal" closedby="any" aria-
           <label class="flex flex-col gap-1"><span data-i18n="agents_ed_body" class="text-xs text-[#A0B0C8]">Instructions</span><textarea id="agent-ed-instructions" rows="5" maxlength="3000" data-i18n-placeholder="agents_instructions_placeholder" placeholder="Describe what this agent should do and how it should respond." class="w-full rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-sm text-[#EEF2F8] outline-none focus:border-[#4BB8E8]"></textarea></label>
           <div class="agent-editor-disclosures">
             <details class="agent-editor-section">
+              <summary><span data-i18n="agents_class_theme">Class &amp; theme</span><span id="agent-class-theme-summary" class="agent-class-theme-summary"></span></summary>
+              <div class="agent-editor-section-body">
+                <div class="rc-picker-wrap">
+                  <span data-i18n="agents_editor_class" class="text-xs text-[#A0B0C8]">Class (optional)</span>
+                  <input id="agent-ed-class" type="hidden" data-track-unsaved value="" />
+                  <div id="agent-class-picker" role="group" aria-label="Choose Operating Class" class="rc-picker-grid"></div>
+                  <details id="agent-class-info" class="agent-class-info" hidden><summary data-i18n="agents_editor_class_details">Class details and defaults</summary>
+                    <div id="agent-class-detail" hidden class="rc-detail-card"></div>
+                  </details>
+                </div>
+                <label class="agent-theme-follow"><span data-i18n="agents_theme_follow">Follow class theme</span><input id="agent-ed-follow-theme" type="checkbox" switch role="switch"></label>
+                <div id="agent-manual-theme" class="agent-theme-actions">
+                  <label><span data-i18n="agents_ed_palette">Theme</span><select id="agent-ed-palette" class="w-full rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-sm"></select></label>
+                  <button id="agent-create-theme" type="button" data-i18n="themes_custom" class="wb-btn wb-btn-sm">Custom…</button>
+                </div>
+              </div>
+            </details>
+            <details class="agent-editor-section">
               <summary data-i18n="agent_voice_title">Voice output</summary>
               <div class="agent-editor-section-body">
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
@@ -94,17 +112,8 @@ AGENT_MODAL_HTML: str = r"""<dialog id="agent-studio-modal" closedby="any" aria-
             <details class="agent-editor-section">
               <summary data-i18n="agents_editor_advanced">Advanced settings</summary>
               <div class="agent-editor-section-body">
-                <div class="rc-picker-wrap">
-                  <span data-i18n="agents_editor_class" class="text-xs text-[#A0B0C8]">Operating class</span>
-                  <input id="agent-ed-class" type="hidden" data-track-unsaved value="" />
-                  <div id="agent-class-picker" role="group" aria-label="Choose Operating Class" class="rc-picker-grid"></div>
-                  <details id="agent-class-info" class="agent-class-info" hidden><summary data-i18n="agents_editor_class_details">Class details and defaults</summary>
-                    <div id="agent-class-detail" hidden class="rc-detail-card"></div>
-                  </details>
-                </div>
                 <div class="agent-editor-pair">
                   <label class="flex flex-col gap-1"><span data-i18n="agents_ed_tagline" class="text-xs text-[#A0B0C8]">Tagline (1-sentence superpower)</span><input id="agent-ed-tagline" type="text" maxlength="160" placeholder="What analytical lens this agent brings to every answer" class="w-full rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-sm" /></label>
-                  <label class="flex flex-col gap-1"><span data-i18n="agents_ed_palette" class="text-xs text-[#A0B0C8]">Palette</span><select id="agent-ed-palette" class="w-full rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-sm"></select></label>
                   <label class="flex flex-col gap-1"><span data-i18n="agents_ed_temp" class="text-xs text-[#A0B0C8]">Temperature (0.0 – 1.0)</span><input id="agent-ed-temp" type="number" min="0" max="1" step="0.05" value="0.2" class="w-full rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-sm font-mono" /></label>
                   <label class="flex flex-col gap-1"><span data-i18n="agents_ed_mode" class="text-xs text-[#A0B0C8]">Presence Mode</span><select id="agent-ed-mode" class="w-full rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-sm"><option value="permanent" data-i18n="agents_mode_perm">Permanent (Standing)</option><option value="summoned" data-i18n="agents_mode_summ">Summoned (On Demand)</option></select></label>
                   <label class="flex flex-col gap-1"><span data-i18n="agents_ed_owes" class="text-xs text-[#A0B0C8]">Owes Back (Optional)</span><input id="agent-ed-owes" type="text" maxlength="240" placeholder="Deliverable returned to you" class="w-full rounded-xl bg-[#04060F] border border-white/15 px-3 py-2 text-sm" /></label>

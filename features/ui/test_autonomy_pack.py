@@ -34,8 +34,8 @@ def test_person_card_api_backup_stripping_and_public_mode(tmp_path: Path, monkey
     assert put.status_code == 200 and put.json()["card"]["display_name"] == "Alex"
 
     # Cleric sees Health locally, strictly withheld in Cloud preview!
-    loc = client.get("/api/memory/person-card/preview?agent_id=saga&local=true").json()
-    cld = client.get("/api/memory/person-card/preview?agent_id=saga&local=false").json()
+    loc = client.get("/api/memory/person-card/preview?agent_id=erika&local=true").json()
+    cld = client.get("/api/memory/person-card/preview?agent_id=erika&local=false").json()
     assert "Health" in loc["visible"] and "Run 5k" in loc["prompt_preview"]
     assert "Health" in cld["withheld"] and "Run 5k" not in cld["prompt_preview"]
 

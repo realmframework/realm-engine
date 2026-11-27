@@ -96,7 +96,7 @@ class AtomizeRequest(StrictModel):
     title: str = Field(default="", max_length=140)
     platforms: list[SocialPlatform] = Field(default_factory=lambda: ["linkedin", "x_thread", "instagram_reel"], max_length=5)
     use_ai: bool = True
-    agent_id: str = Field(default="blomkvist", max_length=64)
+    agent_id: str = Field(default="mikael", max_length=64)
 
 
 class SocialPostCreate(StrictModel):
@@ -141,7 +141,7 @@ class RenderReelRequest(StrictModel):
     fps: int = Field(default=30, ge=24, le=60)
     scenes: list[ReelSceneSpec] = Field(default_factory=list, max_length=24)
     approved: bool = False
-    agent_id: str = Field(default="blomkvist", max_length=64)
+    agent_id: str = Field(default="mikael", max_length=64)
 
 
 class VoiceoverRequest(StrictModel):

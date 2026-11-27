@@ -80,7 +80,7 @@ async function generateAudioBriefingUI() {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         mode: briefingMode,
-        host_a: briefingMode === "duo" ? "Blomkvist" : activeAgentName(),
+        host_a: briefingMode === "duo" ? "Mikael" : activeAgentName(),
         host_b: "Lisbeth",
         voice_a: voiceA,
         voice_b: "Zoey",

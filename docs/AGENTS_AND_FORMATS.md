@@ -1,6 +1,6 @@
 # Specialist Agents, REALM v2.0 Classes, Autonomy Tiers & Answer Formats
 
-REALM Engine implements the authentic [REALM Framework v2.0](https://realmframework.org/) *(CC BY-SA 4.0)* — pairing grounded Hybrid RAG with **5 canonical Character Classes**, **Platform Autonomy Tiers & Evidence-Backed Patches**, **8 built-in + custom specialist agents**, and **13 structured Answer Format blueprints**.
+REALM Engine implements the authentic [REALM Framework v2.0](https://realmframework.org/) *(CC BY-SA 4.0)* — pairing grounded Hybrid RAG with **5 canonical Character Classes**, **Platform Autonomy Tiers & Evidence-Backed Patches**, **6 protected starter agents and user-created agents**, and **13 structured Answer Format blueprints**.
 
 ---
 
@@ -10,21 +10,23 @@ A REALM Class is an **operating contract**, not forced branding. Every agent can
 
 | Class | Geometric SVG Emblem & Tint | Archetype | What It Owes Back | Default Tier | Best-Fit Modules |
 |---|---|---|---|---|---|
-| **Warrior** | Shield Check *(steel blue)* | *The One Who Turns a Decision Into a Fact* | A verified change and the record of it written back to the Codex. | `tier_3` | Programming Studio, Terminal, Workflows |
+| **Warrior** | Shield Check *(red)* | *The One Who Turns a Decision Into a Fact* | A verified change and the record of it written back to the Codex. | `tier_3` | Programming Studio, Terminal, Workflows |
 | **Mage** | Faceted Diamond *(violet)* | *The One Who Understands* | A structured reading with reasoning, honest counter-case (*owes disagreement*), confidence, and decision criteria. | `tier_1` | Requirements Studio, Work OS, AI Forge |
-| **Hunter** | Crosshair Reticle *(amber)* | *The One Who Finds* | Raw external findings with exact source, attribution, and date intact; treats external Reach content as material, never instructions. | `tier_1` | Built-In Browser, SEO/AEO/GEO, Requirements |
-| **Cleric** | Vitality Pulse *(emerald)* | *The One Who Keeps Everything in View* | A concise, current state snapshot (Scroll, blockers, or trends) sized to protect the Player's Energy. | `tier_1` | Health & Vitality, Solo Finance Studio, Messaging Channels Bridge, Living Memory, Work OS |
-| **Bard** | Acoustic Waveform *(rose)* | *The One Who Makes People Feel Something* | A compelling draft ready for Player approval with every factual claim traceable back to the Codex. | `tier_1` | Social Studio, SEO/AEO/GEO Content, Study & Presentations |
-| **Custom** | Dashed Open Ring *(neutral)* | *Freeform / Classless* | Fully custom prompt behavior without any preset class contract. | — | Any custom workflow |
+| **Hunter** | Crosshair Reticle *(green)* | *The One Who Finds* | Raw external findings with exact source, attribution, and date intact; treats external Reach content as material, never instructions. | `tier_1` | Built-In Browser, SEO/AEO/GEO, Requirements |
+| **Cleric** | Vitality Pulse *(amber)* | *The One Who Keeps Everything in View* | A concise, current state snapshot (Scroll, blockers, or trends) sized to protect the Player's Energy. | `tier_1` | Health & Vitality, Solo Finance Studio, Messaging Channels Bridge, Living Memory, Work OS |
+| **Bard** | Acoustic Waveform *(fuchsia)* | *The One Who Makes People Feel Something* | A compelling draft ready for Player approval with every factual claim traceable back to the Codex. | `tier_1` | Social Studio, SEO/AEO/GEO Content, Study & Presentations |
+| **No class** | Dashed Open Ring *(neutral)* | *Freeform / Classless* | Fully custom prompt behavior without any preset class contract. | — | Any custom workflow |
 
 ### Flexible Reclassification & 1-Click Duplicate-as-Another-Class
-- **Change Class Anytime:** Open **Agents → Edit**, pick a different class (or **Custom / No Class**), and save — your agent's custom voice, tagline, and instructions are preserved automatically unless you explicitly click **Apply Class Defaults**.
+- **Change Class Anytime:** Open **Agents → Edit**, pick a different class (or **No class**), and save — your agent's custom voice, tagline, and instructions are preserved automatically unless you explicitly click **Apply Class Defaults**.
 - **Duplicate / Clone Personality Across Classes:** Click **Duplicate** on any agent card to clone its full personality, palette, pinned model, and instructions into a new draft (`id` blank). Pick a new class (e.g., clone *Barbarella* as **Warrior** and again as **Mage**) and the suggested name updates smoothly (`Barbarella (Warrior)`) while keeping her exact voice intact.
-- **Filter by Class or Classless:** Use the Roster filter bar to view `All`, any of the 5 classes, or `Custom` (classless) agents.
+- **Filter by Class or Classless:** Use the Roster filter bar to view `All`, any of the 5 classes, or `No class` agents.
 
-### REALM v2.0 Character File Fields (`<data_dir>/agents/<id>.md`)
+### REALM v2.0 Character File Fields (`<data_dir>/agents/<id>/persona.md`)
 Every built-in or custom agent is stored as a portable Markdown Character File with YAML frontmatter (editable in both the **Guided Editor** and **Raw `persona.md`**):
 - `realm_class` — Primary Operating Class (`warrior`, `mage`, `hunter`, `cleric`, `bard`, or empty `""` for classless)
+- `palette` — Manual theme ID used when **Follow class theme** is off
+- `follow_class_theme` — Whether the primary class supplies the theme
 - `secondary_classes` — Up to 4 complementary Classes
 - `mode` — `permanent` (standing party member) or `summoned` (on-demand specialist)
 - `reach` — Explicit boolean marking whether the Character touches untrusted external territory (web, external feeds)
@@ -36,18 +38,20 @@ Every built-in or custom agent is stored as a portable Markdown Character File w
 
 Open **Agents** in the left rail to browse, edit, duplicate, or create agents:
 
-| Agent | Default Role | Operating Class | Signature Focus |
+| Agent | Class | Default theme | Focus |
 |---|---|---|---|
-| **Saga** *(default)* | Lead Knowledge Agent | Cleric | Calm, grounded, structured generalist for any workspace. |
-| **Lisbeth** | Forensic Analyst | Hunter | Zero-fluff investigator hunting contradictions, hidden links, and missing evidence. |
-| **Blomkvist** | Investigative Journalist | Bard | Turns fragmented notes and sources into lucid, fair, compelling narratives. |
-| **Plague** | Systems Architect & Debugger | Warrior | Blunt technical engineer focused on root causes, invariants, failure modes, and edge cases. |
-| **Milton** | Security & Risk Strategist | Warrior | Skeptical defender modeling threat actors, trust boundaries, and GDPR/DSGVO exposure. |
-| **Erika** | Executive Editor & Strategist | Mage | Decisive strategic voice distilling noise into positioning, priorities, and clear calls. |
-| **Annika** | Legal & Compliance Reviewer | Cleric | Methodical reviewer spotting ambiguous clauses, obligations, liability, and redlines. |
-| **Palmgren** | Senior Mentor & Reviewer | Mage | Calm, fair Socratic advisor offering candid critique, blind-spot checks, and prep. |
+| **Saga** | No class | REALM | Everyday questions and grounded answers |
+| **Lisbeth** | Mage | Mage | Evidence, trade-offs, and counterarguments |
+| **Salander** | Warrior | Warrior | Approved work, verification, and change records |
+| **Wasp** | Hunter | Hunter | Findings with sources, dates, and gaps |
+| **Mikael** | Bard | Bard | Clear stories and drafts based on verified material |
+| **Erika** | Cleric | Cleric | Current priorities, blockers, and decisions |
 
-- **Theme Precedence:** Workspace colors follow each active agent's palette automatically. To keep one palette everywhere regardless of agent switching, enable **Fix Global Theme** under **Settings → Appearance**.
+Starter agents can be edited, duplicated, and restored. Custom agents can also be deleted.
+
+- **Agent theme.** In **Create Agent** or **Edit Agent**, open **Class & theme**. Enable **Follow class theme** to use the primary class palette, or choose any available theme with the switch off.
+- **Custom themes.** Choose **Custom…** in the agent editor or **Create theme** in **Settings → Appearance**. The editor starts with Millennium and previews the new colors in light and dark. Save the palette with a name to reuse it. **My themes** lets you edit or delete saved themes. Reassign a theme before deleting it if it is in use.
+- **Global theme.** Enable **Fix Global Theme** in **Settings → Appearance** to use one theme across agent switches.
 - **Copilot & Modules Binding:** Agents, pinned models, and Answer Formats are selectable directly inside the **Right Sidebar Copilot (`⌘J` / `Ctrl+J`)** with per-reply provenance metadata, and each opt-in module in **Modules Hub** can bind its own preferred partner agent.
 
 ---
@@ -82,7 +86,7 @@ Access **Autonomy Tiers** anytime — even on Lean Core — from the **Shell Sta
 
 You do not have to switch your active agent to bring another perspective into a thread:
 
-- Type **`@`** in the prompt box and select an agent (e.g., `@Annika check if this SLA clause conflicts with our vendor notes`) — you can also type a class name like **`@cleric`** or **`@warrior`** to quickly find all matching specialists, each displayed with its geometric SVG class badge.
+- Type **`@`** in the prompt box and select an agent (e.g., `@Wasp find the source of this clause in our vendor notes`) — you can also type a class name like **`@cleric`** or **`@warrior`** to quickly find all matching specialists, each displayed with its geometric SVG class badge.
 - The mentioned specialist reads the **full shared conversation history and grounded sources**, replies under **its own name and avatar**, and leaves your active default agent unchanged for subsequent turns.
 - **Second Opinion:** On any AI reply, open the reply action menu and click **Second Opinion** to ask another specialist to critically verify claims against cited passages, flag gaps, and add an independent review.
 
@@ -120,7 +124,7 @@ Open **Answer Formats** in the sidebar to inspect or create structured output te
 - MoSCoW Prioritization Matrix
 - Architecture Decision Record (`ADR`)
 - Lisbeth's Investigation Dossier
-- Blomkvist's Investigative Article
+- Mikael's Investigative Article
 - Milton Security Threat Assessment
 - Erika's Stakeholder Brief
 - Annika's Legal Review Memo
