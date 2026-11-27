@@ -1,5 +1,7 @@
 """Styles for the REALM 5-Class Agent Framework (picker cards, What/Why guide, and semantic class badges)."""
 
+from features.ui.agent_editor_styles import AGENT_EDITOR_STYLES_CSS
+
 REALM_CLASSES_STYLES_CSS: str = r"""<style id="realm-classes-styles">
 .rc-filter-row { display: flex; align-items: center; justify-content: space-between; gap: 0.45rem; flex-wrap: wrap; }
 .rc-filter-pills { display: flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
@@ -19,7 +21,6 @@ REALM_CLASSES_STYLES_CSS: str = r"""<style id="realm-classes-styles">
 .rc-pick-card[aria-pressed="true"] { border-color: color-mix(in oklab, var(--rc-fg, var(--accent)) 55%, transparent); background: color-mix(in oklab, var(--rc-fg, var(--accent)) 13%, transparent); color: var(--text); }
 .rc-pick-top { display: flex; align-items: center; gap: 0.38rem; font-size: calc(0.81rem * var(--ui-scale, 1)); font-weight: 600; color: inherit; }
 .rc-pick-card[aria-pressed="true"] .rc-pick-top { color: var(--rc-fg, var(--accent)); }
-.rc-pick-sub { font-size: calc(0.69rem * var(--ui-scale, 1)); color: var(--text-subtle); line-height: 1.3; }
 .rc-detail-card { display: flex; flex-direction: column; gap: 0.45rem; padding: 0.75rem 0.9rem; border-radius: 0.85rem; border: 1px solid color-mix(in oklab, var(--rc-fg, var(--accent)) 32%, var(--border-subtle)); background: color-mix(in oklab, var(--background) 86%, var(--rc-fg, var(--accent)) 5%); }
 .rc-detail-card[hidden] { display: none !important; }
 .rc-detail-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
@@ -37,4 +38,4 @@ REALM_CLASSES_STYLES_CSS: str = r"""<style id="realm-classes-styles">
 .rc-icon-inline { display: inline-flex; align-items: center; color: var(--rc-fg, var(--accent)); vertical-align: middle; flex-shrink: 0; }
 .rc-badge svg, .rc-pick-top svg, .rc-pill svg, .rc-guide-head svg, .rc-icon-inline svg { width: 13px; height: 13px; flex-shrink: 0; }
 .rc-badge.is-compact svg { width: 11.5px; height: 11.5px; }
-</style>"""
+</style>""" + AGENT_EDITOR_STYLES_CSS

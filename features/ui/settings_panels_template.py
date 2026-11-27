@@ -52,7 +52,7 @@ AI_PROVIDERS_FIELDS: str = (
             </div>
             <div id="provider-model-filters" class="prov-model-filters" hidden>
               <input id="provider-model-search" type="search" aria-label="Filter models" placeholder="Find a model" class="prov-model-search">
-              <select id="provider-model-kind" aria-label="Model type" class="prov-model-search"><option value="chat">Chat models</option><option value="all">All types</option><option value="specialized">Specialized models</option></select>
+              <select id="provider-model-kind" aria-label="Model list" class="prov-model-search"><option value="suggested">Chat models</option><option value="chat" data-i18n="models_all_chat">All chat models</option><option value="all">All types</option><option value="specialized">Specialized models</option></select>
               <select id="provider-model-sort" aria-label="Sort models" class="prov-model-search"><option value="latest">Newest first</option><option value="input">Lowest input price</option><option value="output">Lowest output price</option></select>
             </div>
             <p id="provider-model-status" role="status" class="prov-model-meta"></p>

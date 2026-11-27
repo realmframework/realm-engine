@@ -160,7 +160,7 @@ async function syncSelectedProviderPanel(prov, fetchModels) {
     scopedModelProvider = p;
     scopedModelCatalog = null;
     if (search) { search.value = ""; }
-    document.getElementById("provider-model-kind").value = "chat";
+    document.getElementById("provider-model-kind").value = "suggested";
     if (status) { status.textContent = ""; }
     const refresh = document.getElementById("prov-models-refresh");
     if (refresh) { refresh.disabled = false; }

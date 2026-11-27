@@ -104,8 +104,19 @@ _BASIS = {
 }
 
 
+# Provider notices cover aliases whose inventory metadata may omit lifecycle.
+# https://developers.openai.com/api/docs/models/all
+# https://aistudio.google.com/docs/deprecations
+_DEPRECATED: dict[ProviderName, set[str]] = {
+    "openai": {"gpt-4.1", "gpt-4.1-2025-04-14", "gpt-4.1-mini", "gpt-4.1-mini-2025-04-14"},
+    "gemini": {"gemini-2.5-pro", "gemini-2.5-flash", "gemini-3.5-flash", "gemini-3.7-flash"},
+}
+
+
 def reference_details(provider: ProviderName, model_id: str, today: str) -> ModelDetails:
     result: ModelDetails = {}
+    if model_id in _DEPRECATED.get(provider, ()):
+        result["deprecated"] = True
     if provider == "openai" and model_id in _OPENAI_NAMES:
         result["name"] = _OPENAI_NAMES[model_id]
         result["kind"] = "vision"

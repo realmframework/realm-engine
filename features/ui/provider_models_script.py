@@ -12,6 +12,20 @@ function modelCanEnterPicker(row) {
   return !row.details?.kind || ["chat", "vision"].includes(row.details.kind);
 }
 
+function suggestedChatModels(rows) {
+  const chat = rows.filter(modelCanEnterPicker);
+  const hasPrices = chat.some(row => row.available && row.details?.rates);
+  if (!hasPrices) { return null; }
+  const now = Date.now(), cutoff = now - 90 * 86400000;
+  const suggested = chat.filter(row => {
+    if (row.enabled) { return true; }
+    if (!row.available || row.details?.deprecated) { return false; }
+    const timestamp = Date.parse(row.details?.date || "");
+    return Boolean(row.details?.rates) || (timestamp >= cutoff && timestamp <= now);
+  });
+  return suggested.length < chat.length && suggested.length ? suggested : null;
+}
+
 function filterProviderModels(rows, query, kind, sort) {
   const matching = rows.filter(row => {
     const capabilities = MODEL_KIND_LABELS[row.details?.kind] || "";
@@ -47,10 +61,18 @@ function renderScopedProviderModels(provider, catalog) {
   const table = document.getElementById("provider-model-table");
   const rows = catalog?.models || [];
   const query = search.value.trim().toLowerCase();
-  const kind = document.getElementById("provider-model-kind").value;
+  const kindControl = document.getElementById("provider-model-kind");
+  const suggested = suggestedChatModels(rows);
+  const suggestedOption = kindControl.options[0], allChatOption = kindControl.options[1];
+  suggestedOption.textContent = t(suggested ? "models_suggested_chat" : "models_chat_only");
+  allChatOption.hidden = !suggested;
+  allChatOption.disabled = !suggested;
+  if (!suggested && kindControl.value === "chat") { kindControl.value = "suggested"; }
+  const kind = kindControl.value;
   const sort = document.getElementById("provider-model-sort").value;
   const focusedModel = box.contains(document.activeElement) ? document.activeElement.dataset.model : null;
-  const matching = filterProviderModels(rows, query, kind, sort);
+  const matching = kind === "suggested" ? filterProviderModels(suggested || rows, query, "chat", sort) :
+    filterProviderModels(rows, query, kind, sort);
   filters.hidden = !rows.length;
   table.hidden = !matching.length;
   empty.hidden = Boolean(matching.length);
@@ -89,7 +111,8 @@ function renderProviderModelRow(provider, row, checkedAt) {
   }
   const date = details.date ? modelDateFormatter.format(new Date(details.date + "T00:00:00Z")) : "Date unavailable";
   const capability = MODEL_KIND_LABELS[details.kind] || "Type unavailable";
-  note.textContent = [capability, provider === "builtin" ? "On-device" : date, !row.available && (checkedAt ? "Unavailable" : "Awaiting check")].filter(Boolean).join(" · ");
+  note.textContent = [capability, provider === "builtin" ? "On-device" : date,
+    details.deprecated && t("model_deprecated"), !row.available && (checkedAt ? "Unavailable" : "Awaiting check")].filter(Boolean).join(" · ");
   heading.append(note);
   tr.append(heading);
   for (const index of [0, 1]) {

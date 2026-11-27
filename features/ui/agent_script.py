@@ -130,20 +130,15 @@ function buildRawMarkdownFromGuided() {
   const v2 = typeof readAgentV2Fields === "function" ? readAgentV2Fields() : { mode: "permanent", reach: false, owes_back: "", verbosity: "raw" };
   return "---\nid: " + id + "\nname: " + name + "\nrole: " + role + "\nrealm_class: " + rClass + "\nmode: " + v2.mode + "\nreach: " + (v2.reach ? "true" : "false") + (v2.owes_back ? ("\nowes_back: " + v2.owes_back) : "") + "\ntagline: " + tagline + "\npalette: " + palette + "\ndefault_format: " + fmt + "\nverbosity: " + (v2.verbosity || "raw") + "\nmodel_provider: " + prov + "\nmodel_name: " + mdl + "\ntemperature: " + temp + "\n---\n\n" + body + "\n";
 }
-function setAgentEditorMode(raw) {
+function setAgentEditorMode(raw, focus) {
   agentEditorRawMode = Boolean(raw);
-  const gBtn = document.getElementById("agent-mode-guided-btn"), rBtn = document.getElementById("agent-mode-raw-btn");
-  const gPane = document.getElementById("agent-guided-pane"), rPane = document.getElementById("agent-raw-pane");
-  if (agentEditorRawMode) {
-    const rawEl = document.getElementById("agent-ed-raw");
-    if (rawEl && (!rawEl.value.trim() || rawEl.dataset.synced !== "1")) { rawEl.value = buildRawMarkdownFromGuided(); }
-  }
-  if (gBtn) { gBtn.setAttribute("aria-pressed", String(!agentEditorRawMode)); gBtn.className = "px-2.5 py-1 rounded-md text-xs font-medium transition " + (!agentEditorRawMode ? "bg-[#4BB8E8] text-[#04060F]" : "text-[#A0B0C8] hover:text-[#EEF2F8]"); }
-  if (rBtn) { rBtn.setAttribute("aria-pressed", String(agentEditorRawMode)); rBtn.className = "px-2.5 py-1 rounded-md text-xs font-medium transition " + (agentEditorRawMode ? "bg-[#4BB8E8] text-[#04060F]" : "text-[#A0B0C8] hover:text-[#EEF2F8]"); }
-  if (gPane) { gPane.hidden = agentEditorRawMode; }
-  if (rPane) { rPane.hidden = !agentEditorRawMode; }
+  const rawEl = document.getElementById("agent-ed-raw"), rawBtn = document.getElementById("agent-mode-raw-btn");
+  if (raw && (!rawEl.value.trim() || rawEl.dataset.synced !== "1")) { rawEl.value = buildRawMarkdownFromGuided(); }
+  document.getElementById("agent-guided-pane").hidden = Boolean(raw);
+  document.getElementById("agent-raw-pane").hidden = !raw;
+  if (focus) { (raw ? rawEl : rawBtn).focus(); }
 }
-async function syncAgentModelChoices(selectedProvider, selectedModel) {
+async function syncAgentModelChoices(selectedProvider, selectedModel, chooseFirst = true) {
   const mdlSel = document.getElementById("agent-ed-model");
   if (!mdlSel) { return; }
   const op = ++agentModelOp;
@@ -152,7 +147,7 @@ async function syncAgentModelChoices(selectedProvider, selectedModel) {
     mdlSel.value = ""; mdlSel.disabled = true; return;
   }
   mdlSel.disabled = false;
-  mdlSel.innerHTML = "<option value=''>Loading…</option>";
+  mdlSel.replaceChildren(new Option(selectedModel || t("agents_editor_choose_model"), selectedModel));
   let list = [];
   try {
     list = await fetchProviderChatModels(selectedProvider);
@@ -164,7 +159,8 @@ async function syncAgentModelChoices(selectedProvider, selectedModel) {
     mdlSel.value = ""; return;
   }
   mdlSel.innerHTML = list.map(m => "<option value='" + escapeHtml(m) + "'>" + escapeHtml(m) + "</option>").join("");
-  mdlSel.value = selectedModel && list.includes(selectedModel) ? selectedModel : (list[0] || "");
+  if (!chooseFirst && !selectedModel) { mdlSel.prepend(new Option(t("agents_editor_choose_model"), "")); }
+  mdlSel.value = selectedModel || (chooseFirst ? list[0] : "");
 }
 function populateAgentEditorSelects() {
   const palSel = document.getElementById("agent-ed-palette"), fmtSel = document.getElementById("agent-ed-format"), provSel = document.getElementById("agent-ed-provider");
@@ -187,7 +183,7 @@ function openAgentEditor(agent) {
   if (agentEditorSaving) { return; }
   populateAgentEditorSelects();
   const isNew = !agent, heading = document.getElementById("agent-editor-heading"), status = document.getElementById("agent-ed-status");
-  if (heading) { heading.textContent = isNew ? "Create Custom Agent (persona.md)" : ("Editing " + agent.name + " · agents/" + agent.id + "/persona.md"); }
+  if (heading) { heading.textContent = isNew ? t("agents_new_heading") : t("agents_editor_title", { name: agent.name }); }
   if (status) { status.textContent = ""; }
   document.getElementById("agent-edit-id").value = isNew ? "" : agent.id;
   document.getElementById("agent-ed-name").value = isNew ? "" : agent.name;
@@ -198,9 +194,9 @@ function openAgentEditor(agent) {
   const provSel = document.getElementById("agent-ed-provider");
   const pinProv = isNew ? "" : (agent.model_provider || ""), pinMdl = isNew ? "" : (agent.model_name || "");
   if (provSel) { provSel.value = pinProv; }
-  syncAgentModelChoices(pinProv, pinMdl);
+  syncAgentModelChoices(pinProv, pinMdl, false);
   document.getElementById("agent-ed-temp").value = isNew ? "0.2" : String(agent.temperature ?? 0.2);
-  document.getElementById("agent-ed-instructions").value = isNew ? "## Analytical Lens\n\n\n## Signature Moves\n- \n\n## Communication Style\n\n\n## Boundaries\nNever " : (agent.instructions || "");
+  document.getElementById("agent-ed-instructions").value = isNew ? "" : (agent.instructions || "");
   if (typeof agentEditorCloning !== "undefined") { agentEditorCloning = false; agentCloneBaseName = ""; }
   if (typeof fillAgentV2Fields === "function") { fillAgentV2Fields(isNew ? null : agent); }
   if (typeof renderRealmClassPicker === "function") { renderRealmClassPicker(isNew ? "" : (agent.realm_class || "")); }
@@ -210,7 +206,9 @@ function openAgentEditor(agent) {
   setAgentEditorMode(false);
   setAgentStudioTab("editor");
   if (heading) { heading.focus({ preventScroll: true }); }
-  document.getElementById("agent-editor-scroll").scrollTop = 0;
+  const scroll = document.getElementById("agent-editor-scroll");
+  scroll.querySelectorAll("details").forEach(section => { section.open = false; });
+  scroll.scrollTop = 0;
   queueMicrotask(() => { ugSnapshotDialog(document.getElementById("agent-studio-modal")); ugScheduleDesktopSync(); });
 }
 function renderAgentRoster() {
@@ -336,9 +334,9 @@ function bindAgentControls() {
   }
   if (typeof bindRovingTablist === "function") { bindRovingTablist("#agent-studio-modal [role='tab']", tab => requestAgentStudioTab(tab.id.slice("agent-tab-".length))); }
   if (cancelBtn) { cancelBtn.addEventListener("click", () => requestAgentStudioTab("roster")); }
-  if (form) { form.addEventListener("submit", saveAgentUI); bindAgentEditorVoice(form); }
-  if (gBtn) { gBtn.addEventListener("click", () => setAgentEditorMode(false)); }
-  if (rBtn) { rBtn.addEventListener("click", () => setAgentEditorMode(true)); }
+  if (form) { form.addEventListener("submit", saveAgentUI); form.addEventListener("invalid", revealInvalidAgentField, true); bindAgentEditorVoice(form); }
+  if (gBtn) { gBtn.addEventListener("click", () => setAgentEditorMode(false, true)); }
+  if (rBtn) { rBtn.addEventListener("click", () => setAgentEditorMode(true, true)); }
   if (restoreBtn) { restoreBtn.addEventListener("click", restoreDefaultAgentsUI); }
   if (revBtn) { revBtn.addEventListener("click", revealAgentsFolderUI); }
   const provSel = document.getElementById("agent-ed-provider");

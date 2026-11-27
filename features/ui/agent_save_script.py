@@ -29,6 +29,22 @@ function requestAgentEditorExit(proceed) {
   });
 }
 
+function revealInvalidAgentField(event) {
+  const field = event.target;
+  if (field !== field.form.querySelector("input:invalid, select:invalid, textarea:invalid")) { return; }
+  if (agentEditorRawMode && field.closest("#agent-guided-pane")) { setAgentEditorMode(false); }
+  for (let section = field.closest("details"); section; section = section.parentElement.closest("details")) {
+    section.open = true;
+  }
+  const status = document.getElementById("agent-ed-status");
+  const message = field.validationMessage;
+  status.textContent = message;
+  field.addEventListener("input", () => {
+    if (status.textContent === message) { status.textContent = ""; }
+  }, { once: true });
+  requestAnimationFrame(() => field.focus());
+}
+
 async function saveAgentForm() {
   if (agentEditorSaving) { return false; }
   const form = document.getElementById("agent-editor-form");

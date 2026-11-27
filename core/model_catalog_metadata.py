@@ -28,6 +28,7 @@ class ModelDetails(TypedDict, total=False):
     rates: tuple[float, float]
     price_basis: str
     reference: bool
+    deprecated: bool
 
 
 class DiscoveredCatalog(TypedDict):
@@ -72,6 +73,8 @@ def clean_details(raw: object) -> ModelDetails:
         out["name"] = name
     if kind in get_args(ModelKind):
         out["kind"] = cast(ModelKind, kind)
+    if raw.get("deprecated") is True:
+        out["deprecated"] = True
     if stamp := _iso_date(raw.get("date")):
         out["date"] = stamp
     rates = raw.get("rates")
@@ -116,4 +119,5 @@ def provider_details(provider: ProviderName, model_id: str, item: dict[str, obje
         "kind": _kind(provider, model_id, item),
         "date": _iso_date(item.get("created")) or _iso_date(item.get("created_at")),
         "rates": prices,
+        "deprecated": provider == "openai" and bool(_iso_date(item.get("shutdown_date"))),
     })

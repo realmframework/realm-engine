@@ -219,9 +219,10 @@ function applyRealmClassDefaultsToEditor(cid, overwriteAll) {
 }
 
 function renderRealmClassDetail(cid) {
-  const box = document.getElementById("agent-class-detail");
+  const box = document.getElementById("agent-class-detail"), disclosure = document.getElementById("agent-class-info");
   if (!box) { return; }
   const spec = realmClassById(cid);
+  if (disclosure) { disclosure.hidden = !spec; }
   if (!spec) { box.hidden = true; box.replaceChildren(); return; }
   box.hidden = false;
   box.setAttribute("data-rc", spec.id);
@@ -251,19 +252,19 @@ function renderRealmClassPicker(selectedId) {
   if (hiddenInput) { hiddenInput.value = current; }
   if (!grid) { return; }
   const choices = realmClassesCatalog.map(function (c) {
-    return { id: c.id, name: c.name, sub: c.archetype.split(",")[0] };
-  }).concat([{ id: "", name: t("rc_none_name"), sub: t("rc_none_sub") }]);
+    return { id: c.id, name: c.name };
+  }).concat([{ id: "", name: t("rc_none_name") }]);
   grid.innerHTML = choices.map(function (c) {
     const sel = c.id === current;
     const rcAttr = c.id ? (" data-rc='" + escapeHtml(c.id) + "'") : "";
     return "<button type='button' class='rc-pick-card'" + rcAttr + " data-rc-pick='" + escapeHtml(c.id) + "' aria-pressed='" + String(sel) + "'>"
-      + "<span class='rc-pick-top'>" + realmClassSvg(c.id || "custom") + "<span>" + escapeHtml(c.name) + "</span></span>"
-      + "<span class='rc-pick-sub'>" + escapeHtml(c.sub) + "</span></button>";
+      + "<span class='rc-pick-top'>" + realmClassSvg(c.id || "custom") + "<span>" + escapeHtml(c.name) + "</span></span></button>";
   }).join("");
   grid.querySelectorAll("[data-rc-pick]").forEach(function (btn) {
     btn.addEventListener("click", function () {
       const next = btn.getAttribute("data-rc-pick") || "";
       renderRealmClassPicker(next);
+      Array.from(grid.querySelectorAll("[data-rc-pick]")).find(button => button.dataset.rcPick === next)?.focus();
       if (agentEditorCloning) {
         const nameEl = document.getElementById("agent-ed-name");
         if (nameEl && nameEl.dataset.autoDup === "1" && agentCloneBaseName) {
