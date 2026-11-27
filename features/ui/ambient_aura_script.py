@@ -159,32 +159,43 @@ function paintShadowHunt(ctx, w, h, t, pal, aim, gain, _compact, tap) {
   });
 }
 
+function solarHorizonY(u, h, compact) {
+  return h * ((compact ? 0.56 : 0.64) + (u - 0.5) * 0.06 + (u - 0.5) ** 2 * 0.09);
+}
+
+function solarRippleStrength(age) {
+  const arrival = Math.min(1, age / 0.36);
+  return arrival * arrival * (3 - 2 * arrival) * Math.max(0, 1 - age / 1.9) ** 2;
+}
+
 function paintSolarAegis(ctx, w, h, t, pal, aim, gain, compact, tap) {
-  const d = Math.min(w, h), centerY = h * (compact ? 0.55 : 0.60), ivory = mixRgb(pal.core, [255, 244, 219], 0.66);
-  velvetLight(ctx, w * 0.28, h * 0.12, d * 0.16, h * 0.63, -0.39, ivory, pal.accent, pal.accent, gain * 0.29);
-  velvetLight(ctx, w * 0.72, h * 0.12, d * 0.16, h * 0.63, 0.39, ivory, pal.accent, pal.accent, gain * 0.29);
-  velvetLight(ctx, w * 0.50, centerY, w * 0.43, h * 0.31, 0, pal.accent, pal.accent, pal.accent, gain * 0.17);
-  const pulseRadius = tap.age * d * 0.53;
-  for (let band = 0; band < 3; band++) {
-    const ring = new Path2D(), breath = Math.sin(t * 0.75 - band * 0.58) * 0.01;
-    const rx = w * (0.20 + band * 0.10 + breath), ry = h * (0.16 + band * 0.092 + breath);
-    for (let i = 0; i <= 60; i++) {
-      const angle = i / 60 * Math.PI * 2;
-      const cos = Math.cos(angle), sin = Math.sin(angle);
-      const x = w * 0.5 + cos * rx, y = centerY + sin * ry;
-      const near = auraFalloff(x - aim.x, y - aim.y, d * 0.37) * aim.strength;
-      const wave = Math.max(0, 1 - Math.abs(Math.hypot(x - tap.x, y - tap.y) - pulseRadius) / (d * 0.24));
-      const displacement = d * (near * 0.092 + wave * tap.strength * 0.078);
-      const px = x + cos * displacement, py = y + sin * displacement * 0.78;
-      if (i) { ring.lineTo(px, py); } else { ring.moveTo(px, py); }
-    }
-    const light = ctx.createLinearGradient(w * 0.12, h * 0.27, w * 0.89, h * 0.85);
-    light.addColorStop(0, rgbaStr(pal.accent, gain * 0.08));
-    light.addColorStop(0.37, rgbaStr(ivory, gain * (0.36 - band * 0.058)));
-    light.addColorStop(0.67, rgbaStr(pal.accent, gain * 0.33));
-    light.addColorStop(1, rgbaStr(ivory, gain * 0.17));
-    ctx.lineCap = "round"; ctx.strokeStyle = light; ctx.lineWidth = d * (0.095 - band * 0.012); ctx.stroke(ring);
+  const d = Math.min(w, h), horizon = new Path2D();
+  const ivory = mixRgb(pal.core, [255, 242, 210], 0.70);
+  const amber = mixRgb(pal.accent, ivory, 0.30);
+  const breath = Math.sin(t * 0.28) * d * 0.009;
+  const tapStrength = solarRippleStrength(tap.age);
+  const rippleDistance = tap.age * d * 0.22;
+  for (let i = 0; i <= 48; i++) {
+    const u = i / 48, x = u * w, y = solarHorizonY(u, h, compact) + breath;
+    const near = auraFalloff(x - aim.x, y - aim.y, d * 0.28) * aim.strength;
+    const wave = tapStrength
+      ? Math.max(0, 1 - Math.abs(Math.hypot(x - tap.x, y - tap.y) - rippleDistance) / (d * 0.23)) ** 2 : 0;
+    const crest = y - d * (near * 0.010 + wave * tapStrength * 0.015);
+    if (i) { horizon.lineTo(x, crest); } else { horizon.moveTo(x, crest); }
   }
+  const centerY = solarHorizonY(0.56, h, compact) + breath;
+  velvetLight(ctx, w * 0.56, centerY + h * 0.069, w * 0.47, h * 0.24, 0.06,
+    amber, pal.accent, pal.accent, gain * 0.32);
+
+  const edge = ctx.createLinearGradient(0, 0, w, 0);
+  edge.addColorStop(0, rgbaStr(amber, 0));
+  edge.addColorStop(0.22, rgbaStr(amber, gain * 0.18));
+  edge.addColorStop(0.57, rgbaStr(ivory, gain * 0.53));
+  edge.addColorStop(0.79, rgbaStr(amber, gain * 0.24));
+  edge.addColorStop(1, rgbaStr(amber, 0));
+  ctx.lineCap = "round";
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = d * 0.063; ctx.stroke(horizon);
 }
 
 function paintResonantTide(ctx, w, h, t, pal, aim, gain, _compact, tap) {
@@ -240,7 +251,8 @@ function paintAmbientAura(scene, voice) {
   const w = aura.width, h = aura.height, ctx = scene.auraContext;
   if (!ctx) { return; }
   const at = point => ({ x: (point.x / scene.width + 0.06) / 1.12 * w, y: (point.y / scene.height + 0.06) / 1.12 * h });
-  const aim = { ...at(signal.smoothPointer), strength: signal.pointerStrength,
+  const eased = atmosphere === "halo" ? signal.solarPointer : null;
+  const aim = { ...at(eased || signal.smoothPointer), strength: eased?.strength ?? signal.pointerStrength,
     vx: signal.pointerVx / scene.width * w, vy: signal.pointerVy / scene.height * h };
   const gain = pal.isDark ? 1 : 0.55;
   ctx.clearRect(0, 0, w, h);

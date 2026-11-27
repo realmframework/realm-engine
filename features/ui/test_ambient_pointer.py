@@ -83,7 +83,7 @@ function render(paint, signal) {
 for (const atmosphere of Object.keys(AURA_PAINTERS)) {
   scene.atmosphere = atmosphere;
   const paint = scene => paintAmbientAura(scene, 0);
-  const location = atmosphere === "lava" ? { x: 420, y: 670 } : at;
+  const location = { lava: { x: 420, y: 670 }, halo: { x: 610, y: 535 } }[atmosphere] || at;
   const base = render(paint, idle), moved = render(paint, { ...hover, smoothPointer: location });
   const tapped = render(paint, { ...tap, tapOrigin: location });
   assert(JSON.stringify(moved.marks) !== JSON.stringify(base.marks), atmosphere + " should move on hover");
@@ -92,6 +92,13 @@ for (const atmosphere of Object.keys(AURA_PAINTERS)) {
     const away = render(paint, { ...hover, smoothPointer: { x: 40, y: 30 } });
     assert.deepEqual(away.marks, base.marks, "A pointer outside the lava should not move the forge");
   }
+  if (atmosphere === "halo") {
+    const path = base.marks.at(-1), bent = moved.marks.at(-1);
+    assert.equal(base.gradients, 1);
+    assert(Math.max(...bent.map((point, i) => Math.hypot(point[0] - path[i][0], point[1] - path[i][1]))) < 3);
+    assert.equal(solarRippleStrength(0), 0);
+    assert(solarRippleStrength(0.3) > solarRippleStrength(0.04));
+  }
   assert.equal(moved.gradients, base.gradients, atmosphere + " added an extra cursor light");
   assert.equal(tapped.gradients, base.gradients, atmosphere + " added an extra tap light");
 }
@@ -99,13 +106,20 @@ for (const touch of Object.keys(AMBIENT_FIELD_CONFIG)) {
   scene.touch = touch;
   scene.points = buildAmbientPoints(scene);
   const paint = scene => paintAmbientTouch(scene, 1 / 24);
-  const base = render(paint, idle), moved = render(paint, hover), tapped = render(paint, tap);
+  const location = touch === "ripples" ? { x: 610, y: 535 } : at;
+  const base = render(paint, idle), moved = render(paint, { ...hover, smoothPointer: location });
+  const tapped = render(paint, { ...tap, tapOrigin: location });
   assert.equal(base.fills.length, 3);
   assert.deepEqual(moved.fills, base.fills, touch + " changed its colors on hover");
   assert.deepEqual(tapped.fills, base.fills, touch + " changed its colors on tap");
   assert.notDeepEqual(moved.marks, base.marks, touch + " should move on hover");
   assert.notDeepEqual(tapped.marks, base.marks, touch + " should move on tap");
   assert(base.marks.flat().some(([, , radius]) => radius >= 1.1), touch + " lacks visible desktop details");
+  if (touch === "ripples") {
+    const dots = base.marks.flat();
+    const movedDots = moved.marks.flat();
+    assert(movedDots.every(([x, y], i) => Math.hypot(x - dots[i][0], y - dots[i][1]) <= 6.01));
+  }
 }
 """
     )

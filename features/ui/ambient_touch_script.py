@@ -6,7 +6,7 @@ const AMBIENT_FIELD_CONFIG = {
   embers: { count: 136, size: 1.24, opacity: 0.35, repel: 28, spin: 17, drag: 0.24, tapPush: 16, tapLift: -23 },
   starfield: { count: 158, size: 1.27, opacity: 0.32, repel: -30, spin: 48, drag: 0.16, tapPush: -17, tapLift: 0 },
   crosshairs: { count: 0, size: 0.99, opacity: 0.25, repel: 18, spin: 0, drag: 0.11, tapPush: 15, tapLift: 0 },
-  ripples: { count: 186, size: 1.29, opacity: 0.33, repel: 17, spin: 0, drag: 0.05, tapPush: 25, tapLift: -17 },
+  ripples: { count: 144, size: 1.21, opacity: 0.29, repel: 6, spin: 0, drag: 0, tapPush: 6, tapLift: -5 },
   equalizer: { count: 210, size: 1.17, opacity: 0.29, repel: 5, spin: 5, drag: 0.13, tapPush: 4, tapLift: -12 },
   scanlines: { count: 124, size: 1.14, opacity: 0.29, repel: 28, spin: 7, drag: 0.59, tapPush: 18, tapLift: 3 },
 };
@@ -108,9 +108,9 @@ function positionAmbientPoint(scene, i, a, b, depth, sweep) {
     return [w * ((a + 1 + t * (0.002 + depth * 0.004)) % 1), b * h + Math.sin(t * 0.4 + i) * 7, twinkle * 0.32];
   }
   if (touch === "ripples") {
-    const band = i % 4, angle = Math.floor(i / 4) * 2.3999632297 + band * 0.52 + t * (0.023 - band * 0.009);
-    const radius = 0.27 + band * 0.195 + (b - 0.5) * 0.085 + 0.02 * Math.sin(t * 1.2 - band * 0.9);
-    return [w * (0.5 + Math.cos(angle) * radius * 0.52), h * (0.60 + Math.sin(angle) * radius * 0.43), twinkle * 0.26];
+    const x = w * a + Math.sin(t * (0.19 + depth * 0.14) + i) * (2 + depth * 3);
+    const y = i % 4 === 0 ? b * h : solarHorizonY(a, h, scene.compact) + h * (b - 0.5) * 0.43;
+    return [x, y + Math.sin(t * 0.21 + i * 1.7) * (1 + depth * 2), twinkle * 0.08];
   }
   if (touch === "equalizer") {
     const strings = 6, row = i % strings, count = Math.ceil(points.length / strings);
@@ -126,11 +126,13 @@ function paintAmbientTouch(scene, dt) {
   ctx.clearRect(0, 0, w, h);
   if (touch === "stitch_dots") { paintCodexMatrix(scene, dt); return; }
   const { size, opacity, repel, spin, drag, tapPush, tapLift } = AMBIENT_FIELD_CONFIG[touch];
-  const { smoothPointer: pointer, pointerStrength, pointerVx, pointerVy, tapOrigin, tapAge } = signal;
+  const { smoothPointer, pointerStrength, pointerVx, pointerVy, tapOrigin, tapAge } = signal;
+  const solar = touch === "ripples", eased = solar ? signal.solarPointer : null, pointer = eased || smoothPointer;
   const nearRange = scene.compact ? 92 : 162, nearArea = nearRange ** 2;
-  const pingWidth = scene.compact ? 19 : 30, pingRadius = Math.min(w, h) * (0.04 + tapAge * 0.54);
-  const pingLife = dt ? Math.max(0, 1 - tapAge / 1.4) : 0;
-  const strength = dt ? pointerStrength : 0;
+  const pingWidth = scene.compact ? 19 : 30, scale = Math.min(w, h);
+  const pingRadius = scale * (solar ? tapAge * 0.22 : 0.04 + tapAge * 0.54);
+  const pingLife = dt ? (solar ? solarRippleStrength(tapAge) : Math.max(0, 1 - tapAge / 1.4)) : 0;
+  const strength = dt ? (eased?.strength ?? pointerStrength) : 0;
   const sweep = touch === "crosshairs" ? h * (0.5 + 0.47 * Math.sin(t * 0.24)) : 0;
   // Batch the dots by tone. Their colors stay independent of pointer position.
   const ink = palette.isDark ? [238, 242, 248] : [15, 23, 42];
@@ -154,11 +156,6 @@ function paintAmbientTouch(scene, dt) {
         x += near * ((dx * repel - dy * spin) * inv + pointerVx * drag);
         y += near * ((dy * repel + dx * spin) * inv + pointerVy * drag);
         if (touch === "embers") { y -= near * 35; }
-        if (touch === "ripples") {
-          const lift = Math.cos(distance / nearRange * 7 - t * 2.6) * near;
-          x += dx * inv * lift * 32;
-          y += dy * inv * lift * 23 - lift * 12;
-        }
         if (touch === "equalizer") { y += near * (Math.sign(dy) * 18 + Math.sin(t * 15 + i * 0.54) * 8); }
       }
     }

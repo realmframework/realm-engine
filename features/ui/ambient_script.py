@@ -137,6 +137,14 @@ function updateAmbientSignal(signal, dt) {
   signal.targetVy *= settle;
   signal.tapAge = Math.min(3, signal.tapAge + dt);
 }
+function updateSolarPointer(signal, dt) {
+  const pointer = signal.solarPointer ??= { ...signal.smoothPointer, strength: 0 };
+  if (pointer.strength < 0.01) { Object.assign(pointer, signal.smoothPointer); }
+  const ease = 1 - Math.exp(-3.0 * dt);
+  pointer.x += (signal.smoothPointer.x - pointer.x) * ease;
+  pointer.y += (signal.smoothPointer.y - pointer.y) * ease;
+  pointer.strength += (signal.pointerStrength - pointer.strength) * ease;
+}
 function resizeAmbientScene(scene) {
   const { root, aura, surface } = scene;
   const w = root.clientWidth, h = root.clientHeight;
@@ -166,6 +174,7 @@ function setAmbientSceneTheme(scene, theme, colors) {
   if (scene.touch !== touch) { scene.points = []; }
   scene.atmosphere = atmosphere;
   scene.touch = touch;
+  if (atmosphere !== "halo" && touch !== "ripples") { delete scene.signal.solarPointer; }
   scene.aura.hidden = atmosphere === "none";
   scene.surface.hidden = touch === "none";
   if (scene.aura.hidden) { sizeAmbientCanvas(scene.aura, 1, 1); }
@@ -179,7 +188,11 @@ function ambientSceneHasEffects(scene) {
 function drawAmbientScene(scene, dt) {
   if (!resizeAmbientScene(scene)) { return; }
   const voice = !scene.compact && dt ? sampleVoiceEnergy(dt) : 0;
-  if (dt) { updateAmbientSignal(scene.signal, dt); scene.clock += dt * (1 + voice * 0.45); }
+  if (dt) {
+    updateAmbientSignal(scene.signal, dt);
+    if (scene.atmosphere === "halo" || scene.touch === "ripples") { updateSolarPointer(scene.signal, dt); }
+    scene.clock += dt * (1 + voice * 0.45);
+  }
   if (scene.atmosphere !== "none" && scene.auraContext) { paintAmbientAura(scene, voice); }
   if (scene.touch !== "none" && scene.surfaceContext) { paintAmbientTouch(scene, dt); }
   scene.needsPaint = false;
