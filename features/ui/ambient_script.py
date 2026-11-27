@@ -187,6 +187,7 @@ function drawAmbientScene(scene, dt) {
 function visibleAmbientScene() {
   if (document.hidden) { return null; }
   if (ambientPreview) { return ambientPreview.visible ? ambientPreview.scene : null; }
+  if (document.documentElement.classList.contains("is-restoring-workspace")) { return null; }
   return ambientEnabled && !ambientPausedByGraph && !ambientHiddenByBrowser ? ambientScene : null;
 }
 function ambientShouldAnimate() {

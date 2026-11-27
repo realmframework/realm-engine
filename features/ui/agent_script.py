@@ -336,6 +336,5 @@ function bindAgentControls() {
   if (revBtn) { revBtn.addEventListener("click", revealAgentsFolderUI); }
   const provSel = document.getElementById("agent-ed-provider");
   if (provSel) { provSel.addEventListener("change", () => syncAgentModelChoices(provSel.value, "")); }
-  loadAgentTeam();
 }
 """

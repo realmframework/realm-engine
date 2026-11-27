@@ -60,6 +60,7 @@ let marks, fills, gradients;
 const ctx = {
   setTransform: noop, clearRect: noop, beginPath: noop, save: noop, restore: noop,
   rotate: noop, arc: noop, fillRect: noop,
+  createLinearGradient: () => ({ addColorStop: noop }),
   createRadialGradient() { gradients++; return { addColorStop: noop }; },
   translate(...args) { marks.push(args); },
   scale(...args) { marks.push(args); },
@@ -82,9 +83,15 @@ function render(paint, signal) {
 for (const atmosphere of Object.keys(AURA_PAINTERS)) {
   scene.atmosphere = atmosphere;
   const paint = scene => paintAmbientAura(scene, 0);
-  const base = render(paint, idle), moved = render(paint, hover), tapped = render(paint, tap);
-  assert.notDeepEqual(moved.marks, base.marks, atmosphere + " should move on hover");
-  assert.notDeepEqual(tapped.marks, base.marks, atmosphere + " should move on tap");
+  const location = atmosphere === "lava" ? { x: 420, y: 670 } : at;
+  const base = render(paint, idle), moved = render(paint, { ...hover, smoothPointer: location });
+  const tapped = render(paint, { ...tap, tapOrigin: location });
+  assert(JSON.stringify(moved.marks) !== JSON.stringify(base.marks), atmosphere + " should move on hover");
+  assert(JSON.stringify(tapped.marks) !== JSON.stringify(base.marks), atmosphere + " should move on tap");
+  if (atmosphere === "lava") {
+    const away = render(paint, { ...hover, smoothPointer: { x: 40, y: 30 } });
+    assert.deepEqual(away.marks, base.marks, "A pointer outside the lava should not move the forge");
+  }
   assert.equal(moved.gradients, base.gradients, atmosphere + " added an extra cursor light");
   assert.equal(tapped.gradients, base.gradients, atmosphere + " added an extra tap light");
 }

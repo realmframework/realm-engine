@@ -78,35 +78,68 @@ function velvetLight(ctx, x, y, rx, ry, angle, core, body, outer, strength) {
   ctx.restore();
 }
 
+function auraFalloff(dx, dy, range) {
+  return Math.max(0, 1 - (dx * dx + dy * dy) / (range * range)) ** 2;
+}
+
 function paintCrimsonForge(ctx, w, h, t, pal, aim, gain, _compact, tap) {
-  const d = Math.min(w, h);
-  velvetLight(ctx, w * 0.5, h * 1.02, w * 0.88, h * 0.26, 0, pal.core, pal.accent, pal.glow, gain * 0.96);
-  const columns = [[0.16, 0, 0.16, 0.34], [0.38, 1.9, 0.13, 0.42], [0.62, 3.7, 0.18, 0.36],
-    [0.85, 5.1, 0.14, 0.38], [0.5, 2.8, 0.11, 0.46]];
-  columns.forEach(([offset, phase, speed, scale], i) => {
-    const rise = 0.5 - 0.5 * Math.cos(t * speed * Math.PI + phase);
-    const x = w * (offset + Math.sin(t * 0.5 + phase) * 0.05);
-    const lift = Math.max(0, 1 - Math.abs(x - tap.x) / (w * 0.4)) * tap.strength;
-    const y = h * (0.96 - rise * 0.68 - lift * 0.1);
-    velvetLight(ctx, x + (aim.x - x) * 0.16 * aim.strength + aim.vx * 0.04,
-      y + (aim.y - y) * 0.10 * aim.strength, d * scale * 0.62,
-      d * scale * (1.25 + 0.38 * Math.sin(rise * Math.PI) + lift * 0.28), Math.sin(t * 0.4 + i) * 0.14,
-      i % 2 ? pal.accent : pal.core, i % 2 ? pal.glow : pal.accent, pal.glow, gain * (0.72 - rise * 0.22));
-  });
+  const d = Math.min(w, h), heat = mixRgb(pal.core, [255, 157, 81], 0.48);
+  velvetLight(ctx, w * 0.5, h * 1.05, w * 0.83, h * 0.34, 0, pal.accent, pal.glow, pal.glow, 0.68 * gain);
+  for (let stream = 0; stream < 3; stream++) {
+    const flow = new Path2D(), phase = stream * 1.9;
+    for (let i = 0; i <= 44; i++) {
+      const u = i / 44, x = w * (u * 1.24 - 0.12);
+      let y = h * (0.69 + stream * 0.115 + 0.069 * Math.sin(u * 7.8 - t * 0.47 + phase)
+        + 0.043 * Math.cos(u * 15.6 + t * 0.3 + phase));
+      const near = auraFalloff(x - aim.x, y - aim.y, d * 0.31) * aim.strength;
+      const heated = auraFalloff(x - tap.x, y - tap.y, d * 0.37) * tap.strength;
+      y += near * (Math.tanh((y - aim.y) / (d * 0.085)) * d * 0.10 + aim.vy * 0.08);
+      y -= heated * d * 0.08;
+      if (i) { flow.lineTo(x, y); } else { flow.moveTo(x, y); }
+    }
+    const gradient = ctx.createLinearGradient(0, 0, w, h * 0.18);
+    gradient.addColorStop(0, rgbaStr(pal.glow, 0));
+    gradient.addColorStop(0.20, rgbaStr(pal.accent, gain * 0.68));
+    gradient.addColorStop(0.43, rgbaStr(heat, gain * 0.73));
+    gradient.addColorStop(0.67, rgbaStr(pal.accent, gain * 0.58));
+    gradient.addColorStop(0.83, rgbaStr(heat, gain * 0.51));
+    gradient.addColorStop(1, rgbaStr(pal.glow, 0));
+    ctx.lineCap = "round"; ctx.strokeStyle = rgbaStr(pal.glow, gain * 0.24); ctx.lineWidth = h * 0.16; ctx.stroke(flow);
+    ctx.strokeStyle = gradient; ctx.lineWidth = h * (stream === 1 ? 0.076 : 0.059); ctx.stroke(flow);
+  }
+  for (let i = 0; i < 5; i++) {
+    const anchor = (0.11 + i * 0.195) * w, phase = t * (0.78 + i * 0.08) + i * 2.3;
+    const rise = 0.5 + 0.5 * Math.sin(phase);
+    const y = h * (0.92 - rise * 0.28);
+    const near = auraFalloff(anchor - aim.x, y - aim.y, d * 0.34) * aim.strength;
+    const x = anchor + d * (Math.sin(phase * 0.63) * 0.06 + Math.tanh((anchor - aim.x) / (d * 0.1)) * near * 0.10);
+    const tapLift = auraFalloff(anchor - tap.x, y - tap.y, d * 0.35) * tap.strength;
+    velvetLight(ctx, x, y - tapLift * h * 0.08, d * (0.09 + rise * 0.07), d * (0.14 + rise * 0.13), -0.23,
+      heat, pal.accent, pal.glow, gain * (0.26 + rise * 0.25));
+  }
+}
+
+function astralArmPoint(w, h, angle, progress) {
+  const reach = 0.11 + progress * 0.43;
+  const axialX = Math.cos(angle) * reach, axialY = Math.sin(angle) * reach;
+  return [w * (0.50 + axialX + axialY * 0.06), h * (0.48 + axialY * 0.92 - axialX * 0.32)];
 }
 
 function paintAstralVortex(ctx, w, h, t, pal, aim, gain, _compact, tap) {
-  const d = Math.min(w, h), cx = w * 0.5 + (aim.x - w * 0.5) * 0.19 * aim.strength;
-  const cy = h * 0.29 + (aim.y - h * 0.29) * 0.13 * aim.strength;
-  const rotation = t * 0.17 + (aim.x / w - 0.5) * 0.24 * aim.strength + aim.vx * 0.004 + tap.strength * 0.19;
-  for (let arm = 0; arm < 3; arm += 1) {
-    for (let i = 0; i < 23; i += 1) {
-      const u = i / 22, r = d * (0.11 + 0.67 * u);
-      const angle = rotation + arm * Math.PI * 2 / 3 + u * (5.1 - tap.strength * 0.28);
+  const d = Math.min(w, h);
+  velvetLight(ctx, w * 0.19, h * 0.73, w * 0.34, h * 0.29, -0.22, pal.accent, pal.accent, pal.glow, 0.16 * gain);
+  velvetLight(ctx, w * 0.82, h * 0.62, w * 0.34, h * 0.34, 0.35, pal.glow, pal.accent, pal.glow, 0.13 * gain);
+  for (let arm = 0; arm < 3; arm++) {
+    for (let i = 0; i <= 27; i++) {
+      const u = i / 27, angle = t * 0.11 + (arm * Math.PI * 2 / 3) + u * 4.75;
+      const [x, y] = astralArmPoint(w, h, angle, u);
+      const dx = x - aim.x, dy = y - aim.y;
+      const near = auraFalloff(dx, dy, d * 0.28) * aim.strength * (0.32 + u * 0.68);
+      const tide = auraFalloff(x - tap.x, y - tap.y, d * 0.32) * tap.strength;
       const color = arm === 1 ? pal.glow : pal.accent;
-      velvetLight(ctx, cx + r * Math.cos(angle) * 1.28, cy + r * Math.sin(angle) * 0.47,
-        d * (0.14 - u * 0.046), d * (0.072 - u * 0.028), angle + Math.PI / 2,
-        pal.core, color, pal.glow, gain * (0.26 - 0.14 * u));
+      velvetLight(ctx, x - dy * (near * 0.18 + tide * 0.14) + aim.vx * near * 0.14,
+        y + dx * near * 0.18 - d * tide * 0.045, d * (0.13 + u * 0.025), d * (0.088 - u * 0.021), angle,
+        pal.core, color, pal.glow, gain * (0.12 + Math.sin(u * Math.PI) * 0.14));
     }
   }
 }
@@ -126,15 +159,32 @@ function paintShadowHunt(ctx, w, h, t, pal, aim, gain, _compact, tap) {
   });
 }
 
-function paintSolarAegis(ctx, w, h, t, pal, aim, gain, _compact, tap) {
-  const breath = Math.sin(t * 0.8), d = Math.min(w, h);
-  const x = w * 0.5 + (aim.x - w * 0.5) * 0.055 * aim.strength;
-  const y = h * 0.47 + (aim.y - h * 0.47) * 0.07 * aim.strength;
-  velvetLight(ctx, x, h * 0.16, d * 0.24, h * 0.74, 0, pal.core, pal.accent, pal.glow, gain * 0.82);
-  const swell = tap.strength * 0.075;
-  velvetLight(ctx, x, y, d * (0.68 + breath * 0.035 + swell), d * (0.40 + breath * 0.026 + swell),
-    0, pal.glow, pal.accent, pal.glow, gain * 0.64);
-  velvetLight(ctx, x, y, d * 0.36, d * 0.31, 0, pal.core, pal.glow, pal.accent, gain * (0.48 + breath * 0.08));
+function paintSolarAegis(ctx, w, h, t, pal, aim, gain, compact, tap) {
+  const d = Math.min(w, h), centerY = h * (compact ? 0.55 : 0.60), ivory = mixRgb(pal.core, [255, 244, 219], 0.66);
+  velvetLight(ctx, w * 0.28, h * 0.12, d * 0.16, h * 0.63, -0.39, ivory, pal.accent, pal.accent, gain * 0.29);
+  velvetLight(ctx, w * 0.72, h * 0.12, d * 0.16, h * 0.63, 0.39, ivory, pal.accent, pal.accent, gain * 0.29);
+  velvetLight(ctx, w * 0.50, centerY, w * 0.43, h * 0.31, 0, pal.accent, pal.accent, pal.accent, gain * 0.17);
+  const pulseRadius = tap.age * d * 0.53;
+  for (let band = 0; band < 3; band++) {
+    const ring = new Path2D(), breath = Math.sin(t * 0.75 - band * 0.58) * 0.01;
+    const rx = w * (0.20 + band * 0.10 + breath), ry = h * (0.16 + band * 0.092 + breath);
+    for (let i = 0; i <= 60; i++) {
+      const angle = i / 60 * Math.PI * 2;
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      const x = w * 0.5 + cos * rx, y = centerY + sin * ry;
+      const near = auraFalloff(x - aim.x, y - aim.y, d * 0.37) * aim.strength;
+      const wave = Math.max(0, 1 - Math.abs(Math.hypot(x - tap.x, y - tap.y) - pulseRadius) / (d * 0.24));
+      const displacement = d * (near * 0.092 + wave * tap.strength * 0.078);
+      const px = x + cos * displacement, py = y + sin * displacement * 0.78;
+      if (i) { ring.lineTo(px, py); } else { ring.moveTo(px, py); }
+    }
+    const light = ctx.createLinearGradient(w * 0.12, h * 0.27, w * 0.89, h * 0.85);
+    light.addColorStop(0, rgbaStr(pal.accent, gain * 0.08));
+    light.addColorStop(0.37, rgbaStr(ivory, gain * (0.36 - band * 0.058)));
+    light.addColorStop(0.67, rgbaStr(pal.accent, gain * 0.33));
+    light.addColorStop(1, rgbaStr(ivory, gain * 0.17));
+    ctx.lineCap = "round"; ctx.strokeStyle = light; ctx.lineWidth = d * (0.095 - band * 0.012); ctx.stroke(ring);
+  }
 }
 
 function paintResonantTide(ctx, w, h, t, pal, aim, gain, _compact, tap) {

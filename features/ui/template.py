@@ -73,7 +73,7 @@ from features.ui.workspace_surface_styles import WORKSPACE_SURFACE_STYLES_CSS
 
 HTML_PAGE: str = (
     """<!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="is-restoring-workspace">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />

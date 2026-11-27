@@ -3,10 +3,10 @@
 AMBIENT_TOUCH_SCRIPT = r"""
 const AMBIENT_TAU = Math.PI * 2;
 const AMBIENT_FIELD_CONFIG = {
-  embers: { count: 108, size: 1.20, opacity: 0.31, repel: 8, spin: 17, drag: 0.24, tapPush: 10, tapLift: -19 },
-  starfield: { count: 128, size: 1.19, opacity: 0.29, repel: -32, spin: 30, drag: 0.12, tapPush: -21, tapLift: 0 },
+  embers: { count: 136, size: 1.24, opacity: 0.35, repel: 28, spin: 17, drag: 0.24, tapPush: 16, tapLift: -23 },
+  starfield: { count: 158, size: 1.27, opacity: 0.32, repel: -30, spin: 48, drag: 0.16, tapPush: -17, tapLift: 0 },
   crosshairs: { count: 0, size: 0.99, opacity: 0.25, repel: 18, spin: 0, drag: 0.11, tapPush: 15, tapLift: 0 },
-  ripples: { count: 180, size: 1.24, opacity: 0.30, repel: 12, spin: 2, drag: 0.06, tapPush: 16, tapLift: -14 },
+  ripples: { count: 186, size: 1.29, opacity: 0.33, repel: 17, spin: 0, drag: 0.05, tapPush: 25, tapLift: -17 },
   equalizer: { count: 210, size: 1.17, opacity: 0.29, repel: 5, spin: 5, drag: 0.13, tapPush: 4, tapLift: -12 },
   scanlines: { count: 124, size: 1.14, opacity: 0.29, repel: 28, spin: 7, drag: 0.59, tapPush: 18, tapLift: 3 },
 };
@@ -95,16 +95,22 @@ function positionAmbientPoint(scene, i, a, b, depth, sweep) {
   }
   const twinkle = Math.sin(t * (0.9 + depth) + i * 2.34);
   if (touch === "embers") {
-    const life = (b + t * (0.045 + depth * 0.045)) % 1;
-    return [a * w + 12 * Math.sin(life * 5 + i), h * (1 - life), twinkle * 0.28 * Math.sin(life * Math.PI)];
+    const life = (b + t * (0.068 + depth * 0.075)) % 1;
+    const climb = life ** 1.52;
+    return [a * w + 23 * Math.sin(life * 7 + i) * life, h * (1 - climb * 0.94), twinkle * 0.54];
   }
   if (touch === "starfield") {
+    if (i % 5 < 3) {
+      const angle = (i % 3) * AMBIENT_TAU / 3 + 4.75 * a + t * (0.08 + depth * 0.05);
+      const [x, y] = astralArmPoint(w, h, angle, a);
+      return [x + (b - 0.5) * w * 0.125, y + (depth - 0.5) * h * 0.14, twinkle * 0.43];
+    }
     return [w * ((a + 1 + t * (0.002 + depth * 0.004)) % 1), b * h + Math.sin(t * 0.4 + i) * 7, twinkle * 0.32];
   }
   if (touch === "ripples") {
-    const angle = i * 2.3999632297 + Math.sin(t * 0.19) * 0.10;
-    const radius = Math.sqrt((i + 0.5) / points.length) * (0.86 + 0.055 * Math.sin(t * 1.3 - i * 0.037));
-    return [w * (0.5 + Math.cos(angle) * radius * 0.49), h * (0.5 + Math.sin(angle) * radius * 0.51), twinkle * 0.22];
+    const band = i % 4, angle = Math.floor(i / 4) * 2.3999632297 + band * 0.52 + t * (0.023 - band * 0.009);
+    const radius = 0.27 + band * 0.195 + (b - 0.5) * 0.085 + 0.02 * Math.sin(t * 1.2 - band * 0.9);
+    return [w * (0.5 + Math.cos(angle) * radius * 0.52), h * (0.60 + Math.sin(angle) * radius * 0.43), twinkle * 0.26];
   }
   if (touch === "equalizer") {
     const strings = 6, row = i % strings, count = Math.ceil(points.length / strings);
@@ -129,10 +135,11 @@ function paintAmbientTouch(scene, dt) {
   // Batch the dots by tone. Their colors stay independent of pointer position.
   const ink = palette.isDark ? [238, 242, 248] : [15, 23, 42];
   const alpha = opacity * (palette.isDark ? 1 : 0.85);
+  const warmInk = touch === "embers" ? mixRgb(palette.accent, [255, 145, 64], 0.55) : palette.accent;
   const colors = [
     rgbaStr(mixRgb(ink, palette.glow, 0.31), alpha * 0.84),
-    rgbaStr(mixRgb(ink, palette.accent, 0.22), alpha),
-    rgbaStr(mixRgb(ink, palette.accent, 0.11), alpha * 1.18),
+    rgbaStr(mixRgb(ink, warmInk, touch === "embers" && palette.isDark ? 0.53 : 0.22), alpha),
+    rgbaStr(mixRgb(ink, warmInk, touch === "embers" && palette.isDark ? 0.39 : 0.11), alpha * 1.18),
   ];
   const paths = colors.map(() => new Path2D());
   for (let i = 0; i < points.length; i++) {
@@ -147,6 +154,11 @@ function paintAmbientTouch(scene, dt) {
         x += near * ((dx * repel - dy * spin) * inv + pointerVx * drag);
         y += near * ((dy * repel + dx * spin) * inv + pointerVy * drag);
         if (touch === "embers") { y -= near * 35; }
+        if (touch === "ripples") {
+          const lift = Math.cos(distance / nearRange * 7 - t * 2.6) * near;
+          x += dx * inv * lift * 32;
+          y += dy * inv * lift * 23 - lift * 12;
+        }
         if (touch === "equalizer") { y += near * (Math.sign(dy) * 18 + Math.sin(t * 15 + i * 0.54) * 8); }
       }
     }
@@ -161,6 +173,11 @@ function paintAmbientTouch(scene, dt) {
     const path = paths[Math.min(2, Math.floor(depth * 3))];
     path.moveTo(x + radius, y);
     path.arc(x, y, radius, 0, AMBIENT_TAU);
+    if (touch === "embers" && depth > 0.65) {
+      const tailX = x - pointerVx * near * 0.055, tailY = y + 4 + near * 5, tailRadius = radius * 0.57;
+      paths[0].moveTo(tailX + tailRadius, tailY);
+      paths[0].arc(tailX, tailY, tailRadius, 0, AMBIENT_TAU);
+    }
   }
   for (let i = 0; i < paths.length; i++) {
     ctx.fillStyle = colors[i];

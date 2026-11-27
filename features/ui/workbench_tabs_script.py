@@ -219,6 +219,7 @@ function activateCenterChatTab(tabId) {
   activeCenterTabId = tb.id;
   const fv = document.getElementById("center-file-view");
   if (tb.kind === "file" || tb.kind === "diff") {
+    ++openChatOp;
     if (typeof stopActiveAudio === "function") { stopActiveAudio(); }
     if (typeof stopGraphSimulation === "function") { stopGraphSimulation(); }
     if (typeof closeWorkBoardView === "function") { closeWorkBoardView(); }
@@ -242,8 +243,9 @@ function activateCenterChatTab(tabId) {
   if (fv) { fv.hidden = true; }
   if (tb.chatId) { wbUnreadChats.delete(tb.chatId); }
   if (typeof setActiveRailSection === "function") { setActiveRailSection("chat", false); }
+  let openedChat;
   if (tb.chatId) {
-    if (tb.chatId !== currentChatId && typeof openSavedChat === "function") { openSavedChat(tb.chatId); }
+    if (tb.chatId !== currentChatId && typeof openSavedChat === "function") { openedChat = openSavedChat(tb.chatId); }
     else if (typeof setViewMode === "function") { setViewMode(Boolean(currentTurns && currentTurns.length)); if (typeof renderRecentChats === "function") { renderRecentChats(); } }
   } else if (typeof resetHome === "function") {
     resetHome();
@@ -251,14 +253,12 @@ function activateCenterChatTab(tabId) {
       queryEl.value = tb.draft;
       if (typeof autoResizeQuery === "function") { autoResizeQuery(); }
     }
-    if (tb.agentId && typeof activeAgentId !== "undefined" && tb.agentId !== activeAgentId && typeof selectAgentUI === "function") {
-      selectAgentUI(tb.agentId);
-    }
   }
   syncCenterTabbarVisibility(true);
   renderCenterChatTabs();
   if (typeof renderWorkspaceFilesTree === "function") { renderWorkspaceFilesTree(); }
   if (typeof syncCopilotContextUI === "function") { syncCopilotContextUI(); }
+  return openedChat;
 }
 
 async function closeCenterChatTab(tabId, force) {

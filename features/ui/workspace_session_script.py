@@ -23,7 +23,7 @@ function buildWorkspaceSessionPayload(scope) {
       } else if (tb.kind === "diff" && (tb.relPath || tb.commit)) {
         item = { kind: "diff", rel_path: tb.relPath || "", staged: Boolean(tb.staged), commit: tb.commit || "", view_mode: tb.viewMode === "inline" ? "inline" : "split", title: tb.title || "", pinned: Boolean(tb.pinned) };
       } else if (tb.kind === "chat" && (tb.chatId || centerChatTabs.length === 1)) {
-        item = { kind: "chat", chat_id: tb.chatId || "", title: tb.title || "", agent_id: tb.agentId || "", pinned: Boolean(tb.pinned) };
+        item = { kind: "chat", chat_id: tb.chatId || "", title: tb.title || "", agent_id: tb.chatId ? (tb.agentId || "") : "", pinned: Boolean(tb.pinned) };
       }
       if (item) {
         if (typeof activeCenterTabId !== "undefined" && tb.id === activeCenterTabId) { activeIdx = tabs.length; }
@@ -74,6 +74,7 @@ async function restoreWorkspaceSession(overrideScope, force) {
   const scope = wsSessionScopeKey(overrideScope);
   if (!scope) { wsSessionReady = true; return false; }
   if (!force && wsSessionLastRestored === scope) { wsSessionReady = true; return false; }
+  const version = areaVersion;
   wsSessionRestoring = true;
   let data = null;
   try {
@@ -82,6 +83,7 @@ async function restoreWorkspaceSession(overrideScope, force) {
       const d = await safeJson(r);
       if (r.ok && d && Array.isArray(d.tabs)) { data = d; }
     } catch (_e) {}
+    if (version !== areaVersion) { return false; }
     let local = null;
     try {
       const raw = safeStorageGet(wsSessionLocalKey(scope));
@@ -143,14 +145,14 @@ async function restoreWorkspaceSession(overrideScope, force) {
       return false;
     }
     centerChatTabs = rebuilt;
-    const chosen = rebuilt[Math.min(targetActive, rebuilt.length - 1)] || rebuilt[0];
+    const chosen = rebuilt[Math.min(targetActive, rebuilt.length - 1)];
     activeCenterTabId = chosen.id;
     if (typeof renderCenterChatTabs === "function") { renderCenterChatTabs(); }
     if (chosen.kind === "diff" && typeof loadGitDiffTab === "function") {
       activateCenterChatTab(chosen.id);
       loadGitDiffTab(chosen);
     } else if (typeof activateCenterChatTab === "function") {
-      activateCenterChatTab(chosen.id);
+      await activateCenterChatTab(chosen.id);
     }
     if (data && data.browser_open && Array.isArray(data.browser_tabs) && data.browser_tabs.length && typeof openBrowserHub === "function" && (typeof isModuleEnabled !== "function" || isModuleEnabled("browser_pilot"))) {
       const firstUrl = data.browser_tabs[0].url;

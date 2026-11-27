@@ -98,6 +98,7 @@ THEME_BRIDGE_CSS: str = (
 html, body { background-color: var(--background) !important; color: var(--text) !important; accent-color: var(--accent); }
 #main-shell { background-color: transparent !important; background-image: none !important; }
 .ambient-stage { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; content-visibility: auto; contain-intrinsic-size: auto 100vw auto 100vh; transition: opacity 0.45s ease; }
+html.is-restoring-workspace :is(#ambient-stage, #center-agent-select) { visibility: hidden; }
 .ambient-stage.is-dimmed { opacity: 0.48; }
 .ambient-stage.is-dimmed.is-speaking { opacity: 0.66; }
 .ambient-stage.is-off, .ambient-stage canvas[hidden] { display: none; }

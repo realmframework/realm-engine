@@ -55,6 +55,7 @@ function applyTextOnAccentFallback(mode, accentHex) {
   document.documentElement.style.setProperty("--text-on-accent", approx > 0.179 ? "#04060F" : "#FFFFFF");
 }
 function applyThemeTokens(mode, accent, glow, persistLocal) {
+  if (document.documentElement.classList.contains("is-restoring-workspace")) { return; }
   const safeMode = mode === "dark" || mode === "light" ? mode : "system";
   const safeAccent = /^#[0-9a-f]{6}$/i.test(accent || "") ? accent.toUpperCase() : "#4BB8E8";
   const safeGlow = /^#[0-9a-f]{6}$/i.test(glow || "") ? glow.toUpperCase() : "#6366F1";
@@ -205,7 +206,8 @@ function syncThemeFromWorkspace(cfg, refreshLibrary = true) {
   }
   syncAgentNameUI((cfg && cfg.agent_name) || "Saga");
   if (typeof defaultAgentId !== "undefined" && cfg && cfg.active_agent) {
-    defaultAgentId = cfg.active_agent;
+    const wanted = canonicalAgentId(cfg.active_agent);
+    if (!agentTeam.length || agentTeam.some(agent => agent.id === wanted)) { defaultAgentId = wanted; }
     if (!currentChatId && !isSplitChat) { activeAgentId = defaultAgentId; }
   }
   if (typeof syncAgentPalette !== "undefined" && syncAgentPalette && typeof activeAgentObj === "function" && activeAgentObj()) {

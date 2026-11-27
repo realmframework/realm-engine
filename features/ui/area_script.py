@@ -256,15 +256,21 @@ for (const linkId of ["link-vault-btn", "settings-link-vault-btn"]) {
 }
 const addFolderWsBtn = document.getElementById("add-folder-ws-btn");
 if (addFolderWsBtn) { addFolderWsBtn.addEventListener("click", function () { linkExistingFolder("add"); }); }
+function finishWorkspaceStartup() {
+  const root = document.documentElement;
+  if (!root.classList.contains("is-restoring-workspace")) { return; }
+  root.classList.remove("is-restoring-workspace");
+  syncThemeFromWorkspace(workspaceConfig);
+}
 async function initializeWorkspace() {
   try {
     if (typeof freeChatMode !== "undefined" && safeStorageGet("realm_free_chat") === "1") { freeChatMode = true; }
+    const agentsReady = loadAgentTeam();
     await loadWorkspace();
-    const tabsReady = Promise.all([loadRecentChats(), loadGuidesCatalog(null)]).then(function () {
-      if (typeof restoreWorkspaceSession === "function") { return restoreWorkspaceSession(undefined, true); }
-    });
+    const tabsReady = Promise.all([agentsReady, loadRecentChats(), loadGuidesCatalog(null)])
+      .then(() => restoreWorkspaceSession(undefined, true)).finally(finishWorkspaceStartup);
     await Promise.all([tabsReady, loadKeyStatus().then(loadModels), loadSystemStatus(), typeof loadWorkBoardSummary === "function" ? loadWorkBoardSummary(true) : Promise.resolve(), typeof loadFocusSummary === "function" ? loadFocusSummary() : Promise.resolve(), typeof loadImpactSummary === "function" ? loadImpactSummary() : Promise.resolve(), typeof loadWorkflowsSummary === "function" ? loadWorkflowsSummary() : Promise.resolve()]);
     if (typeof bootstrapEmbeddedPane === "function") { await bootstrapEmbeddedPane(); }
-  } catch (error) { areaStatus(t("st_ws_load_err")); }
+  } catch (error) { areaStatus(t("st_ws_load_err")); finishWorkspaceStartup(); }
 }
 """

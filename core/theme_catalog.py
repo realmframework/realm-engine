@@ -28,10 +28,10 @@ BUILTIN_EFFECTS = {
 AURA_EFFECTS = (
     ("none", "Off", "Pure calm background with no ambient aura."),
     ("supernova", "Supernova", "Intersecting Northern Lights silk curtains across the Codex."),
-    ("lava", "Crimson Forge", "Molten hearth with rising plasma columns that bend and surge as you move."),
-    ("nebula", "Astral Vortex", "Upper-sky cosmic spiral revealing hidden patterns around a gravity lens."),
+    ("lava", "Crimson Forge", "Molten channels part around your pointer while embers rise from the forge."),
+    ("nebula", "Astral Vortex", "A full-sky galaxy whose nearest arm drifts as your pointer passes."),
     ("radar", "Shadow Hunt", "Two anchored searchlights that gently turn as you move and spread on a tap."),
-    ("halo", "Solar Aegis", "Symmetrical cathedral light pillar & warm breathing sanctuary dome."),
+    ("halo", "Solar Aegis", "Warm light shafts over wide, drifting rings that flex as you pass."),
     ("waves", "Resonant Tide", "Rolling liquid-silk musical swells strummed directly by your finger."),
     ("eclipse", "Stockholm Eclipse", "Glacial silver lunar eclipse slicing crimson Nordic storm velvet."),
 )
@@ -42,7 +42,7 @@ TOUCH_EFFECTS = (
     ("embers", "Forge Cinders", "Rising volcanic sparks whipped upward into a hot vortex under drag."),
     ("starfield", "Runic Orbit", "Deep starlight pulled inward into a swirling arcane orbit around touch."),
     ("crosshairs", "Living Trail", "Diamond pinpoints that part as you pass and ripple outward from a tap."),
-    ("ripples", "Aegis Ripples", "Golden-spiral field sending tranquil 3D water ripples from every tap."),
+    ("ripples", "Aegis Ripples", "Golden rings of dust that flex nearby and carry ripples outward from every tap."),
     ("equalizer", "Lyre Strings", "Flowing stardust ribbons that bow, vibrate, and shimmer when plucked."),
     ("scanlines", "Nordic Snow", "Diagonal Stockholm night-snow carved into an icy wake by your swipe."),
 )
