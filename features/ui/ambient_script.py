@@ -181,7 +181,7 @@ function drawAmbientScene(scene, dt) {
   const voice = !scene.compact && dt ? sampleVoiceEnergy(dt) : 0;
   if (dt) { updateAmbientSignal(scene.signal, dt); scene.clock += dt * (1 + voice * 0.45); }
   if (scene.atmosphere !== "none" && scene.auraContext) { paintAmbientAura(scene, voice); }
-  if (scene.touch !== "none" && scene.surfaceContext) { paintAmbientTouch(scene); }
+  if (scene.touch !== "none" && scene.surfaceContext) { paintAmbientTouch(scene, dt); }
   scene.needsPaint = false;
 }
 function visibleAmbientScene() {

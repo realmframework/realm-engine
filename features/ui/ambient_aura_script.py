@@ -43,9 +43,9 @@ function strokeAuroraRibbon(ctx, w, h, t, cfg, pal, breeze, voice) {
   coreGrad.addColorStop(1, rgbaStr(pal.core, 0));
   trace(Math.cos(t * 0.58 + cfg.phase) * 2.5); ctx.strokeStyle = coreGrad; ctx.lineWidth = cfg.width * 0.18 * (1 + voice * 0.35); ctx.stroke();
 }
-function paintSupernova(ctx, w, h, t, pal, aim, voice) {
-  const breeze = ((aim.x / Math.max(1, w)) - 0.5) * 0.7 * aim.strength + aim.vx * 0.003;
-  const lift = ((aim.y / Math.max(1, h)) - 0.5) * 0.22 * aim.strength;
+function paintSupernova(ctx, w, h, t, pal, aim, voice, tapLift) {
+  const breeze = (aim.x / w - 0.5) * 0.28 * aim.strength + aim.vx * 0.003;
+  const lift = (aim.y / h - 0.5) * 0.08 * aim.strength + tapLift;
   const scale = Math.min(w / 280, h / 170);
   strokeAuroraRibbon(ctx, w, h, t, {
     x0: -0.14, y0: 0.34, x1: 0.78, y1: 1.08 + lift, width: 38 * scale, phase: 0.4,
@@ -188,8 +188,14 @@ function paintAmbientAura(scene, voice) {
   const gain = pal.isDark ? 1 : 0.55;
   ctx.clearRect(0, 0, w, h);
   ctx.globalCompositeOperation = pal.isDark ? "screen" : "source-over";
-  if (atmosphere === "supernova") { paintSupernova(ctx, w, h, clock, pal, aim, voice); }
-  else { AURA_PAINTERS[atmosphere](ctx, w, h, clock, pal, aim, gain, compact); }
+  if (atmosphere === "supernova") {
+    const tap = Math.max(0, 1 - signal.tapAge / 0.48);
+    const tapLift = tap ? (at(signal.tapOrigin).y / h - 0.5) * 0.08 * tap : 0;
+    paintSupernova(ctx, w, h, clock, pal, aim, voice, tapLift);
+    ctx.globalCompositeOperation = "source-over";
+    return;
+  }
+  AURA_PAINTERS[atmosphere](ctx, w, h, clock, pal, aim, gain, compact);
   if (aim.strength > 0.01) {
     const light = atmosphere === "eclipse" ? pal.core : pal.accent;
     const wake = Math.min(1, Math.hypot(aim.vx, aim.vy) / 26);
