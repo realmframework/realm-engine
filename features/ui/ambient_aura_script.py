@@ -167,7 +167,7 @@ function solarRippleStrength(age) {
 function paintSolarAegis(ctx, w, h, t, pal, aim, gain, _compact, tap) {
   const d = Math.min(w, h);
   const centerX = (aim.solarCenter + 0.06) / 1.12 * w;
-  const reach = Math.min(w * 0.36, h * 0.65);
+  const reach = Math.min(w * 0.43, h * 0.88);
   const amber = mixRgb(pal.accent, pal.glow, 0.40);
   const honey = mixRgb(amber, pal.core, pal.isDark ? 0.42 : 0.18);
   const gold = pal.isDark ? mixRgb(honey, [255, 224, 155], 0.52) : mixRgb(honey, [174, 103, 39], 0.38);
@@ -175,7 +175,7 @@ function paintSolarAegis(ctx, w, h, t, pal, aim, gain, _compact, tap) {
 
   // Faint light from above opens into a shallow pool of warmth behind the emblem.
   velvetLight(ctx, centerX, h * 0.08, reach * 0.38, h * 0.33, 0, honey, amber, pal.glow, gain * 0.20);
-  velvetLight(ctx, centerX, h * 0.44, reach * 0.95, h * 0.29, 0, honey, amber, pal.glow, gain * 0.40 * breath);
+  velvetLight(ctx, centerX, h * 0.50, reach * 1.01, h * 0.36, 0, honey, amber, pal.glow, gain * 0.40 * breath);
 
   // Each fold starts close to the source and spreads into the same canopy.
   // Nearby folds open around the pointer and return to their original path as it leaves.
@@ -184,17 +184,22 @@ function paintSolarAegis(ctx, w, h, t, pal, aim, gain, _compact, tap) {
     const side = fold / 2, edge = Math.abs(side);
     for (let i = 0; i <= 12; i++) {
       const u = i / 12, spread = u * u * (3 - 2 * u);
-      const curve = spread * 0.095 * Math.sin(u * 5.6 + fold * 1.4 + t * 0.32);
-      let x = centerX + reach * (side * (0.045 + spread * 0.73) + curve);
-      let y = h * (0.10 + u * (0.50 + edge * 0.08) + spread * 0.014 * Math.sin(t * 0.3 - side));
+      const envelope = Math.sin(Math.PI * u);
+      const phase = t * 1.12 - u * 7.8 + fold * 1.25;
+      const curve = spread * 0.095 * Math.sin(u * 5.6 + fold * 1.4);
+      // A soft crest travels down each fold while the source stays in place.
+      const sway = envelope * 0.092 * Math.sin(phase);
+      let x = centerX + reach * (side * (0.045 + spread * 0.73) + curve + sway);
+      let y = h * (0.10 + u * (0.59 + edge * 0.13) + envelope * 0.026 * Math.cos(phase));
       const dx = x - aim.x, dy = y - aim.y;
       const near = auraFalloff(dx, dy, d * 0.31) * aim.strength;
       const wave = auraFalloff(x - tap.x, y - tap.y - d * tap.age * 0.19, d * 0.30) * pulse;
       x += near * d * 0.095 * Math.tanh(dx / (d * 0.09));
       y += d * (near * 0.042 * Math.tanh(dy / (d * 0.09)) + wave * 0.06);
-      const fade = Math.sin(Math.PI * u) ** 1.65 * (0.44 + u * 1.04);
+      const fade = envelope ** 1.48 * (0.44 + u * 1.11);
+      const crest = 1 + 0.23 * Math.sin(phase + 0.65);
       const width = reach * (0.16 - edge * 0.046 + spread * 0.049) * (1 + near * 0.13);
-      const intensity = gain * breath * fade * (0.23 - edge * 0.035) * (1 - near * 0.16);
+      const intensity = gain * breath * fade * crest * (0.23 - edge * 0.035) * (1 - near * 0.16);
       velvetLight(ctx, x, y, width, h * (0.105 + spread * 0.038), -side * 0.54,
         gold, honey, amber, intensity);
     }

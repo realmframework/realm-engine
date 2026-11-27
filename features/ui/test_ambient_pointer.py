@@ -74,10 +74,9 @@ const tap = { ...idle, tapAge: 0.21 };
 const palette = { isDark: true, accent: [75,184,232], glow: [99,102,241], core: [151,214,242] };
 const scene = { clock: 4.2, compact: false, palette, aura: { width: 420, height: 262 },
   auraContext: ctx, surfaceContext: ctx, width: 1440, height: 900, dpr: 1 };
-function render(paint, signal) {
-  scene.signal = signal;
+function render(paint, signal, clock = scene.clock) {
   marks = []; fills = []; gradients = 0;
-  paint(scene);
+  paint({ ...scene, signal, clock });
   return { marks, fills, gradients };
 }
 for (const atmosphere of Object.keys(AURA_PAINTERS)) {
@@ -99,6 +98,12 @@ for (const atmosphere of Object.keys(AURA_PAINTERS)) {
     const upper = folds.filter(([, y]) => y < scene.aura.height * 0.24);
     const lower = folds.filter(([, y]) => y > scene.aura.height * 0.50);
     assert(spread(lower) > 1.8 * spread(upper), "The light should open into the workspace");
+    assert(spread(lower) > scene.aura.width * 0.28, "Lower folds should reach out across the desktop");
+    assert(lower.some(([, y]) => y > scene.aura.height * 0.72), "The glow should reach below the prompt");
+    const nextCenters = render(paint, idle, scene.clock + 1.5).marks.filter((_, i) => i % 2 === 0);
+    assert.deepEqual(nextCenters.slice(0, 2), [source, pool], "The source and pool should stay anchored");
+    const movingFolds = nextCenters.slice(2).filter(([x, y], i) => Math.hypot(x - folds[i][0], y - folds[i][1]) > 5);
+    assert(movingFolds.length >= 10, "Light should visibly flow while the pointer is idle");
     assert(pool[1] > source[1] && base.marks[3][0] > base.marks[1][0] * 2);
     assert.deepEqual(moved.marks.slice(0, 4), base.marks.slice(0, 4), "The underlying light should stay anchored");
     const displacements = centers.map(([x, y], i) => Math.hypot(moved.marks[i * 2][0] - x, moved.marks[i * 2][1] - y));
@@ -127,6 +132,9 @@ for (const touch of Object.keys(AMBIENT_FIELD_CONFIG)) {
   assert(base.marks.flat().some(([, , radius]) => radius >= 1.1), touch + " lacks visible desktop details");
   if (touch === "ripples") {
     const dots = base.marks.flat();
+    const nextDots = render(paint, idle, scene.clock + 1.5).marks.flat();
+    const risingDots = nextDots.filter(([, y], i) => dots[i][1] - y > 20);
+    assert(risingDots.length > dots.length * 0.85, "Sparks should visibly rise without pointer input");
     const movedDots = moved.marks.flat();
     const distanceFromRest = ([x, y], i) => Math.hypot(x - dots[i][0], y - dots[i][1]);
     const greatestMovement = Math.max(...movedDots.map(distanceFromRest));

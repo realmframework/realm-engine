@@ -6,7 +6,7 @@ const AMBIENT_FIELD_CONFIG = {
   embers: { count: 136, size: 1.24, opacity: 0.35, repel: 28, spin: 17, drag: 0.24, tapPush: 16, tapLift: -23 },
   starfield: { count: 158, size: 1.27, opacity: 0.32, repel: -30, spin: 48, drag: 0.16, tapPush: -17, tapLift: 0 },
   crosshairs: { count: 0, size: 0.99, opacity: 0.25, repel: 18, spin: 0, drag: 0.11, tapPush: 15, tapLift: 0 },
-  ripples: { count: 350, size: 1.21, opacity: 0.35, repel: 30, spin: 0, drag: 0, tapPush: 17, tapLift: -8 },
+  ripples: { count: 350, size: 1.30, opacity: 0.35, repel: 30, spin: 0, drag: 0, tapPush: 17, tapLift: -8 },
   equalizer: { count: 210, size: 1.17, opacity: 0.29, repel: 5, spin: 5, drag: 0.13, tapPush: 4, tapLift: -12 },
   scanlines: { count: 124, size: 1.14, opacity: 0.29, repel: 28, spin: 7, drag: 0.59, tapPush: 18, tapLift: 3 },
 };
@@ -118,9 +118,11 @@ function positionAmbientPoint(scene, i, a, b, depth, sweep) {
     return [w * ((a + 1 + t * (0.002 + depth * 0.004)) % 1), b * h + Math.sin(t * 0.4 + i) * 7, twinkle * 0.32];
   }
   if (touch === "ripples") {
-    const x = w * a + Math.sin(t * (0.19 + depth * 0.14) + i) * (2 + depth * 3);
-    const y = h * b + Math.sin(t * 0.21 + i * 1.7) * (1 + depth * 2);
-    return [x, y, twinkle * 0.08];
+    const drift = Math.sin(t * (0.62 + depth * 0.27) + i * 1.7) * (9 + depth * 13);
+    const travel = b - t * (0.021 + depth * 0.021);
+    // The spark wraps beyond the canvas so the rise is continuous at both edges.
+    const y = (h + 24) * (travel - Math.floor(travel)) - 12;
+    return [w * a + drift, y, twinkle * 0.31];
   }
   if (touch === "equalizer") {
     const strings = 6, row = i % strings, count = Math.ceil(points.length / strings);
