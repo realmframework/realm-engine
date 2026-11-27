@@ -99,3 +99,39 @@ def retry_delay_for_status(resp: httpx.Response, attempt: int) -> float | None:
     if (m := re.search(r"after\s+(\d+(?:\.\d+)?)\s*s", hint, re.IGNORECASE)) is not None:
         return min(15.0, max(1.2, float(m.group(1)) + 0.5))
     return min(15.0, 2.2 * (attempt + 1))
+
+
+def openai_responses_payload(
+    model: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]], max_tokens: int, effort: str,
+) -> dict[str, Any]:
+    """Convert the browser conversation to native, stateless Responses API items."""
+    inputs: list[dict[str, Any]] = []
+    for msg in messages:
+        if msg.get("responses_items"):
+            inputs.extend(msg["responses_items"])
+        elif msg["role"] == "tool":
+            inputs.append({"type": "function_call_output", "call_id": msg["tool_call_id"], "output": msg["content"]})
+        else:
+            inputs.append({"role": msg["role"], "content": msg["content"]})
+    body: dict[str, Any] = {
+        "model": model, "input": inputs, "store": False, "max_output_tokens": max_tokens,
+        "reasoning": {"effort": effort}, "include": ["reasoning.encrypted_content"],
+    }
+    if tools:
+        body["tools"] = [{"type": "function", **tool["function"], "strict": False} for tool in tools]
+        body["parallel_tool_calls"] = False
+    return body
+
+
+def assistant_tool_step(text: str, calls: list[dict[str, Any]], responses_items: object = None) -> dict[str, Any]:
+    if responses_items:
+        return {"role": "assistant", "responses_items": responses_items}
+    return {
+        "role": "assistant",
+        "content": text or None,
+        "tool_calls": [
+            {"id": call["id"], "type": "function",
+             "function": {"name": call["name"], "arguments": json.dumps(call.get("arguments") or {})}}
+            for call in calls
+        ],
+    }

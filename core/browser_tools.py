@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 import re
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from typing import Any
@@ -19,6 +18,7 @@ from core.browser_tool_page import (
 from core.cancellation import check_cancelled
 from core.context_meter import model_context_window
 from core.contracts import TutorConfig
+from core.tool_payloads import assistant_tool_step
 
 BrowserBridge = dict[str, Callable[..., Any]]
 
@@ -111,8 +111,9 @@ async def run_browser_tool_loop(
     steps: list[list[dict[str, Any]]] = []
     for step in range(max_steps + 1):
         tools = BROWSER_TOOL_SCHEMAS if step < max_steps else []
-        if not tools:
-            seed[-1] = {**seed[-1], "content": f"{seed[-1]['content']}\nSummarize the browser evidence now."}
+        if bridge["is_local_only"]() or not bridge["is_enabled"]():
+            yield {"type": "error", "detail": "Browser access changed while the request was running."}
+            return
         parsed = await call_browser_model(seed, steps, tools, tcfg, call_tools, size, temperature, workspace_context)
         if error := parsed.get("error"):
             yield {"type": "error", "detail": error}
@@ -126,10 +127,7 @@ async def run_browser_tool_loop(
             if text:
                 yield {"type": "token", "delta": text}
             return
-        assistant: dict[str, Any] = {
-            "role": "assistant", "content": text or None,
-            "tool_calls": [{"id": c["id"], "type": "function", "function": {"name": c["name"], "arguments": json.dumps(c.get("arguments") or {})}} for c in calls],
-        }
+        assistant = assistant_tool_step(text, calls, parsed.get("responses_items"))
         if thought and (tcfg.provider in {"kimi", "deepseek"} or "reason" in tcfg.model.lower()):
             assistant["reasoning_content"] = thought
         group = [assistant]

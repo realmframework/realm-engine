@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- GPT-6.1 Terra uses the OpenAI Responses API for Built-In Browser requests in chat and Copilot.
 - Explore the Knowledge Brain in 3D with orbit, zoom and search-to-focus. Switch to the existing 2D graph while keeping your filters and selection.
 - The Live Voice orb follows the agent theme and responds to listening, synthesis, playback and mute. Click it to interrupt and speak.
 - Workflows gives the graph and step list the full workspace, with compact controls and an on-demand panel for the step inspector, runs, or workflow settings.

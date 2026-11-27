@@ -17,7 +17,7 @@ from features.ui import stream_routes, workspace
     ("prompt", "model", "expected_event", "expected_detail", "calls"),
     [
         ("Summarize AI Engineering Fundamentals", "gpt-6.1-terra", "done", "Grounded vault summary", ["tutor"]),
-        ("Summarize this page", "gpt-6.1-terra", "error", "needs OpenAI’s Responses API", ["status", "status"]),
+        ("Summarize this page", "gpt-6.2-sol", "error", "needs OpenAI’s Responses API", ["status", "status"]),
         ("Use the browser to summarize the current page", "gpt-4.1", "error", "connection to the AI provider was interrupted", ["status", "tools"]),
     ],
 )

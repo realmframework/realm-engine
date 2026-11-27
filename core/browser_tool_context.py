@@ -15,12 +15,13 @@ from core.net_security import scrub_secrets
 
 CallToolsFn = Callable[..., Awaitable[dict[str, Any]]]
 _OVERSIZE = ("available context size", "context_length_exceeded", "maximum context length", "prompt is too long")
-_RESPONSES_TOOL_MODELS = ("gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.2-astra")
+_RESPONSES_TOOL_MODELS = ("gpt-6.2-sol", "gpt-6.2-astra")
 _MODEL_MESSAGES = {
     "en": "The selected model ({model}) needs OpenAI’s Responses API for browser tools. Choose a model that supports browser tools and try again.",
     "de": "Das gewählte Modell ({model}) benötigt für Browser-Werkzeuge die OpenAI Responses API. Wähle ein anderes Modell und versuche es erneut.",
     "es": "El modelo seleccionado ({model}) necesita la API Responses de OpenAI para usar herramientas del navegador. Elige otro modelo e inténtalo de nuevo.",
 }
+_FINAL_BROWSER_REQUEST = "Summarize the browser evidence now."
 _LIMIT_MESSAGES = {
     "en": "This browser request is too long for the selected model. Shorten the request or choose a model with a larger context window.",
     "de": "Diese Browser-Anfrage ist für das gewählte Modell zu lang. Kürze die Anfrage oder wähle ein Modell mit größerem Kontextfenster.",
@@ -97,6 +98,15 @@ def fit_messages(
     return [system, *history, request, *(item for group in reversed(retained) for item in group)]
 
 
+def _continue_responses(seed: list[dict[str, Any]], steps: list[list[dict[str, Any]]], tools: list[dict[str, Any]], window: int, reply_tokens: int) -> list[dict[str, Any]] | None:
+    # Stateless continuation needs the same prefix and every tool call followed by its result.
+    payload = [*seed, *(message for group in steps for message in group)]
+    if not tools:
+        payload.append({"role": "user", "content": _FINAL_BROWSER_REQUEST})
+    limit = window - reply_tokens - max(192, window // 10) - _cost(tools)
+    return payload if _messages_cost(payload) <= limit else None
+
+
 async def call_browser_model(
     seed: list[dict[str, Any]],
     steps: list[list[dict[str, Any]]],
@@ -110,19 +120,26 @@ async def call_browser_model(
     language = config.response_language
     if tools and config.provider == "openai" and config.model.lower().startswith(_RESPONSES_TOOL_MODELS):
         return {"error": _MODEL_MESSAGES[language].format(model=scrub_secrets(config.model)[:120])}
-    for attempt, size in enumerate((window, window * 3 // 4)):
+    responses = config.provider == "openai" and config.model.lower().startswith("gpt-6.1-terra")
+    continuing = bool(responses and steps)
+    if not tools and not continuing:
+        seed = [*seed[:-1], {**seed[-1], "content": f"{seed[-1]['content']}\n{_FINAL_BROWSER_REQUEST}"}]
+    sizes = (window,) if continuing else (window, window * 3 // 4)
+    for size in sizes:
         reply_tokens = min(1600 if tools else 900, size // 5)
-        payload = fit_messages(seed, steps, tools, size, reply_tokens, workspace_context)
+        payload = _continue_responses(seed, steps, tools, size, reply_tokens) if continuing else fit_messages(seed, steps, tools, size, reply_tokens, workspace_context)
         if payload is None:
             break
         check_cancelled()
         try:
-            return await call_tools(payload, tools, config, temperature=temperature, max_tokens=reply_tokens)
+            options = {"use_responses": True} if responses else {}
+            result = await call_tools(payload, tools, config, temperature=temperature, max_tokens=reply_tokens, **options)
+            if responses and not steps:
+                seed[:] = payload
+            return result
         except ValueError as exc:
             if not any(marker in str(exc).lower() for marker in _OVERSIZE):
                 return {"error": scrub_secrets(str(exc))[:240] or "The AI provider could not complete the browser request."}
-            if attempt:
-                break
         except HTTPException as exc:
             return {"error": scrub_secrets(str(exc.detail))[:240]}
         except (httpx.HTTPError, TimeoutError):
