@@ -6,11 +6,21 @@ import json
 from collections.abc import Awaitable, Callable, Sequence
 from typing import Any
 
+import httpx
+from fastapi import HTTPException
+
 from core.cancellation import check_cancelled
 from core.contracts import TutorConfig
+from core.net_security import scrub_secrets
 
 CallToolsFn = Callable[..., Awaitable[dict[str, Any]]]
 _OVERSIZE = ("available context size", "context_length_exceeded", "maximum context length", "prompt is too long")
+_RESPONSES_TOOL_MODELS = ("gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.2-astra")
+_MODEL_MESSAGES = {
+    "en": "The selected model ({model}) needs OpenAI’s Responses API for browser tools. Choose a model that supports browser tools and try again.",
+    "de": "Das gewählte Modell ({model}) benötigt für Browser-Werkzeuge die OpenAI Responses API. Wähle ein anderes Modell und versuche es erneut.",
+    "es": "El modelo seleccionado ({model}) necesita la API Responses de OpenAI para usar herramientas del navegador. Elige otro modelo e inténtalo de nuevo.",
+}
 _LIMIT_MESSAGES = {
     "en": "This browser request is too long for the selected model. Shorten the request or choose a model with a larger context window.",
     "de": "Diese Browser-Anfrage ist für das gewählte Modell zu lang. Kürze die Anfrage oder wähle ein Modell mit größerem Kontextfenster.",
@@ -97,7 +107,9 @@ async def call_browser_model(
     temperature: float,
     workspace_context: str,
 ) -> dict[str, Any]:
-    message = _LIMIT_MESSAGES.get(config.response_language, _LIMIT_MESSAGES["en"])
+    language = config.response_language
+    if tools and config.provider == "openai" and config.model.lower().startswith(_RESPONSES_TOOL_MODELS):
+        return {"error": _MODEL_MESSAGES[language].format(model=scrub_secrets(config.model)[:120])}
     for attempt, size in enumerate((window, window * 3 // 4)):
         reply_tokens = min(1600 if tools else 900, size // 5)
         payload = fit_messages(seed, steps, tools, size, reply_tokens, workspace_context)
@@ -108,7 +120,11 @@ async def call_browser_model(
             return await call_tools(payload, tools, config, temperature=temperature, max_tokens=reply_tokens)
         except ValueError as exc:
             if not any(marker in str(exc).lower() for marker in _OVERSIZE):
-                raise
+                return {"error": scrub_secrets(str(exc))[:240] or "The AI provider could not complete the browser request."}
             if attempt:
                 break
-    return {"context_error": message}
+        except HTTPException as exc:
+            return {"error": scrub_secrets(str(exc.detail))[:240]}
+        except (httpx.HTTPError, TimeoutError):
+            return {"error": "The connection to the AI provider was interrupted. Try the browser request again."}
+    return {"error": _LIMIT_MESSAGES[language]}

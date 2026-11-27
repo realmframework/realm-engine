@@ -23,12 +23,16 @@ from core.contracts import TutorConfig
 BrowserBridge = dict[str, Callable[..., Any]]
 
 _EXPLICIT_BROWSER_RE = re.compile(
-    r"\b(?:brows\w*|broser|navegador|website|webpage|web\s+page|google|duckduckgo|bing|wikipedia)\b"
-    r"|https?://|search\s+(?:on|in|with)\s+\w+|suche\s+(?:auf|im)|busca\s+en|(?:open|use|check|read|clip)\s+(?:the\s+|this\s+|my\s+)?(?:open\s+)?(?:browser|broser|page|site|tab|link)",
+    r"^\s*https?://\S+\s*$"
+    r"|\b(?:open|visit|go\s+to|read|summarize|check|clip|öffne|lies|abre|visita|resume)\s+(?:the\s+)?(?:url\s+)?https?://"
+    r"|\b(?:use|open|in|with|im|mit|öffne|nutze|abre|usa|en)\s+"
+    r"(?:(?:the|my|open|built-in|den|dem|el|mi)\s+)*(?:browser|broser|navegador)\b"
+    r"|\b(?:search|look\s*up|suche|such|busca)\s+(?:(?:on|in|with|using|auf|im|mit|en)\s+)?(?:google|duckduckgo|bing|wikipedia)\b",
     re.IGNORECASE,
 )
 _OPEN_PAGE_RE = re.compile(
-    r"\b(?:search|seaarch|look\s*up|page|site|tab|link|click|type|scroll|read|summar\w*|clip|url|open|go\s+to|find|what\s+does|was\s+steht|qu[eé]\s+dice)\b",
+    r"\b(?:(?:this|current|active|open) (?:web\s*)?(?:page|tab|site)|"
+    r"dies(?:e|em|er|en) (?:webseite|seite|tab)|esta (?:página|pestaña|web))\b",
     re.IGNORECASE,
 )
 
@@ -51,9 +55,11 @@ def should_use_browser_tools(user_text: str, bridge: BrowserBridge | None) -> bo
         return False
     if _EXPLICIT_BROWSER_RE.search(user_text):
         return True
+    if not _OPEN_PAGE_RE.search(user_text):
+        return False
     try:
         st = bridge["status"]()
-        return bool(isinstance(st, dict) and st.get("running") and _OPEN_PAGE_RE.search(user_text))
+        return bool(isinstance(st, dict) and st.get("running") and st.get("url"))
     except Exception:
         return False
 
@@ -108,7 +114,7 @@ async def run_browser_tool_loop(
         if not tools:
             seed[-1] = {**seed[-1], "content": f"{seed[-1]['content']}\nSummarize the browser evidence now."}
         parsed = await call_browser_model(seed, steps, tools, tcfg, call_tools, size, temperature, workspace_context)
-        if error := parsed.get("context_error"):
+        if error := parsed.get("error"):
             yield {"type": "error", "detail": error}
             return
         thought = str(parsed.get("thinking") or "").strip()

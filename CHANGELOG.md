@@ -71,6 +71,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Open the Built-In Browser from the globe in the top toolbar while its module is enabled.
 
 ### Fixed
+- Workspace summaries stay in chat when a browser tab is open. Browser tool requests report model compatibility and provider errors in the conversation.
 - Everyday chat and voice prompts receive conversational replies. REALM answers questions about the selected model from its model settings.
 - Keep the searchable Chat and Copilot model pickers attached to their buttons, including at the bottom of the desktop window.
 - Browser Pilot fits Copilot and chat browser steps to the selected model’s context window. Verification screens stop automated browsing and ask the user to continue in the open browser.

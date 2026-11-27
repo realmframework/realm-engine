@@ -44,6 +44,12 @@ def test_should_use_browser_tools_matches_explicit_and_open_tab_and_respects_loc
     assert browser_tools.should_use_browser_tools("saga, use the open broser to search on google the capital of france", on_open) is True
     assert browser_tools.should_use_browser_tools("please use the open browser here in the side bar and seaarch on google the capital of germany", on_open) is True
     assert browser_tools.should_use_browser_tools("summarize this page", on_open) is True
+    assert browser_tools.should_use_browser_tools("Fasse diese Webseite zusammen", on_open) is True
+    assert browser_tools.should_use_browser_tools("Resume esta página", on_open) is True
+    assert browser_tools.should_use_browser_tools("summarize this page", on_closed) is False
+    assert browser_tools.should_use_browser_tools("Summarize AI Engineering Fundamentals", on_open) is False
+    assert browser_tools.should_use_browser_tools("Summarize Google Cloud deployment guidelines", on_open) is False
+    assert browser_tools.should_use_browser_tools("Find the note on prompt design", on_open) is False
     assert browser_tools.should_use_browser_tools("open https://realmframework.org in the browser", on_closed) is True
     assert browser_tools.should_use_browser_tools("what is 2 + 2?", on_closed) is False
     assert browser_tools.should_use_browser_tools("use the open browser to search google", locked) is False
