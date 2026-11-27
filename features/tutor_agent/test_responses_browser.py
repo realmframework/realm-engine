@@ -57,7 +57,14 @@ async def _collect(bridge: browser_tools.BrowserBridge, *, config: TutorConfig =
     )]
 
 
-def test_terra_replays_native_reasoning_calls_and_results_in_order(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+@pytest.mark.parametrize("model", (
+    "gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6.1-sol", "gpt-6-luna", "gpt-5.6-terra", "grok-4.7",
+))
+def test_responses_replays_native_reasoning_calls_and_results_in_order(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, model: str,
+) -> None:
+    provider, host = ("xai", "api.x.ai") if model.startswith("grok") else ("openai", "api.openai.com")
+    config = _CONFIG.model_copy(update={"provider": provider, "model": model})
     first = _function_step("call_open", "browser_open", {"url": _PAGE})
     second = _function_step("call_read", "browser_read", {})
     final = [{"type": "message", "role": "assistant", "id": "msg_final",
@@ -65,10 +72,10 @@ def test_terra_replays_native_reasoning_calls_and_results_in_order(monkeypatch: 
     bodies: list[dict[str, Any]] = []
 
     def reply(req: httpx.Request) -> httpx.Response:
-        assert str(req.url) == "https://api.openai.com/v1/responses"
+        assert str(req.url) == f"https://{host}/v1/responses"
         assert req.headers["authorization"] == "Bearer fixture-key"
         body = json.loads(req.content)
-        assert body["model"] == _CONFIG.model and body["store"] is False
+        assert body["model"] == config.model and body["store"] is False
         assert body["reasoning"] == {"effort": "medium"}
         assert body["include"] == ["reasoning.encrypted_content"]
         assert "previous_response_id" not in body and "messages" not in body and "temperature" not in body
@@ -81,7 +88,7 @@ def test_terra_replays_native_reasoning_calls_and_results_in_order(monkeypatch: 
 
     _mock_http(monkeypatch, tmp_path, reply)
     actions: list[str] = []
-    events = asyncio.run(_collect(_bridge(actions)))
+    events = asyncio.run(_collect(_bridge(actions), config=config))
     prefix = bodies[0]["input"]
     post_open = bodies[1]["input"]
     assert post_open[:-1] == [*prefix, *first]

@@ -6,6 +6,7 @@ from typing import Any
 from uuid import uuid4
 
 from core import tool_payloads as _tp
+from core.tool_messages import chat_tool_call, message_text
 
 _MAX_TOOL_CALLS = 32
 _MAX_RESPONSE_CHARS = 128_000
@@ -19,8 +20,8 @@ def parse_fallback_tool_calls(text: str) -> tuple[str, list[dict[str, Any]]]:
         if index >= _MAX_TOOL_CALLS:
             raise ValueError("Model returned too many tool calls.")
         obj = _tp.parse_json_args(m.group(1))
-        if str(obj.get("name") or "").strip():
-            calls.append({"id": f"tc_{uuid4().hex[:8]}", "name": str(obj["name"]).strip(), "arguments": _tp.parse_json_args(obj.get("arguments"))})
+        if str(obj.get("name") or "").strip() and isinstance(args := obj.get("arguments"), dict):
+            calls.append({"id": f"tc_{uuid4().hex[:8]}", "name": str(obj["name"]).strip(), "arguments": args})
     return (_FALLBACK_CALL_RE.sub("", text or "").strip() if calls else (text or "")), calls
 
 
@@ -35,7 +36,7 @@ def _bounded_blocks(value: object) -> list[Any]:
 def parse_tool_response(provider: str, data: dict[str, Any]) -> dict[str, Any]:
     usage: dict[str, int] = {}
     calls: list[dict[str, Any]] = []
-    text, thinking = "", ""
+    text, thinking, assistant_content = "", "", None
     if provider == "anthropic":
         if isinstance((u := data.get("usage")), dict):
             usage = {"prompt_tokens": int(u.get("input_tokens") or 0), "completion_tokens": int(u.get("output_tokens") or 0), "cache_read_tokens": int(u.get("cache_read_input_tokens") or 0)}
@@ -51,7 +52,8 @@ def parse_tool_response(provider: str, data: dict[str, Any]) -> dict[str, Any]:
                 calls.append({"id": str(blk.get("id") or f"tc_{uuid4().hex[:8]}"), "name": str(blk["name"]), "arguments": _tp.parse_json_args(blk.get("input"))})
     elif provider == "ollama":
         msg: dict[str, Any] = data["message"] if isinstance(data.get("message"), dict) else {}
-        text, thinking = str(msg.get("content") or ""), str(msg.get("thinking") or "")
+        assistant_content = msg.get("content")
+        text, thinking = str(assistant_content or ""), str(msg.get("thinking") or "")
         usage = {"prompt_tokens": int(data.get("prompt_eval_count") or 0), "completion_tokens": int(data.get("eval_count") or 0), "cache_read_tokens": 0}
         raw_tcs = msg.get("tool_calls")
         for tc in _bounded_blocks(raw_tcs):
@@ -65,17 +67,22 @@ def parse_tool_response(provider: str, data: dict[str, Any]) -> dict[str, Any]:
         raw_ch = data.get("choices")
         first = raw_ch[0] if isinstance(raw_ch, list) and raw_ch and isinstance(raw_ch[0], dict) else {}
         msg = first["message"] if isinstance(first.get("message"), dict) else {}
-        text, thinking = str(msg.get("content") or ""), str(msg.get("reasoning_content") or msg.get("reasoning") or "")
-        raw_tcs = msg.get("tool_calls")
-        for tc in _bounded_blocks(raw_tcs):
-            fn = tc["function"] if isinstance(tc, dict) and isinstance(tc.get("function"), dict) else {}
-            if fn.get("name"):
-                calls.append({"id": str((tc.get("id") if isinstance(tc, dict) else "") or f"tc_{uuid4().hex[:8]}"), "name": str(fn["name"]), "arguments": _tp.parse_json_args(fn.get("arguments"))})
+        assistant_content = msg.get("content")
+        text, thought_chunks = message_text(assistant_content)
+        thinking = str(msg.get("reasoning_content") or msg.get("reasoning") or thought_chunks)
+        for tc in _bounded_blocks(msg.get("tool_calls")):
+            if call := chat_tool_call(tc, provider):
+                call["id"] = call["id"] or f"tc_{uuid4().hex[:8]}"
+                calls.append(call)
     if len(calls) > _MAX_TOOL_CALLS or len(text) + len(thinking) > _MAX_RESPONSE_CHARS:
         raise ValueError("Agent response exceeded the output limit.")
+    native = bool(calls)
     if not calls and "<tool_call>" in text.lower():
         text, calls = parse_fallback_tool_calls(text)
-    return {"text": text.strip(), "thinking": thinking.strip(), "tool_calls": calls, "usage": usage}
+    result = {"text": text.strip(), "thinking": thinking, "tool_calls": calls, "usage": usage}
+    if native and provider != "anthropic":
+        result["assistant_content"] = assistant_content
+    return result
 
 
 def _usage_tokens(value: object) -> int:
@@ -86,46 +93,48 @@ def parse_responses_result(data: object, allowed_tools: set[str]) -> dict[str, A
     """Return normalized calls and their original Responses items for in-memory replay."""
     reply: dict[str, Any] = {"text": "", "thinking": "", "tool_calls": [], "usage": {}}
     if not isinstance(data, dict):
-        return {**reply, "error": "OpenAI returned an invalid browser response."}
+        return {**reply, "error": "The provider returned an invalid browser response."}
     usage = data.get("usage")
     if isinstance(usage, dict):
-        details = usage.get("input_tokens_details")
+        details = usage.get("input_tokens_details", usage.get("prompt_tokens_details"))
+        prompt_tokens = _usage_tokens(usage.get("input_tokens", usage.get("prompt_tokens")))
+        output_tokens = max(_usage_tokens(usage.get("completion_tokens")), _usage_tokens(usage.get("total_tokens")) - prompt_tokens)
         reply["usage"] = {
-            "prompt_tokens": _usage_tokens(usage.get("input_tokens")),
-            "completion_tokens": _usage_tokens(usage.get("output_tokens")),
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": _usage_tokens(usage.get("output_tokens", output_tokens)),
             "cache_read_tokens": _usage_tokens(details.get("cached_tokens")) if isinstance(details, dict) else 0,
         }
     if data.get("status") == "incomplete":
-        return {**reply, "error": "OpenAI stopped before completing this browser step. Try a shorter request."}
+        return {**reply, "error": "The provider stopped before completing this browser step. Try a shorter request."}
     output = data.get("output")
     if data.get("status") != "completed" or not isinstance(output, list) or len(output) > _MAX_TOOL_CALLS:
-        return {**reply, "error": "OpenAI could not complete this browser step."}
+        return {**reply, "error": "The provider could not complete this browser step."}
     text: list[str] = []
     calls: list[dict[str, Any]] = []
     call_ids: set[str] = set()
     for item in output:
-        if not isinstance(item, dict) or item.get("type") not in {"reasoning", "message", "function_call"}:
-            return {**reply, "error": "OpenAI returned an unexpected browser response item."}
+        if not isinstance(item, dict) or item.get("type") not in ("reasoning", "message", "function_call"):
+            return {**reply, "error": "The provider returned an unexpected browser response item."}
         if item["type"] == "message":
             content = item.get("content")
             if item.get("role") != "assistant" or not isinstance(content, list):
-                return {**reply, "error": "OpenAI returned an invalid browser message."}
+                return {**reply, "error": "The provider returned an invalid browser message."}
             text.extend(str(part.get("text") or part.get("refusal") or "") for part in content if isinstance(part, dict))
         if item["type"] == "function_call":
             name, call_id, raw_args = item.get("name"), item.get("call_id"), item.get("arguments")
             if not isinstance(name, str) or name not in allowed_tools or not isinstance(call_id, str) or not call_id or call_id in call_ids:
-                return {**reply, "error": "OpenAI returned an invalid browser tool call."}
+                return {**reply, "error": "The provider returned an invalid browser tool call."}
             try:
                 arguments = json.loads(raw_args) if isinstance(raw_args, str) else None
             except ValueError:
                 arguments = None
             if not isinstance(arguments, dict):
-                return {**reply, "error": "OpenAI returned invalid browser tool arguments."}
+                return {**reply, "error": "The provider returned invalid browser tool arguments."}
             calls.append({"id": call_id, "name": name, "arguments": arguments})
             call_ids.add(call_id)
     answer = "".join(text).strip()
     if len(calls) > 4 or len(answer) > _MAX_RESPONSE_CHARS:
-        return {**reply, "error": "OpenAI’s browser response exceeded the output limit."}
+        return {**reply, "error": "The browser response exceeded the output limit."}
     if not (calls or answer):
-        return {**reply, "error": "OpenAI returned no answer for this browser step."}
+        return {**reply, "error": "The provider returned no answer for this browser step."}
     return {**reply, "text": answer, "tool_calls": calls, **({"responses_items": output} if calls else {})}

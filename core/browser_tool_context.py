@@ -3,24 +3,21 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Callable, Sequence
 from typing import Any
 
 import httpx
 from fastapi import HTTPException
 
-from core.cancellation import check_cancelled
+from core.browser_provider import (
+    CallToolsFn,
+    browser_uses_responses,
+    request_browser_step,
+)
 from core.contracts import TutorConfig
 from core.net_security import scrub_secrets
 
-CallToolsFn = Callable[..., Awaitable[dict[str, Any]]]
 _OVERSIZE = ("available context size", "context_length_exceeded", "maximum context length", "prompt is too long")
-_RESPONSES_TOOL_MODELS = ("gpt-6.2-sol", "gpt-6.2-astra")
-_MODEL_MESSAGES = {
-    "en": "The selected model ({model}) needs OpenAI’s Responses API for browser tools. Choose a model that supports browser tools and try again.",
-    "de": "Das gewählte Modell ({model}) benötigt für Browser-Werkzeuge die OpenAI Responses API. Wähle ein anderes Modell und versuche es erneut.",
-    "es": "El modelo seleccionado ({model}) necesita la API Responses de OpenAI para usar herramientas del navegador. Elige otro modelo e inténtalo de nuevo.",
-}
 _FINAL_BROWSER_REQUEST = "Summarize the browser evidence now."
 _LIMIT_MESSAGES = {
     "en": "This browser request is too long for the selected model. Shorten the request or choose a model with a larger context window.",
@@ -116,11 +113,10 @@ async def call_browser_model(
     window: int,
     temperature: float,
     workspace_context: str,
+    is_allowed: Callable[[], bool],
 ) -> dict[str, Any]:
     language = config.response_language
-    if tools and config.provider == "openai" and config.model.lower().startswith(_RESPONSES_TOOL_MODELS):
-        return {"error": _MODEL_MESSAGES[language].format(model=scrub_secrets(config.model)[:120])}
-    responses = config.provider == "openai" and config.model.lower().startswith("gpt-6.1-terra")
+    responses = browser_uses_responses(config)
     continuing = bool(responses and steps)
     if not tools and not continuing:
         seed = [*seed[:-1], {**seed[-1], "content": f"{seed[-1]['content']}\n{_FINAL_BROWSER_REQUEST}"}]
@@ -130,10 +126,8 @@ async def call_browser_model(
         payload = _continue_responses(seed, steps, tools, size, reply_tokens) if continuing else fit_messages(seed, steps, tools, size, reply_tokens, workspace_context)
         if payload is None:
             break
-        check_cancelled()
         try:
-            options = {"use_responses": True} if responses else {}
-            result = await call_tools(payload, tools, config, temperature=temperature, max_tokens=reply_tokens, **options)
+            result = await request_browser_step(call_tools, payload, tools, config, temperature, reply_tokens, is_allowed)
             if responses and not steps:
                 seed[:] = payload
             return result

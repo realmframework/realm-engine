@@ -7,7 +7,7 @@ import re
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from typing import Any
 
-from core.browser_tool_context import CallToolsFn as CallToolsFn
+from core.browser_provider import CallToolsFn as CallToolsFn
 from core.browser_tool_context import call_browser_model
 from core.browser_tool_page import (
     browser_system_note,
@@ -18,13 +18,13 @@ from core.browser_tool_page import (
 from core.cancellation import check_cancelled
 from core.context_meter import model_context_window
 from core.contracts import TutorConfig
-from core.tool_payloads import assistant_tool_step
+from core.tool_messages import assistant_tool_step
 
 BrowserBridge = dict[str, Callable[..., Any]]
 
 _EXPLICIT_BROWSER_RE = re.compile(
     r"^\s*https?://\S+\s*$"
-    r"|\b(?:open|visit|go\s+to|read|summarize|check|clip|öffne|lies|abre|visita|resume)\s+(?:the\s+)?(?:url\s+)?https?://"
+    r"|\b(?:open|visit|(?:go|browse|navigate)\s+to|read|summarize|check|clip|öffne|lies|abre|visita|resume)\s+(?:the\s+)?(?:url\s+)?https?://"
     r"|\b(?:use|open|in|with|im|mit|öffne|nutze|abre|usa|en)\s+"
     r"(?:(?:the|my|open|built-in|den|dem|el|mi)\s+)*(?:browser|broser|navegador)\b"
     r"|\b(?:search|look\s*up|suche|such|busca)\s+(?:(?:on|in|with|using|auf|im|mit|en)\s+)?(?:google|duckduckgo|bing|wikipedia)\b",
@@ -109,31 +109,27 @@ async def run_browser_tool_loop(
         return
     size = await asyncio.to_thread(model_context_window, tcfg.provider, tcfg.model)
     steps: list[list[dict[str, Any]]] = []
+    def is_allowed() -> bool:
+        return not bridge["is_local_only"]() and bool(bridge["is_enabled"]())
     for step in range(max_steps + 1):
         tools = BROWSER_TOOL_SCHEMAS if step < max_steps else []
-        if bridge["is_local_only"]() or not bridge["is_enabled"]():
-            yield {"type": "error", "detail": "Browser access changed while the request was running."}
-            return
-        parsed = await call_browser_model(seed, steps, tools, tcfg, call_tools, size, temperature, workspace_context)
+        parsed = await call_browser_model(seed, steps, tools, tcfg, call_tools, size, temperature, workspace_context, is_allowed)
         if error := parsed.get("error"):
             yield {"type": "error", "detail": error}
             return
         thought = str(parsed.get("thinking") or "").strip()
         if thought:
             yield {"type": "thinking", "delta": thought + "\n"}
-        calls = (parsed.get("tool_calls") or [])[:4] if tools else []
+        calls = (parsed.get("tool_calls") or []) if tools else []
         text = str(parsed.get("text") or "").strip()
         if not calls:
             if text:
                 yield {"type": "token", "delta": text}
             return
-        assistant = assistant_tool_step(text, calls, parsed.get("responses_items"))
-        if thought and (tcfg.provider in {"kimi", "deepseek"} or "reason" in tcfg.model.lower()):
-            assistant["reasoning_content"] = thought
-        group = [assistant]
+        group = [assistant_tool_step(parsed, calls, tcfg.provider, tcfg.model)]
         for c in calls:
             check_cancelled()
-            if bridge["is_local_only"]() or not bridge["is_enabled"]():
+            if not is_allowed():
                 yield {"type": "error", "detail": "Browser access changed while the request was running."}
                 return
             name, args = str(c.get("name") or ""), dict(c.get("arguments") or {})

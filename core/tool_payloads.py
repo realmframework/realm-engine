@@ -42,7 +42,11 @@ def to_anthropic_messages(messages: list[dict[str, Any]]) -> tuple[list[dict[str
         if role == "system":
             continue
         if role == "tool":
-            out.append({"role": "user", "content": [{"type": "tool_result", "tool_use_id": str(m.get("tool_call_id") or "tc"), "content": str(m.get("content") or "")}]})
+            block = {"type": "tool_result", "tool_use_id": str(m.get("tool_call_id") or "tc"), "content": str(m.get("content") or "")}
+            if out and out[-1]["role"] == "user" and isinstance(out[-1]["content"], list):
+                out[-1]["content"].append(block)
+            else:
+                out.append({"role": "user", "content": [block]})
         elif role == "assistant" and isinstance(m.get("tool_calls"), list) and m["tool_calls"]:
             blocks: list[dict[str, Any]] = [{"type": "text", "text": str(m["content"])}] if str(m.get("content") or "").strip() else []
             for tc in m["tool_calls"]:
@@ -60,8 +64,10 @@ def sanitize_openai_messages(messages: list[dict[str, Any]], provider: str, mode
     out: list[dict[str, Any]] = []
     for m in messages:
         row = dict(m)
+        if row.get("role") == "tool" and provider not in {"mistral", "custom"}:
+            row.pop("name", None)
         if row.get("role") == "assistant" and row.get("tool_calls"):
-            if not row.get("content"):
+            if not row.get("content") and provider not in {"kimi", "deepseek", "mistral"}:
                 row["content"] = None
             if keep_rc:
                 row.setdefault("reasoning_content", "")
@@ -101,7 +107,7 @@ def retry_delay_for_status(resp: httpx.Response, attempt: int) -> float | None:
     return min(15.0, 2.2 * (attempt + 1))
 
 
-def openai_responses_payload(
+def responses_tool_payload(
     model: str, messages: list[dict[str, Any]], tools: list[dict[str, Any]], max_tokens: int, effort: str,
 ) -> dict[str, Any]:
     """Convert the browser conversation to native, stateless Responses API items."""
@@ -121,17 +127,3 @@ def openai_responses_payload(
         body["tools"] = [{"type": "function", **tool["function"], "strict": False} for tool in tools]
         body["parallel_tool_calls"] = False
     return body
-
-
-def assistant_tool_step(text: str, calls: list[dict[str, Any]], responses_items: object = None) -> dict[str, Any]:
-    if responses_items:
-        return {"role": "assistant", "responses_items": responses_items}
-    return {
-        "role": "assistant",
-        "content": text or None,
-        "tool_calls": [
-            {"id": call["id"], "type": "function",
-             "function": {"name": call["name"], "arguments": json.dumps(call.get("arguments") or {})}}
-            for call in calls
-        ],
-    }

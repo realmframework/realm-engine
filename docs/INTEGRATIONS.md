@@ -43,6 +43,22 @@ Enable **Built-In Browser & Web Pilot** (`browser_pilot`) to drive an already-in
 - **Clip to Codex:** Archives cleaned Markdown directly into `<area>/clips/<slug>.md` via `POST /api/browser/clip`.
 - **Clean Shutdown:** Automatically terminates the isolated browser process on Stop (`POST /api/browser/close`) or app shutdown.
 
+#### Browser requests from Chat and Copilot
+
+REALM runs browser actions through the built-in browser and sends the results to the model selected for that turn. The same browser module, Local-Only Lock, approved provider, and tool permission checks apply across providers.
+
+| Provider | Tool protocol |
+| --- | --- |
+| OpenAI | Responses for the supported GPT-6 family and GPT-5.6 models, plus Responses-only Pro models. Chat Completions for older tool-capable models. |
+| xAI | Responses for Grok 4.3, 4.5, 4.6, and 4.7. Chat Completions for supported older models. |
+| Gemini | Compatible Chat Completions with Gemini's tool-call thought signatures returned unchanged. |
+| Kimi and DeepSeek | Chat Completions with the model's reasoning and tool calls carried forward within the browser turn. |
+| Anthropic | Messages with all results from the tool batch grouped together. |
+| Mistral | Chat Completions with matching tool IDs and support for structured reasoning chunks. |
+| Built-in Private AI, Ollama, and Custom / Gateway | Native tool calls when accepted. If the endpoint explicitly rejects native tools, REALM requests a text-form tool call from the same model. Text fallback depends on the model’s ability to produce valid tool instructions. |
+
+Responses requests use \`store: false\`. REALM keeps the continuation items in memory during the browser turn and returns them only to the selected provider.
+
 ### B. Messaging Channels Bridge (`/api/channels`, Partner: Cleric)
 
 Enable **Messaging Channels Bridge** (`channels_bridge`) to capture mobile notes, Health signals, and Work OS tasks without exposing public webhooks or risking prompt injection:

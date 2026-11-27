@@ -123,7 +123,7 @@ def test_reasoning_tool_payload_sanitizer_and_live_pointer_overlay_fx() -> None:
         {"role": "tool", "tool_call_id": "t1", "name": "browser_read", "content": "ok"},
     ]
     kimi_out = tp.sanitize_openai_messages(msgs, "kimi", "kimi-k3")
-    assert kimi_out[0]["content"] is None and kimi_out[0]["reasoning_content"] == "Inspect Google first"
+    assert kimi_out[0]["content"] == "" and kimi_out[0]["reasoning_content"] == "Inspect Google first"
     openai_out = tp.sanitize_openai_messages(msgs, "openai", "gpt-4o")
     assert "reasoning_content" not in openai_out[0] and openai_out[0]["content"] is None
     bad_resp = httpx.Response(400, json={"error": {"message": "reasoning_content is missing"}})
