@@ -34,20 +34,6 @@ AREA_SIDECAR_NAMES = tuple(name for name, _ in AREA_SIDECAR_MODELS)
 _SAFE_SEG_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$")
 
 
-def is_backup_meta_path(name: str) -> bool:
-    """Allow strictly bounded non-secret REALM metadata snapshots under realm_meta/."""
-    parts = name.split("/")
-    if len(parts) < 2 or parts[0] != "realm_meta":
-        return False
-    if parts in (["realm_meta", "modules.json"], ["realm_meta", "autonomy.json"], ["realm_meta", "memory", "person_card.json"]):
-        return True
-    if len(parts) == 3 and parts[1] in {"memory", "agents"} and parts[2].endswith(".md") and _SAFE_SEG_RE.fullmatch(parts[2]):
-        return True
-    if len(parts) == 4 and parts[1] == "memory" and parts[2] == "areas" and parts[3].endswith(".md") and _SAFE_SEG_RE.fullmatch(parts[3]):
-        return True
-    return len(parts) == 4 and parts[1] == "skills" and _SAFE_SEG_RE.fullmatch(parts[2]) is not None and parts[3] == "SKILL.md"
-
-
 def collect_portable_meta(root: Path, area: str) -> dict[str, bytes]:
     """Collect non-secret customization snapshots (NEVER secrets, channels tokens, policy, health.json, or local_only facets)."""
     out: dict[str, bytes] = {}
@@ -68,12 +54,6 @@ def collect_portable_meta(root: Path, area: str) -> dict[str, bytes]:
         if pc_path.is_file() and not pc_path.is_symlink():
             safe_pc = person_card.strip_local_only_facets(person_card.load_person_card(root))
             out["realm_meta/memory/person_card.json"] = safe_pc.model_dump_json(indent=2).encode("utf-8")
-    for sub, suffix in (("agents", ".md"),):
-        d = root / sub
-        if d.is_dir() and not d.is_symlink():
-            for p in sorted(d.iterdir()):
-                if p.is_file() and not p.is_symlink() and p.name.endswith(suffix) and _SAFE_SEG_RE.fullmatch(p.name):
-                    out[f"realm_meta/{sub}/{p.name}"] = bounded_bytes(p)
     sk_dir = root / "skills"
     if sk_dir.is_dir() and not sk_dir.is_symlink():
         for slug_dir in sorted(sk_dir.iterdir()):

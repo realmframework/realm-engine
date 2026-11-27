@@ -5,7 +5,9 @@ from pathlib import Path
 
 from fastapi import HTTPException
 
-from core.contracts import ChatSession, WorkspaceConfig
+from core.contracts import ChatSession, SavedTheme, WorkspaceConfig
+from core.theme_catalog import BUILTIN_THEME_MAP, BUILTIN_THEMES
+from core.visual_identity import THEME_ALIASES
 from features.ui.backup_archive import bounded_bytes, member_path
 
 _PORTABLE_APPEARANCE = {
@@ -48,12 +50,33 @@ def portable_chat(chat: ChatSession, target: Path, area: str) -> ChatSession:
     return chat.model_copy(update={"area": area, "active_dirs": [area] if chat.active_dirs else [], "turns": turns})
 
 
+def merge_themes(active: list[SavedTheme], incoming: list[SavedTheme]) -> list[SavedTheme]:
+    themes = {theme.id: theme for theme in active}
+    names = {theme.name.strip().casefold() for theme in active}
+    reserved_names = {name.casefold() for _, name, _, _ in BUILTIN_THEMES} | {"custom"}
+    for theme in incoming:
+        name = theme.name.strip().casefold()
+        if not name or name in reserved_names or theme.id in BUILTIN_THEME_MAP or theme.id in THEME_ALIASES:
+            raise ValueError("A backed-up theme uses a reserved name or ID.")
+        if themes.get(theme.id) == theme:
+            continue
+        if theme.id in themes or name in names:
+            raise HTTPException(status_code=409, detail="A named theme conflicts with a theme in this profile. Resolve it in Appearance or restore into a fresh profile.")
+        themes[theme.id] = theme
+        names.add(name)
+    return list(themes.values())
+
+
 def restored_state(entries: dict[str, bytes], active: WorkspaceConfig, target: Path, chat_path: Path) -> tuple[WorkspaceConfig, list[ChatSession]]:
     incoming = WorkspaceConfig.model_validate_json(entries["workspace.json"]) if "workspace.json" in entries else active
     strict = active.strict_local_only or incoming.strict_local_only
+    themes = merge_themes(active.custom_themes, incoming.custom_themes)
+    selection = incoming.theme_selection if incoming is active or "theme_selection" in incoming.model_fields_set else active.theme_selection
+    if selection and selection not in BUILTIN_THEME_MAP and all(t.id != selection for t in themes):
+        selection = active.theme_selection
     config = active.model_copy(update={
         **incoming.model_dump(include=_PORTABLE_APPEARANCE),
-        "theme_selection": "" if "workspace.json" in entries else active.theme_selection, "strict_local_only": strict,
+        "custom_themes": themes, "theme_selection": selection, "strict_local_only": strict,
         "anonymize_uploads": active.anonymize_uploads or incoming.anonymize_uploads,
         "daily_cloud_request_limit": min(active.daily_cloud_request_limit, incoming.daily_cloud_request_limit),
         "daily_budget_usd_limit": min(active.daily_budget_usd_limit, incoming.daily_budget_usd_limit),

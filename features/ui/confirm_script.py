@@ -2,12 +2,22 @@
 
 CONFIRM_SCRIPT: str = r"""
 function confirmDeletion(title, message, confirmLabel) {
+  return confirmAction(title, message, confirmLabel || t("delete_btn"));
+}
+function confirmAction(title, message, confirmLabel, details) {
   const dialog = document.getElementById("confirm-modal"); if (dialog.open) { return Promise.resolve(false); }
-  document.getElementById("confirm-title").textContent = title; document.getElementById("confirm-message").textContent = message;
-  const confirmBtn = document.getElementById("confirm-delete-btn"); if (confirmBtn) { confirmBtn.textContent = confirmLabel || t("delete_btn"); }
+  const description = document.getElementById("confirm-message");
+  document.getElementById("confirm-title").textContent = title; description.textContent = message;
+  const confirmBtn = document.getElementById("confirm-delete-btn"); if (confirmBtn) { confirmBtn.textContent = confirmLabel; }
+  if (details) { description.after(details); }
   dialog.returnValue = "";
   return new Promise(function (resolve) {
-    dialog.addEventListener("close", function () { const confirmed = dialog.returnValue === "delete"; dialog.returnValue = ""; resolve(confirmed); }, { once: true });
+    dialog.addEventListener("close", function () {
+      const confirmed = dialog.returnValue === "delete";
+      dialog.returnValue = "";
+      if (details) { details.remove(); }
+      resolve(confirmed);
+    }, { once: true });
     dialog.showModal();
   });
 }

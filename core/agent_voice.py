@@ -14,19 +14,14 @@ _PROFILES = TypeAdapter(Annotated[dict[str, AgentSpeechProfile], Field(max_lengt
 _MAX_BYTES = 256 * 1024
 
 
-def _path(root: Path) -> Path:
+def profile_path(root: Path) -> Path:
     target = root / "agent_voice.json"
     if root.is_symlink() or target.is_symlink() or target.with_suffix(".json.tmp").is_symlink():
         raise ValueError("Voice preferences must be stored in the local data folder.")
     return target
 
 
-def _read(path: Path) -> dict[str, AgentSpeechProfile]:
-    try:
-        with path.open("rb") as source:
-            raw = source.read(_MAX_BYTES + 1)
-    except FileNotFoundError:
-        return {}
+def decode_profiles(raw: bytes) -> dict[str, AgentSpeechProfile]:
     if len(raw) > _MAX_BYTES:
         raise ValueError("Voice preferences exceed the storage limit.")
     saved = _PROFILES.validate_json(raw)
@@ -37,14 +32,29 @@ def _read(path: Path) -> dict[str, AgentSpeechProfile]:
     return saved
 
 
+def encode_profiles(saved: dict[str, AgentSpeechProfile]) -> bytes:
+    encoded = _PROFILES.dump_json(_PROFILES.validate_python(saved), indent=2)
+    if len(encoded) > _MAX_BYTES:
+        raise ValueError("Voice preferences exceed the storage limit.")
+    return encoded
+
+
+def _read(path: Path) -> dict[str, AgentSpeechProfile]:
+    try:
+        with path.open("rb") as source:
+            return decode_profiles(source.read(_MAX_BYTES + 1))
+    except FileNotFoundError:
+        return {}
+
+
 def profiles(root: Path) -> dict[str, AgentSpeechProfile]:
-    path = _path(root)
+    path = profile_path(root)
     with store_lock(path):
         return _read(path)
 
 
 def update(root: Path, agent_id: str, profile: AgentSpeechProfile | None) -> None:
-    path = _path(root)
+    path = profile_path(root)
     with store_lock(path):
         saved = _read(path)
         agent_id = canonical_agent_id(agent_id)
@@ -53,10 +63,7 @@ def update(root: Path, agent_id: str, profile: AgentSpeechProfile | None) -> Non
                 return
         else:
             saved[agent_id] = profile
-        encoded = _PROFILES.dump_json(_PROFILES.validate_python(saved), indent=2)
-        if len(encoded) > _MAX_BYTES:
-            raise ValueError("Voice preferences exceed the storage limit.")
-        atomic_write_text(path, encoded.decode("utf-8"))
+        atomic_write_text(path, encode_profiles(saved).decode("utf-8"))
 
 
 def speech_provider(model: str) -> str:

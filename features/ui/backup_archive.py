@@ -26,7 +26,10 @@ def is_backup_meta_member(name: str) -> bool:
     parts = name.split("/")
     if len(parts) < 2 or parts[0] != "realm_meta":
         return False
-    if parts in (["realm_meta", "modules.json"], ["realm_meta", "autonomy.json"], ["realm_meta", "memory", "person_card.json"]):
+    if parts in (
+        ["realm_meta", "modules.json"], ["realm_meta", "autonomy.json"],
+        ["realm_meta", "agent_voice.json"], ["realm_meta", "memory", "person_card.json"],
+    ):
         return True
     if len(parts) == 3 and parts[1] in {"memory", "agents"} and parts[2].endswith(".md"):
         return True
