@@ -46,12 +46,12 @@ def build_router(config: Callable[[], WorkspaceConfig], activate: Callable[[Work
             workspace.require_area(request, config())
             return workspace.group_chunks_into_guides(chunks(), tag)
     @router.get("/api/graph")
-    def graph(request: Request, all_areas: bool = True) -> dict[str, object]:
+    def graph(request: Request, all_areas: bool = True, brain: bool = False) -> dict[str, object]:
         with workspace.STATE_LOCK:
             active = config()
             workspace.require_area(request, active)
             selected = areas.list_areas(workspace.REPO_ROOT, active.knowledge_dir)
-            return areas.graph_payload(selected if all_areas else [a for a in selected if a.name in active.active_dirs], workspace.REPO_ROOT, ingest, excluded_map=active.excluded_subfolders)
+            return areas.graph_payload(selected if all_areas else [a for a in selected if a.name in active.active_dirs], workspace.REPO_ROOT, ingest, excluded_map=active.excluded_subfolders, brain=brain)
 
     @router.post("/api/workspace/link-folder")
     async def link_existing_folder(request: Request) -> dict[str, object]:

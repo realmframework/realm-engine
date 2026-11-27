@@ -30,7 +30,7 @@ def test_local_ui_renders_browser_pilot_and_module_toggle(tmp_path: Path, monkey
 
     html = client.get("/").text
     for marker in (
-        'id="rail-browser-btn"',
+        'id="topbar-browser-btn"',
         'data-mod-gate="browser_pilot"',
         'id="browser-modal"',
         'id="bp-tablist"',

@@ -67,7 +67,8 @@ def build_router(
                 require_local(active, payload.provider, payload.model)
                 if not active.active_dirs:
                     raise HTTPException(status_code=400, detail="Create or link a workspace first, or use Free Chat.")
-                area, chunks = active.knowledge_dir, list(index())
+                greeting = query_engine.standalone_greeting(payload, active.language)
+                area, chunks = active.knowledge_dir, ([] if greeting else list(index()))
                 path = chat_store.area_chat_path(area)
                 identities = {name: area_identity(name, workspace.REPO_ROOT) for name in active.active_dirs}
                 existing = chat_store.get_chat_session(chat_id, path)
@@ -81,20 +82,20 @@ def build_router(
                 base_ag = get_agent(workspace.REPO_ROOT, payload.agent_id or active.active_agent, saga_name_override=active.agent_name)
                 eff_prov, eff_model, eff_key, is_pinned, model_notice = model_routing.resolve_agent_model(base_ag, active, payload.provider, payload.model, payload.api_key)
                 require_local(active, eff_prov, eff_model)
-                agent, persona_instr = active_persona_prompt(workspace.REPO_ROOT, base_ag.id, active.agent_name, area=area, query=payload.query, is_local_model=is_local_model_call(active, eff_prov, eff_model))
+                agent, persona_instr = (base_ag, "") if greeting else active_persona_prompt(workspace.REPO_ROOT, base_ag.id, active.agent_name, area=area, query=payload.query, is_local_model=is_local_model_call(active, eff_prov, eff_model))
             _, full_history, _ = context_meter.active_history_for_session(existing)
             history = full_history[-2:]
-            query, results, routed = query_engine.retrieve(payload, chunks, history, route, search, embed, active)
+            query, results, routed = query_engine.greeting_retrieval(payload) if greeting else query_engine.retrieve(payload, chunks, history, route, search, embed, active)
             cancellation.check_cancelled()
-            if payload.ask_tutor:
+            if payload.ask_tutor and not greeting:
                 model_routing.maybe_unload_previous_ollama(eff_prov, eff_model or "")
             tutor_q = f"{payload.instruction_prefix.strip()}\n\n{payload.query}" if payload.instruction_prefix.strip() else payload.query
             tutor_payload = payload.model_copy(update={"query": tutor_q, "provider": eff_prov, "model": eff_model or None, "api_key": eff_key})
-            fmt = resolve_answer_format(workspace.REPO_ROOT, payload.format_id, agent.default_format, active.default_answer_format)
+            fmt = None if greeting else resolve_answer_format(workspace.REPO_ROOT, payload.format_id, agent.default_format, active.default_answer_format)
             instructions = "\n\n".join(part for part in (persona_instr, build_format_instruction(fmt) if fmt else "") if part)
-            response = query_engine.answer(tutor_payload, results, history, tutor, active, persona_instruction=instructions)
+            response = greeting or query_engine.answer(tutor_payload, results, history, tutor, active, persona_instruction=instructions)
             cancellation.check_cancelled()
-            telemetry = {"provider": eff_prov, "model": eff_model, "pinned_agent_model": is_pinned, **({"notice": model_notice} if model_notice else {})}
+            telemetry: dict[str, object] = {"mode": "greeting"} if greeting else {"provider": eff_prov, "model": eff_model, "pinned_agent_model": is_pinned, **({"notice": model_notice} if model_notice else {})}
             turn = contracts.ChatTurn(query=payload.query, tag=payload.tag, ask_tutor=payload.ask_tutor, tutor=response, results=results, created_at=chat_store.utc_now_iso(), top_k=query.top_k, retrieval_mode=query.retrieval_mode, rrf_k=query.rrf_k, temperature=payload.temperature, subfolder=payload.subfolder, doc_id=payload.doc_id, telemetry=telemetry, format_name=fmt.name if fmt else "", agent_id=agent.id, agent_name=agent.name)
             with workspace.STATE_LOCK:
                 cancellation.check_cancelled()

@@ -88,6 +88,8 @@ function applyModuleVisibility() {
     el.hidden = !isModuleEnabled(mod);
   });
   rescueStrandedModuleView();
+  if (!isModuleEnabled("browser_pilot") && typeof wbLayout !== "undefined" && wbLayout.splitOpen && wbLayout.splitMode === "browser") { closeBrowserPane(); }
+  if (typeof syncGlobalControlsWidth === "function") { syncGlobalControlsWidth(); }
   if (typeof syncBottomPanelModules === "function") { syncBottomPanelModules(); }
   const count = modulesReadyIds.filter(function (id) { return enabledModuleIds.has(id); }).length;
   const badge = document.getElementById("rail-modules-count");

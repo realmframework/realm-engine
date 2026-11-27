@@ -8,13 +8,8 @@ html.is-main-live-voice #main-content { overflow: hidden !important; }
   position: absolute; inset: 0; z-index: 45; display: flex; flex-direction: column; justify-content: space-between;
   padding: clamp(1rem, 2.4vw, 1.75rem) clamp(1.1rem, 3vw, 2.25rem) clamp(1.25rem, 3vh, 2.25rem);
   background: radial-gradient(120% 90% at 50% 42%, color-mix(in oklab, var(--accent) 14%, var(--background)) 0%, color-mix(in oklab, var(--background) 96%, #02040b) 68%);
-  backdrop-filter: blur(18px) saturate(130%); -webkit-backdrop-filter: blur(18px) saturate(130%);
   overflow: hidden; isolation: isolate;
 }
-.lv-stage-bg { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-.lv-nebula { position: absolute; border-radius: 999px; filter: blur(72px); opacity: 0.42; will-change: transform, opacity; }
-.lv-nebula.is-a { width: 28rem; height: 28rem; left: 50%; top: 44%; translate: -64% -56%; background: radial-gradient(circle, color-mix(in oklab, var(--accent) 72%, #7dd3fc), transparent 70%); }
-.lv-nebula.is-b { width: 24rem; height: 24rem; left: 50%; top: 48%; translate: -32% -42%; background: radial-gradient(circle, color-mix(in oklab, var(--accent-glow, #6366f1) 70%, #38bdf8), transparent 72%); }
 .lv-stage-top { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap; }
 .lv-stage-id { display: inline-flex; align-items: center; gap: 0.55rem; min-width: 0; }
 .lv-stage-dot { width: 0.6rem; height: 0.6rem; border-radius: 999px; background: var(--accent); box-shadow: 0 0 12px var(--accent); flex-shrink: 0; }
@@ -37,20 +32,19 @@ html.is-main-live-voice #main-content { overflow: hidden !important; }
   align-items: center; justify-content: center; gap: 1.35rem; padding-block: 0.5rem;
 }
 .lv-stage-orb-btn {
-  position: relative; width: min(21rem, 74vw); height: min(21rem, 74vw); max-height: 44vh; max-width: 44vh;
+  position: relative; inline-size: min(22rem, 68vw, 44vh); aspect-ratio: 1; flex-shrink: 0;
   display: flex; align-items: center; justify-content: center; border: 0; background: transparent; cursor: pointer; border-radius: 999px; padding: 0;
 }
 .lv-stage-orb-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; }
-.lv-stage-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.lv-stage-orb-surface, .lv-stage-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 
-/* Luminous Fluid Plasma Orb (shared by Main Stage .is-lg & Copilot Dock .is-sm) */
+/* Light-weight plasma orb for the inline Copilot dock. */
 .lv-plasma-orb {
   position: relative; border-radius: 999px; overflow: hidden; isolation: isolate; flex-shrink: 0;
   background: radial-gradient(circle at 32% 28%, #eef8ff 0%, color-mix(in oklab, var(--accent) 82%, #60a5fa) 38%, color-mix(in oklab, var(--accent-glow, #3b82f6) 86%, #1d4ed8) 76%, #0b1636 100%);
   box-shadow: 0 0 42px color-mix(in oklab, var(--accent) 44%, transparent), inset 0 0 24px rgba(255, 255, 255, 0.34);
   transition: transform 0.14s ease, opacity 0.2s ease, box-shadow 0.22s ease; will-change: transform, opacity;
 }
-.lv-plasma-orb.is-lg { width: 9.25rem; height: 9.25rem; }
 .lv-plasma-orb.is-sm { width: 3.65rem; height: 3.65rem; box-shadow: 0 6px 26px color-mix(in oklab, var(--accent) 42%, transparent), inset 0 0 14px rgba(255, 255, 255, 0.38); }
 .lv-plasma-layer { position: absolute; inset: -30%; border-radius: 999px; pointer-events: none; will-change: transform; }
 .lv-plasma-layer.is-a { background: radial-gradient(circle at 68% 72%, rgba(255, 255, 255, 0.92) 0%, rgba(224, 242, 254, 0.56) 28%, transparent 58%), radial-gradient(circle at 26% 24%, color-mix(in oklab, var(--accent) 65%, #93c5fd) 0%, transparent 56%); }
@@ -58,8 +52,12 @@ html.is-main-live-voice #main-content { overflow: hidden !important; }
 .lv-plasma-sheen { position: absolute; inset: 0; border-radius: 999px; pointer-events: none; background: radial-gradient(circle at 30% 22%, rgba(255, 255, 255, 0.45) 0%, transparent 46%); }
 .lv-plasma-orb.is-muted { opacity: 0.46; filter: saturate(0.35); }
 .lv-stage-captions { width: min(38rem, 100%); text-align: center; display: flex; flex-direction: column; gap: 0.42rem; min-height: 4.2rem; padding-inline: 0.5rem; }
-.lv-stage-user { margin: 0; font-size: calc(0.84rem * var(--ui-scale, 1)); color: var(--text-subtle); min-height: 1.2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lv-stage-user { margin: 0; font-size: calc(0.84rem * var(--ui-scale, 1)); color: var(--accent); font-style: italic; min-height: 1.2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lv-stage-reply { margin: 0; font-size: calc(1rem * var(--ui-scale, 1)); line-height: 1.55; color: var(--text); max-height: 5.2rem; overflow-y: auto; }
+.lv-stage-hint { margin: .5rem 0 0; color: var(--text-muted); font: .68rem ui-monospace, monospace; }
+#lv-stage-interrupt-btn { color: var(--accent); border-color: color-mix(in oklab, var(--accent) 55%, transparent); }
+#lv-stage-end-btn { color: var(--status-danger); border-color: color-mix(in oklab, var(--status-danger) 48%, transparent); background: color-mix(in oklab, var(--status-danger) 16%, var(--background)); }
+#lv-stage-end-btn:hover { background: color-mix(in oklab, var(--status-danger) 28%, var(--background)); }
 .lv-stage-dock {
   position: relative; z-index: 2; align-self: center; display: inline-flex; align-items: center; gap: 0.7rem;
   padding: 0.45rem 0.65rem; border-radius: 999px; border: 1px solid var(--border-subtle);
@@ -120,7 +118,6 @@ html.is-main-live-voice #main-content { overflow: hidden !important; }
   html:not(.realm-reduce-motion) .cp-lv-bar .lv-plasma-layer.is-a { animation: lv-plasma-swirl 8.5s linear infinite; }
   html:not(.realm-reduce-motion) .lv-stage:not(.is-motion-paused) .lv-plasma-layer.is-b,
   html:not(.realm-reduce-motion) .cp-lv-bar .lv-plasma-layer.is-b { animation: lv-plasma-swirl-rev 11s linear infinite; }
-  html:not(.realm-reduce-motion) .lv-stage:not(.is-motion-paused) .lv-nebula.is-a { animation: lv-nebula-drift 12s ease-in-out infinite alternate; }
   html:not(.realm-reduce-motion) .lv-stage:not(.is-motion-paused) .lv-plasma-orb.is-speaking,
   html:not(.realm-reduce-motion) .cp-lv-bar .lv-plasma-orb.is-speaking { animation: lv-orb-speak 1.15s ease-in-out infinite; }
   html:not(.realm-reduce-motion) .lv-stage:not(.is-motion-paused) .lv-plasma-orb.is-thinking,
@@ -128,7 +125,6 @@ html.is-main-live-voice #main-content { overflow: hidden !important; }
 }
 @keyframes lv-plasma-swirl { from { transform: rotate(0deg) scale(1); } 50% { transform: rotate(180deg) scale(1.08); } to { transform: rotate(360deg) scale(1); } }
 @keyframes lv-plasma-swirl-rev { from { transform: rotate(360deg) scale(1.06); } 50% { transform: rotate(180deg) scale(0.96); } to { transform: rotate(0deg) scale(1.06); } }
-@keyframes lv-nebula-drift { from { transform: translate3d(-16px, -10px, 0) scale(0.96); opacity: 0.34; } to { transform: translate3d(18px, 12px, 0) scale(1.08); opacity: 0.52; } }
 @keyframes lv-orb-speak { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
 @keyframes lv-orb-think { 0%, 100% { transform: scale(0.97); opacity: 0.88; } 50% { transform: scale(1.04); opacity: 1; } }
 </style>"""

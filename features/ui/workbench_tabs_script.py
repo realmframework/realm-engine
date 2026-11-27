@@ -106,7 +106,7 @@ function syncGlobalControlsWidth() {
   const ctrls = document.getElementById("wb-center-controls"), shell = document.getElementById("main-shell");
   if (!ctrls || !shell) { return; }
   const w = ctrls.offsetWidth;
-  if (w > 0) { shell.style.setProperty("--center-ctrl-w", w + "px"); }
+  shell.style.setProperty("--center-ctrl-w", w + "px");
 }
 
 function syncCenterTabbarVisibility(isChatView) {

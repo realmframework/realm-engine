@@ -92,6 +92,22 @@ details.export-menu > summary::-webkit-details-marker { display: none; }
   backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
   border: 1px solid var(--border) !important; box-shadow: var(--dialog-shadow);
 }
+#graph-view { container-type: inline-size; }
+#graph-view [hidden] { display: none !important; }
+.gh-title { position: absolute; inset-block-start: .94rem; inset-inline-start: 1rem; margin: 0; color: var(--text); font-size: clamp(.82rem, 2cqi, 1rem); font-weight: 650; }
+.gh-focus { top: 3rem; }
+@container (max-width: 480px) { .gh-title { max-inline-size: 7rem; } }
+.gh-mode { display: inline-flex; gap: .15rem; border-radius: 999px; padding: .2rem; }
+.gh-mode button, .gh-action { min-block-size: 1.8rem; border-radius: 999px; padding-inline: .58rem; color: var(--text-muted); font-size: .73rem; white-space: nowrap; }
+.gh-mode button:hover, .gh-action:hover { color: var(--text); background: var(--hover-tint); }
+.gh-mode button[aria-pressed="true"] { color: var(--accent); background: color-mix(in oklab, var(--accent) 18%, transparent); }
+.gh-action { display: inline-flex; align-items: center; justify-content: center; }
+.gh-camera-controls { position: absolute; right: 1rem; top: 50%; translate: 0 -50%; z-index: 12; display: grid; gap: .18rem; padding: .25rem; border-radius: .95rem; }
+.gh-help { position: absolute; right: 1rem; top: calc(50% + 3.9rem); z-index: 13; border-radius: .75rem; max-width: min(18rem, 90%); padding: .65rem .8rem; font-size: .75rem; color: var(--text); }
+#graph-view[data-dimension="3d"] .gh-legend-bar { left: 50%; translate: -50% 0; justify-content: center; max-inline-size: calc(100% - 6.5rem); }
+.gh-inspector-copy { display: grid; gap: .12rem; min-width: 0; }
+.gh-inspector-copy strong { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container (max-width: 510px) { #graph-mode-count { display: none; } #graph-orbit-pause { font-size: .65rem; padding-inline: .25rem; } }
 .gh-controls-panel { inline-size: min(21rem, calc(100vw - 2rem)); }
 .gh-scope-group { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.25rem; }
 .gh-scope-btn { display: inline-flex; align-items: center; justify-content: center; border-radius: 0.55rem; padding: 0.45rem 0.65rem; font-size: calc(0.78rem * var(--ui-scale, 1)); font-weight: 500; white-space: nowrap; transition: background-color 0.14s ease, color 0.14s ease; }

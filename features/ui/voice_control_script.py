@@ -116,7 +116,7 @@ function handleVoiceTranscript(target, rawText, alreadyInInput) {
   if (typeof areaStatus === "function") { areaStatus(""); }
   const liveOn = typeof liveVoiceOpen !== "undefined" && liveVoiceOpen;
   if (liveOn && typeof setLiveVoiceUserLine === "function") { setLiveVoiceUserLine(text); }
-  if (liveOn && typeof setLiveVoiceState === "function") { setLiveVoiceState("thinking", text); }
+  if (liveOn && typeof setLiveVoiceState === "function") { setLiveVoiceState("thinking", target === "main" ? "" : text); }
   if (liveOn || voiceAutoSendEnabled || (typeof voiceLoopEnabled !== "undefined" && voiceLoopEnabled)) { dispatchVoicePrompt(target); }
 }
 

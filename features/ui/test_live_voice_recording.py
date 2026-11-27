@@ -28,6 +28,8 @@ class MediaRecorder {
   }
 }
 function t(key) { return key; }
+let userLine = "";
+function setLiveVoiceUserLine(text) { userLine = text; }
 function setLiveVoiceState(state, caption) { savedStates.push([state, caption]); }
 function safeJson(response) { return response.json(); }
 function submitQuery() { submitted.push(prompt.value); prompt.value = ""; }
@@ -74,7 +76,8 @@ async function run() {
     respond = async () => result(phrase);
     await startLocalVoiceCapture("main");
     await rec.finish();
-    assert.deepEqual(savedStates.at(-1), ["thinking", phrase]);
+    assert.deepEqual(savedStates.at(-1), ["thinking", ""]);
+    assert.equal(userLine, phrase);
   }
   assert.deepEqual(submitted, ["Hi", "Hello again"]);
   assert.equal(tracksStopped, 6);

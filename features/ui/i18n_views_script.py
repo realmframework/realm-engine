@@ -4,6 +4,10 @@ I18N_VIEWS_SCRIPT: str = r"""
 const I18N_VIEWS = {
   en: {
     graph_controls: "Graph Controls", graph_guides_links: "{docs} guides · {links} links", graph_guides_n: "{docs} guides",
+    graph_filter_all: "All", graph_filter_notes: "Notes", graph_filter_tags: "Tags", graph_filter_areas: "Areas",
+    graph_core: "Core", graph_brain: "Knowledge Brain", graph_dimension: "Graph dimension", graph_search_fly: "Search to fly", graph_category: "Filter nodes", graph_node_synapse_count: "{nodes} nodes · {links} synapses",
+    graph_pause_orbit: "Pause orbit", graph_resume_orbit: "Resume orbit", graph_help_title: "Graph controls help", graph_help_text: "Drag to orbit, scroll or pinch to zoom, and select a node to focus. Search results can be opened with the keyboard.",
+    graph_orbit_hint: "Drag to orbit · Scroll to zoom", graph_open_note: "Open Note",
     graph_this_ws: "This Workspace", graph_all_ws: "All Workspaces", graph_active_area: "Active Area Only",
     graph_universe: "All Knowledge Areas (Universe View)", graph_filter_ph: "Filter nodes, topics, guides...",
     graph_node_labels: "Node labels", graph_lbl_smart: "Labels: Smart", graph_lbl_all: "Labels: All", graph_lbl_hubs: "Labels: Hubs",
@@ -113,6 +117,10 @@ const I18N_VIEWS = {
   },
   de: {
     graph_controls: "Graph-Steuerung", graph_guides_links: "{docs} Leitfäden · {links} Links", graph_guides_n: "{docs} Leitfäden",
+    graph_filter_all: "Alle", graph_filter_notes: "Notizen", graph_filter_tags: "Tags", graph_filter_areas: "Bereiche",
+    graph_core: "Kern", graph_brain: "Wissensgehirn", graph_dimension: "Graphdimension", graph_search_fly: "Knoten suchen", graph_category: "Knoten filtern", graph_node_synapse_count: "{nodes} Knoten · {links} Synapsen",
+    graph_pause_orbit: "Umlauf pausieren", graph_resume_orbit: "Umlauf fortsetzen", graph_help_title: "Hilfe zur Graphsteuerung", graph_help_text: "Ziehen zum Drehen, scrollen oder aufziehen zum Zoomen. Wähle einen Knoten, um ihn zu fokussieren.",
+    graph_orbit_hint: "Ziehen zum Drehen · Scrollen zum Zoomen", graph_open_note: "Notiz öffnen",
     graph_this_ws: "Dieser Bereich", graph_all_ws: "Alle Bereiche", graph_active_area: "Nur aktiver Bereich",
     graph_universe: "Alle Wissensbereiche (Universum)", graph_filter_ph: "Knoten, Themen, Leitfäden filtern...",
     graph_node_labels: "Knoten-Labels", graph_lbl_smart: "Labels: Smart", graph_lbl_all: "Labels: Alle", graph_lbl_hubs: "Labels: Themen",
@@ -222,6 +230,10 @@ const I18N_VIEWS = {
   },
   es: {
     graph_controls: "Controles del grafo", graph_guides_links: "{docs} guías · {links} enlaces", graph_guides_n: "{docs} guías",
+    graph_filter_all: "Todo", graph_filter_notes: "Notas", graph_filter_tags: "Etiquetas", graph_filter_areas: "Áreas",
+    graph_core: "Núcleo", graph_brain: "Cerebro de conocimiento", graph_dimension: "Dimensión del grafo", graph_search_fly: "Buscar nodos", graph_category: "Filtrar nodos", graph_node_synapse_count: "{nodes} nodos · {links} sinapsis",
+    graph_pause_orbit: "Pausar órbita", graph_resume_orbit: "Reanudar órbita", graph_help_title: "Ayuda del grafo", graph_help_text: "Arrastra para orbitar, desplázate o pellizca para ampliar y selecciona un nodo para enfocarlo.",
+    graph_orbit_hint: "Arrastra para orbitar · Desplázate para ampliar", graph_open_note: "Abrir nota",
     graph_this_ws: "Este espacio", graph_all_ws: "Todos los espacios", graph_active_area: "Solo espacio activo",
     graph_universe: "Todos los espacios (Vista universo)", graph_filter_ph: "Filtrar nodos, temas, guías...",
     graph_node_labels: "Etiquetas de nodos", graph_lbl_smart: "Etiquetas: Auto", graph_lbl_all: "Etiquetas: Todas", graph_lbl_hubs: "Etiquetas: Temas",

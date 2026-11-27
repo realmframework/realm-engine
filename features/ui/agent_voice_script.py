@@ -161,7 +161,7 @@ function bindAgentEditorVoice(form) {
   });
 }
 
-async function playSpeechResponse(res, onDone, isCurrent) {
+async function playSpeechResponse(res, onDone, isCurrent, onPlaying) {
   if (!res.ok || !isCurrent()) { return false; }
   const blob = await res.blob();
   if (!blob.size || !isCurrent()) { return false; }
@@ -173,6 +173,7 @@ async function playSpeechResponse(res, onDone, isCurrent) {
     onDone?.();
   };
   activeAudio.onended = activeAudio.onerror = finish;
+  activeAudio.onplaying = () => { if (isCurrent()) { onPlaying?.(); } };
   if (typeof connectAmbientAudio === "function") { connectAmbientAudio(activeAudio); }
   try { await activeAudio.play(); } catch (_e) { finish(); }
   return true;
@@ -183,16 +184,17 @@ async function speakVoiceReply(rawText, onDone, agentId) {
   if (!clean) { onDone?.(); return; }
   const liveOn = typeof liveVoiceOpen !== "undefined" && liveVoiceOpen;
   const muted = liveOn && liveVoiceSpeakerMuted;
-  if (liveOn) { setLiveVoiceState(muted ? "idle" : "speaking", clean.slice(0, 320)); }
+  if (liveOn) { setLiveVoiceState(muted ? "idle" : "synthesizing", clean.slice(0, 320)); }
   if (muted) { onDone?.(); return; }
 
   stopActiveAudio();
   const operation = speechOp, version = areaVersion, profile = speechProfileFor(agentId);
   const isCurrent = () => operation === speechOp && version === areaVersion;
+  const onPlaying = () => { if (liveOn && liveVoiceOpen) { setLiveVoiceState("speaking"); } };
   const language = typeof activeLanguage === "string" ? activeLanguage : "en";
   if (isVoiceEnabled(profile)) {
     try {
-      if (await playSpeechResponse(await requestSpeech(profile, clean, language), onDone, isCurrent)) { return; }
+      if (await playSpeechResponse(await requestSpeech(profile, clean, language), onDone, isCurrent, onPlaying)) { return; }
     } catch (_e) {}
   }
   if (!isCurrent()) { return; }
@@ -203,7 +205,7 @@ async function speakVoiceReply(rawText, onDone, agentId) {
   } else {
     try {
       const system = { model: "system", voice: "default", exact: false, replyAgentId: agentId };
-      if (await playSpeechResponse(await requestSpeech(system, clean, language), onDone, isCurrent)) { return; }
+      if (await playSpeechResponse(await requestSpeech(system, clean, language), onDone, isCurrent, onPlaying)) { return; }
     } catch (_e) {}
   }
   if (isCurrent()) { onDone?.(); }

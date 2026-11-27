@@ -1,9 +1,12 @@
 """Futuristic Main-Chat Live Voice Stage & Non-Blocking Copilot Inline Plasma Orb Dock."""
 
-LIVE_VOICE_SCRIPT: str = r"""
+from features.ui.voice_orb_script import VOICE_ORB_SCRIPT
+
+LIVE_VOICE_SCRIPT: str = VOICE_ORB_SCRIPT + r"""
 let liveVoiceOpen = false, liveVoiceTarget = "main", liveVoiceMuted = false, liveVoiceSpeakerMuted = false;
-let liveVoiceState = "idle", liveVoiceMotionPaused = false, liveVoiceRms = 0, liveVoiceSmoothRms = 0;
-let liveVoiceRaf = null, liveVoiceClock = 0, liveVoiceLastTs = 0;
+let liveVoiceState = "idle", liveVoiceMotionPaused = false, liveVoiceRms = 0;
+let liveVoiceRaf = null, liveVoiceLastTs = 0;
+let liveVoiceOrbState = makeVoiceOrbState(), liveVoiceOrbSize = null, liveVoiceOrbTokens = null;
 
 function syncVoiceWaveButtons() {
   const mainWave = document.getElementById("live-voice-btn");
@@ -20,67 +23,34 @@ function lvReducedMotion() {
 }
 
 function lvPaletteRgb() {
-  if (typeof getAmbientPalette === "function") { return getAmbientPalette(); }
-  return { accent: [75, 184, 232], glow: [99, 102, 241], core: [232, 246, 255] };
+  const palette = getAmbientPalette();
+  if (liveVoiceOrbTokens?.base === palette) { return liveVoiceOrbTokens; }
+  const styles = getComputedStyle(document.documentElement);
+  const color = (key, fallback) => {
+    const tokens = styles.getPropertyValue(key).match(/#[0-9a-f]{6}/gi) || [];
+    return parseHexRgb(tokens[palette.isDark && tokens.length > 1 ? 1 : 0], fallback);
+  };
+  liveVoiceOrbTokens = { ...palette, base: palette, ok: color("--status-ok", "#34D399"), warn: color("--status-warn", "#FCD34D") };
+  return liveVoiceOrbTokens;
 }
 
-function drawLiveVoiceCanvas(dt, staticOnly) {
+function drawLiveVoiceCanvas(dt, still) {
   const canvas = document.getElementById("lv-stage-canvas");
-  if (!canvas || !liveVoiceOpen || liveVoiceTarget !== "main") { return; }
-  const ctx = canvas.getContext("2d");
-  if (!ctx) { return; }
-  const rect = canvas.getBoundingClientRect();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = Math.max(220, Math.round(rect.width || 336));
-  const h = Math.max(220, Math.round(rect.height || 336));
+  if (!canvas || !liveVoiceOpen || liveVoiceTarget !== "main" || document.hidden) { return; }
+  const ctx = canvas.getContext("2d"), rect = liveVoiceOrbSize || canvas.getBoundingClientRect();
+  const w = rect.width, h = rect.height, dpr = Math.min(window.devicePixelRatio || 1, 2);
+  if (!ctx || !w || !h) { return; }
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
     canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
   }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  let targetLvl = 0;
-  if (liveVoiceState === "listening" && !liveVoiceMuted) { targetLvl = Math.min(1, liveVoiceRms * 5.8); }
-  else if (liveVoiceState === "speaking" && !liveVoiceSpeakerMuted) {
-    const amb = typeof ambientVoiceLevel === "number" ? ambientVoiceLevel : 0;
-    targetLvl = amb > 0.04 ? amb : (0.36 + 0.24 * Math.sin(liveVoiceClock * 5.4) + 0.14 * Math.sin(liveVoiceClock * 9.1));
-  } else if (liveVoiceState === "thinking" || liveVoiceState === "transcribing") {
-    targetLvl = 0.22 + 0.1 * Math.sin(liveVoiceClock * 3.1);
-  }
-  if (staticOnly) { liveVoiceSmoothRms = targetLvl * 0.45; }
-  else {
-    const rate = targetLvl > liveVoiceSmoothRms ? 12 : 5.5;
-    liveVoiceSmoothRms += (targetLvl - liveVoiceSmoothRms) * (1 - Math.exp(-rate * Math.max(0.008, dt)));
-    liveVoiceClock += dt * (liveVoiceState === "thinking" ? 1.55 : (1 + liveVoiceSmoothRms * 0.65));
-  }
-  const cx = w / 2, cy = h / 2, baseR = Math.min(w, h) * 0.305, lvl = liveVoiceSmoothRms;
-  const pal = lvPaletteRgb(), cAcc = pal.accent || [75, 184, 232], cGlw = pal.glow || [99, 102, 241], cCore = pal.core || [235, 248, 255];
-  const rgba = function (rgb, a) { return "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + "," + a.toFixed(3) + ")"; };
-  const rings = [
-    { rOff: 8 + lvl * 14, amp: 3.5 + lvl * 16, f1: 3, f2: 5, spd: 1.4, col: cCore, alpha: 0.36 + lvl * 0.38, width: 1.8 },
-    { rOff: 22 + lvl * 22, amp: 4.5 + lvl * 20, f1: 4, f2: 7, spd: -1.1, col: cAcc, alpha: 0.28 + lvl * 0.34, width: 1.4 },
-    { rOff: 38 + lvl * 30, amp: 3.0 + lvl * 14, f1: 2, f2: 6, spd: 0.85, col: cGlw, alpha: 0.18 + lvl * 0.24, width: 1.1 },
-  ];
-  const steps = 96;
-  for (let ri = 0; ri < rings.length; ri++) {
-    const rg = rings[ri];
-    ctx.beginPath();
-    for (let i = 0; i <= steps; i++) {
-      const a = (i / steps) * Math.PI * 2;
-      const deform = staticOnly ? 0 : (Math.sin(a * rg.f1 + liveVoiceClock * rg.spd + ri) * rg.amp * 0.62 + Math.cos(a * rg.f2 - liveVoiceClock * rg.spd * 1.3 + ri * 2) * rg.amp * 0.38);
-      const rad = baseR + rg.rOff + deform;
-      const x = cx + Math.cos(a) * rad, y = cy + Math.sin(a) * rad;
-      if (i === 0) { ctx.moveTo(x, y); } else { ctx.lineTo(x, y); }
-    }
-    ctx.closePath();
-    ctx.strokeStyle = rgba(rg.col, Math.min(0.9, rg.alpha));
-    ctx.lineWidth = rg.width;
-    ctx.stroke();
-  }
-  const orb = document.getElementById("lv-stage-orb");
-  if (orb && !staticOnly) {
-    const sc = 1 + lvl * 0.14;
-    orb.style.transform = "scale(" + sc.toFixed(3) + ")";
-  }
+  const speaking = liveVoiceState === "speaking" && !liveVoiceSpeakerMuted;
+  const listening = liveVoiceState === "listening", muted = liveVoiceState === "muted" || liveVoiceMuted;
+  const thinking = ["thinking", "transcribing", "synthesizing"].includes(liveVoiceState);
+  const audio = speaking && !still ? sampleVoiceEnergy(dt) : 0;
+  stepVoiceOrb(liveVoiceOrbState, { listening, speaking, thinking, muted, mic: still ? 0 : liveVoiceRms, audio }, dt, still);
+  paintVoiceOrb(ctx, w, h, liveVoiceOrbState, lvPaletteRgb(), still);
 }
 
 function stopLiveVoiceCanvas() {
@@ -145,14 +115,14 @@ function setLiveVoiceStreamPreview(md) {
 
 function setLiveVoiceState(state, caption) {
   liveVoiceState = state || "idle";
-  const labels = { listening: "Listening…", transcribing: "Transcribing…", thinking: "Thinking…", speaking: "Speaking…", muted: "Mic muted", idle: "Ready" };
+  const labels = { listening: "Listening…", transcribing: "Transcribing…", synthesizing: "Synthesizing…", thinking: "Thinking…", speaking: "Speaking…", muted: "Mic muted", idle: "Ready" };
   const label = labels[liveVoiceState] || liveVoiceState;
   const isSpeak = liveVoiceState === "speaking" && !liveVoiceSpeakerMuted;
-  const isThink = liveVoiceState === "thinking" || liveVoiceState === "transcribing";
+  const isThink = ["thinking", "transcribing", "synthesizing"].includes(liveVoiceState);
   const isMute = liveVoiceState === "muted" || liveVoiceMuted;
   [["lv-status", "lv-transcript", "lv-orb"], ["lv-stage-status", "lv-stage-reply", "lv-stage-orb"], ["cp-lv-status", "cp-lv-caption", "cp-lv-orb"]].forEach(function ([stId, capId, orbId]) {
     const stEl = document.getElementById(stId), capEl = document.getElementById(capId), orb = document.getElementById(orbId);
-    if (stEl) { stEl.textContent = label; }
+    if (stEl && stEl.textContent !== label) { stEl.textContent = label; }
     if (caption !== undefined && capEl) { capEl.textContent = String(caption || ""); }
     if (orb) {
       orb.classList.toggle("is-speaking", isSpeak);
@@ -162,6 +132,7 @@ function setLiveVoiceState(state, caption) {
     }
   });
   const cpRing = document.getElementById("cp-lv-ring");
+  if (liveVoiceOpen && lvReducedMotion()) { drawLiveVoiceCanvas(0, true); }
   if (cpRing && liveVoiceState !== "listening") { cpRing.style.transform = "scale(1)"; cpRing.style.opacity = isSpeak ? "0.68" : "0.35"; }
   const ring = document.getElementById("lv-orb-ring");
   if (ring && liveVoiceState !== "listening") { ring.style.transform = "scale(1)"; ring.style.opacity = "0.35"; }
@@ -182,7 +153,7 @@ function updateLiveVoiceLevel(rms) {
 function openLiveVoiceSession(target) {
   const tgt = target === "copilot" ? "copilot" : "main";
   if (liveVoiceOpen && liveVoiceTarget !== tgt) { closeLiveVoiceSession(); }
-  liveVoiceTarget = tgt; liveVoiceOpen = true; liveVoiceMuted = false; liveVoiceSpeakerMuted = false; liveVoiceRms = 0; liveVoiceSmoothRms = 0;
+  liveVoiceTarget = tgt; liveVoiceOpen = true; liveVoiceMuted = false; liveVoiceSpeakerMuted = false; liveVoiceRms = 0; liveVoiceOrbState = makeVoiceOrbState();
   const agName = tgt === "copilot"
     ? (((typeof cpSelectedAgent === "function" && cpSelectedAgent()) || {}).name || "Copilot")
     : (typeof activeAgentName === "function" ? activeAgentName() : "Saga");
@@ -211,11 +182,12 @@ function openLiveVoiceSession(target) {
     if (!modal.open) { modal.showModal(); }
   }
   syncVoiceWaveButtons();
+  syncAmbientMotion();
   if (typeof toggleVoiceCapture === "function") { toggleVoiceCapture(liveVoiceTarget); }
 }
 
 function closeLiveVoiceSession() {
-  liveVoiceOpen = false; liveVoiceMuted = false; liveVoiceRms = 0; liveVoiceSmoothRms = 0;
+  liveVoiceOpen = false; liveVoiceMuted = false; liveVoiceRms = 0; liveVoiceOrbState = makeVoiceOrbState();
   stopLiveVoiceCanvas();
   if (typeof voiceLoopRestartTimer !== "undefined") { clearTimeout(voiceLoopRestartTimer); }
   if (typeof stopVoiceCapture === "function") { stopVoiceCapture(true); }
@@ -228,6 +200,7 @@ function closeLiveVoiceSession() {
   document.documentElement.classList.remove("is-main-live-voice");
   if (modal && modal.open) { modal.close(); }
   syncVoiceWaveButtons();
+  syncAmbientMotion();
 }
 
 function toggleLiveVoiceMicMute() {
@@ -247,7 +220,7 @@ function toggleLiveVoiceSpeakerMute() {
   syncLiveVoiceControlStates();
   if (liveVoiceSpeakerMuted && typeof stopActiveAudio === "function") {
     stopActiveAudio();
-    if (liveVoiceOpen && !liveVoiceMuted && liveVoiceState === "speaking") {
+    if (liveVoiceOpen && !liveVoiceMuted && ["synthesizing", "speaking"].includes(liveVoiceState)) {
       setLiveVoiceState("listening");
       if (typeof scheduleVoiceLoopResume === "function") { scheduleVoiceLoopResume(liveVoiceTarget); }
     }
@@ -255,11 +228,17 @@ function toggleLiveVoiceSpeakerMute() {
 }
 
 function interruptLiveVoice() {
+  liveVoiceOrbState.ripple = 0; liveVoiceOrbState.bounce = 1;
+  if (liveVoiceTarget === "main" && liveVoiceState === "thinking" && typeof lastMainPromptWasVoice !== "undefined" && lastMainPromptWasVoice) {
+    stopActiveRequest();
+  }
   if (typeof stopActiveAudio === "function") { stopActiveAudio(); }
   liveVoiceMuted = false;
   syncLiveVoiceControlStates();
   setLiveVoiceState("listening", liveVoiceTarget === "copilot" ? "Listening…" : "Listening — go ahead.");
-  if (typeof toggleVoiceCapture === "function") { toggleVoiceCapture(liveVoiceTarget); }
+  const recording = typeof voiceActiveTarget !== "undefined" && voiceActiveTarget === liveVoiceTarget
+    && (voiceRec || voiceSpeechRec || activeRecognition);
+  if (!recording && typeof toggleVoiceCapture === "function") { toggleVoiceCapture(liveVoiceTarget); }
 }
 
 function bindLiveVoiceUX() {
@@ -278,7 +257,15 @@ function bindLiveVoiceUX() {
   const setOpenBtn = document.getElementById("lv-open-settings-btn");
   if (setOpenBtn) { setOpenBtn.addEventListener("click", function () { if (settingsModal && settingsModal.open) { settingsModal.close(); } openLiveVoiceSession("main"); }); }
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && liveVoiceOpen && liveVoiceTarget === "main" && !document.querySelector("dialog[open]")) { closeLiveVoiceSession(); } });
-  document.addEventListener("visibilitychange", function () { if (liveVoiceOpen && liveVoiceTarget === "main") { if (document.hidden) { stopLiveVoiceCanvas(); } else { startLiveVoiceCanvas(); } } });
+  const canvas = document.getElementById("lv-stage-canvas");
+  if (canvas) {
+    new ResizeObserver(([event]) => {
+      liveVoiceOrbSize = event.contentRect.width ? event.contentRect : null;
+      if (lvReducedMotion()) { drawLiveVoiceCanvas(0, true); }
+    }).observe(canvas);
+  }
+  document.addEventListener("visibilitychange", startLiveVoiceCanvas);
+  window.matchMedia("(prefers-reduced-motion: reduce)").addEventListener("change", startLiveVoiceCanvas);
   syncLiveVoiceControlStates();
   syncVoiceWaveButtons();
 }

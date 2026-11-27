@@ -36,7 +36,6 @@ _ICON_MOTION = (
 
 MAIN_LIVE_VOICE_STAGE_HTML: str = (
     '<section id="live-voice-stage" hidden aria-label="Live Voice Conversation" class="lv-stage">'
-    '<div class="lv-stage-bg" aria-hidden="true"><span class="lv-nebula is-a"></span><span class="lv-nebula is-b"></span></div>'
     '<header class="lv-stage-top">'
     '<div class="lv-stage-id">'
     '<span id="lv-stage-dot" class="lv-stage-dot" aria-hidden="true"></span>'
@@ -45,19 +44,17 @@ MAIN_LIVE_VOICE_STAGE_HTML: str = (
     "</div>"
     '<div class="lv-stage-top-actions">'
     f'<button id="lv-stage-motion-btn" type="button" aria-pressed="false" title="Pause or resume ambient voice visuals" class="lv-stage-ghost">{_ICON_MOTION}<span id="lv-stage-motion-lbl">Pause Motion</span></button>'
-    f'<button id="lv-stage-chat-btn" type="button" title="Return to chat transcript" class="lv-stage-ghost">{_ICON_CHAT}<span>Show Chat</span></button>'
+    f'<button id="lv-stage-chat-btn" type="button" title="Return to chat transcript" class="lv-stage-ghost">{_ICON_CHAT}<span>Chat</span></button>'
     "</div>"
     "</header>"
     '<div class="lv-stage-center">'
     '<button id="lv-stage-orb-btn" type="button" aria-label="Tap to interrupt and speak" title="Tap to interrupt and speak" class="lv-stage-orb-btn">'
-    '<canvas id="lv-stage-canvas" width="680" height="680" class="lv-stage-canvas" aria-hidden="true"></canvas>'
-    '<div id="lv-stage-orb" class="lv-plasma-orb is-lg" aria-hidden="true">'
-    '<span class="lv-plasma-layer is-a"></span><span class="lv-plasma-layer is-b"></span><span class="lv-plasma-sheen"></span>'
-    "</div>"
+    '<span id="lv-stage-orb" class="lv-stage-orb-surface" aria-hidden="true"><canvas id="lv-stage-canvas" class="lv-stage-canvas"></canvas></span>'
     "</button>"
     '<div class="lv-stage-captions">'
     '<p id="lv-stage-user" class="lv-stage-user" aria-live="polite"></p>'
     '<p id="lv-stage-reply" class="lv-stage-reply" aria-live="polite">Speak naturally — I am listening and ready.</p>'
+    '<p class="lv-stage-hint">Click the orb to interrupt</p>'
     "</div>"
     "</div>"
     '<footer class="lv-stage-dock" role="toolbar" aria-label="Live voice controls">'

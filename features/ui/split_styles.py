@@ -129,8 +129,8 @@ html.is-embed #active-stream { padding-top: 0.35rem !important; gap: 0.75rem !im
 html.is-embed #active-stream > #chat-stream:empty, html.is-embed #active-stream > #tutor:empty { display: none !important; }
 html.is-embed #library-view > div:first-child { padding-top: 0.5rem !important; }
 @media (max-width: 959px) {
-  #center-split-btn, #layout-bottom-btn, #wb-center-controls { display: none !important; }
-  #center-tabbar { padding-right: calc(0.65rem + 36px) !important; }
+  #center-split-btn, #layout-bottom-btn { display: none !important; }
+  #center-tabbar { padding-right: calc(var(--center-ctrl-w, 0px) + 0.65rem + 40px) !important; }
   #center-editor-row.has-split { grid-template-columns: minmax(0, 1fr) !important; }
   #center-split-resizer, #center-editor-row:not(.is-split-solo) #center-split-pane, #bottom-panel-resizer, #bottom-panel, #right-sidebar-resizer { display: none !important; }
   #workbench-center-col.has-bottom { grid-template-rows: minmax(0, 1fr) !important; }

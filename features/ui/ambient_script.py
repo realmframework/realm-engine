@@ -200,7 +200,8 @@ function drawAmbientScene(scene, dt) {
 function visibleAmbientScene() {
   if (document.hidden) { return null; }
   if (ambientPreview) { return ambientPreview.visible ? ambientPreview.scene : null; }
-  if (document.documentElement.classList.contains("is-restoring-workspace")) { return null; }
+  const classes = document.documentElement.classList;
+  if (classes.contains("is-restoring-workspace") || classes.contains("is-main-live-voice")) { return null; }
   return ambientEnabled && !ambientPausedByGraph && !ambientHiddenByBrowser ? ambientScene : null;
 }
 function ambientShouldAnimate() {

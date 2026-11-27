@@ -32,9 +32,9 @@ async function syncBrowserViewportSize(force) {
 function syncSplitBrowserPaneVisibility(isBrowser) {
   const show = Boolean(isBrowser);
   const sh = document.getElementById("split-chat-header"), sf = document.getElementById("center-split-frame");
-  const bm = document.getElementById("browser-modal"), rb = document.getElementById("rail-browser-btn"), rc = document.getElementById("bp-restore-chat-btn");
+  const bm = document.getElementById("browser-modal"), rb = document.getElementById("topbar-browser-btn"), rc = document.getElementById("bp-restore-chat-btn");
   if (sh) { sh.hidden = show; } if (sf) { sf.hidden = show; } if (bm) { bm.hidden = !show; }
-  if (rb) { rb.classList.toggle("is-active", show); }
+  if (rb) { rb.setAttribute("aria-pressed", String(show)); }
   if (rc && typeof wbLayout !== "undefined") { rc.hidden = !(show && wbLayout.splitSolo); }
   if (!show) { stopBrowserStream(false); syncNativeBrowserBounds(true); }
   else if (browserOverview && browserOverview.running) {
@@ -221,8 +221,8 @@ function bindBrowserUX() {
   if (typeof bindAnchoredPopover === "function") { bindAnchoredPopover("bp-bm-popover", "bp-bm-menu-btn", { align: "right" }); }
   window.REALM_MODULE_COMMANDS = window.REALM_MODULE_COMMANDS || [];
   window.REALM_MODULE_COMMANDS.push(function () { return { group: "cmd_grp_actions", id: "act-browser", mod: "browser_pilot", label: t("bp_title"), sub: "Split-Pane Built-In Browser", kbd: "", run: function () { openBrowserHub(""); } }; });
-  const railBtn = document.getElementById("rail-browser-btn");
-  if (railBtn) { railBtn.addEventListener("click", function () { if (typeof wbLayout !== "undefined" && wbLayout.splitOpen && wbLayout.splitMode === "browser") { closeBrowserPane(); } else { openBrowserHub(""); } }); }
+  const globe = document.getElementById("topbar-browser-btn");
+  if (globe) { globe.addEventListener("click", function () { if (typeof wbLayout !== "undefined" && wbLayout.splitOpen && wbLayout.splitMode === "browser") { closeBrowserPane(); } else { openBrowserHub(""); } }); }
   const closeB = document.getElementById("close-browser-modal"); if (closeB) { closeB.addEventListener("click", closeBrowserPane); }
   const restoreB = document.getElementById("bp-restore-chat-btn");
   if (restoreB) { restoreB.addEventListener("click", function () { if (typeof wbLayout !== "undefined") { wbLayout.splitSolo = false; syncSplitBrowserPaneVisibility(true); if (typeof applyWorkbenchGrid === "function") { applyWorkbenchGrid(); } } }); }

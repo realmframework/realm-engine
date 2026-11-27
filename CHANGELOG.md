@@ -7,6 +7,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Explore the Knowledge Brain in 3D with orbit, zoom and search-to-focus. Switch to the existing 2D graph while keeping your filters and selection.
+- The Live Voice orb follows the agent theme and responds to listening, synthesis, playback and mute. Click it to interrupt and speak.
 - Workflows gives the graph and step list the full workspace, with compact controls and an on-demand panel for the step inspector, runs, or workflow settings.
 - Start with Saga and five protected class agents. Upgrading removes the retired starter agents from the roster, including edited copies. Choose a class theme or a separate palette, and create named themes from the shared Millennium-based editor.
 - Simplify Edit Agent around the agent’s name, role, and instructions, with expandable Model and replies, Voice output, and Advanced settings. Provider catalogs suggest a shorter list when price data is available and retain the full chat catalog otherwise.
@@ -65,7 +67,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Hardened Programming Studio command runner with fixed `shell=False` auto-detected presets, `O_NOFOLLOW` / canonical path checks on `DECISIONS/`, and Blueprint Pack (`.realm-pack.zip`) declarative-only extraction with zip-bomb and path-traversal guards.
 - Added [NOTICE](NOTICE) documenting MIT software licensing, REALM Framework v2.0 (CC BY-SA 4.0) attribution, Health & Vitality non-medical personal-wellness disclaimer (localized EN/DE/ES), and updated GDPR/EU AI Act audit scope text.
 
+### Changed
+- Open the Built-In Browser from the globe in the top toolbar while its module is enabled.
+
 ### Fixed
+- Standalone greetings receive a short reply without vault retrieval or the agent’s default answer format. Explicit format requests still work.
 - Keep the searchable Chat and Copilot model pickers attached to their buttons, including at the bottom of the desktop window.
 - Browser Pilot fits Copilot and chat browser steps to the selected model’s context window. Verification screens stop automated browsing and ask the user to continue in the open browser.
 - Agent editing starts at the top with Save Agent visible. Leaving with edits offers Save, Discard, or Keep editing.

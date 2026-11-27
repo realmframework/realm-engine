@@ -123,13 +123,13 @@ def _cached_area_chunks(directory: Path, ingest: Callable[[Path], list[Knowledge
     return ingest(directory)
 
 
-def graph_payload(areas: list[KnowledgeArea], root: Path, ingest: Callable[[Path], list[KnowledgeChunk]], url_template: str = "", excluded_map: dict[str, list[str]] | None = None) -> dict[str, object]:
+def graph_payload(areas: list[KnowledgeArea], root: Path, ingest: Callable[[Path], list[KnowledgeChunk]], url_template: str = "", excluded_map: dict[str, list[str]] | None = None, *, brain: bool = False) -> dict[str, object]:
     nodes, links = [], []
     for area in areas:
         raw_chunks = _cached_area_chunks(area_path(area.name, root), ingest, root)
         excluded = (excluded_map or {}).get(area.name, [])
         chunks = [c for c in raw_chunks if not (c.subfolder and any(c.subfolder == ex or c.subfolder.startswith(ex + "/") for ex in excluded))] if excluded else raw_chunks
-        area_nodes, area_links = area_graph(area, chunks, url_template=url_template)
+        area_nodes, area_links = area_graph(area, chunks, url_template=url_template, brain=brain)
         nodes.extend(area_nodes)
         links.extend(area_links)
     return {"nodes": nodes, "links": links, "areas": [a.model_dump() for a in areas]}

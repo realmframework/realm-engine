@@ -148,6 +148,7 @@ function applyReadingComfort(cfg, persistLocal) {
   else if (typeof setAmbientEffects === "function") {
     setAmbientEffects(!rm && (workspaceConfig.ambient_effects !== false), false);
   }
+  if (typeof startLiveVoiceCanvas === "function") { startLiveVoiceCanvas(); }
   if (typeof window.syncGraphMotion === "function") { window.syncGraphMotion(); }
   if (typeof broadcastToEmbedFrames === "function") { broadcastToEmbedFrames({ type: "realm:sync-theme", comfort: readingComfort }); }
 }

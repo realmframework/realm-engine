@@ -1,6 +1,7 @@
 """Compose scoped retrieval and deterministic refusal before any answer generation."""
 
 import inspect
+import re
 from collections.abc import Callable
 
 from core.contracts import (
@@ -14,6 +15,30 @@ from core.contracts import (
 from core.scope import is_navigation, matches_scope
 from core.web_search import search_web_context
 from features.ui import workspace
+
+_GREETINGS = {
+    "en": "Hi! How can I help?",
+    "de": "Hallo! Wie kann ich dir helfen?",
+    "es": "¡Hola! ¿En qué puedo ayudarte?",
+}
+
+
+def standalone_greeting(payload: ChatTurnRequest, language: str) -> TutorResponse | None:
+    if not payload.ask_tutor or payload.format_id or payload.instruction_prefix.strip() or payload.use_web_search:
+        return None
+    if not re.fullmatch(r"[¡¿]?(?:hi|hello|hey|hiya|hallo|hola|moin|guten morgen|guten tag|good morning|buenos días)[.!?]*", payload.query.strip().casefold()):
+        return None
+    return TutorResponse(answer=_GREETINGS[language], cited_titles=[], knowledge_gap_detected=False, recommended_topics=[])
+
+
+def greeting_retrieval(payload: ChatTurnRequest) -> tuple[SearchQuery, list[SearchResult], dict[str, object]]:
+    query = workspace.build_search_query(payload.query, None, payload.top_k, "lexical", payload.rrf_k)
+    return query, [], {"label": "Greeting", "intent": "greeting", "routed_query": payload.query, "top_k": query.top_k, "retrieval_mode": query.retrieval_mode, "rrf_k": query.rrf_k}
+
+
+def cited_titles(results: list[SearchResult]) -> list[str]:
+    web = [r.chunk.title for r in results if (r.chunk.url or "web" in r.chunk.tags) and r.chunk.title]
+    return list(dict.fromkeys([*web, *(r.chunk.title for r in results if r.chunk.title and r.chunk.title not in web)][:8]))
 
 
 def retrieve(payload: ChatTurnRequest, chunks: list[KnowledgeChunk], history: list[tuple[str, str]], route: Callable[..., dict[str, object]], search: Callable[..., list[SearchResult]], embed: Callable[..., list[float]], policy: WorkspaceConfig | None = None) -> tuple[SearchQuery, list[SearchResult], dict[str, object]]:
@@ -60,3 +85,8 @@ def answer(payload: ChatTurnRequest, results: list[SearchResult], history: list[
     params = inspect.signature(tutor).parameters
     extra = {"persona_instruction": persona_instruction} if persona_instruction and ("persona_instruction" in params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())) else {}
     return tutor(payload.query, results, config, history=history, temperature=payload.temperature, **extra)
+
+
+def browser_messages(agent_name: str, persona: str, fmt: str, history: list[tuple[str, str]], query: str) -> list[dict[str, str]]:
+    sys_txt = "\n\n".join(p for p in (persona.strip(), fmt.strip()) if p) or f"You are {agent_name}, REALM Engine's workspace assistant."
+    return [{"role": "system", "content": sys_txt}, *(m for hq, ha in history[-6:] for m in ({"role": "user", "content": hq}, {"role": "assistant", "content": ha})), {"role": "user", "content": query}]

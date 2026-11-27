@@ -20,7 +20,6 @@ ACTIVITY_RAIL_HTML: str = (
     f'<button id="rail-req-btn" type="button" data-mod-gate="requirements_eng" class="rail-btn" aria-label="Requirements Studio" title="Requirements Studio" data-i18n-aria-label="rq_title" data-i18n-title="rq_title">{ic.ICON_REQ}</button>'
     f'<button id="rail-seo-btn" type="button" data-mod-gate="seo_aeo_geo" class="rail-btn" aria-label="SEO, AEO &amp; GEO Studio" title="SEO, AEO &amp; GEO Studio" data-i18n-aria-label="seo_title" data-i18n-title="seo_title">{ic.ICON_SEO}</button>'
     f'<button id="rail-prog-btn" type="button" data-mod-gate="programming" class="rail-btn" aria-label="Programming Studio" title="Programming Studio" data-i18n-aria-label="pr_title" data-i18n-title="pr_title">{ic.ICON_PROG}</button>'
-    f'<button id="rail-browser-btn" type="button" data-mod-gate="browser_pilot" class="rail-btn" aria-label="Built-In Browser" title="Built-In Browser" data-i18n-aria-label="bp_title" data-i18n-title="bp_title">{ic.ICON_BROWSER}</button>'
     f'<button id="rail-channels-btn" type="button" data-mod-gate="channels_bridge" class="rail-btn" aria-label="Messaging Channels Bridge" title="Messaging Channels Bridge" data-i18n-aria-label="ch_title" data-i18n-title="ch_title">{ic.ICON_CHANNELS}</button>'
     f'<button id="rail-social-btn" type="button" data-mod-gate="social_studio" class="rail-btn" aria-label="Social, Media &amp; Reels Studio" title="Social, Media &amp; Reels Studio" data-i18n-aria-label="soc_title" data-i18n-title="soc_title">{ic.ICON_SOCIAL}</button>'
     f'<button id="rail-finance-btn" type="button" data-mod-gate="finance_studio" class="rail-btn" aria-label="Solo Finance, Receipts &amp; Invoices" title="Solo Finance, Receipts &amp; Invoices" data-i18n-aria-label="fin_title" data-i18n-title="fin_title">{ic.ICON_FINANCE}</button>'
@@ -134,8 +133,9 @@ SIDEBAR_HTML: str = (
 )
 
 CENTER_LAYOUT_CONTROLS_HTML: str = (
-    '<div id="wb-center-controls" aria-label="Bottom panel controls">'
+    '<div id="wb-center-controls" aria-label="Workspace panel controls">'
     '<button id="topbar-timer-pill" type="button" hidden title="Open Time &amp; Impact">00:00</button>'
+    f'<button id="topbar-browser-btn" type="button" hidden data-mod-gate="browser_pilot" class="topbar-icon-btn" aria-pressed="false" aria-controls="browser-modal" aria-label="Built-In Browser" title="Built-In Browser" data-i18n-aria-label="bp_title" data-i18n-title="bp_title">{ic.ICON_GLOBE}</button>'
     f'<button id="layout-bottom-btn" type="button" aria-pressed="false" aria-label="Toggle bottom panel" title="Toggle bottom panel" data-i18n-aria-label="sh_toggle_bottom" data-i18n-title="sh_toggle_bottom" class="topbar-icon-btn">{ic.ICON_BOTTOM_PANEL}</button>'
     "</div>"
 )
