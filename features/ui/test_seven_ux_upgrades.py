@@ -35,7 +35,7 @@ def test_seven_ux_upgrades_contracts_and_api(tmp_path: Path, monkeypatch: pytest
             assert marker in html, f"Missing provider card marker: {marker}"
 
         # 4. Decision Models panel & API routes + Workflow Studio node
-        for marker in ('id="decision-models-panel"', 'id="dec-providers-grid"', 'id="dec-typesafe-key"', 'value="decision"'):
+        for marker in ('id="decision-models-panel"', 'id="dec-providers-grid"', 'id="dec-typesafe-key"', 'decision: "wf_k_decision"'):
             assert marker in html, f"Missing decision model marker: {marker}"
         dec_st = client.get("/api/decisions/status")
         assert dec_st.status_code == 200

@@ -7,6 +7,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Added
+- Workflows gives the graph and step list the full workspace, with compact controls and an on-demand panel for the step inspector, runs, or workflow settings.
 - Start with Saga and five protected class agents. Upgrading removes the retired starter agents from the roster, including edited copies. Choose a class theme or a separate palette, and create named themes from the shared Millennium-based editor.
 - Simplify Edit Agent around the agent’s name, role, and instructions, with expandable Model and replies, Voice output, and Advanced settings. Provider catalogs suggest a shorter list when price data is available and retain the full chat catalog otherwise.
 - Compare provider models by release date, capability, and published text-token rates in **Settings → AI & Models**. The provider directory and model table share the Settings page scroll.

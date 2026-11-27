@@ -68,6 +68,7 @@ from features.ui.voice_control_script import VOICE_CONTROL_SCRIPT
 from features.ui.work_board_script import WORK_BOARD_SCRIPT
 from features.ui.workbench_tabs_script import WORKBENCH_TABS_SCRIPT
 from features.ui.workflow_canvas_script import WORKFLOW_CANVAS_SCRIPT
+from features.ui.workflow_layout_script import WORKFLOW_LAYOUT_SCRIPT
 from features.ui.workflow_run_script import WORKFLOW_RUN_SCRIPT
 from features.ui.workflow_script import WORKFLOW_SCRIPT
 from features.ui.workspace_session_script import WORKSPACE_SESSION_SCRIPT
@@ -90,6 +91,7 @@ UX_BUNDLE_SCRIPT: str = (
     + FOCUS_SCRIPT
     + IMPACT_SCRIPT
     + WORKFLOW_CANVAS_SCRIPT
+    + WORKFLOW_LAYOUT_SCRIPT
     + WORKFLOW_RUN_SCRIPT
     + SHELL_SCRIPT
     + TAB_DRAG_SCRIPT

@@ -2,9 +2,9 @@
 
 WORKFLOW_CANVAS_SCRIPT: str = r"""
 let wfState = { workflows: [], runs: [], templates: [] };
-let wfViewOpen = false, wfActiveId = "", wfSelectedNodeId = "", wfViewMode = "canvas", wfSideTab = "inspect";
+let wfViewOpen = false, wfActiveId = "", wfSelectedNodeId = "", wfViewMode = "canvas", wfSideTab = "";
 let wfNodeRunState = {}, wfActiveRunId = "", wfRunAbort = null, wfLiveSteps = [];
-let wfZoom = 1, wfPanX = 0, wfPanY = 0, wfWireDraft = null, wfLastFitId = "";
+let wfZoom = 1, wfPanX = 0, wfPanY = 0, wfWireDraft = null, wfLastFitId = "", wfAutoFit = true;
 const WF_KIND_KEYS = { trigger: "wf_k_trigger", vault_search: "wf_k_vault_search", run_agent: "wf_k_run_agent", condition: "wf_k_condition", decision: "wf_k_decision", extract_tasks: "wf_k_extract_tasks", generate_slides: "wf_k_generate_slides", save_guide: "wf_k_save_guide", log_impact: "wf_k_log_impact", web_pilot_read: "wf_k_web_pilot_read", social_atomize: "wf_k_social_atomize", mcp_tool: "wf_k_mcp_tool" };
 const WF_TRIG_KEYS = { manual: "wf_trig_manual", schedule: "wf_trig_schedule", file_imported: "wf_trig_file", task_done: "wf_trig_task" };
 const WF_STAT_KEYS = { completed: "wf_st_completed", running: "wf_st_running", failed: "wf_st_failed", cancelled: "wf_st_cancelled", skipped: "wf_st_skipped", needs_approval: "aut_needs_appr" };
@@ -39,6 +39,7 @@ async function wfApi(path, opts, selectId) {
 async function loadWorkflowsSummary() { await wfApi("/api/workflows"); }
 function closeWorkflowsView() {
   wfViewOpen = false;
+  setWorkflowSideTab("");
   const v = document.getElementById("workflows-view"); if (v) { v.classList.add("hidden"); }
 }
 async function openWorkflowsView() {
@@ -75,7 +76,8 @@ function wfApplyCanvasTransform() {
 }
 function wfSetZoom(nextZoom, pivotX, pivotY) {
   const vp = document.getElementById("wf-canvas-viewport");
-  const clamped = Math.max(0.45, Math.min(1.65, Math.round(nextZoom * 100) / 100));
+  wfAutoFit = false;
+  const clamped = Math.max(0.12, Math.min(1.65, Math.round(nextZoom * 100) / 100));
   if (vp) {
     const rect = vp.getBoundingClientRect();
     const px = pivotX !== undefined ? (pivotX - rect.left) : rect.width / 2;
@@ -88,17 +90,20 @@ function wfSetZoom(nextZoom, pivotX, pivotY) {
   wfApplyCanvasTransform();
 }
 function wfFitCanvas(wf) {
+  wfAutoFit = true;
   const vp = document.getElementById("wf-canvas-viewport");
   if (!vp || !wf || !(wf.nodes || []).length) { wfZoom = 1; wfPanX = 0; wfPanY = 0; wfApplyCanvasTransform(); return; }
   const vw = vp.clientWidth || 720, vh = vp.clientHeight || 460;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const cards = new Map(Array.from(vp.querySelectorAll("[data-wf-node]"), card => [card.dataset.wfNode, card]));
   wf.nodes.forEach(function (n) {
-    const x = Number(n.x || 0), y = Number(n.y || 0);
+    const x = Number(n.x || 0), y = Number(n.y || 0), card = cards.get(n.id);
     minX = Math.min(minX, x); minY = Math.min(minY, y);
-    maxX = Math.max(maxX, x + WF_NODE_W); maxY = Math.max(maxY, y + WF_NODE_H);
+    maxX = Math.max(maxX, x + (card?.offsetWidth || WF_NODE_W));
+    maxY = Math.max(maxY, y + (card?.offsetHeight || WF_NODE_H));
   });
   const bw = Math.max(240, maxX - minX + 80), bh = Math.max(160, maxY - minY + 80);
-  wfZoom = Math.max(0.40, Math.min(1.0, Math.round(Math.min(vw / bw, vh / bh) * 100) / 100));
+  wfZoom = Math.max(0.12, Math.min(1.0, Math.round(Math.min(vw / bw, vh / bh) * 100) / 100));
   wfPanX = Math.round((vw - (maxX - minX) * wfZoom) / 2 - minX * wfZoom);
   wfPanY = Math.round((vh - (maxY - minY) * wfZoom) / 2 - minY * wfZoom);
   wfApplyCanvasTransform();
@@ -182,14 +187,13 @@ function wfBindNodeDrag(card, handle, node, wf) {
     if (card.hasPointerCapture(e.pointerId)) { card.releasePointerCapture(e.pointerId); }
     card.classList.remove("is-dragging");
     if (!moved) {
-      wfSelectedNodeId = node.id;
-      if (typeof setWorkflowSideTab === "function") { setWorkflowSideTab("inspect"); }
-      renderWorkflowsView();
+      openWorkflowStep(node.id);
     } else { wfAnnounce(t("wf_moved_msg", { label: node.label, dir: "position" })); }
   });
   card.addEventListener("lostpointercapture", function () { card.classList.remove("is-dragging"); });
   if (handle) {
     handle.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openWorkflowStep(node.id, true); return; }
       const delta = { ArrowRight: [20, 0, "right"], ArrowLeft: [-20, 0, "left"], ArrowDown: [0, 20, "down"], ArrowUp: [0, -20, "up"] }[e.key];
       if (!delta) { return; }
       e.preventDefault(); e.stopPropagation();
@@ -243,7 +247,6 @@ function renderWorkflowCanvas(wf) {
   if (vp) { vp.classList.toggle("is-step-mode", !isCanvas); }
   document.querySelectorAll("[data-wf-mode]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-wf-mode") === wfViewMode)); });
   if (isCanvas) {
-    if (wfLastFitId !== wf.id) { wfLastFitId = wf.id; wfFitCanvas(wf); } else { wfApplyCanvasTransform(); }
     layer.innerHTML = (wf.nodes || []).map(function (n) {
       const st = wfNodeRunState[n.id] || "", stCls = st ? (" is-" + st) : "", selCls = n.id === wfSelectedNodeId ? " is-selected" : "", isGw = n.kind === "condition" || n.kind === "decision", gwCls = isGw ? " is-gateway" : "";
       const stRow = st ? ("<div style='margin-top:0.15rem'><span class='wb-chip'>" + escapeHtml(t(WF_STAT_KEYS[st] || "wf_st_completed")) + "</span></div>") : "";
@@ -260,6 +263,7 @@ function renderWorkflowCanvas(wf) {
         + "<div class='wf-node-title'>" + escapeHtml(n.label) + "</div>"
         + "<div class='wf-node-sub'>" + escapeHtml(wfNodeSummary(n)) + "</div>" + stRow + "</article>";
     }).join("");
+    if (wfLastFitId !== wf.id) { wfLastFitId = wf.id; wfFitCanvas(wf); } else { wfApplyCanvasTransform(); }
     wfRenderEdges(wf);
     layer.querySelectorAll("[data-wf-node]").forEach(function (card) {
       const nid = card.getAttribute("data-wf-node"), node = (wf.nodes || []).find(function (x) { return x.id === nid; });
@@ -274,51 +278,15 @@ function renderWorkflowCanvas(wf) {
         const tNode = (wf.nodes || []).find(function (x) { return x.id === e.target; });
         return (e.branch !== "default" ? ("[" + e.branch.toUpperCase() + "] ") : "") + (tNode ? tNode.label : e.target);
       });
-      return "<article class='wf-step-card" + selCls + stCls + "' data-wf-step='" + escapeHtml(n.id) + "'>"
-        + "<div style='display:flex;align-items:center;gap:0.75rem;min-width:0'><span class='wf-node-badge'>" + (idx + 1) + ". " + escapeHtml(t(WF_KIND_KEYS[n.kind] || "wf_k_trigger")) + "</span>"
-        + "<div style='min-width:0'><div class='wf-node-title'>" + escapeHtml(n.label) + "</div><div class='wf-node-sub'>" + escapeHtml(wfNodeSummary(n)) + "</div></div></div>"
-        + (nextNames.length ? ("<span class='wb-chip'>→ " + escapeHtml(nextNames.join(", ")) + "</span>") : "") + "</article>";
+      return "<button type='button' class='wf-step-card" + selCls + stCls + "' data-wf-step='" + escapeHtml(n.id) + "'>"
+        + "<span class='wf-node-head'><span class='wf-node-badge'>" + (idx + 1) + ". " + escapeHtml(t(WF_KIND_KEYS[n.kind] || "wf_k_trigger")) + "</span>"
+        + "<span style='min-width:0'><span class='wf-node-title block'>" + escapeHtml(n.label) + "</span><span class='wf-node-sub block'>" + escapeHtml(wfNodeSummary(n)) + "</span></span></span>"
+        + (nextNames.length ? ("<span class='wb-chip'>→ " + escapeHtml(nextNames.join(", ")) + "</span>") : "") + "</button>";
     }).join("");
     stepsPanel.querySelectorAll("[data-wf-step]").forEach(function (card) {
-      card.addEventListener("click", function () { wfSelectedNodeId = card.getAttribute("data-wf-step") || ""; if (typeof setWorkflowSideTab === "function") { setWorkflowSideTab("inspect"); } renderWorkflowsView(); });
+      card.addEventListener("click", e => openWorkflowStep(card.dataset.wfStep, e.detail === 0));
     });
   }
-}
-function renderWorkflowsView() {
-  const wfs = wfState.workflows || [], wf = activeWorkflow(), hasWf = Boolean(wf);
-  const sel = document.getElementById("wf-select"), empty = document.getElementById("wf-empty-banner");
-  const grid = document.getElementById("wf-workspace-grid"), tb = document.getElementById("wf-toolbar");
-  const metaBar = document.getElementById("wf-meta-bar"), pill = document.getElementById("wf-trigger-pill");
-  const newBtn = document.getElementById("wf-new-btn"), runBtn = document.getElementById("wf-run-btn");
-  if (sel) {
-    sel.hidden = !hasWf;
-    sel.innerHTML = hasWf ? wfs.map(function (w) { return "<option value='" + escapeHtml(w.id) + "'" + (w.id === wf.id ? " selected" : "") + ">" + escapeHtml(w.name) + "</option>"; }).join("") : "";
-    sel.disabled = !hasWf;
-  }
-  if (pill) { pill.hidden = !hasWf; }
-  if (newBtn) { newBtn.hidden = !hasWf; }
-  if (runBtn) { runBtn.hidden = !hasWf || Boolean(wfActiveRunId); runBtn.disabled = !hasWf || Boolean(wfActiveRunId); }
-  if (empty) { empty.hidden = hasWf; }
-  if (grid) { grid.hidden = !hasWf; }
-  if (tb) { tb.hidden = !hasWf; }
-  if (metaBar) { metaBar.hidden = !hasWf; }
-  if (!wf) { if (typeof updateTopbarContext === "function") { updateTopbarContext(); } return; }
-  if (pill) { pill.textContent = t(WF_TRIG_KEYS[wf.trigger_kind] || "wf_trig_manual") + (wf.trigger_kind === "schedule" && wf.schedule_minutes ? (" · " + wf.schedule_minutes + "m") : ""); }
-  if (!wf.nodes.some(function (n) { return n.id === wfSelectedNodeId; })) {
-    const preferred = wf.nodes.find(function (n) { return n.kind !== "trigger"; }) || wf.nodes[0];
-    wfSelectedNodeId = preferred ? preferred.id : "";
-  }
-  const nameIn = document.getElementById("wf-name-in"), trigSel = document.getElementById("wf-trig-sel");
-  const schIn = document.getElementById("wf-sched-mins"), schWrap = document.getElementById("wf-sched-wrap");
-  if (nameIn && !nameIn.matches(":focus")) { nameIn.value = wf.name || ""; }
-  if (trigSel) { trigSel.value = wf.trigger_kind || "manual"; }
-  if (schWrap) { schWrap.hidden = wf.trigger_kind !== "schedule"; }
-  if (typeof syncWorkflowCalendarUI === "function") { syncWorkflowCalendarUI(wf); }
-  if (schIn && !schIn.matches(":focus")) { schIn.value = String(wf.schedule_minutes || 60); }
-  renderWorkflowCanvas(wf);
-  if (typeof renderWorkflowInspector === "function") { renderWorkflowInspector(wf); }
-  if (typeof renderWorkflowRuns === "function") { renderWorkflowRuns(); }
-  if (typeof updateTopbarContext === "function") { updateTopbarContext(); }
 }
 function bindWorkflowCanvasViewportUX() {
   const vp = document.getElementById("wf-canvas-viewport");
@@ -336,6 +304,7 @@ function bindWorkflowCanvasViewportUX() {
     });
     vp.addEventListener("pointermove", function (e) {
       if (!panOn) { return; }
+      if (e.clientX !== sx || e.clientY !== sy) { wfAutoFit = false; }
       wfPanX = ox + (e.clientX - sx); wfPanY = oy + (e.clientY - sy);
       wfApplyCanvasTransform();
     });

@@ -37,6 +37,7 @@ Fresh workspaces start on the **Lean Core** (Chat & Specialist Agents, Files & C
 | **Solo Finance, Receipts & Invoices** (`finance_studio`) | Cleric *(Local-Only)* | Personal bookkeeping helper: OCR receipt parser from Codex docs, Subscriptions Burn Rate, Time-to-Invoice branded PDF (with Impact Ledger hours), and formula-safe Tax CSV. |
 
 - **Non-Destructive Toggling:** Disabling a module hides its left-rail icon, bottom-panel tab, and command-palette entries **without deleting any saved data** on disk. Re-enabling restores everything immediately.
+- **Workflow Studio:** Switch between **Canvas** and **Steps**, and use **Add Step** to choose a step type. Click a step to edit it in **Inspector**. Open **Settings** to rename the workflow or change its trigger, and use **Runs** to see activity. Close the panel to give the canvas the full workspace.
 - **Starter Presets & Agent Binding:** Apply one-click presets inside Modules Hub and bind a preferred REALM specialist agent to any module. Upgrades from older workspaces automatically preserve previously used Work OS, Workflows, or Study modules.
 
 ---

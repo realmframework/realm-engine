@@ -1,26 +1,49 @@
 """Theme-adaptive CSS for Native Local Workflow & Agent Pipeline Studio (Interactive Canvas + Gateways)."""
 
 WORKFLOW_STUDIO_STYLES_CSS: str = r"""<style id="realm-workflow-studio-styles">
-#workflows-view [hidden], #wf-templates-modal [hidden], #wf-run-modal [hidden] { display: none !important; }
-.wf-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.45rem; padding: 0.55rem 0.75rem; border-radius: 0.9rem; background: var(--surface-raised); border: 1px solid var(--border-subtle); }
-.wf-tb-group { display: inline-flex; align-items: center; gap: 0.3rem; flex-wrap: wrap; }
-.wf-tb-sep { inline-size: 1px; block-size: 1.4rem; border-inline-start: 1px solid var(--border); margin-inline: 0.2rem; }
-.wf-tb-btn { min-inline-size: 2rem; min-block-size: 2rem; padding: 0.35rem 0.7rem; border-radius: 0.6rem; border: 1px solid var(--border); background: var(--surface-soft); color: var(--text); font-size: calc(0.84rem * var(--ui-scale, 1)); font-weight: 500; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; }
-.wf-tb-btn[aria-pressed="true"] { background: var(--accent); color: var(--text-on-accent); border-color: transparent; font-weight: 600; }
-.wf-tb-btn[aria-disabled="true"] { opacity: 0.48; cursor: not-allowed; }
-@media (hover: hover) { .wf-tb-btn:hover:not([aria-pressed="true"]):not([aria-disabled="true"]) { border-color: var(--accent); color: var(--accent); } }
-@media (pointer: coarse) { .wf-tb-btn { min-inline-size: 2.6rem; min-block-size: 2.6rem; } }
+#workflows-view [hidden], #wf-templates-modal [hidden], #wf-run-modal [hidden], #wf-add-modal [hidden] { display: none !important; }
+#workflows-view {
+  container: workflow-studio / inline-size;
+  block-size: 100%;
+  min-block-size: 0 !important;
+  padding: 0.75rem clamp(0.65rem, 1.8vw, 1.3rem) !important;
+  gap: 0.55rem !important;
+}
+.wf-studio-header, .wf-toolbar, .wf-studio-identity, .wf-studio-actions, .wf-tb-group {
+  display: flex; align-items: center; gap: 0.45rem; min-inline-size: 0;
+}
+.wf-studio-header, .wf-toolbar { justify-content: space-between; flex-wrap: wrap; flex: 0 0 auto; }
+.wf-studio-identity { flex: 1 1 15rem; gap: 0.7rem; }
+.wf-studio-actions, .wf-tb-group { flex-wrap: wrap; }
+#wf-select { min-inline-size: 0; inline-size: min(100%, 38rem); padding-block: 0.35rem; font-weight: 620; }
+.wf-trigger-summary { flex: 0 0 auto; color: var(--text-muted); font-size: calc(0.76rem * var(--ui-scale, 1)); }
+.wf-toolbar { padding-block-end: 0.45rem; border-block-end: 1px solid var(--border-subtle); }
+.wf-view-switch { display: flex; gap: 0.15rem; padding: 0.12rem; border: 1px solid var(--border-subtle); border-radius: 0.62rem; background: var(--surface-soft); }
+.wf-view-switch .wf-tb-btn { border-color: transparent; background: transparent; min-block-size: 1.8rem; }
+.wf-tb-btn { min-inline-size: 2rem; min-block-size: 2rem; padding: 0.3rem 0.62rem; border-radius: 0.5rem; border: 1px solid transparent; color: var(--text-muted); font-size: calc(0.82rem * var(--ui-scale, 1)); font-weight: 550; cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; }
+.wf-tb-btn:is([aria-pressed="true"], [aria-expanded="true"]), .wf-add-step { background: var(--surface-raised); color: var(--text); border-color: var(--border-subtle); }
+.wf-view-switch .wf-tb-btn[aria-pressed="true"] { background: var(--surface-raised); color: var(--text); border-color: var(--border-subtle); }
+.wf-tb-btn[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
+.wf-tb-btn:focus-visible, .wf-drag-handle:focus-visible, .wf-step-card:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (hover: hover) { .wf-tb-btn:hover { background: var(--hover-tint); color: var(--text); } }
+@media (pointer: coarse) { .wf-tb-btn { min-block-size: 2.5rem; } }
 @media (prefers-reduced-motion: no-preference) { .wf-tb-btn, .wf-node-card { transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease; } }
-@media (forced-colors: active) { .wf-tb-btn[aria-pressed="true"] { background: Highlight; color: HighlightText; border-color: Highlight; } .wf-tb-sep { border-color: ButtonText; } }
-.wf-meta-bar { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: flex-end; padding: 0.72rem 0.9rem; border-radius: 0.9rem; background: var(--surface-raised); border: 1px solid var(--border-subtle); }
-.wf-meta-bar > .wb-field { flex: 1 1 12rem; min-width: 0; }
-.wf-meta-bar > .wb-field:first-child { flex: 1.6 1 15rem; }
-#wf-sched-wrap { flex: 0 0 auto; }
-.wf-workspace-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(19.5rem, 24rem); gap: 0.9rem; align-items: start; min-height: 29rem; }
-@media (max-width: 1080px) { .wf-workspace-grid { grid-template-columns: 1fr; } }
-.wf-canvas-viewport { position: relative; overflow: hidden; min-height: 29rem; height: 64vh; border-radius: 1rem; border: 1px solid var(--border-subtle); background-color: var(--surface-soft); background-image: radial-gradient(color-mix(in oklab, var(--text-subtle) 28%, transparent) 1px, transparent 1px); background-size: 20px 20px; cursor: grab; touch-action: none; }
+@media (forced-colors: active) { .wf-tb-btn:is([aria-pressed="true"],[aria-expanded="true"]) { background: Highlight; color: HighlightText; border-color: Highlight; } }
+.wf-more-menu { min-inline-size: 10rem; }
+.wf-empty-state { flex: 1; display: grid; place-content: center; justify-items: center; gap: 0.75rem; }
+.wf-empty-state > p { margin: 0; }
+.wf-workspace-grid { flex: 1 1 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 0.55rem; min-block-size: 12rem; }
+.wf-workspace-grid.has-panel { grid-template-columns: minmax(0, 1fr) minmax(16rem, 30%); }
+.wf-canvas-viewport { position: relative; overflow: hidden; min-inline-size: 0; min-block-size: 0; border-radius: 0.75rem; border: 1px solid var(--border-subtle); background-color: var(--surface-soft); background-image: radial-gradient(color-mix(in oklab, var(--text-subtle) 24%, transparent) 1px, transparent 1px); background-size: 20px 20px; cursor: grab; touch-action: none; }
 .wf-canvas-viewport.is-panning { cursor: grabbing; }
-.wf-canvas-viewport.is-step-mode { overflow: auto; cursor: default; touch-action: auto; height: auto; max-height: 68vh; }
+.wf-canvas-viewport.is-step-mode { overflow: auto; overscroll-behavior: contain; cursor: default; touch-action: auto; background-image: none; }
+@container workflow-studio (max-width: 48rem) {
+  .wf-workspace-grid.has-panel { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(7rem, 1fr) minmax(7rem, 45%); min-block-size: 14.5rem; }
+}
+@container workflow-studio (max-width: 31rem) {
+  .wf-trigger-summary { display: none; }
+  .wf-studio-identity { flex-basis: 100%; }
+}
 .wf-canvas-stage { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 0 0; overflow: visible; }
 .wf-svg-layer { position: absolute; inset: 0; width: 1px; height: 1px; pointer-events: none; overflow: visible; }
 .wf-edge-path { fill: none; stroke: color-mix(in oklab, var(--accent) 68%, var(--border)); stroke-width: 2.3; }
@@ -65,11 +88,27 @@ WORKFLOW_STUDIO_STYLES_CSS: str = r"""<style id="realm-workflow-studio-styles">
 .wf-hud-fit { font-size: calc(0.75rem * var(--ui-scale, 1)); font-weight: 500; padding: 0 0.6rem; }
 .wf-hud-pct { min-width: 2.9rem; text-align: center; font-family: ui-monospace, monospace; font-size: calc(0.75rem * var(--ui-scale, 1)); color: var(--text-muted); }
 .wf-step-list { display: flex; flex-direction: column; gap: 0.55rem; padding: 0.9rem; }
-.wf-step-card { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.85rem 1rem; border-radius: 0.9rem; background: var(--surface-raised); border: 1.5px solid var(--border-subtle); cursor: pointer; }
+.wf-step-card { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.85rem 1rem; border-radius: 0.9rem; background: var(--surface-raised); border: 1.5px solid var(--border-subtle); cursor: pointer; text-align: start; min-inline-size: 0; }
+.wf-step-card > .wb-chip { flex: 0 1 auto; min-inline-size: 0; overflow-wrap: anywhere; white-space: normal; }
+.wf-step-card .wf-node-head { justify-content: flex-start; flex-wrap: wrap; min-inline-size: 0; }
 .wf-step-card.is-selected { border-color: var(--accent); }
 .wf-step-card.is-completed { border-color: var(--status-ok); }
 .wf-step-card.is-running { border-color: var(--accent); }
-.wf-side-panel { background: var(--surface-raised); border: 1px solid var(--border-subtle); border-radius: 1rem; padding: 0.95rem 1.05rem; display: flex; flex-direction: column; gap: 0.75rem; }
+.wf-side-panel {
+  min-inline-size: 0; min-block-size: 0; display: flex; flex-direction: column;
+  border-radius: 0.75rem; border: 1px solid var(--border-subtle); background: var(--surface-raised); overflow: hidden;
+}
+.wf-side-heading { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; padding: 0.5rem 0.65rem; border-block-end: 1px solid var(--border-subtle); }
+.wf-side-heading h2 { margin: 0; font-size: calc(0.92rem * var(--ui-scale, 1)); font-weight: 650; }
+.wf-side-body { padding: 0.65rem; min-block-size: 0; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
+.wf-panel-body, #wf-sched-wrap { display: grid; gap: 0.65rem; min-inline-size: 0; }
+.wf-panel-body :is(input, select, textarea) { min-inline-size: 0; max-inline-size: 100%; }
+.wf-settings-danger { margin-block-start: 0.25rem; padding-block-start: 0.6rem; border-block-start: 1px solid var(--border-subtle); }
+.wf-add-dialog:modal { inline-size: min(30rem, calc(100% - 2rem)); overscroll-behavior: contain; }
+.wf-add-dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
+.wf-add-dialog .wf-side-heading { padding-inline: 0; }
+.wf-step-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: 0.45rem; padding-block-start: 0.7rem; }
+.wf-step-picker button { justify-content: flex-start; text-align: start; }
 .wf-branch-row { display: flex; align-items: center; gap: 0.4rem; }
 .wf-branch-row select { flex: 1; min-width: 0; }
 .wf-branch-lbl-true { color: var(--status-ok) !important; font-weight: 600 !important; }

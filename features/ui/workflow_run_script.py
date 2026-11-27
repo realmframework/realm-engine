@@ -1,16 +1,6 @@
 """Workflow Studio Node Inspector (with Dual-Branch Gateways), Templates Gallery & Live SSE Runner."""
 
 WORKFLOW_RUN_SCRIPT: str = r"""
-function setWorkflowSideTab(tab) {
-  wfSideTab = tab || "inspect";
-  document.querySelectorAll("[data-wf-side]").forEach(function (b) {
-    const active = b.getAttribute("data-wf-side") === wfSideTab;
-    b.setAttribute("aria-selected", String(active)); b.tabIndex = active ? 0 : -1;
-  });
-  const p1 = document.getElementById("wf-panel-inspect"), p2 = document.getElementById("wf-panel-runs");
-  if (p1) { p1.hidden = wfSideTab !== "inspect"; }
-  if (p2) { p2.hidden = wfSideTab !== "runs"; }
-}
 async function persistActiveWorkflow(showMsg) {
   const wf = activeWorkflow(); if (!wf) { return null; }
   const nameIn = document.getElementById("wf-name-in"), trigSel = document.getElementById("wf-trig-sel"), schIn = document.getElementById("wf-sched-mins");
@@ -51,8 +41,8 @@ async function createBlankWorkflowAndOpen() {
   });
   if (data && data.item) {
     wfActiveId = data.item.id; wfSelectedNodeId = "n2"; wfNodeRunState = {}; wfLiveSteps = []; wfLastFitId = "";
-    setWorkflowSideTab("inspect");
     renderWorkflowsView();
+    setWorkflowSideTab("settings");
     showToast(t("wf_created_toast"));
     const nameIn = document.getElementById("wf-name-in");
     if (nameIn) { nameIn.focus(); nameIn.select(); }
@@ -228,7 +218,7 @@ async function runActiveWorkflowStream(inputText, approved) {
   const wf = activeWorkflow(); if (!wf || wfActiveRunId) { return; }
   wfActiveRunId = "pending";
   wfPendingStepApproval = null;
-  wfNodeRunState = {}; wfLiveSteps = []; wfActiveRunId = "pending";
+  wfNodeRunState = {}; wfLiveSteps = [];
   setWorkflowSideTab("runs");
   const runBtn = document.getElementById("wf-run-btn"), stopBtn = document.getElementById("wf-stop-btn");
   if (runBtn) { runBtn.hidden = true; } if (stopBtn) { stopBtn.hidden = false; }
@@ -252,6 +242,7 @@ async function runActiveWorkflowStream(inputText, approved) {
         wfPendingStepApproval = ev.approval ? Object.assign({}, ev.approval, { runId: ev.run_id }) : null;
         wfNodeRunState[ev.step.node_id] = "needs_approval";
         wfLiveSteps.push(Object.assign({}, ev.step, { approval: wfPendingStepApproval }));
+        if (wfViewOpen && activeWorkflow()?.id === wf.id) { setWorkflowSideTab("runs"); }
         renderWorkflowCanvas(wf); renderWorkflowRuns(); showToast(ev.step.artifact_note || t("aut_needs_appr"), 4000);
       }
       else if (evName === "step_done" && ev.step) { wfNodeRunState[ev.step.node_id] = ev.step.status; wfLiveSteps.push(ev.step); renderWorkflowCanvas(wf); renderWorkflowRuns(); }
@@ -290,8 +281,7 @@ function bindWorkflowToolbarFallback() {
 function bindWorkflowStudioUX() {
   bindWorkflowToolbarFallback();
   if (typeof bindWorkflowCanvasViewportUX === "function") { bindWorkflowCanvasViewportUX(); }
-  if (typeof bindRovingTablist === "function") { bindRovingTablist("#wf-side-tablist [role='tab']", function (b) { setWorkflowSideTab(b.getAttribute("data-wf-side")); }); }
-  document.querySelectorAll("[data-wf-side]").forEach(function (b) { b.addEventListener("click", function () { setWorkflowSideTab(b.getAttribute("data-wf-side")); }); });
+  bindWorkflowLayout();
   document.querySelectorAll("[data-wf-mode]").forEach(function (b) { b.addEventListener("click", function () { wfViewMode = b.getAttribute("data-wf-mode") || "canvas"; renderWorkflowsView(); }); });
   const sel = document.getElementById("wf-select");
   if (sel) { sel.addEventListener("change", function () { wfActiveId = sel.value; wfSelectedNodeId = ""; wfNodeRunState = {}; wfLiveSteps = []; wfLastFitId = ""; renderWorkflowsView(); if (typeof syncCopilotContextUI === "function") { syncCopilotContextUI(); } }); }
@@ -320,9 +310,6 @@ function bindWorkflowStudioUX() {
   if (skSel) { skSel.addEventListener("change", function () { const wf = activeWorkflow(); if (wf) { wf.schedule_kind = skSel.value; renderWorkflowsView(); } }); }
   if (stIn) { stIn.addEventListener("change", function () { const wf = activeWorkflow(); if (wf) { wf.schedule_time = stIn.value || "07:00"; renderWorkflowsView(); } }); }
   if (sdSel) { sdSel.addEventListener("change", function () { const wf = activeWorkflow(); if (wf) { wf.schedule_days = [Number(sdSel.value || 1)]; renderWorkflowsView(); } }); }
-  const addNodeBtn = document.getElementById("wf-add-node-btn"), addGwBtn = document.getElementById("wf-add-gateway-btn");
-  if (addNodeBtn) { addNodeBtn.addEventListener("click", function () { wfAddStepNode(document.getElementById("wf-add-kind").value || "run_agent"); }); }
-  if (addGwBtn) { addGwBtn.addEventListener("click", function () { wfAddStepNode("condition"); const c = document.getElementById("wfi-contains"); if (c) { c.focus(); } }); }
   const saveBtn = document.getElementById("wf-save-btn"), delBtn = document.getElementById("wf-delete-btn"), runBtn = document.getElementById("wf-run-btn"), stopBtn = document.getElementById("wf-stop-btn");
   if (saveBtn) { saveBtn.addEventListener("click", function () { persistActiveWorkflow(true); }); }
   if (delBtn) {
@@ -330,7 +317,10 @@ function bindWorkflowStudioUX() {
       const wf = activeWorkflow(); if (!wf) { return; }
       if (typeof confirmDeletion === "function" && !(await confirmDeletion(t("wf_del_confirm_t"), t("wf_del_confirm_m", { name: wf.name }), t("delete_btn")))) { return; }
       const res = await wfApi("/api/workflows/" + encodeURIComponent(wf.id), { method: "DELETE" });
-      if (res) { showToast(t("wf_deleted_toast")); }
+      if (res) {
+        document.getElementById(activeWorkflow() ? "wf-select" : "wf-empty-new-btn")?.focus();
+        showToast(t("wf_deleted_toast"));
+      }
     });
   }
   if (runBtn) { runBtn.addEventListener("click", function () { const m = document.getElementById("wf-run-modal"); if (m) { m.showModal(); document.getElementById("wf-run-input").focus(); } }); }
