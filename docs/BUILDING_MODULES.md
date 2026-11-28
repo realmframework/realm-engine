@@ -50,7 +50,7 @@ ModuleManifest(
 )
 ```
 
-If your module persists a per-area JSON file (`area_store_path(area, "my_module.json", root)`), add `"my_module.json"` to `REALM_INTERNAL_ROOT_FILES` in [core/file_types.py](../core/file_types.py) and `AREA_SIDECAR_MODELS` in [features/ui/backup_meta.py](../features/ui/backup_meta.py) so RAG ignores it while ZIP Backups preserve it cleanly. For sensitive personal stores (like `health.json` or `finance.json`), persist owner-only `0o600` under `<data_dir>/modules/<slug>/`, list the filename in `REALM_INTERNAL_ROOT_FILES`, and omit it from portable backups.
+If your module persists a per-area JSON file (`area_store_path(area, "my_module.json", root)`), add `"my_module.json"` to `REALM_INTERNAL_ROOT_FILES` in [core/file_types.py](../core/file_types.py) and `AREA_SIDECAR_MODELS` in [features/ui/backup_archive.py](../features/ui/backup_archive.py) so RAG ignores it while ZIP Backups preserve it cleanly. For sensitive personal stores (like `health.json` or `finance.json`), persist owner-only `0o600` under `<data_dir>/modules/<slug>/`, list the filename in `REALM_INTERNAL_ROOT_FILES`, and omit it from portable backups.
 
 ### Step 3 — Implement Pure-Function Service & Autonomy Gates (`features/<slug>/service.py`)
 - Use `core.json_store` (`area_store_path`, `store_lock`, `load_model_json`, `save_model_json`) for symlink-safe, `os.fsync()` atomic persistence.

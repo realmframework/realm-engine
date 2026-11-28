@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi import HTTPException
 
 from core import policy
-from core.json_store import load_model_json, store_lock
+from core.json_store import load_model_json, save_model_json, store_lock
 from core.module_contracts import ModulePreference, ModulesState
 from core.module_registry import (
     MODULE_CATALOG,
@@ -17,6 +17,7 @@ from core.runtime import data_root
 
 MODULES_FILENAME = "modules.json"
 AGENT_SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
+_READ_LIMIT = 64 * 1024
 
 
 def normalize_modules(state: ModulesState) -> ModulesState:
@@ -30,7 +31,7 @@ def normalize_modules(state: ModulesState) -> ModulesState:
     return ModulesState(schema_version=1, modules=preferences)
 
 
-def load_modules_state(root: Path) -> ModulesState:
+def load_modules_state(root: Path, *, preserve_corrupt: bool = False) -> ModulesState:
     path = root / MODULES_FILENAME
 
     def default() -> ModulesState:
@@ -40,7 +41,28 @@ def load_modules_state(root: Path) -> ModulesState:
         return ModulesState(modules={key: ModulePreference(enabled=True) for key in detect_legacy_enabled_modules(root)})
 
     with store_lock(path):
-        return normalize_modules(load_model_json(path, ModulesState, default))
+        if path.is_symlink():
+            raise ValueError("Module preferences cannot be a symbolic link")
+        if preserve_corrupt:
+            state = load_model_json(path, ModulesState, default)
+        else:
+            try:
+                with path.open("rb") as handle:
+                    raw = handle.read(_READ_LIMIT + 1)
+                state = ModulesState.model_validate_json(raw) if len(raw) <= _READ_LIMIT else ModulesState()
+            except FileNotFoundError:
+                state = default()
+            except (OSError, ValueError):
+                state = ModulesState()
+        return normalize_modules(state)
+
+
+def preserve_module_preferences(root: Path) -> None:
+    """Record existing choices before imported data can look like legacy activation."""
+    path = root / MODULES_FILENAME
+    with store_lock(path):
+        if not path.exists() and not path.is_symlink():
+            save_model_json(load_modules_state(root), path, ModulesState)
 
 
 def is_module_enabled(root: Path, module_id: str) -> bool:

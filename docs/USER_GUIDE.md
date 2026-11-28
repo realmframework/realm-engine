@@ -1,6 +1,6 @@
 # REALM Engine — User Guide
 
-This guide walks through day-to-day workflows in **REALM Knowledge Engine**: managing Knowledge Areas, enabling opt-in Modules in the Modules Hub, using Living Memory and Heartbeat, working across the 13 Company-of-One studios, editing files with Copilot and the Integrated Terminal, inspecting retrieval scores, pairing the optional Private Mobile Companion PWA, and customizing accessibility and backups.
+This guide walks through day-to-day workflows in **REALM Knowledge Engine**: managing Knowledge Areas, enabling opt-in Modules in the Modules Hub, using Living Memory and Heartbeat, working across the 12 optional studios, editing files with Copilot and the Integrated Terminal, inspecting retrieval scores, pairing the optional Private Mobile Companion PWA, and customizing accessibility and backups.
 
 ---
 
@@ -16,7 +16,7 @@ Click the active workspace name at the top-left of the sidebar to:
 
 ---
 
-## 2. Lean Core & Modules Hub (13 Opt-In Modules & Role Packs)
+## 2. Lean Core & Modules Hub (12 Opt-In Studios & Role Packs)
 
 Fresh workspaces start on the **Lean Core** (Chat & Specialist Agents, Files & Code Editor, Knowledge Library & Graph, Right Sidebar Copilot, Living Memory, Local AI & Privacy Shield). Open **Modules** in the left rail (or via `⌘K`) to apply a 1-click **Role Starter Pack** (*Everyday & Study*, *Solo Creator*, or *Builder & Dev*) or turn on only the studios you want:
 
@@ -24,7 +24,6 @@ Fresh workspaces start on the **Lean Core** (Chat & Specialist Agents, Files & C
 |---|---|---|
 | **Work OS & Project Management** (`work_os`) | Mage | Kanban Board, Local Calendar (`.ics` + read-only external `.ics`/`webcal://` feeds), Focus Seasons & Goals, Time & Impact ROI Ledger, task extraction from notes. |
 | **Workflows & Automation** (`workflows`) | Warrior | Visual node-graph multi-agent pipelines with calendar schedules and cross-studio nodes (`Web Pilot Read`, `Social Atomize`, `MCP Tool`). |
-| **Developer & Integrated Terminal** (`developer`) | Warrior | Built-in PTY/ANSI shell (`` Ctrl+` ``) with Theme-Synced / Classic Neutral toggle & `Send to Copilot`. |
 | **Study & Presentations** (`learning_craft`) | Bard | Active Recall Study Cards, Socratic Quiz, Anki `.tsv`, Slide Decks (`.pptx`/`.pdf`), and offline Solo/Duo Audio Briefings. |
 | **AI Engineering & Forge** (`ai_engineering`) | Mage / Hunter | `SKILL.md` Skills & Wizard/Converter, guarded MCP Client Hub (+ 1-click Creator MCP Presets), A2A Agent Cards & party map, and `.realm-pack.zip` Blueprint Packs. |
 | **Health & Vitality** (`health_vitality`) | Cleric *(Local-Only)* | Daily weight, water, sitting/standing posture, sleep, workouts, symptoms, doctor appointments, opt-in cycle log, and private/shared Calendar. |
@@ -36,9 +35,11 @@ Fresh workspaces start on the **Lean Core** (Chat & Specialist Agents, Files & C
 | **Social, Media & Reels Studio** (`social_studio`) | Bard + Hunter | Multi-Platform Content Atomizer, Hunter Hook Linter, Editorial Calendar, workspace-branded 4:5 PDF Carousels, PNG Graphics, `.srt` Captions, and local `ffmpeg` Quick Reels. |
 | **Solo Finance, Receipts & Invoices** (`finance_studio`) | Cleric *(Local-Only)* | Personal bookkeeping helper: OCR receipt parser from Codex docs, Subscriptions Burn Rate, Time-to-Invoice branded PDF (with Impact Ledger hours), and formula-safe Tax CSV. |
 
-- **Non-Destructive Toggling:** Disabling a module hides its left-rail icon, bottom-panel tab, and command-palette entries **without deleting any saved data** on disk. Re-enabling restores everything immediately.
+- **Non-Destructive Toggling:** Disabling a module hides its left-rail icon, bottom-panel tab, and command-palette entries **without deleting any saved data** on disk. Re-enabling brings those controls back. Turning Workflows off blocks new manual and scheduled runs and pauses pending approvals. Runs already underway can finish.
 - **Workflow Studio:** Switch between **Canvas** and **Steps**, and use **Add Step** to choose a step type. Click a step to edit it in **Inspector**. Open **Settings** to rename the workflow or change its trigger, and use **Runs** to see activity. Close the panel to give the canvas the full workspace.
-- **Starter Presets & Agent Binding:** Apply one-click presets inside Modules Hub and bind a preferred REALM specialist agent to any module. Upgrades from older workspaces automatically preserve previously used Work OS, Workflows, or Study modules.
+- **Starter Presets & Agent Binding:** Starter presets replace the current selection of optional studios. In Modules Hub, you can also toggle individual studios and bind a preferred REALM specialist agent to any module. Upgrades from older workspaces automatically preserve previously used Work OS, Workflows, or Study modules.
+- **Device downloads:** In Modules Hub, open **Manage Private AI** to view model sizes, download a model, sleep the runtime to free RAM, or remove it to recover disk space. The studios themselves are built into the app.
+- **Blueprint Packs:** Review a pack in Forge before importing. After importing, enable suggested studios in Modules Hub and review the imported workflows and skills before switching them on.
 
 ---
 
@@ -129,15 +130,15 @@ Open **Memory** in the left rail (or `⌘K`) to inspect and curate persistent fi
 - **Time-to-Invoice Branded PDF & Tax CSV:** See your tracked hours directly from **Work OS → Impact Ledger**, generate clean A4 **Branded PDF Invoices** (stamped with your workspace logo and theme accent), toggle Draft/Sent/Paid statuses, and export a formula-injection-safe **Accountant Tax CSV** (`finance.json` stays `0o600` locally and is never indexed by RAG or synced to cloud). *Personal bookkeeping helper — not certified tax, legal, or accounting software.*
 
 ### Background Presence & Private Mobile Companion PWA
-- **Menu Bar / System Tray & Launch at Login:** Toggle in **Settings → Workspace** to keep Scheduled Routines, Briefings, and local Apple Shortcuts webhooks running quietly when you close the desktop window.
+- **Menu Bar / System Tray & Launch at Login:** Toggle in **Settings → Desktop & Shortcuts** to keep Scheduled Routines, Briefings, and local Apple Shortcuts webhooks running quietly when you close the desktop window.
 - **Read-Only External `.ics` Calendar Feeds:** In **Work OS → Calendar**, subscribe to read-only Apple, Google, or Outlook `.ics`/`webcal://` URLs (when Local-Only Lock is off) so your calendar view and Cleric Morning Briefings include today's external meetings without OAuth credentials.
-- **Private LAN / Tailscale Mobile Companion (`/companion`):** OFF by default (strict `127.0.0.1`). Enable under **Settings → Workspace** to display a local QR code and pairing token for your phone on private Wi-Fi or Tailscale (`100.64.0.0/10`) with instant 1-click **Rotate & Revoke Devices**.
+- **Private LAN / Tailscale Mobile Companion (`/companion`):** OFF by default (strict `127.0.0.1`). Enable under **Settings → Companion & Backup** to display a local QR code and pairing token for your phone on private Wi-Fi or Tailscale (`100.64.0.0/10`) with instant 1-click **Rotate & Revoke Devices**.
 
 ---
 
 ## 6. Keyboard Shortcuts & 3-Symbol Grammar (`@`, `/`, `#`)
 
-Every panel and studio is reachable via clickable toolbar buttons, rail icons, and tabs. If you prefer a **mouse-first workflow** or want to prevent shortcut collisions with other apps, open **Settings → Workspace** and switch **Enable Global Keyboard Shortcuts** OFF (standard Copy, Paste, Cut, Undo, Select All, Enter, and Escape always stay active).
+Every panel and studio is reachable via clickable toolbar buttons, rail icons, and tabs. If you prefer a **mouse-first workflow** or want to prevent shortcut collisions with other apps, open **Settings → Desktop & Shortcuts** and switch **Enable Global Keyboard Shortcuts** OFF (standard Copy, Paste, Cut, Undo, Select All, Enter, and Escape always stay active).
 
 When shortcuts are enabled, press **`?`** (when not typing) or **`⌘/`** (`Ctrl+/`) — or click the **`?` Help** button in the bottom-left utility footer — to open the **Quick Guide & Shortcuts** dialog.
 
@@ -184,9 +185,17 @@ Open the right-hand **Engine Inspector** during any chat to see exactly what the
 
 ## 9. Appearance, Accessibility, Languages & Backups
 
-- **Languages:** Switch instantly between **English**, **Deutsch**, and **Español** in **Settings → Workspace** (all labels, modules, starter prompts, confirmations, modals, and Quick Guide translate live).
-- **Themes & Reading Comfort (WCAG 2.1 AA):** Choose **System / Dark / Light (Clear)**, pick from **15 verified AA palettes**, toggle **Fix Global Theme** (off = follows each active agent's palette; on = locks one theme across every agent and view), toggle **Sync Terminal Theme** (syncs the integrated terminal to the active theme, or switch off for a classic neutral terminal from either the terminal bar or Appearance), customize Primary Accent and Ambient Glow, upload a custom workspace logo, select **Default / Hyperlegible / Dyslexia** fonts, adjust **S / M / L / XL** text size and **Focus / Normal / Wide** line measure, or enable **High-Contrast Focus**, **Reduce Motion**, and **Eco Mode**.
-- **ZIP Backup & Restore:** Under **Settings → Workspace**, download a portable single-area `.zip` archive (Markdown, text, HTML, and source/config files, empty subfolders, workspace settings, chats, Work OS, Focus, Impact, Workflows, Scheduled Routines, Requirements, SEO, Programming, Browser bookmarks, plus non-secret portable snapshots of custom agents, `SKILL.md` skills, Living Memory, non-`local_only` Person Card facets, `modules.json`, and `autonomy.json` — strictly excluding secrets, channel tokens, private Health records, `local_only` Person Card facets, build folders, raw binaries, model weights, and host paths) and merge-restore safely with conflict protection and rollback.
+- **Languages:** Switch instantly between **English**, **Deutsch**, and **Español** in **Settings → General** (all labels, modules, starter prompts, confirmations, modals, and Quick Guide translate live).
+- **Themes & Reading Comfort (WCAG 2.1 AA):** Choose **System / Dark / Light (Clear)**, pick from **seven built-in themes** or create a named theme, toggle **Fix Global Theme** (off = follows each active agent's palette; on = locks one theme across every agent and view), toggle **Sync Terminal Theme** (syncs the integrated terminal to the active theme, or switch off for a classic neutral terminal from either the terminal bar or Appearance), customize Primary Accent and Ambient Glow, upload a custom workspace logo, select **Default / Hyperlegible / Dyslexia** fonts, adjust **S / M / L / XL** text size and **Focus / Normal / Wide** line measure, or enable **High-Contrast Focus**, **Reduce Motion**, and **Eco Mode**.
+- **ZIP Backup & Restore:** Open **Settings → Companion & Backup**. The ZIP covers the primary workspace’s text documents, empty folders, single-area chats, portable appearance settings, named themes, and supported studio data, including social drafts. Combined chats, original binary attachments, private Health and Finance stores, credentials, and model weights need separate handling. Keep the ZIP private because it contains workspace and chat text. The limit is 64 MiB total, 15 MiB per file, and 2,048 archive entries.
+- **Restore safely:** Restore into a managed workspace. Start with a fresh workspace or profile if guides, chat IDs, named themes, or studio data already differ. Restored routines and workflows start paused. Existing studio choices, privacy restrictions, and tighter budgets are preserved. Review any archived skills or workspace instructions before bringing them back into service.
 - **Restoring agent settings:** A backup includes named themes and per-agent voice preferences. Review the custom agent instructions when Restore prompts you, then confirm to add them to Agent Team. The current agent stays selected, existing agent and voice edits are preserved, and voice preferences must satisfy the destination profile’s Local-Only Lock and provider policy.
 - **Person Card & Calendar Scheduled Routines:** Open **Living Memory & Briefings** (or `⌘K` → *Person Card* / *Routines*) to configure your faceted **Person Card** with per-agent/per-class visibility and a live Local vs. Cloud transparency preview, or create real calendar **Scheduled Routines** (e.g., *Every Monday at 07:00*) with local-first routing, 24h missed-run catch-up, **Pre-Flight Action Plans**, and 1-click **Approve & Run** cards inside **Briefings**. Workflows Studio shares the exact same calendar picker.
 - **Custom OpenAI-Compatible Endpoint & Activity Log:** Select **Custom / Gateway** under **Settings → AI & Voice** to connect LM Studio (`http://127.0.0.1:1234/v1` works even while Local-Only Lock is ON), local vLLM, LiteLLM, or Azure OpenAI. Under **Settings → Privacy & GDPR Audit**, export your local structured **Activity Log** as `.jsonl` or `.csv` anytime.
+
+
+## 10. Desktop Updates
+
+- Open **REALM Engine → Check for Updates…** on macOS, use the **Help** menu, or open **Settings → Updates**. The check contacts GitHub for public release information. Strict Local-Only Lock blocks the in-app check. **Release notes** opens in your browser.
+- If a compatible installer is listed, download it in your browser. Back up the workspace, save open edits, quit REALM, then install the new app and reopen your workspace.
+- Use **Modules Hub** to turn built-in studios on or off. Use **Manage Private AI** for model downloads and removals. Installing an app update and managing device downloads are separate actions.

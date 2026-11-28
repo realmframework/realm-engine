@@ -157,6 +157,7 @@ function renderModuleCardHtml(m) {
   const privBadge = m.privacy_default === "local_only" ? "<span class='mod-badge mod-badge-priv'>" + escapeHtml(t("mod_local_only")) + "</span>" : "";
   const soonBadge = planned ? "<span class='mod-badge mod-badge-soon'>" + escapeHtml(t("mod_coming_soon")) + "</span>" : (polLocked ? "<span class='mod-badge mod-badge-soon'>" + escapeHtml(t("pol_mod_locked")) + "</span>" : "");
   const badges = labsBadge + privBadge + soonBadge;
+  const lifecycle = m.id === "workflows" && !polLocked ? "<p class='mod-card-tag'>" + escapeHtml(t("mod_workflow_lifecycle")) + "</p>" : "";
   const caps = (Array.isArray(m.capabilities) ? m.capabilities : []).map(function (c) { return "<span class='mod-cap'>" + escapeHtml(c) + "</span>"; }).join("");
   const ctrl = (planned || polLocked)
     ? "<input type='checkbox' switch role='switch' disabled aria-label='" + escapeHtml(m.name) + "' class='shrink-0'/>"
@@ -164,6 +165,7 @@ function renderModuleCardHtml(m) {
   return "<article class='mod-card" + (on ? " is-enabled" : "") + (planned ? " is-planned" : "") + (isLabs ? " is-labs" : "") + "' data-mod-card='" + escapeHtml(m.id) + "'>"
     + "<div class='mod-card-top'><div class='min-w-0'><div class='mod-card-title'>" + escapeHtml(m.name) + "</div><p class='mod-card-tag'>" + escapeHtml(m.tagline) + "</p></div>" + ctrl + "</div>"
     + (badges ? ("<div class='mod-badges'>" + badges + "</div>") : "")
+    + lifecycle
     + (caps ? ("<div class='mod-caps'>" + caps + "</div>") : "")
     + "</article>";
 }
@@ -238,6 +240,8 @@ function bindModulesUX() {
   const modal = document.getElementById("modules-modal");
   if (closeBtn && modal) { closeBtn.addEventListener("click", function () { modal.close(); }); }
   if (doneBtn && modal) { doneBtn.addEventListener("click", function () { modal.close(); }); }
+  const privateAiBtn = document.getElementById("mod-private-ai-btn");
+  if (privateAiBtn && modal) { privateAiBtn.addEventListener("click", function () { modal.close(); openSettings("local-ai"); }); }
   const coreBtn = document.getElementById("mod-preset-core-btn"), allBtn = document.getElementById("mod-preset-all-btn");
   if (coreBtn) { coreBtn.addEventListener("click", function () { applyModulesPreset([]); }); }
   if (allBtn) { allBtn.addEventListener("click", function () { applyModulesPreset(modulesReadyIds.slice()); }); }

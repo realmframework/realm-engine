@@ -67,7 +67,7 @@ def update_module(root: Path, module_id: str, *, enabled: bool | None = None, bo
     if enabled is True and policy.is_module_policy_disabled(module_id, root):
         raise PermissionError(f"Module '{manifest.name}' is disabled by your organization policy.")
     with store_lock(root / MODULES_FILENAME):
-        state = load_modules_state(root)
+        state = load_modules_state(root, preserve_corrupt=True)
         cur = state.modules.get(module_id, ModulePreference())
         next_enabled = cur.enabled if enabled is None else (bool(enabled) and manifest.status == "ready")
         next_agent = cur.bound_agent_id if bound_agent_id is None else _sanitize_agent_id(bound_agent_id)
@@ -86,7 +86,7 @@ def apply_modules_preset(root: Path, enabled_ids: list[str]) -> dict[str, object
             raise ValueError(f"Module '{manifest.name}' is not available yet")
         wanted.add(mid)
     with store_lock(root / MODULES_FILENAME):
-        state = load_modules_state(root)
+        state = load_modules_state(root, preserve_corrupt=True)
         for manifest in MODULE_CATALOG:
             cur = state.modules.get(manifest.id, ModulePreference())
             allow_on = manifest.id in wanted and not policy.is_module_policy_disabled(manifest.id, root)

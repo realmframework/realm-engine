@@ -157,7 +157,7 @@ function renderLocalAiPanels() {
   if (typeof renderProviderPills === "function") { renderProviderPills(); }
 }
 
-async function loadLocalAiStatus() {
+async function loadLocalAiStatus(reconcileProvider = true) {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
   try {
     const res = await fetch("/api/local-ai/status");
@@ -165,7 +165,7 @@ async function loadLocalAiStatus() {
     localAiStatus = await safeJson(res);
     renderLocalAiPanels();
     const prefModel = safeStorageGet("preferred_local_model", ""), savedProv = safeStorageGet("preferred_provider", "");
-    if (localAiStatus.offline_ready && providerEl && providerEl.value === "ollama" && (!savedProv || savedProv === "builtin") && (savedProv === "builtin" || (prefModel && (localAiStatus.installed_models || []).includes(prefModel)))) {
+    if (reconcileProvider && localAiStatus.offline_ready && providerEl && providerEl.value === "ollama" && (!savedProv || savedProv === "builtin") && (savedProv === "builtin" || (prefModel && (localAiStatus.installed_models || []).includes(prefModel)))) {
       await activateBuiltinProvider(localAiStatus.active_model_id || prefModel);
     }
   } catch (_e) {}

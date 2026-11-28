@@ -1,5 +1,6 @@
 """Codex/Antigravity-style Full-Canvas 2-Column Settings with 8 bite-sized sections & live search."""
 
+from core.version import APP_VERSION
 from features.ui import icons as ic
 from features.ui.appearance_template import APPEARANCE_FIELDS, RESET_ALL_PANEL
 from features.ui.compliance_template import COMPLIANCE_HTML
@@ -11,6 +12,7 @@ from features.ui.everyday_template import (
     OFFLINE_VOICE_PANEL,
 )
 from features.ui.experience_template import BACKUP_PANEL
+from features.ui.local_ai_template import BUILTIN_AI_SETTINGS_PANEL
 from features.ui.settings_panels_template import (
     AI_PROVIDERS_FIELDS,
     LOCAL_API_FIELDS,
@@ -19,6 +21,20 @@ from features.ui.settings_panels_template import (
     VOICE_SETTINGS_FIELDS,
 )
 from features.ui.setup_template import BUDGET_PANEL_HTML
+from features.ui.update_routes import RELEASES_URL
+
+_UPDATES_PANEL = (
+    '<section class="rounded-xl border border-white/10 p-4 text-sm" aria-labelledby="update-installed">'
+    '<h4 id="update-installed" class="font-medium"><span data-i18n="update_installed">Installed version</span> '
+    f'<span class="font-mono">{APP_VERSION}</span></h4>'
+    '<p id="update-privacy" class="mt-2 text-[#A0B0C8]" data-i18n="update_privacy">Checking contacts GitHub for public '
+    'release information. Strict Local-Only Lock blocks checks.</p>'
+    '<div class="flex flex-wrap items-center gap-3 mt-4">'
+    '<button id="update-check-btn" type="button" data-i18n="update_check" aria-describedby="update-privacy" class="wb-btn wb-btn-primary">Check for Updates</button>'
+    f'<a id="update-release-notes" href="{RELEASES_URL}" rel="noopener noreferrer" target="_blank" class="wb-btn" data-i18n="update_notes">Release notes ↗</a>'
+    '<a id="update-download" hidden rel="noopener noreferrer" target="_blank" class="wb-btn"></a></div>'
+    '<p id="update-status" role="status" class="text-[#A0B0C8] mt-3"></p></section>'
+)
 
 _AI_HUB_BODY: str = (
     '<div id="ai-subnav" role="group" aria-label="AI and Models sections" class="ai-subnav">'
@@ -85,8 +101,10 @@ SETTINGS_HTML: str = (
     + _nav_btn("workspace", "cfg_nav_general", "General", ic.ICON_HOME, selected=True)
     + _nav_btn("appearance", "tab_appearance", "Appearance", ic.ICON_PALETTE)
     + _nav_btn("desktop", "cfg_nav_desktop", "Desktop &amp; Shortcuts", ic.ICON_MONITOR)
+    + _nav_btn("updates", "update_title", "Updates", ic.ICON_ARCHIVE)
     + '<span class="cfg-group-lbl" data-cfg-group="ai" data-i18n="cfg_grp_ai">Intelligence</span>'
     + _nav_btn("ai", "cfg_nav_ai", "AI &amp; Models", ic.ICON_COPILOT)
+    + _nav_btn("local-ai", "lai_title", "Built-in Private AI", ic.ICON_SHIELD)
     + _nav_btn("voice", "cfg_nav_voice", "Voice &amp; Audio", ic.ICON_VOICE)
     + _nav_btn("rag", "tab_rag", "RAG &amp; Search", ic.ICON_SEARCH)
     + '<span class="cfg-group-lbl" data-cfg-group="priv" data-i18n="cfg_grp_priv">Privacy &amp; Data</span>'
@@ -102,7 +120,9 @@ SETTINGS_HTML: str = (
     + _panel("workspace", "cfg_nav_general", "General", "cfg_sub_general", "Language, active workspace folder, and optional modules.", WORKSPACE_FIELDS, hidden=False)
     + _panel("appearance", "tab_appearance", "Appearance", "cfg_sub_appearance", "Logo, light or dark theme, colors, and reading comfort.", APPEARANCE_FIELDS)
     + _panel("desktop", "cfg_nav_desktop", "Desktop &amp; Shortcuts", "cfg_sub_desktop", "Menu bar presence, login startup, and keyboard shortcut preferences.", DESKTOP_APP_PANEL)
+    + _panel("updates", "update_title", "Updates", "update_sub", "Check for a new version of REALM Engine and open its installer in your browser.", _UPDATES_PANEL)
     + _panel("ai", "cfg_nav_ai", "AI &amp; Models", "cfg_sub_ai", "Scalable provider directory, local & cloud API keys, System One decision models, and cloud budget guard.", _AI_HUB_BODY)
+    + _panel("local-ai", "lai_title", "Built-in Private AI", "local_ai_manage_desc", "Manage the models and runtime installed on this computer.", BUILTIN_AI_SETTINGS_PANEL)
     + _panel("voice", "cfg_nav_voice", "Voice &amp; Audio", "cfg_sub_voice", "Spoken answers, hands-free voice loop, and offline Whisper dictation.", VOICE_SETTINGS_FIELDS + OFFLINE_VOICE_PANEL)
     + _panel("rag", "tab_rag", "RAG &amp; Search", "cfg_sub_rag", "Hybrid search parameters, Eco Mode, and opt-in web search.", RAG_FIELDS + PIPELINE_HELP)
     + _panel("privacy", "tab_privacy", "Privacy &amp; GDPR Audit", "cfg_sub_privacy", "Strict Local-Only Lock, live vault audit, scrubber, and local API bridge.", COMPLIANCE_HTML + LOCAL_API_FIELDS)

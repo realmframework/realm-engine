@@ -5,19 +5,22 @@ import re
 from fastapi.testclient import TestClient
 
 
-def test_settings_has_eight_full_canvas_panels_with_one_copy_of_controls(area_client: TestClient) -> None:
+def test_settings_has_full_canvas_panels_with_one_copy_of_controls(area_client: TestClient) -> None:
     html = area_client.get("/").text
     settings = html.split('<dialog id="settings-modal"', 1)[1].split("</dialog>", 1)[0]
-    assert settings.count('role="tab"') == 8 and settings.count('role="tabpanel"') == 8
+    tabs = ("workspace", "appearance", "desktop", "updates", "ai", "local-ai", "voice", "rag", "privacy", "backup")
+    assert settings.count('role="tab"') == len(tabs) and settings.count('role="tabpanel"') == len(tabs)
     assert 'id="settings-search-input"' in settings and 'class="cfg-rail"' in settings
-    for name in ("workspace", "appearance", "desktop", "ai", "voice", "rag", "privacy", "backup"):
+    for name in tabs:
         assert f'id="settings-tab-{name}"' in settings
         assert f'aria-labelledby="settings-tab-{name}"' in settings
-    for hidden_tab in ("appearance", "desktop", "ai", "voice", "rag", "privacy", "backup"):
+    for hidden_tab in tabs[1:]:
         assert f'id="settings-panel-{hidden_tab}" role="tabpanel" aria-labelledby="settings-tab-{hidden_tab}" hidden' in settings
     for control in ("provider", "api-key", "tts-model", "tts-voice", "daily-cloud-request-limit", "download-backup-btn", "workspace-logo-input", "theme-accent-picker", "reset-all-settings-btn", "rag-top-k", "rag-rrf-k", "rag-temperature", "governance-local-only", "run-audit-btn", "scrub-vault-btn", "export-compliance-btn"):
         assert settings.count(f'id="{control}"') == 1
     assert 'id="settings-advanced"' not in html
+    for control in ("update-check-btn", "settings-lai-panel"):
+        assert settings.count(f'id="{control}"') == 1
     assert 'id="rag-studio-modal"' not in html and 'id="rag-modal"' not in html
     assert 'id="cfg-strict-local-only"' not in html
 

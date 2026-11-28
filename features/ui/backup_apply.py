@@ -12,6 +12,7 @@ from core.contracts import WorkspaceConfig
 from core.db import atomic_write_bytes
 from core.json_store import store_lock
 from core.linked_vaults import cache_index_for_dir, is_linked_vault
+from core.module_state import MODULES_FILENAME, load_modules_state
 from features.ui import chat_store, folders, workspace
 from features.ui.backup_agents import (
     VOICE_MEMBER,
@@ -45,10 +46,14 @@ def apply_restore(
         raise HTTPException(status_code=403, detail="Linked folders are read-safe — restore backups into a managed workspace instead.")
     target = workspace.resolve_safe_knowledge_dir(active.knowledge_dir)
     sidecars = area_sidecar_paths(entries, active.knowledge_dir, workspace.REPO_ROOT)
+    module_preferences = workspace.REPO_ROOT / MODULES_FILENAME
     with ExitStack() as locks:
-        for path in sorted(sidecars.values()):
+        for path in sorted({*sidecars.values(), module_preferences} if sidecars else sidecars.values()):
             locks.enter_context(store_lock(path))
-        return _apply_restore(entries, active, activate, personas, reviewed_ids, target, plan_area_sidecars(entries, sidecars))
+        writes = plan_area_sidecars(entries, sidecars)
+        if writes and not module_preferences.exists() and not module_preferences.is_symlink():
+            writes[module_preferences] = load_modules_state(workspace.REPO_ROOT).model_dump_json(indent=2).encode("utf-8")
+        return _apply_restore(entries, active, activate, personas, reviewed_ids, target, writes)
 
 
 def _apply_restore(

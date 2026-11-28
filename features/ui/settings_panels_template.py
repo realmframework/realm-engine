@@ -1,7 +1,6 @@
 """Split Settings field blocks keeping settings_template.py well under the 150-line ceiling."""
 
 from features.ui.experience_template import CUSTOM_ENDPOINT_HTML
-from features.ui.local_ai_template import BUILTIN_AI_SETTINGS_PANEL
 
 AI_PROVIDERS_FIELDS: str = (
     r"""    <div class="ai-provider-workspace flex flex-col gap-3.5 text-sm">
@@ -26,9 +25,7 @@ AI_PROVIDERS_FIELDS: str = (
           <div class="prov-detail-head"><div class="flex items-start gap-3 min-w-0"><span id="prov-detail-logo" class="prov-logo" aria-hidden="true"></span><div class="min-w-0"><div class="flex items-center gap-2 flex-wrap"><strong id="prov-detail-name" class="text-sm font-semibold text-[#EEF2F8]">Ollama (Local)</strong><span id="prov-detail-region" class="prov-region-pill">100% Local</span></div></div></div><button type="button" data-open-settings-tab="privacy" data-i18n="manage_local_policy" class="text-xs text-[#4BB8E8] hover:underline shrink-0">Privacy policy</button></div>
           <div id="settings-privacy-notice" role="status" data-i18n="local_exec_notice" class="text-xs text-[#738196]">Local execution — data stays on this device</div>
           <details id="provider-connection" class="prov-connection"><summary>Connection settings</summary>
-          <div id="prov-builtin-wrap" hidden>"""
-    + BUILTIN_AI_SETTINGS_PANEL
-    + r"""</div>"""
+          <div id="prov-builtin-wrap" hidden><button type="button" data-open-settings-tab="local-ai" data-i18n="local_ai_manage" class="wb-btn">Manage Private AI</button></div>"""
     + CUSTOM_ENDPOINT_HTML
     + r"""
           <div id="settings-api-key-group" class="hidden flex-col gap-2">

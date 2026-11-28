@@ -6,8 +6,10 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from core.module_state import is_module_enabled
 from core.routine_contracts import RoutineDefinition, RoutinesState
 from core.social_contracts import SocialPost, SocialStudioState
+from core.workflow_contracts import WorkflowDefinition, WorkflowState
 from features.ui.backup_archive import AREA_SIDECAR_MODELS
 from features.ui.test_backup import archive_bytes
 
@@ -50,3 +52,15 @@ def test_conflicting_social_state_does_not_replace_an_existing_draft(area_client
     assert result.status_code == 409
     assert not (target / "guide.md").exists()
     assert SocialStudioState.model_validate_json((target / "social_studio.json").read_bytes()) == local
+
+
+def test_restore_does_not_activate_optional_studios_in_a_fresh_profile(area_client: TestClient, tmp_path: Path) -> None:
+    workflow = WorkflowDefinition(id="imported", name="Review", trigger_kind="schedule", schedule_minutes=5,
+                                  created_at="fixture", updated_at="fixture")
+    raw = archive_bytes({"workflows.json": WorkflowState(workflows=[workflow]).model_dump_json()})
+    assert area_client.post("/api/backup/import", files={"file": ("backup.zip", raw)}).status_code == 200
+    assert not is_module_enabled(tmp_path, "workflows")
+    restored = area_client.get("/api/workflows").json()["workflows"][0]
+    assert restored["enabled"] is False and restored["catch_up_missed"] is False
+    assert area_client.patch("/api/modules/workflows", json={"enabled": True}).status_code == 200
+    assert is_module_enabled(tmp_path, "workflows")

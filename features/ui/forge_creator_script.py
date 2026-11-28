@@ -309,7 +309,6 @@ function bindForgeCreatorUX() {
         forgePackFileRef = null;
         if (fileInp) { fileInp.value = ""; }
         if (typeof loadForgeAll === "function") { await loadForgeAll(); }
-        if (typeof loadModulesState === "function") { await loadModulesState(); }
         if (typeof loadAgentTeam === "function") { await loadAgentTeam(); }
         setForgeStatus(t("fg_pk_imported"));
       } catch (err) { setForgeStatus(err.message || "Import failed."); }

@@ -6,7 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+- Workspace restore recovers social drafts and scheduled routines. It preserves saved studio choices and leaves restored routines and workflows paused.
+- Turning Workflows off stops new manual runs, scheduling, and pending approvals. Blueprint Pack imports keep suggested studios off until you enable them.
+
 ### Added
+- Check for desktop updates from the native menu or **Settings → Updates**. Updates link to the published installer when it matches your OS and architecture. Strict Local-Only Lock blocks the in-app check.
+- Open **Manage Private AI** from Modules Hub to see download sizes, manage models, and free memory or disk space.
 - GPT-6.1 Terra uses the OpenAI Responses API for Built-In Browser requests in chat and Copilot.
 - Explore the Knowledge Brain in 3D with orbit, zoom and search-to-focus. Switch to the existing 2D graph while keeping your filters and selection.
 - The Live Voice orb follows the agent theme and responds to listening, synthesis, playback and mute. Click it to interrupt and speak.

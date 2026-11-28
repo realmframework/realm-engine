@@ -30,6 +30,7 @@ from features.ui import (
     query_routes,
     study_routes,
     template,
+    update_routes,
     workspace,
     workspace_templates,
 )
@@ -122,6 +123,7 @@ def build_ui_routers(
 ) -> tuple[APIRouter, ...]:
     audio_routes.privacy_config, audio_routes.cloud_admission = get_config, cloud_guard  # type: ignore[assignment]
     return (
+        update_routes.build_router(get_config),
         appearance_routes.build_router(get_config, set_config),
         agent_builder_routes.build_router(get_config, deps["stream_messages"]),  # type: ignore[arg-type]
         backup_routes.build_router(get_config, activate_workspace),

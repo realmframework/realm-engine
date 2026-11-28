@@ -44,3 +44,19 @@ async def test_off_stops_new_workflow_runs_and_preserves_schedules(
     monkeypatch.setattr(ui_app.workflow_engine, "run_workflow_silent", original)
     assert area_client.patch("/api/modules/workflows", json={"enabled": True}).status_code == 200
     assert area_client.post(run_path, json={"input_text": "test"}).status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_corrupt_module_preferences_fail_closed_without_copying_at_each_tick(
+    area_client: TestClient, tmp_path: Path,
+) -> None:
+    assert area_client.post("/api/workflows", json={"name": "Saved schedule", "trigger_kind": "schedule", "schedule_minutes": 5}).status_code == 200
+    (tmp_path / "modules.json").write_text("invalid", encoding="utf-8")
+
+    for _ in range(2):
+        assert await ui_app.workflow_engine.tick_scheduled_workflows(WorkspaceConfig(), {}, tmp_path) == 0
+    assert not list(tmp_path.glob("modules.json.corrupt*"))
+
+    recovered = area_client.patch("/api/modules/workflows", json={"enabled": True})
+    assert recovered.status_code == 200 and "workflows" in recovered.json()["enabled_ids"]
+    assert (tmp_path / "modules.json.corrupt").read_text(encoding="utf-8") == "invalid"

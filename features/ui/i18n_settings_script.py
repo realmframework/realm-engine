@@ -3,6 +3,16 @@
 I18N_SETTINGS_SCRIPT: str = r"""
 const I18N_SETTINGS = {
   en: {
+    local_ai_manage: "Manage Private AI", local_ai_manage_desc: "Manage the models and runtime installed on this computer.",
+    update_title: "Updates", update_installed: "Installed version", update_check: "Check for Updates",
+    update_sub: "Check for a new version of REALM Engine and open its installer in your browser.",
+    update_privacy: "Checking contacts GitHub for public release information. Strict Local-Only Lock blocks checks.",
+    update_notes: "Release notes ↗", update_checking: "Checking…", update_current: "You’re up to date.",
+    update_available: "REALM Engine {version} is available.", update_download: "Download installer ({mb} MB) ↗",
+    update_release_only: "REALM Engine {version} was released. See the release notes for supported systems and installation options.",
+    update_locked: "Strict Local-Only Lock is on. You can open the release page in your browser.",
+    update_busy: "Another update check is running.", update_no_release: "No public stable release was found.",
+    update_unavailable: "Couldn’t check for updates. Check your connection or try again later.",
     ask_followup: "Ask a follow-up...", cancel: "Cancel", delete_btn: "Delete", create_btn: "Create", save_btn: "Save",
     no_recent_chats: "No recent chats", workspaces_lbl: "Workspaces", select_all_areas: "Select All Workspaces",
     new_area_btn: "+ New Workspace", all_areas_n: "All Workspaces ({n})", areas_active_n: "{n} Workspaces Active",
@@ -97,6 +107,16 @@ const I18N_SETTINGS = {
     a11y_reduce_motion: "Reduce Motion", a11y_reduce_motion_desc: "Calms 2D Graph physics, pauses ambient effects, and disables motion transitions."
   },
   de: {
+    local_ai_manage: "Private KI verwalten", local_ai_manage_desc: "Verwalte die auf diesem Computer installierten Modelle und die Laufzeitumgebung.",
+    update_title: "Updates", update_installed: "Installierte Version", update_check: "Nach Updates suchen",
+    update_sub: "Suche nach einer neuen Version von REALM Engine und öffne das Installationsprogramm im Browser.",
+    update_privacy: "Die Prüfung ruft öffentliche Versionsinformationen von GitHub ab. Die strikte Lokal-Sperre blockiert diese Prüfung.",
+    update_notes: "Versionshinweise ↗", update_checking: "Wird geprüft…", update_current: "Deine Version ist aktuell.",
+    update_available: "REALM Engine {version} ist verfügbar.", update_download: "Installer laden ({mb} MB) ↗",
+    update_release_only: "REALM Engine {version} wurde veröffentlicht. Unterstützte Systeme und Installationsoptionen stehen in den Versionshinweisen.",
+    update_locked: "Die strikte Lokal-Sperre ist aktiv. Du kannst die Versionsseite im Browser öffnen.",
+    update_busy: "Eine andere Update-Prüfung läuft bereits.", update_no_release: "Es wurde keine öffentliche stabile Version gefunden.",
+    update_unavailable: "Update-Prüfung fehlgeschlagen. Prüfe deine Verbindung oder versuche es später erneut.",
     ask_followup: "Nachfrage stellen...", cancel: "Abbrechen", delete_btn: "Löschen", create_btn: "Erstellen", save_btn: "Speichern",
     no_recent_chats: "Keine letzten Chats", workspaces_lbl: "Bereiche", select_all_areas: "Alle Bereiche wählen",
     new_area_btn: "+ Neuer Bereich", all_areas_n: "Alle Bereiche ({n})", areas_active_n: "{n} Bereiche aktiv",
@@ -191,6 +211,16 @@ const I18N_SETTINGS = {
     a11y_reduce_motion: "Bewegung reduzieren", a11y_reduce_motion_desc: "Beruhigt den 2D-Graphen, pausiert Hintergrund-Effekte und deaktiviert Übergangsbewegung."
   },
   es: {
+    local_ai_manage: "Gestionar IA privada", local_ai_manage_desc: "Gestiona los modelos y el motor instalados en este equipo.",
+    update_title: "Actualizaciones", update_installed: "Versión instalada", update_check: "Buscar actualizaciones",
+    update_sub: "Busca una nueva versión de REALM Engine y abre su instalador en el navegador.",
+    update_privacy: "La búsqueda consulta información pública de GitHub. El bloqueo estrictamente local impide esta consulta.",
+    update_notes: "Notas de la versión ↗", update_checking: "Buscando…", update_current: "Tu versión está al día.",
+    update_available: "REALM Engine {version} está disponible.", update_download: "Descargar instalador ({mb} MB) ↗",
+    update_release_only: "Se publicó REALM Engine {version}. Consulta las notas para ver los sistemas compatibles y las opciones de instalación.",
+    update_locked: "El bloqueo estrictamente local está activo. Puedes abrir la página de versiones en el navegador.",
+    update_busy: "Ya se está buscando una actualización.", update_no_release: "No se encontró ninguna versión estable pública.",
+    update_unavailable: "No se pudo buscar actualizaciones. Comprueba tu conexión o inténtalo más tarde.",
     ask_followup: "Haz una pregunta de seguimiento...", cancel: "Cancelar", delete_btn: "Eliminar", create_btn: "Crear", save_btn: "Guardar",
     no_recent_chats: "No hay chats recientes", workspaces_lbl: "Espacios", select_all_areas: "Seleccionar todos",
     new_area_btn: "+ Nuevo espacio", all_areas_n: "Todos los espacios ({n})", areas_active_n: "{n} espacios activos",

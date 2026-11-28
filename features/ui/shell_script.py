@@ -125,6 +125,7 @@ function handleShellAction(act) {
   else if (act === "briefing" && typeof openBriefingModal === "function") { openBriefingModal({}); }
   else if (act === "link-folder" && typeof linkExistingFolder === "function") { linkExistingFolder(); }
   else if (act === "settings" && typeof openSettings === "function") { openSettings("workspace"); }
+  else if (act === "check-updates" && typeof openSettings === "function") { openSettings("updates"); checkForAppUpdates(); }
   else if (act === "modules" && typeof openModulesHub === "function") { openModulesHub(); }
   else if (act === "memory" && typeof openMemoryHub === "function") { openMemoryHub("briefings"); }
   else if (act === "forge" && typeof openForgeHub === "function") { openForgeHub("skills"); }

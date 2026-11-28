@@ -1,6 +1,37 @@
 """Accessible Full-Canvas Settings vertical navigation, live search filter & tab lifecycle."""
 
 SETTINGS_SCRIPT: str = r"""
+async function checkForAppUpdates() {
+  const check = document.getElementById("update-check-btn"), status = document.getElementById("update-status");
+  const notes = document.getElementById("update-release-notes"), download = document.getElementById("update-download");
+  if (check.getAttribute("aria-disabled") === "true") { return; }
+  const version = areaVersion;
+  check.setAttribute("aria-disabled", "true");
+  download.hidden = true;
+  download.removeAttribute("href");
+  notes.href = notes.dataset.releasesUrl;
+  status.textContent = "";
+  check.textContent = t("update_checking");
+  try {
+    const response = await areaFetch("/api/updates/check", { method: "POST" });
+    const result = await safeJson(response);
+    if (version !== areaVersion) { status.textContent = ""; return; }
+    const state = response.ok && result ? result.status : "unavailable";
+    const messages = {
+      current: "update_current", available: "update_available", release_only: "update_release_only",
+      locked: "update_locked", busy: "update_busy", no_release: "update_no_release", unavailable: "update_unavailable",
+    };
+    status.textContent = t(messages[state] || "update_unavailable", { version: result?.latest || "" });
+    if (response.ok && result?.notes_url) { notes.href = result.notes_url; }
+    if (state === "available") {
+      download.href = result.download_url;
+      download.textContent = t("update_download", { mb: Math.max(1, Math.round(result.size / (1024 * 1024))) });
+      download.hidden = false;
+    }
+  } catch (_error) {
+    status.textContent = version === areaVersion ? t("update_unavailable") : "";
+  } finally { check.textContent = t("update_check"); check.removeAttribute("aria-disabled"); }
+}
 let searchStatusOperation = 0;
 async function refreshSearchStatus() {
   const version = areaVersion, operation = ++searchStatusOperation, badge = document.getElementById("rag-engine-status-badge");
@@ -56,6 +87,7 @@ function activateSettingsTab(name, focus = false) {
   if (focus) { selected.focus(); }
   if (name === "appearance" && typeof loadWorkspaceLogo === "function") { loadWorkspaceLogo(); }
   if (name === "ai" || name === "voice") { refreshBudget(); loadKeyStatus(); syncSelectedProviderPanel(providerEl.value, true); }
+  if (name === "local-ai") { loadLocalAiStatus(false); }
   if (name === "rag") { syncRagStudioUI(); refreshSearchStatus(); }
   if (name === "privacy") { document.getElementById("compliance-area").textContent = activeKnowledgeArea || ""; runComplianceAudit(); }
   if (name === "desktop" && typeof syncHarnessSettingsUI === "function") { syncHarnessSettingsUI(); }
@@ -68,6 +100,15 @@ function openSettings(name = "workspace") {
   refreshBudget(); loadKeyStatus();
 }
 function bindSettingsTabs() {
+  const notes = document.getElementById("update-release-notes"), download = document.getElementById("update-download");
+  notes.dataset.releasesUrl = notes.href;
+  document.getElementById("update-check-btn").addEventListener("click", checkForAppUpdates);
+  for (const link of [notes, download]) {
+    link.addEventListener("click", function (event) {
+      event.preventDefault();
+      openExternalBrowserUrl(link.href);
+    });
+  }
   const tabs = Array.from(document.querySelectorAll("#settings-tabs [role='tab']"));
   tabs.forEach((tab) => {
     tab.addEventListener("click", () => activateSettingsTab(tab.dataset.settingsTab));

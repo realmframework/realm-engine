@@ -4,8 +4,10 @@
 
 | Version | Supported |
 |---|---|
-| `0.10.x` / `main` | Yes |
-| `< 0.10.0` | No (please upgrade) |
+| `main` | Security fixes target this branch. It may be newer than the public installer. |
+| Public `0.2.x` and earlier | Unsupported. |
+
+The first supported public desktop release will be identified in its release notes. Use the private reporting channel below if you are unsure whether an installed build is affected.
 
 ## Security Model & Trust Boundaries
 
@@ -19,6 +21,7 @@ REALM Knowledge Engine is designed as a **local-first desktop / single-node appl
 - **Public Mode Proxy Trust & Shared Quota Store (`features/ui/public_proxy.py`, `core/public_quota_store.py`):** Under `REALM_MODE=public`, `X-Forwarded-For` is honored ONLY from exact loopback or explicitly allowlisted `REALM_PUBLIC_TRUSTED_PROXIES` IPs/CIDRs (never blanket RFC 1918), and per-IP/global daily request and USD caps are enforced atomically across restarts and local workers via `0600` SQLite (`REALM_PUBLIC_QUOTA_DB`, or `<data_dir>/.public_quota.sqlite3`). If the SQLite quota store is unavailable, paid AI/embedding calls fail closed to `$0` search-only (`quota_scope: "fail_closed_search_only"`) unless single-worker ephemeral in-memory limits are explicitly opted in via `REALM_PUBLIC_ALLOW_MEMORY_QUOTA=1`. Workers independently limit anonymous request admission before catalog or retrieval work. Published lexical statistics are prepared once per snapshot. Multi-host deployments should also use provider-side spend caps and a shared ingress rate limit.
 - **Secret Handling:** Saved API keys (`secrets.json`) and channel tokens (`.channels_secrets.json`) live in `0600` owner-only storage, are excluded from ZIP backups, Blueprint Packs, and diagnostics, are never echoed back in plaintext, and are scrubbed from error responses and logs. Import and snapshot creation reject recognizable credential documents, including legacy Markdown conversions that preserve credential filenames or provider stores. Previously published data requires separate incident review.
 - **Supply Chain Integrity:** CI audits locked dependencies with `pip-audit` and uses read-only repository permissions and commit-pinned Actions. The Windows workflow stages unsigned test builds. The owner approves publication of verified installers, `SHA256SUMS.txt`, and a CycloneDX SBOM. Apple signing credentials stay on a trusted Mac. [Release and code-signing guide](packaging/RELEASING.md)
+- **Desktop Update Discovery:** A local user initiates each check. The server checks workspace and admin policy, then contacts one fixed public GitHub endpoint over HTTPS without redirects, proxy environment settings, or account and workspace data. The request is time- and size-bounded. GitHub controls the release metadata. REALM uses a stable tag, immutable release status, installer filename, architecture, minimum OS label, and published checksum metadata to decide which official link to display. The browser handles the requested download. The operating system handles installer signature enforcement, and release operators verify signatures before publication.
 
 See [docs/PRIVACY_AND_COMPLIANCE.md](docs/PRIVACY_AND_COMPLIANCE.md) and [NOTICE](NOTICE) for full security architecture, compliance boundaries, and disclaimers.
 

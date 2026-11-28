@@ -15,6 +15,10 @@ MODULES_MODAL_HTML: str = (
     'class="h-8 w-8 rounded-full text-[#738196] hover:text-[#EEF2F8] hover:bg-white/[0.06] flex items-center justify-center text-sm shrink-0">✕</button>'
     "</div></header>"
     '<div class="mod-body">'
+    '<section class="rounded-xl border border-white/10 p-4 mb-4 flex flex-wrap items-center justify-between gap-3" aria-labelledby="mod-downloads-heading">'
+    '<div><h3 id="mod-downloads-heading" class="mod-sec-title" data-i18n="mod_downloads_head">Device downloads</h3>'
+    '<p class="mod-sec-sub" data-i18n="mod_downloads_sub">Install or remove Private AI models and free memory when you’re done.</p></div>'
+    '<button id="mod-private-ai-btn" type="button" class="wb-btn" data-i18n="local_ai_manage">Manage Private AI</button></section>'
     '<section aria-labelledby="mod-ready-heading">'
     '<div class="mod-sec-head">'
     '<h3 id="mod-ready-heading" data-i18n="mod_ready_head" class="mod-sec-title">Studios</h3>'
@@ -45,7 +49,7 @@ MODULES_MODAL_HTML: str = (
     "</div>"
     '<footer class="mod-foot">'
     '<span id="mod-status" role="status" aria-live="polite" data-i18n="mod_data_safe" class="mod-foot-note">'
-    "Turning a module off hides its controls only — your saved data stays untouched on disk."
+    "Turning studios off keeps their saved data."
     "</span>"
     '<button id="mod-done-btn" type="button" data-i18n="mod_done" class="px-4 py-1.5 rounded-xl bg-[#4BB8E8] text-[#04060F] font-semibold text-xs hover:brightness-110 transition">Done</button>'
     "</footer>"

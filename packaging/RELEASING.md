@@ -76,6 +76,24 @@ Work from a clean checkout of the release revision with locked dependencies. Run
 
 4. Download the draft assets to a fresh directory. Compare its checksum manifest byte-for-byte with the approved local manifest. Verify every asset hash and confirm the draft contains only the approved filenames. Publish only after the release owner authorizes going live. Verify the immutable release and the distributed installer with `gh release verify vX.Y.Z` and `gh release verify-asset vX.Y.Z PATH_TO_INSTALLER`. If a published asset needs a fix, ship a new version. [Verify release integrity](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/verify-release-integrity)
 
+## Advertise an update to installed apps
+
+**Check for Updates** reads the latest public stable release from the project’s GitHub repository. Promote the intended stable release as **Latest** after verifying the final signed files. Put the supported OS versions and architectures in the release notes. A draft or prerelease does not advance installed users.
+
+Before publishing the immutable release, set an asset display label for each installer that has passed native acceptance. Use the exact format `macOS <major>.<minor>.<patch>+` or `Windows <major>.<minor>.<build>+`, with the minimum verified OS version. For example, use `macOS 13.0.0+` only after verifying macOS 13 support on that architecture. The update panel also checks the official asset URL, naming convention and GitHub SHA-256 metadata. When the installer is absent or the platform cannot be matched, users get the release notes. [GitHub release assets](https://docs.github.com/en/rest/releases/assets#update-a-release-asset)
+
+After publication, confirm a previous app version discovers the release and the correct download on each supported architecture. Download through the offered link and independently compare its SHA-256 against the approved manifest. On macOS, confirm Gatekeeper accepts the installer. On Windows, confirm Authenticode is valid and the publisher matches the approved signing identity. Include the equivalent test for a machine below the advertised OS minimum.
+
+### Future native installation and update notifications
+
+Keep the manual download as the recovery path. Prototype Sparkle for macOS on a private two-version test feed with a Developer ID and notarized app, a signed appcast and archive, and a pinned Sparkle public key. Check first-run consent, skip/remind behavior, update with unsaved edits, interruption, rollback from a failed candidate, and signing-key rotation. If background discovery is added, make it a separate opt-in, set a bounded cadence, and honor Local-Only Lock and admin policy at dispatch. Validate Windows distribution and upgrade first, then use a verified WinGet package ID with the signed installer’s hash. [Sparkle documentation](https://sparkle-project.org/documentation/) · [WinGet package manifests](https://learn.microsoft.com/windows/package-manager/package/manifest)
+
+### Modules Hub and future Blueprint Pack catalog
+
+Built-in studios ship in the signed app. Studio activation is a local preference and Home stays usable with every optional studio off. Private AI models are device downloads with their own install, cancel, sleep and removal controls. A desktop upgrade carries new built-in studio code and preserves activation choices and model files.
+
+Extend the existing Blueprint Pack preview and inactive importer for a curated catalog. Use stable pack IDs and an independent semantic version, a manifest schema version, supported app range, size, SHA-256, and an authenticated publisher. Keep studio suggestions visible in preview and keep activation in Modules Hub. Catalog entries should reference bounded, signed, data-only archives. Stage and verify the download before preview, deduplicate by pack version, preserve user edits on a re-import, and retain the previous working version if a download fails. Keep executable code, runtimes and permission changes on their existing signed or explicitly consented paths. Test a wrong signature, incompatible app, interrupted download, duplicate install, and off-module import before surfacing any catalog entry.
+
 ## Maintain the Browser Pilot runtime
 
 Native desktop builds stage the Electron version and platform archive pinned in `features/browser_pilot/runtime_manifest.json`. A source checkout can stage it at `build/browser-runtime/Electron.app` on macOS or `build/browser-runtime` on Windows and Linux using `uv run --frozen python packaging/stage_browser_runtime.py DESTINATION`. For a macOS source-only test, sign the staged bundle locally with `codesign --force --deep --sign - build/browser-runtime/Electron.app`. Use the regular Developer ID build for a distributable app.

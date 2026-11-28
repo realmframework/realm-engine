@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from core import agent_personas, skills_store
 from core.agentic_contracts import SkillSpec
 from core.json_store import area_store_path
+from core.module_state import is_module_enabled
 from features.creator_packs import router as packs_router
 
 
@@ -79,15 +80,18 @@ def test_export_inspect_and_roundtrip_import_preserves_privacy(tmp_path: Path) -
     assert insp.json()["manifest"]["name"] == "Solopreneur Starter"
     assert not (dst_root / "skills").exists()
 
-    # Import writes validated agents, skills, workflows & enables ready modules
+    # Suggested studios are visible in preview and remain off after a fresh import.
+    assert set(insp.json()["modules"]) == {"ai_engineering", "workflows"}
     imp = dst_client.post("/api/creator-packs/import", files={"file": ("solopreneur.realm-pack.zip", raw_zip, "application/zip")})
     assert imp.status_code == 200
     counts = imp.json()["imported"]
     assert counts["agents"] == 1 and counts["skills"] == 1 and counts["workflows"] == 1
-    assert set(counts["modules"]) == {"ai_engineering", "workflows"}
+    assert counts["modules"] == []
     assert (dst_root / "skills" / "release-gate" / "SKILL.md").is_file()
     assert (dst_root / "agents" / "ops_lead" / "persona.md").is_file()
     assert (dst_root / "modules.json").is_file()
+    assert not is_module_enabled(dst_root, "ai_engineering")
+    assert not is_module_enabled(dst_root, "workflows")
 
     # Re-importing deduplicates workflows cleanly (0 new workflows added)
     imp2 = dst_client.post("/api/creator-packs/import", files={"file": ("solopreneur.realm-pack.zip", raw_zip, "application/zip")})

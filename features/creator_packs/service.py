@@ -17,8 +17,8 @@ from core.json_store import (
     store_lock,
     utc_now,
 )
-from core.module_contracts import ModulePreference, ModulesState
 from core.module_registry import MODULE_CATALOG, READY_MODULE_IDS
+from core.module_state import preserve_module_preferences
 from core.pack_contracts import BlueprintPackManifest, PackExportRequest
 from core.workflow_contracts import WorkflowDefinition, WorkflowState, inactive_import
 from features.creator_packs import codec
@@ -86,29 +86,8 @@ def inspect_pack_bytes(raw_bytes: bytes) -> dict[str, object]:
     return _preview_dict(codec.parse_pack_zip(raw_bytes))
 
 
-def _enable_modules_safe(root: Path, mod_ids: list[str]) -> list[str]:
-    if not mod_ids:
-        return []
-    path = root / "modules.json"
-    if path.is_symlink():
-        raise ValueError("modules.json cannot be a symbolic link")
-    with store_lock(path):
-        state = load_model_json(path, ModulesState, ModulesState)
-        applied: list[str] = []
-        for mid in mod_ids:
-            if mid not in READY_MODULE_IDS:
-                continue
-            prev = state.modules.get(mid)
-            state.modules[mid] = ModulePreference(enabled=True, bound_agent_id=prev.bound_agent_id if prev else "")
-            applied.append(mid)
-        if applied:
-            save_model_json(state, path, ModulesState)
-        return applied
-
-
 def import_pack_bytes(root: Path, area: str, raw_bytes: bytes) -> dict[str, object]:
     parsed = codec.parse_pack_zip(raw_bytes)
-    manifest = cast(BlueprintPackManifest, parsed["manifest"])
     agents = cast(list[AgentPersona], parsed["agents"])
     skills = cast(list[SkillSpec], parsed["skills"])
     workflows = cast(list[WorkflowDefinition], parsed["workflows"])
@@ -124,6 +103,7 @@ def import_pack_bytes(root: Path, area: str, raw_bytes: bytes) -> dict[str, obje
     wf_added = 0
     if workflows and area:
         wf_path = area_store_path(area, "workflows.json", root)
+        preserve_module_preferences(root)
         with store_lock(wf_path):
             wf_state = load_model_json(wf_path, WorkflowState, WorkflowState)
             existing_ids = {w.id for w in wf_state.workflows}
@@ -135,13 +115,12 @@ def import_pack_bytes(root: Path, area: str, raw_bytes: bytes) -> dict[str, obje
             if wf_added:
                 wf_path.parent.mkdir(parents=True, exist_ok=True)
                 save_model_json(wf_state, wf_path, WorkflowState)
-    enabled_mods = _enable_modules_safe(root, manifest.modules)
     return {
         "imported": {
             "agents": len(new_agents),
             "skills": len(new_skills),
             "workflows": wf_added,
-            "modules": enabled_mods,
+            "modules": [],
         },
         "preview": _preview_dict(parsed),
     }

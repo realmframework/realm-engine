@@ -122,7 +122,7 @@ def build_app_menus(win_holder: list[Any], data_dir: Path) -> list[Any]:
     recent = discover_recent_workspaces(data_dir)
     recent_items: list[Any] = [act_cls(lbl, _act(win_holder, "open-area", slug)) for slug, lbl in recent] if recent else [act_cls("No Recent Workspaces", lambda: None)]
     return [
-        menu_cls("__app__", [act_cls("Settings…", _act(win_holder, "settings"))]),
+        menu_cls("__app__", [act_cls("Settings…", _act(win_holder, "settings")), act_cls("Check for Updates…", _act(win_holder, "check-updates"))]),
         menu_cls("File", [
             act_cls("New Chat", _act(win_holder, "new-chat")), act_cls("New Note…", _act(win_holder, "new-note")), sep_cls(),
             act_cls("Open Folder…", _act(win_holder, "open-folder")), act_cls("Add Folder to Workspace…", _act(win_holder, "add-folder")),
@@ -144,5 +144,5 @@ def build_app_menus(win_holder: list[Any], data_dir: Path) -> list[Any]:
             act_cls("Agents & Answer Formats", _act(win_holder, "section", "studio")),
         ]),
         menu_cls("Terminal", [act_cls("Toggle Terminal", _act(win_holder, "terminal")), act_cls("New Terminal Tab", _act(win_holder, "new-terminal"))]),
-        menu_cls("Help", [act_cls("Quick Guide", _act(win_holder, "guide"))]),
+        menu_cls("Help", [act_cls("Quick Guide", _act(win_holder, "guide")), act_cls("Check for Updates…", _act(win_holder, "check-updates"))]),
     ]
