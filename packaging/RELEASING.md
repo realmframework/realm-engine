@@ -12,6 +12,22 @@ Install the Developer ID Application certificate in the trusted Mac's Keychain. 
 
 Open `dist/REALM Engine.app` on the target architecture and verify startup, the changed behavior, and any affected security boundaries using disposable test data. Record the source commit, architecture, and result.
 
+### Desktop acceptance on a disposable profile
+
+Launch the exact signed app with a separate `--data-dir`. For upgrade testing, create the fixture with the prior signed version, quit, then point the candidate at that same directory. Use a second fresh directory for the restore test. Keep test profiles separate from everyday vaults and avoid adding provider credentials.
+
+```bash
+realm_acceptance_profile="$(mktemp -d -t realm-acceptance)"
+open -n -a "$PWD/dist/REALM Engine.app" --args --data-dir "$realm_acceptance_profile"
+```
+
+1. Upgrade a fixture containing a workspace, chat, custom agent, named theme, and per-agent voice. Export a backup and restore it into the fresh profile. Verify the restored data, including a social draft and paused automation. Confirm that existing preferences and the destination privacy lock survive.
+2. Create a local scheduled workflow with a trigger and no external steps. Turn Workflows off before the next scheduler tick. Leave the window open through one full minute, then confirm there is no new run. Re-enable Workflows and verify exactly one run in History if the schedule is due. Repeat with the menu bar app and a lock/unlock cycle. Record whether the app responds after idle and after unlock. Source-only tests cover the scheduler rules. This native check covers desktop availability and scheduling together.
+3. Change a note without saving, open the macOS Quit menu action, and choose Cancel. Confirm the desktop remains responsive and the draft is still present. Save, quit, and reopen the same profile. Verify the saved note and active workspace are restored.
+4. Use **Settings → Updates** while Strict Local-Only Lock is enabled, then check with the lock off. Verify the installed version, release notes, and result against the actual public stable feed. Before publication, run the simulated newer-release tests for installer and OS matching. After publication, check the live installer link from a prior app version.
+
+Record the exact commit, macOS version and architecture, launch state, and outcome for each check. Stop the test app before cleaning up its disposable profiles. An unresponsive desktop or a missed check holds the affected release until the native test is reproduced and resolved.
+
 ## Prepare a signed and notarized Mac release
 
 From the repository root on a trusted Mac, check the Keychain configuration and tag availability:
