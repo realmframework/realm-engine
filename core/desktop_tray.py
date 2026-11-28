@@ -27,7 +27,7 @@ def is_minimize_to_tray_enabled(data_dir: Path) -> bool:
         return False
     try:
         raw = json.loads(cfg_path.read_text(encoding="utf-8"))
-        return bool(raw.get("minimize_to_tray", False)) if isinstance(raw, dict) else False
+        return isinstance(raw, dict) and raw.get("minimize_to_tray") is True
     except (OSError, ValueError):
         return False
 

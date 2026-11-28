@@ -12,6 +12,7 @@ from urllib.request import Request
 import uvicorn
 
 import core.desktop_access as desktop_access
+import core.desktop_activity as desktop_activity
 from core import companion, desktop_support, desktop_tray, runtime, secrets
 from core.desktop_listener import reserve_listener, wait_for_owned_server
 from core.desktop_menu import build_app_menus, schedule_macos_menu_order
@@ -24,8 +25,6 @@ _ACTIVE_CLOSING: Callable[[], None] | None = None
 def find_available_port(preferred: int = DEFAULT_PORT, host: str = DEFAULT_HOST) -> int:
     with reserve_listener(preferred, host) as listener:
         return int(listener.getsockname()[1])
-def configure_frozen_stdio(log_dir: Path) -> None:
-    desktop_support.configure_desktop_logging(log_dir)
 def smoke_check(url: str, cookie: str) -> None:
     base = url.rstrip("/")
     for suffix, marker in (("/healthz", b"ok"), ("/", b"<html"), ("/static/ui.css", b"{")):
@@ -56,6 +55,7 @@ def open_native_window(url: str, title: str = "REALM Engine") -> None:
                 desktop_tray.start_macos_menu_bar(win, _ACTIVE_CLOSING, external_url)
         if handoff is not None:
             stop_observing = desktop_access.observe_macos_quit(handoff.cleanup, _ACTIVE_CLOSING)
+        desktop_activity.start_profile(storage.parent, desktop_tray.is_minimize_to_tray_enabled)
         webview.start(_on_gui_ready, private_mode=False, storage_path=str(storage), menu=build_app_menus(win_holder, runtime.data_root()), gui="edgechromium" if sys.platform == "win32" else None)
     except Exception as exc:
         if sys.platform in {"linux", "win32"}:
@@ -130,7 +130,7 @@ def main(argv: list[str] | None = None) -> None:
     secrets.load_dotenv_files()
     directory = runtime.data_root()
     directory.mkdir(parents=True, exist_ok=True)
-    configure_frozen_stdio(directory)
+    desktop_support.configure_desktop_logging(directory)
     try:
         with runtime.instance_lock(directory) as acquired:
             if not acquired:

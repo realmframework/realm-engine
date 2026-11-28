@@ -11,6 +11,7 @@ import webbrowser
 from contextlib import suppress
 from pathlib import Path
 
+from core.desktop_activity import stop_profile
 from core.desktop_win32 import ensure_safe_stdio, has_windows_webview2
 from core.logging_config import configure_logging, log_file_path, make_stdio_log_stream
 from core.runtime import is_frozen
@@ -82,6 +83,7 @@ def record_active_url(data_dir: Path, url: str) -> None:
 
 def clear_active_url(data_dir: Path, *, non_blocking: bool = False) -> None:
     from core.local_ai_sidecar import shutdown_sidecar
+    stop_profile(data_dir)
     with suppress(Exception):
         shutdown_sidecar(non_blocking=non_blocking)
     path = data_dir / ACTIVE_URL_FILE

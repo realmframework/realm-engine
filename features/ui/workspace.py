@@ -10,6 +10,7 @@ from fastapi import HTTPException, Request
 
 from core import ai_stream, contracts, file_types, policy
 from core.db import atomic_write_text, backup_corrupt_file
+from core.desktop_activity import update_preference
 from core.runtime import data_root, is_loopback_url, ollama_base_url
 from features.ui import selection
 from features.ui.areas import area_path, list_areas
@@ -23,7 +24,6 @@ ALLOWED_UPLOAD_EXTENSIONS = set(file_types.SUPPORTED_EXTENSIONS) | set(file_type
 OLLAMA_TAGS_URL = f"{ollama_base_url()}/api/tags"
 _ORIG_HTTPX_GET = httpx.get
 
-
 def load_workspace_config(path: Path | None = None) -> contracts.WorkspaceConfig:
     target, cfg = path or WORKSPACE_FILE, contracts.WorkspaceConfig()
     if target.is_file() and not target.is_symlink():
@@ -35,7 +35,8 @@ def load_workspace_config(path: Path | None = None) -> contracts.WorkspaceConfig
             pass
     return policy.apply_policy_to_workspace(cfg, target.parent if path else REPO_ROOT)
 def save_workspace_config(config: contracts.WorkspaceConfig, path: Path | None = None) -> None:
-    atomic_write_text(path or WORKSPACE_FILE, config.model_dump_json(indent=2))
+    atomic_write_text(target := path or WORKSPACE_FILE, config.model_dump_json(indent=2))
+    update_preference(target.parent, config.minimize_to_tray)
 def build_tutor_config(provider: str | None, model: str | None, api_key: str | None, temperature: float = 0.2) -> contracts.TutorConfig:
     clamped = max(0.0, min(1.0, float(temperature)))
     try:
