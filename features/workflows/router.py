@@ -12,6 +12,7 @@ from core import policy
 from core.ai_stream import build_workspace_tutor_config, require_local_policy
 from core.contracts import WorkspaceConfig
 from core.json_store import require_area_header, store_lock
+from core.module_state import require_module_enabled
 from core.workflow_contracts import (
     WorkflowApprovalBody,
     WorkflowCreateBody,
@@ -43,11 +44,6 @@ def build_router(
         if request is not None:
             require_area_header(request, cfg)
         return cfg, store.workflows_path(cfg.knowledge_dir, root_provider() if root_provider else None)
-
-    def _save_run(area: str, run: WorkflowRun) -> None:
-        path = store.workflows_path(area, root_provider() if root_provider else None)
-        with store_lock(path):
-            store.save_workflows(store.record_run(store.load_workflows(path), run), path)
 
     @router.get("/api/workflows")
     def api_list_workflows() -> dict[str, object]:
@@ -105,13 +101,15 @@ def build_router(
     @router.post("/api/workflows/{wf_id}/run/stream")
     async def api_run_stream(request: Request, wf_id: str, body: WorkflowRunBody, x_api_key: str | None = Header(default=None, alias="x-api-key")) -> StreamingResponse:
         cfg, path = _area_path(request)
+        root = root_provider() if root_provider else None
+        require_module_enabled("workflows", root)
         with store_lock(path):
             wf = next((w for w in store.load_workflows(path).workflows if w.id == wf_id), None)
         if wf is None:
             raise HTTPException(status_code=404, detail="Workflow not found")
         require_local_policy(cfg, body.provider, body.model)
         tcfg = build_workspace_tutor_config(cfg, body.provider, body.model, x_api_key, temperature=0.2)
-        cbs, root = callbacks_provider(cfg), (root_provider() if root_provider else None)
+        cbs = callbacks_provider(cfg)
 
         async def _gen() -> AsyncIterator[str]:
             run_id = ""
@@ -120,7 +118,7 @@ def build_router(
                 if ev_name == "run_start":
                     run_id = str(ev.get("run_id") or "")
                 if ev_name == "run_done" and isinstance(ev.get("run"), dict):
-                    await asyncio.to_thread(_save_run, cfg.knowledge_dir, WorkflowRun.model_validate(ev["run"]))
+                    await asyncio.to_thread(store.save_run, path, WorkflowRun.model_validate(ev["run"]))
                 if await request.is_disconnected():
                     if run_id:
                         engine.cancel_run(run_id)
@@ -132,6 +130,7 @@ def build_router(
     @router.post("/api/workflows/runs/{run_id}/approve")
     async def api_approve_run(request: Request, run_id: str, body: WorkflowApprovalBody) -> dict[str, object]:
         cfg, _ = _area_path(request)
+        require_module_enabled("workflows", root_provider() if root_provider else None)
         if not approvals.approve(run_id, cfg.knowledge_dir, body.token):
             raise HTTPException(status_code=409, detail="This approval expired or belongs to another workflow.")
         return {"approved": True}

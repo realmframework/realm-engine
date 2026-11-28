@@ -47,7 +47,7 @@ verify_assets() {
   write_receipt | cmp -s - RELEASE-CANDIDATE.txt || die 'The candidate was prepared for another source revision or tag.'
   shasum -a 256 "$dmg" "$sbom" RELEASE-CANDIDATE.txt | cmp -s - SHA256SUMS.txt ||
     die 'The staged artifacts differ from their recorded hashes.'
-  codesign --verify --strict --test-requirement='anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$dmg" || die 'Developer ID signature verification failed.'
+  codesign --verify --strict -R '=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$dmg" || die 'Developer ID signature verification failed.'
   xcrun stapler validate "$dmg" || die 'The disk image has no valid stapled notarization ticket.'
   spctl --assess --type open --context context:primary-signature "$dmg" || die 'Gatekeeper did not accept the disk image.'
 }

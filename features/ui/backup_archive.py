@@ -9,17 +9,34 @@ from pathlib import Path, PurePosixPath
 from fastapi import HTTPException
 
 from core.archive_limits import check_zip_member_count
+from core.browser_contracts import BrowserPilotState
 from core.file_types import EDITABLE_TEXT_EXTENSIONS, is_ignored_relpath
+from core.impact_contracts import FocusState, ImpactLedgerState
+from core.programming_contracts import ProgrammingState
+from core.req_contracts import RequirementsState
+from core.routine_contracts import RoutinesState
+from core.seo_contracts import SeoStudioState
+from core.social_contracts import SocialStudioState
+from core.work_contracts import WorkBoardState
+from core.workflow_contracts import WorkflowState
 from core.workspace_rules import is_workspace_instruction_path
 
 MAX_ARCHIVE_BYTES = 64 * 1024 * 1024
 MAX_FILE_BYTES = 15 * 1024 * 1024
 MAX_MEMBERS = 2048
-BACKUP_STORE_FILES = frozenset({
-    "workspace.json", "chats.json", "work_board.json", "impact_ledger.json",
-    "focus_engine.json", "workflows.json", "requirements.json", "seo_studio.json",
-    "programming.json", "browser_pilot.json",
-})
+AREA_SIDECAR_MODELS = {
+    "work_board.json": WorkBoardState,
+    "impact_ledger.json": ImpactLedgerState,
+    "focus_engine.json": FocusState,
+    "workflows.json": WorkflowState,
+    "routines.json": RoutinesState,
+    "requirements.json": RequirementsState,
+    "seo_studio.json": SeoStudioState,
+    "programming.json": ProgrammingState,
+    "browser_pilot.json": BrowserPilotState,
+    "social_studio.json": SocialStudioState,
+}
+BACKUP_STORE_FILES = frozenset({"workspace.json", "chats.json", *AREA_SIDECAR_MODELS})
 
 
 def is_backup_meta_member(name: str) -> bool:

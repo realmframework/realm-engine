@@ -24,7 +24,7 @@ MAX_RUN_HISTORY = 40
 
 __all__ = [
     "MAX_RUN_HISTORY", "add_workflow", "delete_workflow", "install_template",
-    "load_workflows", "new_id", "record_run", "save_workflows", "store_lock",
+    "load_workflows", "new_id", "record_run", "save_run", "save_workflows", "store_lock",
     "topological_order", "update_workflow", "utc_now", "workflows_path",
 ]
 
@@ -139,3 +139,8 @@ def record_run(state: WorkflowState, run: WorkflowRun, slot_key: str = "") -> Wo
     runs = [run, *[r for r in state.runs if r.run_id != run.run_id]][:MAX_RUN_HISTORY]
     wfs = [w.model_copy(update={"last_slot_key": slot_key}) if w.id == run.workflow_id else w for w in state.workflows] if slot_key else state.workflows
     return state.model_copy(update={"workflows": wfs, "runs": runs})
+
+
+def save_run(path: Path, run: WorkflowRun, slot_key: str = "") -> None:
+    with store_lock(path):
+        save_workflows(record_run(load_workflows(path), run, slot_key), path)

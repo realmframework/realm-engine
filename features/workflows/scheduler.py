@@ -11,6 +11,7 @@ from core import workflow_contracts as wc
 from core.ai_stream import build_workspace_tutor_config, resolve_background_provider
 from core.contracts import TutorConfig, WorkspaceConfig
 from core.json_store import store_lock
+from core.module_state import is_module_enabled
 from core.runtime import data_root
 from features.workflows import store
 
@@ -51,11 +52,6 @@ def due_scheduled_workflows(
     return [wf for wf in workflows if _due_slot(wf, last_by_wf, now) is not None]
 
 
-def _save_locked(path: Path, run: wc.WorkflowRun, slot_key: str = "") -> None:
-    with store_lock(path):
-        store.save_workflows(store.record_run(store.load_workflows(path), run, slot_key=slot_key), path)
-
-
 def _notify_workflow_run(
     root: Path, area: str, wf: wc.WorkflowDefinition, run: wc.WorkflowRun, slot: str, prov: str, model: str
 ) -> None:
@@ -81,8 +77,7 @@ async def tick_scheduled_workflows(
 ) -> int:
     """Run any locally scheduled workflows that are due for the active workspace."""
     base = root or data_root()
-    admin = policy.load_admin_policy(base)
-    if admin.disable_scheduled_routines or (admin.active and "workflows" in admin.disabled_modules):
+    if not cfg.knowledge_dir or not _can_start_scheduled(base):
         return 0
     path = store.workflows_path(cfg.knowledge_dir, base)
     with store_lock(path):
@@ -91,8 +86,16 @@ async def tick_scheduled_workflows(
     due_pairs = [(wf, slot) for wf in st.workflows if (slot := _due_slot(wf, last_by_wf, None))]
     prov, model = resolve_background_provider(cfg)
     tcfg = build_workspace_tutor_config(cfg, prov, model, temperature=0.2)
+    started = 0
     for wf, slot in due_pairs:
-        res = await run_silent(wf, wf.name, "schedule", cfg, tcfg, callbacks, lambda run, s=slot: _save_locked(path, run, s), base)
+        if not _can_start_scheduled(base):
+            break
+        res = await run_silent(wf, wf.name, "schedule", cfg, tcfg, callbacks, lambda run, s=slot: store.save_run(path, run, s), base)
+        started += 1
         if res is not None:
             _notify_workflow_run(base, cfg.knowledge_dir, wf, res, slot, prov, model)
-    return len(due_pairs)
+    return started
+
+
+def _can_start_scheduled(root: Path) -> bool:
+    return not policy.load_admin_policy(root).disable_scheduled_routines and is_module_enabled(root, "workflows")

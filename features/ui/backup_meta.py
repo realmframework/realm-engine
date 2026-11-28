@@ -5,32 +5,16 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from core import person_card
-from core.browser_contracts import BrowserPilotState
-from core.impact_contracts import FocusState, ImpactLedgerState
-from core.person_contracts import PersonCardState
-from core.programming_contracts import ProgrammingState
-from core.req_contracts import RequirementsState
-from core.routine_contracts import RoutinesState
-from core.seo_contracts import SeoStudioState
-from core.social_contracts import SocialStudioState
-from core.work_contracts import WorkBoardState
-from core.workflow_contracts import WorkflowState
-from features.ui.backup_archive import bounded_bytes
+from fastapi import HTTPException
 
-AREA_SIDECAR_MODELS = (
-    ("work_board.json", WorkBoardState),
-    ("impact_ledger.json", ImpactLedgerState),
-    ("focus_engine.json", FocusState),
-    ("workflows.json", WorkflowState),
-    ("routines.json", RoutinesState),
-    ("requirements.json", RequirementsState),
-    ("seo_studio.json", SeoStudioState),
-    ("programming.json", ProgrammingState),
-    ("browser_pilot.json", BrowserPilotState),
-    ("social_studio.json", SocialStudioState),
-)
-AREA_SIDECAR_NAMES = tuple(name for name, _ in AREA_SIDECAR_MODELS)
+from core import person_card
+from core.json_store import area_store_path
+from core.person_contracts import PersonCardState
+from core.routine_contracts import RoutinesState
+from core.workflow_contracts import WorkflowState, inactive_import
+from features.ui.backup_archive import AREA_SIDECAR_MODELS, bounded_bytes
+
+AREA_SIDECAR_NAMES = tuple(AREA_SIDECAR_MODELS)
 _SAFE_SEG_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$")
 
 
@@ -71,3 +55,36 @@ def plan_portable_meta(entries: dict[str, bytes], root: Path) -> list[tuple[Path
         return []
     card = person_card.strip_local_only_facets(PersonCardState.model_validate_json(raw))
     return [(target, card.model_dump_json(indent=2).encode("utf-8"))]
+
+
+def area_sidecar_paths(entries: dict[str, bytes], area: str, root: Path) -> dict[str, Path]:
+    return {name: area_store_path(area, name, root) for name in AREA_SIDECAR_MODELS if name in entries}
+
+
+def plan_area_sidecars(entries: dict[str, bytes], paths: dict[str, Path]) -> dict[Path, bytes]:
+    """Read and validate module stores while their locks are held."""
+    writes: dict[Path, bytes] = {}
+    for name, path in paths.items():
+        model = AREA_SIDECAR_MODELS[name]
+        incoming = model.model_validate_json(entries[name])
+        current = model.model_validate_json(bounded_bytes(path)) if path.exists() else None
+        if isinstance(incoming, WorkflowState):
+            old = current if isinstance(current, WorkflowState) else WorkflowState()
+            known = {item.id for item in old.workflows}
+            if len({item.id for item in incoming.workflows}) != len(incoming.workflows):
+                raise ValueError("Backup includes duplicate workflow IDs.")
+            workflows = [*old.workflows, *(inactive_import(item) for item in incoming.workflows if item.id not in known)]
+            incoming = WorkflowState(workflows=workflows, runs=old.runs)
+        elif isinstance(incoming, RoutinesState):
+            old = current if isinstance(current, RoutinesState) else RoutinesState()
+            known = {item.id for item in old.routines}
+            if len({item.id for item in incoming.routines}) != len(incoming.routines):
+                raise ValueError("Backup includes duplicate routine IDs.")
+            paused = {"enabled": False, "allow_cloud": False, "catch_up_missed": False, "last_slot_key": ""}
+            routines = [*old.routines, *(item.model_copy(update=paused) for item in incoming.routines if item.id not in known)]
+            incoming = RoutinesState(routines=routines, runs=old.runs if current is not None else incoming.runs)
+        elif current is not None and current != incoming and current != model():
+            raise HTTPException(status_code=409, detail=f"Existing module data differs ({name}). Restore into a fresh workspace to keep both versions.")
+        if current != incoming:
+            writes[path] = incoming.model_dump_json(indent=2).encode("utf-8")
+    return writes

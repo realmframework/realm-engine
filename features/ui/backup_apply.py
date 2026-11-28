@@ -2,7 +2,7 @@
 
 import os
 from collections.abc import Callable
-from contextlib import suppress
+from contextlib import ExitStack, suppress
 from pathlib import Path
 
 from fastapi import HTTPException
@@ -11,8 +11,7 @@ from core.agent_presets import AgentPersona
 from core.contracts import WorkspaceConfig
 from core.db import atomic_write_bytes
 from core.json_store import store_lock
-from core.linked_vaults import cache_index_for_dir, cache_study_path, is_linked_vault
-from core.workflow_contracts import WorkflowState, inactive_import
+from core.linked_vaults import cache_index_for_dir, is_linked_vault
 from features.ui import chat_store, folders, workspace
 from features.ui.backup_agents import (
     VOICE_MEMBER,
@@ -27,7 +26,11 @@ from features.ui.backup_archive import (
     is_backup_meta_member,
     is_restorable_guide,
 )
-from features.ui.backup_meta import AREA_SIDECAR_MODELS, plan_portable_meta
+from features.ui.backup_meta import (
+    area_sidecar_paths,
+    plan_area_sidecars,
+    plan_portable_meta,
+)
 from features.ui.backup_state import restored_state
 
 
@@ -41,6 +44,22 @@ def apply_restore(
     if is_linked_vault(active.knowledge_dir, workspace.REPO_ROOT):
         raise HTTPException(status_code=403, detail="Linked folders are read-safe — restore backups into a managed workspace instead.")
     target = workspace.resolve_safe_knowledge_dir(active.knowledge_dir)
+    sidecars = area_sidecar_paths(entries, active.knowledge_dir, workspace.REPO_ROOT)
+    with ExitStack() as locks:
+        for path in sorted(sidecars.values()):
+            locks.enter_context(store_lock(path))
+        return _apply_restore(entries, active, activate, personas, reviewed_ids, target, plan_area_sidecars(entries, sidecars))
+
+
+def _apply_restore(
+    entries: dict[str, bytes],
+    active: WorkspaceConfig,
+    activate: Callable[[WorkspaceConfig], dict[str, object]],
+    personas: dict[str, AgentPersona],
+    reviewed_ids: set[str],
+    target: Path,
+    sidecar_writes: dict[Path, bytes],
+) -> dict[str, object]:
     chat_path = chat_store.area_chat_path(active.knowledge_dir)
     config, chats = restored_state(entries, active, target, chat_path)
     planned: list[tuple[Path, bytes]] = []
@@ -56,11 +75,10 @@ def apply_restore(
                 raise HTTPException(status_code=409, detail="An existing guide differs. Restore into a new workspace to keep both versions.")
         else:
             planned.append((path, raw))
-    extra_restores = [(cache_study_path(active.knowledge_dir, fname, workspace.REPO_ROOT), model.model_validate_json(entries[fname].decode("utf-8"))) for fname, model in AREA_SIDECAR_MODELS if fname in entries]
     meta_restores = plan_portable_meta(entries, workspace.REPO_ROOT)
     persona_writes, handled = plan_personas(workspace.REPO_ROOT, personas, reviewed_ids)
     voice_write, skipped_voices = plan_voices(entries, workspace.REPO_ROOT, config, handled)
-    metadata = {workspace.WORKSPACE_FILE, chat_path, cache_index_for_dir(target, workspace.REPO_ROOT), *(p for p, _ in extra_restores)}
+    metadata = {workspace.WORKSPACE_FILE, chat_path, cache_index_for_dir(target, workspace.REPO_ROOT), *sidecar_writes}
     if voice_write is not None:
         metadata.add(voice_write[0])
     original = {p: bounded_bytes(p, MAX_ARCHIVE_BYTES) if p.exists() else None for p in metadata}
@@ -87,16 +105,8 @@ def apply_restore(
                 created.append(path)
                 handle.write(raw)
         chat_store.save_chats(chats, chat_path)
-        for extra_path, extra_model in extra_restores:
-            with store_lock(extra_path):
-                if isinstance(extra_model, WorkflowState):
-                    current = WorkflowState.model_validate_json(bounded_bytes(extra_path)) if extra_path.exists() else WorkflowState()
-                    known = {wf.id for wf in current.workflows}
-                    imported = {wf.id: inactive_import(wf) for wf in extra_model.workflows if wf.id not in known}
-                    if len({wf.id for wf in extra_model.workflows}) != len(extra_model.workflows):
-                        raise ValueError("Backup includes duplicate workflow IDs.")
-                    extra_model = WorkflowState(workflows=[*current.workflows, *imported.values()], runs=current.runs)
-                atomic_write_bytes(extra_path, extra_model.model_dump_json(indent=2).encode("utf-8"))
+        for path, raw in sidecar_writes.items():
+            atomic_write_bytes(path, raw)
         if voice_write is not None:
             atomic_write_bytes(*voice_write)
         payload = activate(config)
