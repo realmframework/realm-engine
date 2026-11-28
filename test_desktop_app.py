@@ -4,6 +4,7 @@ import socket
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from urllib.parse import unquote, urlsplit
 
 import pytest
 from starlette.applications import Starlette
@@ -13,6 +14,7 @@ from starlette.routing import Route
 from starlette.testclient import TestClient
 
 import desktop_app
+from core import desktop_access
 from core.desktop_access import protect_desktop
 
 
@@ -82,3 +84,32 @@ def test_main_ignores_macos_psn_arg_and_seeds_starter_vault(tmp_path: Path, monk
 def test_main_rejects_invalid_port() -> None:
     with pytest.raises(SystemExit):
         desktop_app.main(["--port", "0"])
+
+
+def test_committed_macos_quit_deletes_the_private_browser_handoff(monkeypatch: pytest.MonkeyPatch) -> None:
+    callbacks: list[Any] = []
+    removed: list[object] = []
+    observer = object()
+
+    def subscribe(name: str, _sender: object, _queue: object, callback: Any) -> object:
+        assert name == "WillTerminate"
+        callbacks.append(callback)
+        return observer
+
+    center = SimpleNamespace(addObserverForName_object_queue_usingBlock_=subscribe, removeObserver_=removed.append)
+    modules = {
+        "AppKit": SimpleNamespace(NSApplicationWillTerminateNotification="WillTerminate"),
+        "Foundation": SimpleNamespace(NSNotificationCenter=SimpleNamespace(defaultCenter=lambda: center)),
+    }
+    monkeypatch.setattr(desktop_access.sys, "platform", "darwin")
+    monkeypatch.setattr(desktop_access.importlib, "import_module", modules.__getitem__)
+    url = "http://127.0.0.1:8123/_realm_desktop_access#test-launch-token"
+    external, handoff = desktop_access.prepare_browser_handoff(url)
+    assert handoff is not None
+    path = Path(unquote(urlsplit(external).path))
+    stop = desktop_access.observe_macos_quit(handoff.cleanup)
+    assert stop is not None and path.is_file()
+    callbacks[0](object())
+    assert not path.exists()
+    stop()
+    assert removed == [observer]

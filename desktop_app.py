@@ -11,8 +11,8 @@ from urllib.request import Request
 
 import uvicorn
 
+import core.desktop_access as desktop_access
 from core import companion, desktop_support, desktop_tray, runtime, secrets
-from core.desktop_access import prepare_browser_handoff, protect_desktop
 from core.desktop_listener import reserve_listener, wait_for_owned_server
 from core.desktop_menu import build_app_menus, schedule_macos_menu_order
 from core.logging_config import get_logger, log_file_path
@@ -38,7 +38,8 @@ def smoke_check(url: str, cookie: str) -> None:
         if sys.platform in {"darwin", "win32"}:
             importlib.import_module("webview.platforms.cocoa" if sys.platform == "darwin" else "webview.platforms.edgechromium")
 def open_native_window(url: str, title: str = "REALM Engine") -> None:
-    external_url, handoff = prepare_browser_handoff(url)
+    external_url, handoff = desktop_access.prepare_browser_handoff(url)
+    stop_observing = None
     try:
         if sys.platform == "win32" and not desktop_support.has_windows_webview2():
             return desktop_support.run_browser_fallback(external_url)
@@ -53,6 +54,8 @@ def open_native_window(url: str, title: str = "REALM Engine") -> None:
             schedule_macos_menu_order(win)
             if _ACTIVE_CLOSING is not None and desktop_tray.is_minimize_to_tray_enabled(runtime.data_root()):
                 desktop_tray.start_macos_menu_bar(win, _ACTIVE_CLOSING, external_url)
+        if handoff is not None:
+            stop_observing = desktop_access.observe_macos_quit(handoff.cleanup)
         webview.start(_on_gui_ready, private_mode=False, storage_path=str(storage), menu=build_app_menus(win_holder, runtime.data_root()), gui="edgechromium" if sys.platform == "win32" else None)
     except Exception as exc:
         if sys.platform in {"linux", "win32"}:
@@ -61,6 +64,8 @@ def open_native_window(url: str, title: str = "REALM Engine") -> None:
             return
         raise
     finally:
+        if stop_observing is not None:
+            stop_observing()
         if handoff is not None:
             handoff.cleanup()
 def load_asgi_app() -> Any:
@@ -70,7 +75,7 @@ def run_native_desktop(port: int = DEFAULT_PORT, title: str = "REALM Engine", sm
     asgi_app, listener = load_asgi_app(), reserve_listener(port)
     bound_port = int(listener.getsockname()[1])
     url = f"http://{DEFAULT_HOST}:{bound_port}"
-    protected, owner_url, cookie = protect_desktop(asgi_app, bound_port)
+    protected, owner_url, cookie = desktop_access.protect_desktop(asgi_app, bound_port)
     server = uvicorn.Server(uvicorn.Config(protected, host=DEFAULT_HOST, port=bound_port, log_config=None, timeout_graceful_shutdown=3, proxy_headers=False, access_log=False))
     worker = threading.Thread(target=server.run, kwargs={"sockets": [listener.dup()]}, name="realm-desktop-server", daemon=True)
     cmp_pair, started = None, False

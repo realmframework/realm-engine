@@ -2,7 +2,11 @@
 
 import hmac
 import html
+import importlib
 import secrets
+import sys
+from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
@@ -100,3 +104,18 @@ def prepare_browser_handoff(url: str) -> tuple[str, TemporaryDirectory[str] | No
         temporary.cleanup()
         raise
     return page.as_uri(), temporary
+
+
+def observe_macos_quit(cleanup: Callable[[], None]) -> Callable[[], None] | None:
+    """Remove the handoff when Cocoa commits to Quit, even if the event loop never returns."""
+    if sys.platform != "darwin":
+        return None
+    appkit = importlib.import_module("AppKit")
+    center = importlib.import_module("Foundation").NSNotificationCenter.defaultCenter()
+
+    def quit_app(_notification: object) -> None:
+        with suppress(OSError):
+            cleanup()
+
+    observer = center.addObserverForName_object_queue_usingBlock_(appkit.NSApplicationWillTerminateNotification, None, None, quit_app)
+    return lambda: center.removeObserver_(observer)
