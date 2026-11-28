@@ -1,11 +1,20 @@
 """Single-use approvals for a paused workflow action in the current area."""
 
 import asyncio
+import json
 import secrets
 import threading
 import time
+from collections.abc import Callable
+from pathlib import Path
 
-from core.workflow_contracts import WorkflowApproval
+from core.ai_stream import is_local_policy_satisfied
+from core.contracts import TutorConfig, WorkspaceConfig
+from core.json_store import store_lock
+from core.module_state import is_module_enabled
+from core.runtime import data_root
+from core.workflow_contracts import WorkflowApproval, WorkflowDefinition, WorkflowNode
+from features.workflows import extra_nodes, store
 
 _TIMEOUT_SECONDS = 120
 _MAX_PENDING = 16
@@ -21,6 +30,31 @@ def prepare(run_id: str, area: str, node_id: str, server_id: str, tool_name: str
     )
     _PENDING[run_id] = (area, approval, asyncio.Event(), time.monotonic() + _TIMEOUT_SECONDS)
     return approval
+
+
+def prepare_step(run_id: str, area: str, node: WorkflowNode, user_input: str, previous: str, callbacks: dict[str, object]) -> tuple[WorkflowApproval, str]:
+    if node.kind == "mcp_tool":
+        server, tool, arguments = extra_nodes.mcp_action(node, user_input, previous)
+        resolve = callbacks.get("mcp_target")
+        target = resolve(server) if callable(resolve) else {}
+        if not isinstance(target, dict):
+            raise ValueError("The MCP destination could not be verified.")
+        preview = {"server": server, "destination": target, "tool": tool, "arguments": arguments}
+    else:
+        server, tool, arguments, target = "", "", {}, {}
+        preview = {"workspace": area, "action": node.kind, "settings": node.config}
+    text = json.dumps(preview, ensure_ascii=True, allow_nan=False, indent=2)
+    return prepare(run_id, area, node.id, server, tool, arguments, target), text
+
+
+def can_dispatch(wf: WorkflowDefinition, path: Path, cfg: WorkspaceConfig, config: Callable[[], WorkspaceConfig], model: TutorConfig, root: Path | None) -> bool:
+    active = config()
+    if active.active_dirs != cfg.active_dirs or not is_module_enabled(root or data_root(), "workflows"):
+        return False
+    if not is_local_policy_satisfied(active, model.provider, model.model):
+        return False
+    with store_lock(path):
+        return any(item.nodes == wf.nodes and item.edges == wf.edges for item in store.load_workflows(path).workflows if item.id == wf.id)
 
 
 def approve(run_id: str, area: str, token: str) -> bool:

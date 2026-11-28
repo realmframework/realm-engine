@@ -8,8 +8,13 @@ from pathlib import Path
 
 from core import autonomy
 from core.contracts import TutorConfig, WorkspaceConfig
-from core.workflow_contracts import WorkflowDefinition, WorkflowEdge, WorkflowNode
-from features.workflows import engine
+from core.workflow_contracts import (
+    WorkflowDefinition,
+    WorkflowEdge,
+    WorkflowNode,
+    WorkflowRun,
+)
+from features.workflows import approvals, engine
 
 
 def _sample_wf() -> WorkflowDefinition:
@@ -28,20 +33,27 @@ def _sample_wf() -> WorkflowDefinition:
     )
 
 
-async def _collect(wf: WorkflowDefinition, root: Path, *, approved: bool, saves: list[str]) -> list[dict[str, object]]:
+async def _collect(wf: WorkflowDefinition, root: Path, *, approve: bool, saves: list[str]) -> list[dict[str, object]]:
     cbs: dict[str, object] = {
         "vault_search": lambda q, _k: f"Found passages for {q}",
         "save_guide": lambda title, _body, _sub: saves.append(title) or f"{title}.md",
     }
     cfg = WorkspaceConfig(knowledge_dir="kb", strict_local_only=True)
     tcfg = TutorConfig(provider="ollama", model="qwen3:8b")
-    return [ev async for ev in engine.run_workflow_stream(wf, "Go", "manual", cfg, tcfg, None, cbs, root=root, approved=approved)]
+    events: list[dict[str, object]] = []
+    async for event in engine.run_workflow_stream(wf, "Go", "manual", cfg, tcfg, None, cbs, root=root, interactive_approval=approve):
+        if approve and event["event"] == "approval_required":
+            challenge = event["approval"]
+            assert isinstance(challenge, dict)
+            assert approvals.approve(str(event["run_id"]), "kb", str(challenge["token"]))
+        events.append(event)
+    return events
 
 
 def test_workflow_pauses_on_tier2_under_tier1_only_while_reads_run_and_resumes_when_approved(tmp_path: Path) -> None:
     autonomy.apply_autonomy_patch(tmp_path, scope="workspace", new_ceiling="tier_1_only")
     saves: list[str] = []
-    evts = asyncio.run(_collect(_sample_wf(), tmp_path, approved=False, saves=saves))
+    evts = asyncio.run(_collect(_sample_wf(), tmp_path, approve=False, saves=saves))
 
     # Read nodes (trigger + vault_search) completed; mutating save_guide paused with approval_required & ZERO writes!
     done_ids = [step["node_id"] for ev in evts if ev["event"] == "step_done" and isinstance((step := ev.get("step")), dict)]
@@ -53,15 +65,25 @@ def test_workflow_pauses_on_tier2_under_tier1_only_while_reads_run_and_resumes_w
     assert isinstance(run_done, dict) and run_done["status"] == "needs_approval"
 
     # Explicit Player approval runs the full pipeline cleanly
-    evts_ok = asyncio.run(_collect(_sample_wf(), tmp_path, approved=True, saves=saves))
+    evts_ok = asyncio.run(_collect(_sample_wf(), tmp_path, approve=True, saves=saves))
     assert saves == ["Out"]
     run_ok = [ev["run"] for ev in evts_ok if ev["event"] == "run_done"][0]
     assert isinstance(run_ok, dict) and run_ok["status"] == "completed"
 
 
-def test_mcp_approval_continues_only_the_reviewed_workflow_call(tmp_path: Path) -> None:
-    from features.workflows import approvals
+def test_scheduled_approval_holds_all_steps_before_execution(tmp_path: Path) -> None:
+    autonomy.apply_autonomy_patch(tmp_path, scope="workspace", new_ceiling="tier_1_only")
+    cfg = WorkspaceConfig(knowledge_dir="kb")
+    calls: list[str] = []
+    saved: list[WorkflowRun] = []
+    cbs: dict[str, object] = {"vault_search": lambda query, _limit: calls.append(query)}
+    result = asyncio.run(engine.run_workflow_silent(_sample_wf(), "Go", "schedule", cfg, TutorConfig(), cbs, saved.append, tmp_path))
+    assert result is not None and result.status == "needs_approval"
+    assert [step.node_id for step in result.steps] == ["n3"]
+    assert saved == [result] and not calls
 
+
+def test_mcp_approval_continues_only_the_reviewed_workflow_call(tmp_path: Path) -> None:
     action = WorkflowNode(
         id="mcp", kind="mcp_tool", label="Record note",
         config={"server_id": "notes", "tool_name": "record", "arguments_json": '{"title":"{{input}}"}'},
@@ -73,8 +95,7 @@ def test_mcp_approval_continues_only_the_reviewed_workflow_call(tmp_path: Path) 
     cbs: dict[str, object] = {"mcp_tool": lambda s, t, a: calls.append((s, t, a)) or "Saved"}
 
     async def check() -> None:
-        # A broad approval boolean must not authorize a live MCP call.
-        legacy = engine.run_workflow_stream(wf, title, "manual", cfg, TutorConfig(), None, cbs, tmp_path, approved=True)
+        legacy = engine.run_workflow_stream(wf, title, "manual", cfg, TutorConfig(), None, cbs, tmp_path)
         assert [ev["event"] async for ev in legacy] == ["run_start", "approval_required", "run_done"]
         assert not calls
 

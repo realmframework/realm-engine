@@ -30,13 +30,6 @@ def _agent_system_prompt(agent_id: str, cfg: WorkspaceConfig, query: str, is_loc
     return agent.name, prompt
 
 
-def _fallback_agent_text(agent_name: str, prompt: str, prev_output: str) -> str:
-    base = (prev_output or prompt).strip()
-    lines = [ln.strip() for ln in base.splitlines() if ln.strip()][:8]
-    summary = "\n".join(f"- {ln[:180]}" for ln in lines) or "- Ready for review."
-    return f"## {agent_name} Summary (Offline Draft)\n\n{summary}"
-
-
 async def _run_agent_node(
     node: WorkflowNode,
     user_input: str,
@@ -58,17 +51,11 @@ async def _run_agent_node(
     if cloud_guard is not None:
         cloud_guard(tutor_cfg.provider, tutor_cfg.model, sys_prompt + "\n" + user_msg)
     if stream_messages is None:
-        return _fallback_agent_text(agent_name, user_msg, prev_output), f"Agent: {agent_name} (offline)"
+        raise RuntimeError("A model must be configured to run this workflow step.")
     eff_cfg = tutor_cfg.model_copy(update={"api_key": api_key}) if api_key and not tutor_cfg.api_key else tutor_cfg
     messages = [{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_msg}]
-    try:
-        raw = await collect_stream_text(stream_messages, messages, eff_cfg, cancel_check=cancel_ev.is_set)
-    except asyncio.CancelledError:
-        raise
-    except Exception:
-        return _fallback_agent_text(agent_name, user_msg, prev_output), f"Agent: {agent_name} (offline fallback)"
-    text = raw.strip() or _fallback_agent_text(agent_name, user_msg, prev_output)
-    return text, f"Agent: {agent_name} ({eff_cfg.model})"
+    raw = await collect_stream_text(stream_messages, messages, eff_cfg, cancel_check=cancel_ev.is_set, require_answer=True)
+    return raw.strip(), f"Agent: {agent_name} ({eff_cfg.model})"
 
 
 def check_node_autonomy(node: WorkflowNode, root: Path | None, approved: bool = False) -> dict[str, object] | None:
@@ -108,7 +95,8 @@ async def execute_node(
     kind = node.kind
     if kind == "trigger":
         seed = user_input.strip() or str(node.config.get("default_input") or "Workspace overview")
-        return seed, f"Trigger: {node.config.get('trigger_kind', 'manual')}", None
+        trigger = "schedule" if node.config.get("trigger_kind") == "schedule" else "manual"
+        return seed, f"Trigger: {trigger}", None
     if kind == "vault_search":
         q = render_template(str(node.config.get("query") or "{{input}}"), user_input, prev_output).strip() or "overview"
         top_k = max(1, min(12, int(node.config.get("top_k") or 5)))

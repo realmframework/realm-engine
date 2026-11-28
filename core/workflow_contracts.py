@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from core.contracts import ProviderName, StrictModel
 from core.routine_contracts import ScheduleKind
@@ -64,6 +64,10 @@ class WorkflowDefinition(StrictModel):
     created_at: str = Field(..., min_length=1, max_length=64)
     updated_at: str = Field(..., min_length=1, max_length=64)
 
+    @field_validator("trigger_kind")
+    @classmethod
+    def supported_trigger_kind(cls, value: TriggerKind) -> TriggerKind:
+        return "manual" if value in {"file_imported", "task_done"} else value
 
 class WorkflowStepResult(StrictModel):
     node_id: str = Field(..., min_length=1, max_length=64)

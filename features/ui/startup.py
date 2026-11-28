@@ -7,11 +7,18 @@ from pathlib import Path
 
 from fastapi import FastAPI
 
+from core import secrets
+from core.contracts import WorkspaceConfig
 from core.file_watcher import join_vault_watcher, start_vault_watcher
 from core.local_ai_os import reap_stale_sidecar
 from core.local_ai_sidecar import shutdown_sidecar
 from core.logging_config import configure_logging
 from features.ui import areas, workspace
+
+
+def load_local_config() -> WorkspaceConfig:
+    secrets.load_dotenv_files()
+    return workspace.load_workspace_config()
 
 
 def area_lifespan(

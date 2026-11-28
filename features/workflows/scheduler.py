@@ -13,7 +13,7 @@ from core.contracts import TutorConfig, WorkspaceConfig
 from core.json_store import store_lock
 from core.module_state import is_module_enabled
 from core.runtime import data_root
-from features.workflows import store
+from features.workflows import nodes, store
 
 SilentRunner = Callable[
     [wc.WorkflowDefinition, str, str, WorkspaceConfig, TutorConfig, dict[str, object], Callable[[wc.WorkflowRun], None], Path | None],
@@ -52,16 +52,27 @@ def due_scheduled_workflows(
     return [wf for wf in workflows if _due_slot(wf, last_by_wf, now) is not None]
 
 
+def review_before_run(wf: wc.WorkflowDefinition, root: Path | None) -> wc.WorkflowRun | None:
+    """Hold interactive schedules before any step can write or spend resources."""
+    for node in store.topological_order(wf.nodes, wf.edges):
+        if gate := nodes.check_node_autonomy(node, root):
+            now = store.utc_now()
+            reason = str(gate.get("reason") or "This step requires approval.")
+            step = wc.WorkflowStepResult(node_id=node.id, label=node.label, kind=node.kind, status="needs_approval", artifact_note=reason[:290])
+            return wc.WorkflowRun(run_id=store.new_id("run"), workflow_id=wf.id, workflow_name=wf.name, trigger_source="schedule", status="needs_approval", started_at=now, finished_at=now, steps=[step], error=reason[:580])
+    return None
+
+
 def _notify_workflow_run(
     root: Path, area: str, wf: wc.WorkflowDefinition, run: wc.WorkflowRun, slot: str, prov: str, model: str
 ) -> None:
     audit_log.record_audit_event(root, "workflow_scheduled_run", area=area, provider=prov, model=model, detail=f"{wf.name}: {run.status} ({slot})")
     if run.status == "needs_approval":
         briefings.push_briefing(
-            root, title=f"Workflow paused: {wf.name}",
-            summary=run.error or "A workflow step requires your REALM Tier 3 approval before continuing.",
+            root, title=f"Workflow needs review: {wf.name}",
+            summary=run.error or "Review the workflow and start it manually to approve each gated step.",
             realm_class="warrior", severity="attention", dedupe_key=f"wf_appr:{wf.id}:{slot}",
-            action_kind="approve_workflow", action_label="Approve & Resume", action_payload=wf.id,
+            action_kind="approve_workflow", action_label="Review Workflow", action_payload=wf.id,
         )
     elif run.status == "completed":
         tail = run.steps[-1].output_preview if run.steps else "Workflow finished."

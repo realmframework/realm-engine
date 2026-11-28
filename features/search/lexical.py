@@ -43,20 +43,6 @@ def _weighted_term_counts(chunk: KnowledgeChunk) -> tuple[dict[str, float], floa
     return counts, doc_len
 
 
-def keyword_score(query: str, chunk: KnowledgeChunk) -> float:
-    """Compute a punctuation-safe, field-weighted saturated lexical score for one chunk."""
-    terms = query_terms(query)
-    if not terms:
-        return 0.0
-    counts, _ = _weighted_term_counts(chunk)
-    score = 0.0
-    for term in terms:
-        tf = counts.get(term, 0.0)
-        if tf > 0.0:
-            score += (tf * (_BM25_K1 + 1.0)) / (tf + _BM25_K1)
-    return score
-
-
 TermCounts = dict[int, tuple[dict[str, float], float]]
 
 
@@ -68,7 +54,8 @@ def bm25_scores(query: str, chunks: list[KnowledgeChunk], prepared: TermCounts |
     terms = query_terms(query)
     if not terms or not chunks:
         return {c.id: 0.0 for c in chunks}
-    parsed = [(c.id, *prepared[id(c)]) for c in chunks] if prepared is not None else [(c.id, *_weighted_term_counts(c)) for c in chunks]
+    cached = prepared or {}
+    parsed = [(c.id, *(cached.get(id(c)) or _weighted_term_counts(c))) for c in chunks]
     avgdl = sum(dl for _, _, dl in parsed) / len(parsed)
     n_docs = len(parsed)
     df = {term: sum(1 for _, counts, _ in parsed if term in counts) for term in terms}

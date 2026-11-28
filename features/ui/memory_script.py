@@ -46,7 +46,6 @@ async function handleBriefingAction(kind, payload, brfId) {
       await openWorkflowsView();
       if (typeof wfActiveId !== "undefined") { wfActiveId = payload; }
       if (typeof renderWorkflowsView === "function") { renderWorkflowsView(); }
-      if (typeof runActiveWorkflowStream === "function") { runActiveWorkflowStream("", true); }
     }
     if (brfId) { dismissMemoryBriefing(brfId); }
     return;

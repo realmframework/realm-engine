@@ -4,7 +4,7 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
 
-from core import ai_stream, contracts, http_guard, runtime, secrets, version
+from core import ai_stream, contracts, http_guard, runtime, version
 from features.a2a import router as a2a_router
 from features.agent_harness import router as harness_router
 from features.browser_pilot import router as browser_router
@@ -29,8 +29,8 @@ from features.programming import router as programming_router
 from features.requirements import router as requirements_router
 from features.routines import router as routines_router
 from features.routines import service as routines_service
+from features.search import service as search_service
 from features.search.router import route_query_intent
-from features.search.service import hybrid_search, prepare_public_search
 from features.seo import router as seo_router
 from features.skills import router as skills_router
 from features.slides import router as slides_router
@@ -51,8 +51,8 @@ from features.workflows import router as workflow_router
 
 workspace, embed_text, ingest_directory, list_provider_models, stream_messages_events, stream_tutor_events = ui_deps.workspace, embedder.embed_text, ingestion_svc.ingest_directory, providers.list_provider_models, streaming.stream_messages_events, streaming.stream_tutor_events
 STATIC_DIR, AUTO_EMBED = runtime.bundle_root() / "features" / "ui" / "static", os.environ.get("REALM_AUTO_EMBED", "1").strip().lower() not in {"0", "false", "no"}
-secrets.load_dotenv_files()
-WORKSPACE_CONFIG, INDEX, _INDEX_KEY = workspace.load_workspace_config(), [], None
+WORKSPACE_CONFIG, INDEX, _INDEX_KEY = ui_deps.startup.load_local_config(), [], None
+hybrid_search, (local_search, _clear_local_search) = search_service.hybrid_search, search_service.prepare_local_search(lambda: INDEX)
 def _load_area(target: Path, active: contracts.WorkspaceConfig | None = None) -> list[contracts.KnowledgeChunk]:
     return ui_deps.ui_routers.load_area_chunks(target, workspace.REPO_ROOT, auto_embed=AUTO_EMBED and ai_stream.is_local_policy_satisfied(active or WORKSPACE_CONFIG, "ollama"), ingest_dir=ingest_directory, hydrate_embeddings=embedder.hydrate_embeddings, default_embed_model=embedder.DEFAULT_EMBED_MODEL, on_hydrated=lambda: _invalidate_index({}))
 def _reindex(target_dir: Path) -> list[contracts.KnowledgeChunk]:
@@ -96,12 +96,13 @@ def _invalidate_index(_changes: dict[str, list[str]]) -> None:
     global INDEX, _INDEX_KEY
     with workspace.STATE_LOCK:
         INDEX, _INDEX_KEY = [], None
+        _clear_local_search()
 def build_public_app(data_dir: Path | None = None, quota_check: ui_deps.public_rate_limit.QuotaChecker | None = None) -> FastAPI:
-    return ui_deps.public_config.build_public_fastapi(lambda d: ingest_directory(d, read_only=True), route_query_intent, hybrid_search, lambda *a, **kw: embed_text(*a, **kw), lambda *a, **kw: run_tutor(*a, skip_local_budget=True, public_mode=True, **kw), budget.estimate_usage, data_dir=data_dir, quota_check=quota_check, hydrate=embedder.hydrate_embeddings, prepare_search=lambda chunks: prepare_public_search(chunks, hybrid_search))
+    return ui_deps.public_config.build_public_fastapi(lambda d: ingest_directory(d, read_only=True), route_query_intent, hybrid_search, lambda *a, **kw: embed_text(*a, **kw), lambda *a, **kw: run_tutor(*a, skip_local_budget=True, public_mode=True, **kw), budget.estimate_usage, data_dir=data_dir, quota_check=quota_check, hydrate=embedder.hydrate_embeddings, prepare_search=lambda chunks: search_service.prepare_public_search(chunks, hybrid_search))
 def _build_local_app() -> FastAPI:
     model_router, model_tick = ui_deps.model_catalog_routes.build_catalog(lambda: WORKSPACE_CONFIG, key_verify.model_discovery_target, fetch_catalog_models)
     cloud_guard = ui_deps.cloud_access.build_guard(lambda: WORKSPACE_CONFIG, budget.check_and_record_budget, budget.estimate_usage)
-    wf_cbs = lambda cfg: ui_deps.workflow_bridge.build_workflow_callbacks(cfg, get_index, _reindex, hybrid_search, stream_messages_events, cloud_guard, slides_service.export_deck_bytes, work_board_service.add_tasks_from_text, impact_router.log_workflow_impact, social_atomize=lambda t, b, p: social_atomizer.atomize_sync(workspace.REPO_ROOT, cfg.knowledge_dir or "knowledge_base", t, b, p), mcp_reviewed_tool=lambda sid, tn, args, target: str(mcp_hub_service.invoke_tool_guarded(workspace.REPO_ROOT, sid, tn, args, approved=True, local_only=WORKSPACE_CONFIG.strict_local_only, expected_target=target).get("result") or "ok"), mcp_target=lambda sid: mcp_hub_service.describe_target(workspace.REPO_ROOT, sid))  # noqa: E731
+    wf_cbs = lambda cfg: ui_deps.workflow_bridge.build_workflow_callbacks(cfg, get_index, _reindex, local_search, stream_messages_events, cloud_guard, slides_service.export_deck_bytes, work_board_service.add_tasks_from_text, impact_router.log_workflow_impact, social_atomize=lambda t, b, p: social_atomizer.atomize_sync(workspace.REPO_ROOT, cfg.knowledge_dir or "knowledge_base", t, b, p), mcp_reviewed_tool=lambda sid, tn, args, target: str(mcp_hub_service.invoke_tool_guarded(workspace.REPO_ROOT, sid, tn, args, approved=True, local_only=WORKSPACE_CONFIG.strict_local_only, expected_target=target).get("result") or "ok"), mcp_target=lambda sid: mcp_hub_service.describe_target(workspace.REPO_ROOT, sid))  # noqa: E731
     async def _bg_tick() -> None:
         cbs = wf_cbs(WORKSPACE_CONFIG)
         await workflow_engine.tick_scheduled_workflows(WORKSPACE_CONFIG, cbs, workspace.REPO_ROOT)
@@ -113,7 +114,7 @@ def _build_local_app() -> FastAPI:
     local.add_middleware(ui_deps.upload_guard.upload_body_guard)
     local.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
     b_bridge = browser_router.build_agent_bridge(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.strict_local_only, lambda: modules_service.is_module_enabled(workspace.REPO_ROOT, "browser_pilot"))
-    deps: dict[str, object] = {"stream_messages": stream_messages_events, "reset_ollama": embedder.reset_ollama_status, "convert_bytes": converters.convert_bytes_to_markdown, "inspect_anon": anonymizer.inspect_anonymization, "anon_slug": anonymizer.anonymize_slug, "ingest_dir": ingest_directory, "route_intent": route_query_intent, "hybrid_search": hybrid_search, "embedder": ui_deps.cloud_access.build_embedder(lambda *a, **kw: embed_text(*a, **kw), cloud_guard), "run_tutor": lambda *args, **kwargs: run_tutor(*args, **kwargs), "stream_tutor": stream_tutor_events, "budget_snapshot": budget.budget_snapshot, "reset_budget": budget.reset_budget, "verify_key": key_verify.verify_provider_key, "call_tools": tool_calling.call_model_with_tools, "browser_bridge": b_bridge}
+    deps: dict[str, object] = {"stream_messages": stream_messages_events, "reset_ollama": embedder.reset_ollama_status, "convert_bytes": converters.convert_bytes_to_markdown, "inspect_anon": anonymizer.inspect_anonymization, "anon_slug": anonymizer.anonymize_slug, "ingest_dir": ingest_directory, "route_intent": route_query_intent, "hybrid_search": local_search, "embedder": ui_deps.cloud_access.build_embedder(lambda *a, **kw: embed_text(*a, **kw), cloud_guard), "run_tutor": lambda *args, **kwargs: run_tutor(*args, **kwargs), "stream_tutor": stream_tutor_events, "budget_snapshot": budget.budget_snapshot, "reset_budget": budget.reset_budget, "verify_key": key_verify.verify_provider_key, "call_tools": tool_calling.call_model_with_tools, "browser_bridge": b_bridge}
     doc_reader = lambda d: "\n\n".join(c.content for c in get_index() if c.doc_id == d or c.title == d)[:8000]  # noqa: E731
     routers = (
         ui_deps.ui_routers.build_shell_router(lambda: WORKSPACE_CONFIG, get_index, STATIC_DIR, lambda m: discover_models(m), lambda p, k: list_provider_models(p, k)),
@@ -130,7 +131,7 @@ def _build_local_app() -> FastAPI:
         routines_router.build_router(lambda: WORKSPACE_CONFIG, stream_messages_events, lambda: workspace.REPO_ROOT, lambda cfg: (lambda q: str(wf_cbs(cfg)["vault_search"](q, 5))), lambda cfg: (lambda t, md: str(wf_cbs(cfg)["save_guide"](t, md, "routines")))),  # type: ignore[operator]
         skills_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
         mcp_hub_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.strict_local_only),
-        a2a_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.active_agent, ui_deps.workflow_bridge.build_a2a_llm_runner(lambda: WORKSPACE_CONFIG, stream_messages_events, cloud_guard), lambda: WORKSPACE_CONFIG.strict_local_only),
+        a2a_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir, lambda: WORKSPACE_CONFIG.active_agent, ui_deps.workflow_bridge.build_a2a_llm_runner(lambda: WORKSPACE_CONFIG, stream_messages_events), lambda: WORKSPACE_CONFIG.strict_local_only),
         creator_packs_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
         health_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),
         requirements_router.build_router(lambda: workspace.REPO_ROOT, lambda: WORKSPACE_CONFIG.knowledge_dir),

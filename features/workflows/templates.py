@@ -7,8 +7,8 @@ def starter_templates(now: str) -> list[WorkflowDefinition]:
     return [
         WorkflowDefinition(
             id="tpl_report_to_slides",
-            name="Report -> Fact-Check (Lisbeth) -> Executive Slides & Tasks",
-            description="Search your documents, verify key claims with Lisbeth, generate an executive .pptx deck, and add action items to your Kanban Board.",
+            name="Report -> Fact-Check (Wasp) -> Executive Slides & Tasks",
+            description="Search your documents, verify key claims with Wasp, generate an executive .pptx deck, and add action items to your Kanban Board.",
             enabled=True,
             trigger_kind="manual",
             schedule_minutes=0,
@@ -54,12 +54,12 @@ def starter_templates(now: str) -> list[WorkflowDefinition]:
         WorkflowDefinition(
             id="tpl_meeting_notes",
             name="Meeting Notes -> Summary Guide & Kanban Tasks",
-            description="Turn raw meeting notes into a crisp structured summary saved to your Library plus actionable Kanban cards automatically.",
+            description="Run this on meeting notes to save a structured summary and create actionable Kanban cards.",
             enabled=True,
-            trigger_kind="file_imported",
+            trigger_kind="manual",
             schedule_minutes=0,
             nodes=[
-                WorkflowNode(id="n1", kind="trigger", label="On Meeting Notes Added", x=36, y=120, config={"trigger_kind": "file_imported"}),
+                WorkflowNode(id="n1", kind="trigger", label="Start with Meeting Notes", x=36, y=120, config={"trigger_kind": "manual"}),
                 WorkflowNode(id="n2", kind="run_agent", label="Structure Decisions & Follow-Ups", x=310, y=120, config={"agent_id": "saga", "prompt": "Turn these meeting notes into: 1) Key Decisions, 2) Open Questions, 3) Clear Action Items with next steps:\n\n{{input}}"}),
                 WorkflowNode(id="n3", kind="save_guide", label="Save Meeting Summary Guide", x=590, y=46, config={"title": "Meeting Summary", "subfolder": "meetings"}),
                 WorkflowNode(id="n4", kind="extract_tasks", label="Create Follow-Up Kanban Tasks", x=590, y=206, config={"project_id": ""}),
@@ -75,7 +75,7 @@ def starter_templates(now: str) -> list[WorkflowDefinition]:
         WorkflowDefinition(
             id="tpl_research_debate",
             name="Research Deep-Dive -> Multi-Agent Debate -> Dossier",
-            description="Retrieve workspace sources, then chain Saga (synthesis) -> Salander (critical review) -> Lisbeth (evidence check) into a final dossier.",
+            description="Retrieve workspace sources, then chain Saga (synthesis) -> Salander (critical review) -> Wasp (evidence check) into a final dossier.",
             enabled=True,
             trigger_kind="manual",
             schedule_minutes=0,

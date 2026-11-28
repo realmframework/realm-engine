@@ -102,6 +102,9 @@ WORKFLOW_STUDIO_STYLES_CSS: str = r"""<style id="realm-workflow-studio-styles">
 .wf-side-heading h2 { margin: 0; font-size: calc(0.92rem * var(--ui-scale, 1)); font-weight: 650; }
 .wf-side-body { padding: 0.65rem; min-block-size: 0; overflow: auto; overscroll-behavior: contain; overflow-wrap: anywhere; }
 .wf-panel-body, #wf-sched-wrap { display: grid; gap: 0.65rem; min-inline-size: 0; }
+.wf-weekdays { display: flex; flex-wrap: wrap; gap: 0.45rem 0.75rem; }
+.wf-weekdays label { display: inline-flex; align-items: center; gap: 0.3rem; }
+.wf-weekdays input { accent-color: var(--accent); }
 .wf-panel-body :is(input, select, textarea) { min-inline-size: 0; max-inline-size: 100%; }
 .wf-settings-danger { margin-block-start: 0.25rem; padding-block-start: 0.6rem; border-block-start: 1px solid var(--border-subtle); }
 .wf-add-dialog:modal { inline-size: min(30rem, calc(100% - 2rem)); overscroll-behavior: contain; }

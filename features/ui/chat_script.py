@@ -121,14 +121,7 @@ async function copyTurnAnswer(tIdx, btn) {
   if (!turn || !turn.tutor || !turn.tutor.answer) { return; }
   const cited = Array.from(new Set(turn.tutor.cited_titles || []));
   const text = turn.tutor.answer + (cited.length ? ("\n\nSources:\n" + cited.map(function (c, i) { return (i + 1) + ". " + c; }).join("\n")) : "");
-  let ok = false;
-  try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); ok = true; } } catch (_e) {}
-  if (!ok) {
-    try {
-      const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
-      document.body.appendChild(ta); ta.select(); ok = document.execCommand("copy"); ta.remove();
-    } catch (_e) {}
-  }
+  const ok = await copyTextSafe(text);
   if (ok && btn) {
     btn.innerHTML = CHECK_SVG;
     btn.setAttribute("aria-label", t("copied_btn")); btn.title = t("copied_btn"); btn.style.color = "var(--status-ok)";

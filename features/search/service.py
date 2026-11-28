@@ -1,12 +1,12 @@
 """Hybrid BM25 + dense cosine + RRF search service."""
 
 import math
+import threading
 from collections.abc import Callable
 
 from core.contracts import KnowledgeChunk, SearchQuery, SearchResult
 from core.scope import matches_scope
 from features.search.lexical import TermCounts, bm25_scores, lexical_rank, prepare_terms
-from features.search.lexical import keyword_score as keyword_score
 
 
 def cosine_similarity(vec_a: list[float], vec_b: list[float]) -> float:
@@ -77,3 +77,26 @@ def prepare_public_search(chunks: list[KnowledgeChunk], search: Callable[..., li
         return search(query, scope, query_embedding=query_embedding, prepared=prepared)
 
     return search_snapshot
+
+
+def prepare_local_search(index: Callable[[], list[KnowledgeChunk]]) -> tuple[Callable[..., list[SearchResult]], Callable[[], None]]:
+    """Reuse term counts for one bounded local index generation."""
+    lock = threading.Lock()
+    current: list[KnowledgeChunk] | None = None
+    terms: TermCounts | None = None
+
+    def search(query: SearchQuery, chunks: list[KnowledgeChunk], query_embedding: list[float] | None = None) -> list[SearchResult]:
+        nonlocal current, terms
+        with lock:
+            snapshot = index()
+            if snapshot is not current:
+                current, terms = snapshot, prepare_terms(snapshot) if len(snapshot) <= 10_000 else None
+            prepared = terms
+        return hybrid_search(query, chunks, query_embedding, prepared=prepared)
+
+    def clear() -> None:
+        nonlocal current, terms
+        with lock:
+            current, terms = None, None
+
+    return search, clear

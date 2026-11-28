@@ -244,13 +244,30 @@ async function runRoutineNow(id, approved, btnEl) {
 }
 
 function syncWorkflowCalendarUI(wf) {
-  const skSel = document.getElementById("wf-sched-kind"), stIn = document.getElementById("wf-sched-time"), sdSel = document.getElementById("wf-sched-day");
+  const skSel = document.getElementById("wf-sched-kind"), stIn = document.getElementById("wf-sched-time"), monthDay = document.getElementById("wf-sched-month-day");
   const sk = (wf && wf.schedule_kind) || "interval";
+  const days = (wf && wf.schedule_days && wf.schedule_days.length) ? wf.schedule_days : [1];
   if (skSel) { skSel.value = sk; }
   if (stIn && !stIn.matches(":focus")) { stIn.value = (wf && wf.schedule_time) || "07:00"; }
-  if (sdSel) { sdSel.value = String((wf && Array.isArray(wf.schedule_days) && wf.schedule_days[0]) || 1); }
+  if (monthDay && !monthDay.matches(":focus")) { monthDay.value = String(days[0]); }
+  document.querySelectorAll("#wf-sched-day-box input").forEach(function (input) { input.checked = days.includes(Number(input.value)); });
   const mb = document.getElementById("wf-sched-mins-box"), tb2 = document.getElementById("wf-sched-time-box"), db2 = document.getElementById("wf-sched-day-box");
   if (mb) { mb.hidden = sk !== "interval"; } if (tb2) { tb2.hidden = sk === "interval"; } if (db2) { db2.hidden = sk !== "weekly"; }
+  const month = document.getElementById("wf-sched-month-box");
+  if (month) { month.hidden = sk !== "monthly"; }
+}
+
+function readWorkflowScheduleDays(wf, validate) {
+  if (wf.schedule_kind === "weekly") {
+    const days = Array.from(document.querySelectorAll("#wf-sched-day-box input:checked"), input => Number(input.value));
+    return days.length ? days : wf.schedule_days;
+  }
+  if (wf.schedule_kind !== "monthly") return wf.schedule_days;
+  const day = document.getElementById("wf-sched-month-day");
+  if (!day) return wf.schedule_days;
+  if (validate && !day.reportValidity()) return null;
+  if (!day.checkValidity()) return wf.schedule_days;
+  return Array.from(new Set([day.valueAsNumber, ...(wf.schedule_days || []).slice(1)]));
 }
 
 function bindRoutinesUX() {

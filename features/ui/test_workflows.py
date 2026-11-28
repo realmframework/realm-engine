@@ -1,9 +1,35 @@
 """Tests for Phase 3: Chat Branching (Fork), Cross-Examine markup, and Contradiction / Gap Scan."""
 
+from collections.abc import AsyncIterator
+
+import pytest
 from fastapi.testclient import TestClient
 
-from core.contracts import KnowledgeChunk
+from core.contracts import KnowledgeChunk, TutorConfig
 from core.vault_analysis import analyze_workspace_gaps
+from features.ui import app as ui_app
+
+
+@pytest.mark.parametrize("failed", [False, True])
+def test_internal_agent_handoff_uses_desktop_stream_contract(area_client: TestClient, monkeypatch: pytest.MonkeyPatch, failed: bool) -> None:
+    async def stream(messages: list[dict[str, str]], config: TutorConfig, *, max_tokens: int) -> AsyncIterator[dict[str, object]]:
+        assert isinstance(config, TutorConfig) and max_tokens > 0
+        assert messages[0]["role"] == "system" and "Check this draft" in messages[1]["content"]
+        yield {"type": "token", "delta": "The source supports "}
+        if failed:
+            yield {"type": "error", "detail": "Synthetic provider error."}
+        else:
+            yield {"type": "token", "delta": "the conclusion."}
+
+    monkeypatch.setattr(ui_app, "stream_messages_events", stream)
+    with TestClient(ui_app._build_local_app()) as client:
+        response = client.post("/api/a2a/delegate", json={"from_agent": "saga", "to_agent": "wasp", "task": "Check this draft", "mode": "auto"})
+    assert response.status_code == 200, response.text
+    handoff = response.json()["handoff"]
+    if failed:
+        assert handoff["status"] == "dry_run" and "Synthetic provider error." in handoff["output"]
+    else:
+        assert handoff["status"] == "completed" and handoff["output"] == "The source supports the conclusion."
 
 
 def test_vault_gap_analyzer_detects_conflicts_duplicates_and_orphans() -> None:

@@ -4,12 +4,14 @@ WORKFLOW_RUN_SCRIPT: str = r"""
 async function persistActiveWorkflow(showMsg) {
   const wf = activeWorkflow(); if (!wf) { return null; }
   const nameIn = document.getElementById("wf-name-in"), trigSel = document.getElementById("wf-trig-sel"), schIn = document.getElementById("wf-sched-mins");
-  const skSel = document.getElementById("wf-sched-kind"), stIn = document.getElementById("wf-sched-time"), sdSel = document.getElementById("wf-sched-day");
+  const skSel = document.getElementById("wf-sched-kind"), stIn = document.getElementById("wf-sched-time");
   if (nameIn && nameIn.value.trim()) { wf.name = nameIn.value.trim(); }
   if (trigSel) { wf.trigger_kind = trigSel.value; }
   wf.schedule_kind = wf.trigger_kind === "schedule" && skSel ? skSel.value : "interval";
   wf.schedule_time = stIn && stIn.value ? stIn.value : "07:00";
-  wf.schedule_days = sdSel ? [Number(sdSel.value || 1)] : [1];
+  const days = readWorkflowScheduleDays(wf, true);
+  if (days === null) return null;
+  wf.schedule_days = days || [1];
   wf.schedule_minutes = wf.trigger_kind === "schedule" && schIn ? Math.max(5, Number(schIn.value || 60)) : 0;
   const res = await wfApi("/api/workflows/" + encodeURIComponent(wf.id), {
     method: "PATCH",
@@ -214,7 +216,7 @@ function openWorkflowTemplatesModal() {
   });
   modal.showModal();
 }
-async function runActiveWorkflowStream(inputText, approved) {
+async function runActiveWorkflowStream(inputText) {
   const wf = activeWorkflow(); if (!wf || wfActiveRunId) { return; }
   wfActiveRunId = "pending";
   wfPendingStepApproval = null;
@@ -227,7 +229,7 @@ async function runActiveWorkflowStream(inputText, approved) {
   const apiKey = getApiKey(), headers = Object.assign({ "Content-Type": "application/json" }, apiKey ? { "x-api-key": apiKey } : {});
   try {
     if (!await persistActiveWorkflow(false)) { return; }
-    const res = await areaFetch("/api/workflows/" + encodeURIComponent(wf.id) + "/run/stream", { method: "POST", headers: headers, signal: ctrl.signal, body: JSON.stringify({ input_text: inputText || wf.name, provider: providerEl ? providerEl.value : "ollama", model: (modelEl && modelEl.value) || "", trigger_source: "manual", approved: Boolean(approved), interactive_approval: true }) });
+    const res = await areaFetch("/api/workflows/" + encodeURIComponent(wf.id) + "/run/stream", { method: "POST", headers: headers, signal: ctrl.signal, body: JSON.stringify({ input_text: inputText || wf.name, provider: providerEl ? providerEl.value : "ollama", model: (modelEl && modelEl.value) || "", interactive_approval: true }) });
     if (!res.ok) { const d = await safeJson(res); throw new Error(d.detail || "Workflow run failed"); }
     await readSseStream(res, function (evName, ev) {
       if (evName === "run_start") { wfActiveRunId = ev.run_id || ""; }
@@ -245,10 +247,10 @@ async function runActiveWorkflowStream(inputText, approved) {
         if (wfViewOpen && activeWorkflow()?.id === wf.id) { setWorkflowSideTab("runs"); }
         renderWorkflowCanvas(wf); renderWorkflowRuns(); showToast(ev.step.artifact_note || t("aut_needs_appr"), 4000);
       }
-      else if (evName === "step_done" && ev.step) { wfNodeRunState[ev.step.node_id] = ev.step.status; wfLiveSteps.push(ev.step); renderWorkflowCanvas(wf); renderWorkflowRuns(); }
+      else if ((evName === "step_done" || evName === "step_failed") && ev.step) { wfNodeRunState[ev.step.node_id] = ev.step.status; wfLiveSteps.push(ev.step); renderWorkflowCanvas(wf); renderWorkflowRuns(); }
       else if (evName === "step_skipped" && ev.step) { wfNodeRunState[ev.step.node_id] = "skipped"; wfLiveSteps.push(ev.step); renderWorkflowCanvas(wf); renderWorkflowRuns(); }
       else if (evName === "run_error") { showToast(ev.error || "Workflow failed", 4000); }
-      else if (evName === "run_done" && ev.run) { if (ev.run.status !== "needs_approval") { showToast(ev.run.status === "cancelled" ? t("wf_run_stopped_toast") : t("wf_run_done_toast")); } }
+      else if (evName === "run_done" && ev.run) { if (ev.run.status === "completed") showToast(t("wf_run_done_toast")); if (ev.run.status === "cancelled") showToast(t("wf_run_stopped_toast")); }
     }, function () { return ctrl.signal.aborted; });
   } catch (err) {
     if (!ctrl.signal.aborted) { showToast(err.message || "Workflow error", 3800); }
@@ -306,10 +308,16 @@ function bindWorkflowStudioUX() {
     });
   }
   if (schIn) { schIn.addEventListener("change", function () { const wf = activeWorkflow(); if (wf) { wf.schedule_minutes = Math.max(5, Number(schIn.value || 60)); renderWorkflowsView(); } }); }
-  const skSel = document.getElementById("wf-sched-kind"), stIn = document.getElementById("wf-sched-time"), sdSel = document.getElementById("wf-sched-day");
-  if (skSel) { skSel.addEventListener("change", function () { const wf = activeWorkflow(); if (wf) { wf.schedule_kind = skSel.value; renderWorkflowsView(); } }); }
+  const skSel = document.getElementById("wf-sched-kind"), stIn = document.getElementById("wf-sched-time");
+  if (skSel) { skSel.addEventListener("change", function () { const wf = activeWorkflow(); if (wf) { wf.schedule_kind = skSel.value; wf.schedule_days = [1]; renderWorkflowsView(); } }); }
   if (stIn) { stIn.addEventListener("change", function () { const wf = activeWorkflow(); if (wf) { wf.schedule_time = stIn.value || "07:00"; renderWorkflowsView(); } }); }
-  if (sdSel) { sdSel.addEventListener("change", function () { const wf = activeWorkflow(); if (wf) { wf.schedule_days = [Number(sdSel.value || 1)]; renderWorkflowsView(); } }); }
+  for (const id of ["wf-sched-day-box", "wf-sched-month-day"]) {
+    document.getElementById(id)?.addEventListener("change", function () {
+      const wf = activeWorkflow(); if (!wf) return;
+      wf.schedule_days = readWorkflowScheduleDays(wf, false);
+      if (id === "wf-sched-day-box") syncWorkflowCalendarUI(wf);
+    });
+  }
   const saveBtn = document.getElementById("wf-save-btn"), delBtn = document.getElementById("wf-delete-btn"), runBtn = document.getElementById("wf-run-btn"), stopBtn = document.getElementById("wf-stop-btn");
   if (saveBtn) { saveBtn.addEventListener("click", function () { persistActiveWorkflow(true); }); }
   if (delBtn) {

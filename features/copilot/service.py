@@ -49,7 +49,7 @@ def build_copilot_messages(req: cc.CopilotChatRequest, language: str, agent_name
         'create_event ({"title","date":"YYYY-MM-DD","start_time":"HH:MM","end_time":"HH:MM","kind":"event|focus|milestone|deadline","notes":""}), '
         'create_goal ({"title","why":"","target_hours":20,"start_date":"YYYY-MM-DD","end_date":"YYYY-MM-DD"}), '
         'upsert_agent ({"id?","name","role","tagline":"","palette":"realm|warrior|mage|hunter|cleric|bard|millennium","temperature":0.2,"instructions":"## Analytical Lens\\n..."}), '
-        'upsert_workflow ({"workflow_id?","name","description":"","trigger_kind":"manual|schedule|file_imported|task_done","nodes":[{"id":"n1","kind":"trigger|vault_search|run_agent|condition|extract_tasks|generate_slides|save_guide|log_impact","label":"...","config":{}}],"edges":[{"id":"e1","source":"n1","target":"n2","branch":"default|true|false"}]}).\n'
+        'upsert_workflow ({"workflow_id?","name","description":"","trigger_kind":"manual|schedule","nodes":[{"id":"n1","kind":"trigger|vault_search|run_agent|condition|extract_tasks|generate_slides|save_guide|log_impact","label":"...","config":{}}],"edges":[{"id":"e1","source":"n1","target":"n2","branch":"default|true|false"}]}).\n'
     ) + (f"\nLIVE CONTEXT:\n{context_block(req.context)}" if include_context else "")
     return [{"role": "system", "content": system}, *({"role": m.role, "content": m.content} for m in req.messages[-16:])]
 
@@ -101,7 +101,7 @@ def _norm_workflow(payload: dict[str, object]) -> dict[str, object] | None:
         edges = [{"id": f"e{i + 1}", "source": str(nodes[i]["id"]), "target": str(nodes[i + 1]["id"]), "branch": "default"} for i in range(len(nodes) - 1)]
     trig, raw_sched = str(payload.get("trigger_kind") or "manual"), payload.get("schedule_minutes")
     sched = int(raw_sched) if isinstance(raw_sched, (int, float)) else 0
-    return {"workflow_id": str(payload.get("workflow_id") or "").strip(), "name": name, "description": str(payload.get("description") or "")[:600], "trigger_kind": trig if trig in {"manual", "schedule", "file_imported", "task_done"} else "manual", "schedule_minutes": sched, "nodes": nodes, "edges": edges}
+    return {"workflow_id": str(payload.get("workflow_id") or "").strip(), "name": name, "description": str(payload.get("description") or "")[:600], "trigger_kind": trig if trig in {"manual", "schedule"} else "manual", "schedule_minutes": sched, "nodes": nodes, "edges": edges}
 
 
 def _norm_action(parsed: dict[str, object], ctx: cc.CopilotContext) -> cc.CopilotActionProposal | None:

@@ -34,9 +34,9 @@ Connect REALM agents and workflows outward to external **Model Context Protocol 
 
 ## 2. Isolated Built-In Browser & Messaging Channels Bridge
 
-### A. Isolated Built-In Browser (Local Chrome/Edge/Brave CDP)
+### A. Isolated Built-In Browser
 
-Enable **Built-In Browser & Web Pilot** (`browser_pilot`) to drive an already-installed **Google Chrome**, **Brave**, **Microsoft Edge**, or **Chromium** binary over a zero-dependency pure-stdlib RFC 6455 loopback WebSocket (`ws://127.0.0.1:<port>/...`) — adding **0 MB** to the desktop app:
+Enable **Built-In Browser & Web Pilot** (`browser_pilot`) in Modules Hub, then open the globe in the top bar. REALM uses its own Electron runtime. The signed desktop bundle includes that runtime. When running from source, use the browser runtime setup in the [packaging guide](../packaging/RELEASING.md).
 
 - **Isolated Profile & Autonomous Web Pilot:** Launches REALM's isolated Electron companion and controls it over private process pipes. Each browsing session is assigned a fixed relay before its first page, with separate ephemeral contexts for private tabs and development previews. The goal-driven **Autonomous Web Pilot** (`POST /api/browser/pilot/plan`, `POST /api/browser/pilot/step`) inspects a compact interactive DOM map wrapped in `<untrusted_reach_webpage>`, runs bounded Tier 1 navigation/scrolling (`max_steps <= 8`), and pauses with `202 Accepted` for Tier 3 Step-In approval before any click, typing, or keypress.
 - **SEO SPA DOM Handoff:** Extracts live JavaScript-rendered DOM (`GET /api/browser/dom`) and hands it directly into **SEO, AEO & GEO Studio** (`Audit in SEO Studio`) for accurate scoring of Next.js, React, and SPA pages.

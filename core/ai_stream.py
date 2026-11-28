@@ -12,6 +12,7 @@ from fastapi import HTTPException
 from core.contracts import ProviderName, TutorConfig, WorkspaceConfig
 from core.custom_endpoint import is_custom_loopback, resolve_custom_settings
 from core.local_ai_paths import list_installed_builtin_models
+from core.net_security import scrub_secrets
 from core.policy import is_provider_allowed, load_admin_policy
 from core.runtime import is_loopback_url, ollama_base_url
 
@@ -84,6 +85,7 @@ async def collect_stream_text(
     *,
     cancel_check: Callable[[], bool] | None = None,
     max_tokens: int = 2048,
+    require_answer: bool = False,
 ) -> str:
     """Collect assistant text from stream_messages_events using the canonical type='token'/delta contract."""
     chunks: list[str] = []
@@ -92,7 +94,12 @@ async def collect_stream_text(
             raise asyncio.CancelledError("Stream cancelled")
         if ev.get("type") == "token" and isinstance(ev.get("delta"), str):
             chunks.append(str(ev["delta"]))
-    return "".join(chunks)
+        elif require_answer and ev.get("type") == "error":
+            raise RuntimeError(scrub_secrets(str(ev.get("detail") or "Model execution failed.")))
+    answer = "".join(chunks)
+    if require_answer and not answer.strip():
+        raise RuntimeError("The model returned no answer.")
+    return answer
 
 
 def is_local_model_call(config: WorkspaceConfig, provider: str | None, model: str | None = None) -> bool:
