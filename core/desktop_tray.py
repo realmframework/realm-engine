@@ -51,7 +51,8 @@ def handle_window_closing(win: Any, data_dir: Path, on_quit: Callable[[], None] 
                 win.hide()
                 return False
     _FORCE_QUIT = False
-    if on_quit is not None and (terminating or not bool(getattr(win, "confirm_close", False))):
+    # Cocoa still needs to show its unsaved-edits prompt during applicationShouldTerminate_.
+    if on_quit is not None and not terminating and not bool(getattr(win, "confirm_close", False)):
         on_quit()
     return None
 

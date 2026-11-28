@@ -106,8 +106,8 @@ def prepare_browser_handoff(url: str) -> tuple[str, TemporaryDirectory[str] | No
     return page.as_uri(), temporary
 
 
-def observe_macos_quit(cleanup: Callable[[], None]) -> Callable[[], None] | None:
-    """Remove the handoff when Cocoa commits to Quit, even if the event loop never returns."""
+def observe_macos_quit(cleanup: Callable[[], None], on_quit: Callable[[], None] | None) -> Callable[[], None] | None:
+    """Run cleanup once Cocoa commits to Quit, even if the event loop never returns."""
     if sys.platform != "darwin":
         return None
     appkit = importlib.import_module("AppKit")
@@ -116,6 +116,8 @@ def observe_macos_quit(cleanup: Callable[[], None]) -> Callable[[], None] | None
     def quit_app(_notification: object) -> None:
         with suppress(OSError):
             cleanup()
+        if on_quit is not None:
+            on_quit()
 
     observer = center.addObserverForName_object_queue_usingBlock_(appkit.NSApplicationWillTerminateNotification, None, None, quit_app)
     return lambda: center.removeObserver_(observer)

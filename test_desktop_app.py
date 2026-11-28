@@ -89,6 +89,7 @@ def test_main_rejects_invalid_port() -> None:
 def test_committed_macos_quit_deletes_the_private_browser_handoff(monkeypatch: pytest.MonkeyPatch) -> None:
     callbacks: list[Any] = []
     removed: list[object] = []
+    quit_confirmed: list[bool] = []
     observer = object()
 
     def subscribe(name: str, _sender: object, _queue: object, callback: Any) -> object:
@@ -107,9 +108,9 @@ def test_committed_macos_quit_deletes_the_private_browser_handoff(monkeypatch: p
     external, handoff = desktop_access.prepare_browser_handoff(url)
     assert handoff is not None
     path = Path(unquote(urlsplit(external).path))
-    stop = desktop_access.observe_macos_quit(handoff.cleanup)
-    assert stop is not None and path.is_file()
+    stop = desktop_access.observe_macos_quit(handoff.cleanup, lambda: quit_confirmed.append(True))
+    assert stop is not None and path.is_file() and not quit_confirmed
     callbacks[0](object())
-    assert not path.exists()
+    assert not path.exists() and quit_confirmed == [True]
     stop()
     assert removed == [observer]

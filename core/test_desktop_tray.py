@@ -56,13 +56,13 @@ def test_minimize_to_tray_hides_window_instead_of_quitting(tmp_path: Path, monke
     assert res is False and state["hidden"] is True and state["quit"] is False
     assert state["tray_calls"] == 1
 
-    # App Menu Quit (applicationShouldTerminate_) bypasses hide-to-tray AND runs cleanup even when confirm_close=True
+    # App Menu Quit bypasses hide-to-tray and defers cleanup until Cocoa confirms it.
     state["hidden"], state["quit"] = False, False
     monkeypatch.setattr(desktop_tray, "_is_macos_app_terminating", lambda: True)
     dirty_quit_win = _FakeWin()
     dirty_quit_win.confirm_close = True
     res_q = desktop_tray.handle_window_closing(dirty_quit_win, tmp_path, lambda: state.__setitem__("quit", True))
-    assert res_q is None and state["hidden"] is False and state["quit"] is True
+    assert res_q is None and state["hidden"] is False and state["quit"] is False
     monkeypatch.setattr(desktop_tray, "_is_macos_app_terminating", lambda: False)
 
     # On platforms without a native tray icon (Windows/Linux), never hide into an unrecoverable ghost window

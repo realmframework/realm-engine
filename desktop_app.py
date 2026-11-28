@@ -55,7 +55,7 @@ def open_native_window(url: str, title: str = "REALM Engine") -> None:
             if _ACTIVE_CLOSING is not None and desktop_tray.is_minimize_to_tray_enabled(runtime.data_root()):
                 desktop_tray.start_macos_menu_bar(win, _ACTIVE_CLOSING, external_url)
         if handoff is not None:
-            stop_observing = desktop_access.observe_macos_quit(handoff.cleanup)
+            stop_observing = desktop_access.observe_macos_quit(handoff.cleanup, _ACTIVE_CLOSING)
         webview.start(_on_gui_ready, private_mode=False, storage_path=str(storage), menu=build_app_menus(win_holder, runtime.data_root()), gui="edgechromium" if sys.platform == "win32" else None)
     except Exception as exc:
         if sys.platform in {"linux", "win32"}:
