@@ -18,7 +18,12 @@ from features.ui import areas, workspace
 
 def load_local_config() -> WorkspaceConfig:
     secrets.load_dotenv_files()
-    return workspace.load_workspace_config()
+    config = workspace.load_workspace_config()
+    # Profiles saved before agent themes used one global accent and glow.
+    colors = (config.theme_accent.upper(), config.theme_glow.upper())
+    if "sync_agent_palette" not in config.model_fields_set and colors != ("#4BB8E8", "#6366F1"):
+        config.sync_agent_palette = False
+    return config
 
 
 def area_lifespan(
