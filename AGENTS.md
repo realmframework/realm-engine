@@ -21,6 +21,7 @@ Keep security finding details private. Record affected versions, the exact teste
 3. **No Cross-Slice Imports:** Files inside `features/<slice_name>/` may ONLY import from `core/`. Never import from another feature slice.
 4. **Pure Functions:** Prefer stateless functions over classes. Only use classes for Pydantic `BaseModel` schemas.
 5. **Line Ceilings:** Backend Python logic and FastAPI routes stay at or below 150 lines. Frontend HTML/JS template modules in `features/ui/` and `.js`/`.css` assets in `features/ui/static/` may use up to 350 lines. Keep frontend code readable; do not compress or remove interactions to satisfy the backend limit. `core/test_architecture.py` owns the executable classification.
+6. **Single Provider & Wire-Protocol Boundary:** All provider endpoints and model capability rules (Responses API routing, `temperature`, token-limit keys, `reasoning_effort` clamping) live ONLY in `core/provider_caps.py`; wire request encoding and response/SSE parsing live ONLY in the 4 polymorphic adapters (`core/provider_adapters.py` + `core/provider_parsers.py`); multi-step tool transcripts MUST use `core.tool_messages.assistant_tool_step(...)`. Enforced automatically by `core/test_architecture.py`.
 
 
 ## Immutable Gemini UI & Minimalism Guardrails

@@ -6,8 +6,7 @@ from typing import Any
 
 from core.contracts import SearchResult
 from core.net_security import scrub_secrets
-from core.provider_http import extract_responses_stream_chunk
-from core.tool_messages import message_text
+from core.provider_adapters import parse_wire_stream_frame
 
 _LANG_HINTS: dict[str, str] = {
     "de": " Reply in German unless the user explicitly writes in another language.",
@@ -15,8 +14,10 @@ _LANG_HINTS: dict[str, str] = {
 }
 _THINK_RE, MAX_CONTEXT_CHARS, MAX_CHUNK_CHARS = re.compile(r"<think>([\s\S]*?)</think>", re.IGNORECASE), 24_000, 4_000
 
+
 def _is_web_result(result: SearchResult) -> bool:
     return "web" in result.chunk.tags
+
 
 def build_stream_messages(
     question: str, results: list[SearchResult], history: list[tuple[str, str]] | None = None,
@@ -93,52 +94,8 @@ def extract_stream_error(payload: dict[str, Any]) -> str:
 
 
 def extract_stream_chunk(provider: str, payload: dict[str, Any]) -> tuple[str, str, dict[str, int]]:
-    """Return (content_delta, thinking_delta, usage_counts_with_cache) from one provider stream frame."""
-    if str(payload.get("type") or "").startswith("response."):
-        return extract_responses_stream_chunk(payload)
-    usage: dict[str, int] = {}
-    if provider == "ollama":
-        msg = payload.get("message")
-        content = str(msg.get("content") or "") if isinstance(msg, dict) else ""
-        thinking = str(msg.get("thinking") or "") if isinstance(msg, dict) else ""
-        if isinstance(payload.get("prompt_eval_count"), int):
-            usage["prompt_tokens"] = int(payload["prompt_eval_count"])
-        if isinstance(payload.get("eval_count"), int):
-            usage["completion_tokens"] = int(payload["eval_count"])
-        return content, thinking, usage
-    if provider == "anthropic":
-        ev_type = payload.get("type")
-        if ev_type == "content_block_delta" and isinstance((delta := payload.get("delta")), dict):
-            if delta.get("type") == "text_delta":
-                return str(delta.get("text") or ""), "", usage
-            if delta.get("type") == "thinking_delta":
-                return "", str(delta.get("thinking") or ""), usage
-        elif ev_type == "message_start" and isinstance((msg_obj := payload.get("message")), dict):
-            if isinstance((u := msg_obj.get("usage")), dict):
-                if isinstance(u.get("input_tokens"), int):
-                    usage["prompt_tokens"] = int(u["input_tokens"])
-                if isinstance(u.get("cache_read_input_tokens"), int):
-                    usage["cache_read_tokens"] = int(u["cache_read_input_tokens"])
-        elif ev_type == "message_delta" and isinstance((u := payload.get("usage")), dict) and isinstance(u.get("output_tokens"), int):
-            usage["completion_tokens"] = int(u["output_tokens"])
-        return "", "", usage
-    if isinstance((u := payload.get("usage")), dict):
-        if isinstance(u.get("prompt_tokens"), int):
-            usage["prompt_tokens"] = int(u["prompt_tokens"])
-        if isinstance(u.get("completion_tokens"), int):
-            usage["completion_tokens"] = int(u["completion_tokens"])
-        if isinstance((det := u.get("prompt_tokens_details")), dict) and isinstance(det.get("cached_tokens"), int):
-            usage["cache_read_tokens"] = int(det["cached_tokens"])
-        elif isinstance(u.get("prompt_cache_hit_tokens"), int):
-            usage["cache_read_tokens"] = int(u["prompt_cache_hit_tokens"])
-    if isinstance((tim := payload.get("timings")), dict) and isinstance(tim.get("cache_n"), int):
-        usage["cache_read_tokens"] = int(tim["cache_n"])
-    choices = payload.get("choices")
-    if isinstance(choices, list) and choices and isinstance(choices[0], dict) and isinstance((delta := choices[0].get("delta")), dict):
-        content, chunk_think = message_text(delta.get("content"))
-        thinking = str(delta.get("reasoning_content") or delta.get("reasoning") or "") or chunk_think
-        return content, thinking, usage
-    return "", "", usage
+    """Delegate stream frame parsing to the polymorphic protocol adapter."""
+    return parse_wire_stream_frame(provider, payload)
 
 
 def split_inline_think_tags(text: str) -> tuple[str, str]:

@@ -1,15 +1,13 @@
 """Polymorphic LLM provider router for Built-in Private AI, Ollama, and Cloud providers."""
 
-import json
 import re
 from contextlib import nullcontext
 
 import httpx
 
 from core import custom_endpoint as ce
+from core import provider_adapters as _pa
 from core import provider_caps as _pc
-from core import provider_http as _ph
-from core import tool_payloads as _tp
 from core.cancellation import post_cancellable
 from core.contracts import ProviderName, TutorConfig, TutorResponse
 from core.local_ai_paths import list_installed_builtin_models
@@ -17,29 +15,20 @@ from core.local_ai_sidecar import ensure_sidecar_running
 from core.model_routing import ollama_slot
 from core.runtime import is_loopback_url, ollama_base_url
 from core.secrets import get_api_key
-from core.tool_messages import message_text
 from features.tutor_agent import models_discovery as _md
 
-_extract_anthropic_text = _md.extract_anthropic_text
+_extract_anthropic_text = _pa.extract_anthropic_text
 supports_reasoning_effort = _pc.supports_reasoning_effort
 supports_temperature = _pc.supports_temperature
 
 PROVIDER_ENDPOINTS: dict[ProviderName, tuple[str, str]] = {
-    "builtin": ("http://127.0.0.1/v1/chat/completions", ""),
-    "ollama": (f"{ollama_base_url()}/api/chat", ""),
-    "custom": ("", "REALM_CUSTOM_API_KEY"),
-    "openai": ("https://api.openai.com/v1/chat/completions", "OPENAI_API_KEY"),
-    "kimi": ("https://api.moonshot.ai/v1/chat/completions", "MOONSHOT_API_KEY"),
-    "deepseek": ("https://api.deepseek.com/chat/completions", "DEEPSEEK_API_KEY"),
-    "gemini": ("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "GEMINI_API_KEY"),
-    "xai": ("https://api.x.ai/v1/chat/completions", "XAI_API_KEY"),
-    "mistral": ("https://api.mistral.ai/v1/chat/completions", "MISTRAL_API_KEY"),
-    "anthropic": ("https://api.anthropic.com/v1/messages", "ANTHROPIC_API_KEY"),
+    name: (f"{ollama_base_url()}/api/chat" if name == "ollama" else spec["chat_url"], spec["env_var"])
+    for name, spec in _pc.PROVIDER_REGISTRY.items()
 }
 BUILTIN_PROVIDER: ProviderName = "builtin"
 OLLAMA_PROVIDER: ProviderName = "ollama"
 ANTHROPIC_PROVIDER: ProviderName = "anthropic"
-ANTHROPIC_VERSION, OLLAMA_TAGS_URL = "2023-06-01", f"{ollama_base_url()}/api/tags"
+ANTHROPIC_VERSION, OLLAMA_TAGS_URL = _pc.ANTHROPIC_VERSION, f"{ollama_base_url()}/api/tags"
 OLLAMA_TIMEOUT_SECONDS, REQUEST_TIMEOUT_SECONDS, LIST_TIMEOUT_SECONDS, MODELS_TIMEOUT_SECONDS = 90.0, 30.0, 5.0, 10.0
 _THINK_STRIP_RE, _ORIG_GET, _ORIG_POST = re.compile(r"<think>[\s\S]*?(?:</think>|$)", re.IGNORECASE), httpx.get, httpx.post
 
@@ -50,6 +39,8 @@ def strip_json_fence(text: str) -> str:
         lines = cleaned.splitlines()[1:]
         cleaned = "\n".join(lines[:-1] if lines and lines[-1].strip().startswith("```") else lines).strip()
     return cleaned
+
+
 def resolve_endpoint(config: TutorConfig) -> tuple[str, str, str | None]:
     if config.provider == BUILTIN_PROVIDER:
         url, token, resolved_id = ensure_sidecar_running(config.model)
@@ -63,12 +54,16 @@ def resolve_endpoint(config: TutorConfig) -> tuple[str, str, str | None]:
     if not (model := config.model.strip()):
         raise ValueError(f"No model selected for {config.provider}. Open Settings and choose an available model.")
     return endpoint_url, model, get_api_key(config.provider, config.api_key)
+
+
 def _check_status(response: object) -> None:
     status = getattr(response, "status_code", None)
     if isinstance(status, int) and status >= 400:
         if callable(checker := getattr(response, "raise_for_status", None)):
             checker()
         raise httpx.HTTPError(f"Provider returned HTTP {status}")
+
+
 def _safe_get(url: str, timeout: float, headers: dict[str, str] | None = None, *, pin_custom: bool = False) -> httpx.Response:
     if httpx.get is not _ORIG_GET:
         return httpx.get(url, headers=headers, timeout=timeout) if headers else httpx.get(url, timeout=timeout)
@@ -79,44 +74,32 @@ def _safe_get(url: str, timeout: float, headers: dict[str, str] | None = None, *
     with httpx.Client(trust_env=False if pin_custom else (not is_loopback_url(url)), follow_redirects=False, timeout=timeout) as client:
         return client.get(req_url, headers=hdrs or None, extensions=ext)
 
+
 def call_provider(messages: list[dict[str, str]], config: TutorConfig, temperature: float | None = None) -> str:
-    """Send chat messages to the configured LLM provider and return raw content."""
+    """Send chat messages through the active protocol adapter and return extracted text."""
     temp = config.temperature if temperature is None else temperature
     with (ollama_slot(config.provider, config.model) if config.provider in {OLLAMA_PROVIDER, BUILTIN_PROVIDER} else nullcontext()):
         endpoint_url, model, api_key = resolve_endpoint(config)
-        if config.provider == OLLAMA_PROVIDER:
-            response = post_cancellable(endpoint_url, {"model": model, "messages": messages, "stream": False, "keep_alive": "90s", "format": TutorResponse.model_json_schema(), "options": {"temperature": temp, "num_predict": 1024}}, timeout=OLLAMA_TIMEOUT_SECONDS)
-            _check_status(response)
-            return str(response.json()["message"]["content"])
-        if config.provider == ANTHROPIC_PROVIDER:
-            system_prompt = "\n\n".join(m["content"] for m in messages if m.get("role") == "system" and m.get("content")) + f"\nJSON Schema: {json.dumps(TutorResponse.model_json_schema())}"
-            ant_body: dict[str, object] = {"model": model, "max_tokens": 1024, "system": system_prompt, "messages": _tp.normalize_anthropic_chat_messages(messages), **({"temperature": temp} if supports_temperature(config.provider, model) else {})}
-            response = post_cancellable(endpoint_url, ant_body, headers={"x-api-key": api_key or "", "anthropic-version": ANTHROPIC_VERSION}, timeout=REQUEST_TIMEOUT_SECONDS)
-            _check_status(response)
-            return _extract_anthropic_text(response.json())
-        hdrs, ext, req_url = ({"Authorization": f"Bearer {api_key}"} if api_key else {}), {}, endpoint_url
-        if _pc.uses_responses_api(config.provider, model):
-            response = post_cancellable(_pc.RESPONSES_URLS[config.provider], _ph.responses_chat_payload(config.provider, model, messages, 1024, config.reasoning_effort, json_object=True), headers=hdrs, timeout=REQUEST_TIMEOUT_SECONDS)
-            _check_status(response)
-            return _ph.extract_responses_text(response.json())
-        limit_key = "max_completion_tokens" if _pc.uses_max_completion_tokens(config.provider, model) else "max_tokens"
-        body: dict[str, object] = {"model": model, limit_key: 1536 if config.provider == BUILTIN_PROVIDER else 1024, "messages": messages, "response_format": {"type": "json_object"}, **({"cache_prompt": True} if config.provider == BUILTIN_PROVIDER else {}), **({"temperature": temp} if supports_temperature(config.provider, model) else {})}
-        if effort := _pc.normalize_reasoning_effort(config.provider, model, config.reasoning_effort, default_if_required=(config.provider == "kimi")):
-            body["reasoning_effort"] = effort
+        req = _pa.build_wire_request(
+            "json", url=endpoint_url, provider=config.provider, model=model, api_key=api_key,
+            messages=messages, temperature=temp, max_tokens=1024, effort=config.reasoning_effort,
+            json_schema=TutorResponse.model_json_schema(),
+        )
+        req_url, hdrs, ext = req["url"], dict(req["headers"]), {}
         if config.provider == "custom" and httpx.post is _ORIG_POST:
-            req_url, host_hdr, ext = ce.pin_custom_url(endpoint_url)
+            req_url, host_hdr, ext = ce.pin_custom_url(req_url)
             hdrs.update(host_hdr)
-        response = post_cancellable(req_url, body, headers=hdrs, timeout=OLLAMA_TIMEOUT_SECONDS if config.provider == BUILTIN_PROVIDER else REQUEST_TIMEOUT_SECONDS, extensions=ext or None, trust_env=False if config.provider == "custom" else None)
+        response = post_cancellable(req_url, req["body"], headers=hdrs or None, timeout=req["timeout"], extensions=ext or None, trust_env=False if config.provider == "custom" else None)
         _check_status(response)
-        data = response.json()
-        choices = data.get("choices") if isinstance(data, dict) else None
-        if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
-            raise ValueError("Empty provider choices")
-        return message_text(choices[0]["message"].get("content"))[0]
+        return _pa.parse_wire_text(req["protocol"], response.json())
+
+
 def _fetch_json(url: str, timeout: float, headers: dict[str, str] | None = None, *, pin_custom: bool = False) -> object:
     response = _safe_get(url, timeout, headers=headers, pin_custom=pin_custom)
     _check_status(response)
     return response.json()
+
+
 def list_provider_models(provider: ProviderName, api_key: str | None = None) -> list[str]:
     """List only genuinely discovered chat models from installed local files or live provider APIs."""
     if provider == BUILTIN_PROVIDER:

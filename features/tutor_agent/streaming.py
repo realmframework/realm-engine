@@ -10,7 +10,7 @@ import httpx
 from fastapi import HTTPException
 
 from core import custom_endpoint as _ce
-from core import provider_caps as _pc
+from core import provider_adapters as _pa
 from core import provider_http as _ph
 from core.audit_log import record_audit_event
 from core.cancellation import attach_current_task, check_cancelled
@@ -25,22 +25,13 @@ from features.tutor_agent import providers as _prov
 from features.tutor_agent.service import fallback_tutor_response
 
 MAX_STREAM_SECONDS, MAX_STREAM_CHARS, _LOG = 300.0, 131_072, get_logger("streaming")
+
+
 def _build_stream_request(messages: list[dict[str, str]], config: TutorConfig, temperature: float, max_tokens: int = 2048) -> tuple[str, dict[str, Any], dict[str, str], float, str]:
     url, model, api_key = _prov.resolve_endpoint(config)
-    if config.provider == _prov.OLLAMA_PROVIDER:
-        return url, {"model": model, "messages": messages, "stream": True, "keep_alive": "60s" if config.reasoning_effort == "low" else "90s", "options": {"temperature": temperature, "num_predict": max_tokens}}, {}, _prov.OLLAMA_TIMEOUT_SECONDS, model
-    if config.provider == _prov.ANTHROPIC_PROVIDER:
-        sys_text = "\n\n".join(m["content"] for m in messages if m.get("role") == "system" and m.get("content"))
-        body: dict[str, Any] = {"model": model, "max_tokens": max_tokens, "stream": True, "messages": _ph.normalize_anthropic_chat_messages(messages), **({"system": [{"type": "text", "text": sys_text, "cache_control": {"type": "ephemeral"}}]} if sys_text else {}), **({"temperature": temperature} if _pc.supports_temperature(config.provider, model) else {})}
-        return url, body, {"x-api-key": api_key or "", "anthropic-version": _prov.ANTHROPIC_VERSION}, _prov.REQUEST_TIMEOUT_SECONDS, model
-    hdrs = {"Authorization": f"Bearer {api_key}"} if api_key else {}
-    if _pc.uses_responses_api(config.provider, model):
-        return _pc.RESPONSES_URLS[config.provider], _ph.responses_chat_payload(config.provider, model, messages, max_tokens, config.reasoning_effort, stream=True), hdrs, _prov.REQUEST_TIMEOUT_SECONDS, model
-    use_mct = _pc.uses_max_completion_tokens(config.provider, model)
-    body = {"model": model, ("max_completion_tokens" if use_mct else "max_tokens"): max(max_tokens, 4096) if use_mct else max_tokens, "messages": messages, "stream": True, **({"stream_options": {"include_usage": True}} if config.provider in {"openai", "deepseek", _prov.BUILTIN_PROVIDER} else {}), **({"cache_prompt": True} if config.provider == _prov.BUILTIN_PROVIDER else {}), **({"temperature": temperature} if _pc.supports_temperature(config.provider, model) else {})}
-    if effort := _pc.normalize_reasoning_effort(config.provider, model, config.reasoning_effort, default_if_required=(config.provider == "kimi")):
-        body["reasoning_effort"] = effort
-    return url, body, hdrs, (_prov.OLLAMA_TIMEOUT_SECONDS if config.provider == _prov.BUILTIN_PROVIDER else _prov.REQUEST_TIMEOUT_SECONDS), model
+    req = _pa.build_wire_request("stream", url=url, provider=config.provider, model=model, api_key=api_key, messages=messages, temperature=temperature, max_tokens=max_tokens, effort=config.reasoning_effort)
+    return req["url"], req["body"], req["headers"], req["timeout"], model
+
 
 async def stream_messages_events(messages: list[dict[str, str]], config: TutorConfig, temperature: float | None = None, request_id: str | None = None, fallback_text: str = "", max_tokens: int = 2048) -> AsyncIterator[dict[str, object]]:
     """Yield live {type: 'thinking'|'token'|'meta'|'error'} dicts from the configured LLM provider."""
@@ -134,11 +125,15 @@ async def stream_messages_events(messages: list[dict[str, str]], config: TutorCo
     elapsed_ms, out_tokens, in_tokens = max(1, int((time.perf_counter() - started) * 1000)), int(real_usage.get("completion_tokens") or max(1, (emitted_chars + 3) // 4)), int(real_usage.get("prompt_tokens") or est_in)
     record_audit_event(data_root(), "ai_query", provider=config.provider, model=resolved_model, external_egress=config.provider not in {_prov.BUILTIN_PROVIDER, _prov.OLLAMA_PROVIDER} and not is_loopback_url(url), detail=f"in={in_tokens}, out={out_tokens}, ms={elapsed_ms}")
     yield {"type": "meta", "provider": config.provider, "model": resolved_model, "prompt_tokens": in_tokens, "completion_tokens": out_tokens, "cache_read_tokens": int(real_usage.get("cache_read_tokens") or 0), "thinking_tokens": max(0, (think_chars + 3) // 4), "duration_ms": elapsed_ms, "tokens_per_sec": round(out_tokens / max(0.05, elapsed_ms / 1000.0), 1)}
+
+
 async def stream_tutor_events(question: str, results: list[SearchResult], config: TutorConfig | None = None, history: list[tuple[str, str]] | None = None, temperature: float | None = None, request_id: str | None = None, compacted_summary: str = "", attached_notes: list[dict[str, str]] | None = None, format_instruction: str = "", free_chat: bool = False, persona_instruction: str = "", web_search_requested: bool = False) -> AsyncIterator[dict[str, object]]:
     tutor_config = config or TutorConfig()
     messages = _pb.build_stream_messages(question, results, history=history, response_language=tutor_config.response_language, compacted_summary=compacted_summary, attached_notes=attached_notes, format_instruction=format_instruction, free_chat=free_chat, persona_instruction=persona_instruction, web_search_requested=web_search_requested)
     async for ev in stream_messages_events(messages, tutor_config, temperature=temperature, request_id=request_id, fallback_text="" if free_chat else fallback_tutor_response(question, results).answer):
         yield ev
+
+
 async def stream_tutor_tokens(question: str, results: list[SearchResult], config: TutorConfig | None = None, history: list[tuple[str, str]] | None = None, temperature: float | None = None, request_id: str | None = None) -> AsyncIterator[str]:
     async for ev in stream_tutor_events(question, results, config=config, history=history, temperature=temperature, request_id=request_id):
         if ev.get("type") == "token" and ev.get("delta"):

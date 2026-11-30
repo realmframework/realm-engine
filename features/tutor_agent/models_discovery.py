@@ -1,6 +1,7 @@
 """Model capability classification and filtering for local Ollama and cloud providers."""
 
 from core.model_catalog_metadata import special_model_kind
+from core.provider_adapters import extract_anthropic_text as extract_anthropic_text
 
 EMBEDDING_PREFIXES = (
     "nomic-embed", "mxbai-embed", "bge-", "all-minilm",
@@ -70,17 +71,3 @@ def discover_custom_models(
         return extract_openai_chat_models(raw) or fb
     except Exception:
         return fb
-
-
-def extract_anthropic_text(payload: object) -> str:
-    """Extract the first text block from an Anthropic Messages API response payload."""
-    blocks = payload.get("content") if isinstance(payload, dict) else None
-    if not isinstance(blocks, list) or not blocks:
-        raise ValueError("Empty Anthropic response")
-    for block in blocks:
-        if isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str):
-            return block["text"]
-    for block in blocks:
-        if isinstance(block, dict) and isinstance(block.get("text"), str):
-            return block["text"]
-    raise ValueError("No text block in Anthropic response")
