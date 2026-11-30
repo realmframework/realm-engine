@@ -11,6 +11,7 @@ from fastapi import HTTPException
 
 from core.browser_provider import (
     CallToolsFn,
+    DeltaCallback,
     browser_uses_responses,
     request_browser_step,
 )
@@ -114,6 +115,7 @@ async def call_browser_model(
     temperature: float,
     workspace_context: str,
     is_allowed: Callable[[], bool],
+    on_delta: DeltaCallback | None = None,
 ) -> dict[str, Any]:
     language = config.response_language
     responses = browser_uses_responses(config)
@@ -127,7 +129,7 @@ async def call_browser_model(
         if payload is None:
             break
         try:
-            result = await request_browser_step(call_tools, payload, tools, config, temperature, reply_tokens, is_allowed)
+            result = await request_browser_step(call_tools, payload, tools, config, temperature, reply_tokens, is_allowed, on_delta=on_delta)
             if responses and not steps:
                 seed[:] = payload
             return result

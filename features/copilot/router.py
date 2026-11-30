@@ -66,8 +66,8 @@ def build_router(
         eff_temp = max(0.0, min(1.0, float(agent.temperature)))
         eff_provider = cast(ProviderName, eff_prov)
         tcfg = build_workspace_tutor_config(cfg, eff_provider, eff_model, eff_key, temperature=eff_temp)
-        use_browser = not intent and call_tools is not None and browser_tools.should_use_browser_tools(latest.content, browser_bridge, browser_visible=body.context.browser_pane_open, recent_messages=[m.content for m in body.messages[-5:-1]])
-        prompt_msgs = [] if intent else service.build_copilot_messages(body, cfg.language, agent.name, persona_instr, fmt_instr, include_context=not use_browser, allow_actions=not use_browser)
+        browser_capable = not intent and call_tools is not None and browser_tools.is_browser_available(browser_bridge)
+        prompt_msgs = [] if intent else service.build_copilot_messages(body, cfg.language, agent.name, persona_instr, fmt_instr, include_context=not browser_capable, allow_actions=True)
         aut_state = await asyncio.to_thread(autonomy.load_autonomy_state, root)
         run_meta: dict[str, object] = {
             "agent_id": agent.id, "agent_name": agent.name, "autonomy_ceiling": autonomy.effective_ceiling(aut_state, agent.id),
@@ -89,8 +89,8 @@ def build_router(
                 await asyncio.to_thread(model_routing.maybe_unload_previous_ollama, eff_prov, eff_model or "")
                 yield _sse("meta", run_meta)
                 ev_stream = (
-                    browser_tools.run_browser_tool_loop(prompt_msgs, tcfg, call_tools, browser_bridge, temperature=eff_temp, workspace_context=service.context_block(body.context))
-                    if (use_browser and call_tools is not None and browser_bridge is not None)
+                    browser_tools.run_browser_tool_loop(prompt_msgs, tcfg, call_tools, browser_bridge, temperature=eff_temp, workspace_context=f"LIVE CONTEXT:\n{service.context_block(body.context)}")
+                    if (browser_capable and call_tools is not None and browser_bridge is not None)
                     else stream_messages(prompt_msgs, tcfg, temperature=eff_temp, max_tokens=2200)
                 )
                 async for ev in ev_stream:
@@ -123,7 +123,7 @@ def build_router(
                                     emitted_len = safe_end
                 if not in_action and emitted_len < len(raw_buf):
                     yield _sse("token", {"delta": raw_buf[emitted_len:]})
-                reply, raw_actions = service.parse_copilot_response(raw_buf, body.context, allow_actions=not use_browser and tool_steps == 0)
+                reply, raw_actions = service.parse_copilot_response(raw_buf, body.context, allow_actions=(tool_steps == 0))
                 actions = []
                 for act in raw_actions:
                     tier = autonomy_rules.copilot_action_tier(act.kind)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import re
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -15,6 +16,7 @@ from core.provider_caps import LOCAL_TEXT_TOOL_PROVIDERS, uses_responses_api
 from core.tool_messages import fold_unavailable_reasoning_history, text_tool_messages
 
 CallToolsFn = Callable[..., Awaitable[dict[str, Any]]]
+DeltaCallback = Callable[[str, str], Awaitable[None]]
 _BROWSER_ACCESS_CHANGED = "Browser access changed while the request was running."
 _TEXT_FALLBACK_PROVIDERS = LOCAL_TEXT_TOOL_PROVIDERS
 
@@ -23,9 +25,18 @@ def browser_uses_responses(config: TutorConfig) -> bool:
     return uses_responses_api(config.provider, config.model)
 
 
+def _accepts_on_delta(call_tools: CallToolsFn) -> bool:
+    try:
+        params = inspect.signature(call_tools).parameters
+    except (TypeError, ValueError):
+        return False
+    return "on_delta" in params or any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values())
+
+
 async def request_browser_step(
     call_tools: CallToolsFn, messages: list[dict[str, Any]], tools: list[dict[str, Any]],
     config: TutorConfig, temperature: float, max_tokens: int, browser_allowed: Callable[[], bool],
+    *, on_delta: DeltaCallback | None = None,
 ) -> dict[str, Any]:
     def is_allowed() -> bool:
         return browser_allowed() and is_provider_allowed(config.provider)
@@ -42,7 +53,8 @@ async def request_browser_step(
     if text_mode:
         result = await call_tools(text_tool_messages(messages, tools), [], config, temperature=temperature, max_tokens=max_tokens, allow_text_tool_calls=True, **options)
     else:
-        result = await call_tools(messages, tools, config, temperature=temperature, max_tokens=max_tokens, **options)
+        native_opts = {**options, "on_delta": on_delta} if (on_delta is not None and _accepts_on_delta(call_tools)) else options
+        result = await call_tools(messages, tools, config, temperature=temperature, max_tokens=max_tokens, **native_opts)
         if result.get("tools_unsupported") and config.provider in _TEXT_FALLBACK_PROVIDERS and tools:
             check_cancelled()
             if not is_allowed():

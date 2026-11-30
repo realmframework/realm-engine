@@ -66,9 +66,9 @@ def build_router(config: Callable[[], contracts.WorkspaceConfig], index: Callabl
         history = mr.trim_history_for_model(history[-2:] if active.eco_mode else history, eff_prov, eff_model, summary)
         fmt_instr = "\n\n".join(p for p in (build_format_instruction(fmt) if fmt else "", payload.instruction_prefix.strip()) if p)
         p_tokens = cm.approx_tokens(persona_instr)
-        use_browser = bool(not intent and payload.ask_tutor and call_tools is not None and browser_tools.should_use_browser_tools(payload.query, browser_bridge, recent_messages=[t for pair in history[-2:] for t in pair if t]))
+        browser_capable = bool(not intent and payload.ask_tutor and call_tools is not None and browser_tools.is_browser_available(browser_bridge))
         async def _generate() -> AsyncIterator[str]:
-            token, emitted, thought, meta = cancellation.begin_request(x_request_id), [], [], {}
+            token, emitted, thought, meta, browser_steps = cancellation.begin_request(x_request_id), [], [], {}, 0
             try:
                 if intent:
                     query, results, routed = query_engine.direct_retrieval(payload, intent)
@@ -83,15 +83,15 @@ def build_router(config: Callable[[], contracts.WorkspaceConfig], index: Callabl
                     yield _sse("token", {"delta": response.answer})
                 elif not payload.ask_tutor:
                     response = None
-                elif not use_browser and not is_free and not results and not notes and not (history and payload.instruction_prefix.strip()):
+                elif not browser_capable and not is_free and not results and not notes and not (history and payload.instruction_prefix.strip()):
                     msg = "No matching source passages were found in this scope. I cannot provide a grounded answer; try another question, attach a note, or switch to Free Chat."
                     yield _sse("token", {"delta": msg})
                     response = contracts.TutorResponse(answer=msg, cited_titles=[], knowledge_gap_detected=True, recommended_topics=[])
                 else:
                     await asyncio.to_thread(mr.maybe_unload_previous_ollama, eff_prov, eff_model or "")
                     t_cfg = workspace.build_tutor_config(eff_prov, eff_model or None, eff_key, payload.temperature).model_copy(update={"daily_cloud_request_limit": active.daily_cloud_request_limit, "daily_budget_usd_limit": active.daily_budget_usd_limit, "response_language": active.language, **({"reasoning_effort": "low"} if active.eco_mode else {})})
-                    web_kw = {"web_search_requested": bool(payload.use_web_search and not active.strict_local_only and active.web_search_enabled)} if supports_web_flag else {}
-                    stream_it: AsyncIterator[object] = browser_tools.run_browser_tool_loop(query_engine.browser_messages(agent.name, persona_instr, fmt_instr, history, payload.query), t_cfg, call_tools, browser_bridge, temperature=payload.temperature) if (use_browser and call_tools is not None and browser_bridge is not None) else (stream_tutor(payload.query, results, t_cfg, history=history, temperature=payload.temperature, request_id=x_request_id, compacted_summary=summary, attached_notes=notes, format_instruction=fmt_instr, free_chat=is_free, persona_instruction=persona_instr, **web_kw) if rich_stream else stream_tutor(payload.query, results, t_cfg, history=history, temperature=payload.temperature, request_id=x_request_id))
+                    web_req = bool(payload.use_web_search and not active.strict_local_only and active.web_search_enabled)
+                    stream_it: AsyncIterator[object] = browser_tools.run_browser_tool_loop(query_engine.browser_messages(agent.name, persona_instr, fmt_instr, history, payload.query, results=results, response_language=active.language, compacted_summary=summary, attached_notes=notes, free_chat=is_free, web_search_requested=web_req), t_cfg, call_tools, browser_bridge, temperature=payload.temperature, vault_priority=not is_free) if (browser_capable and call_tools is not None and browser_bridge is not None) else (stream_tutor(payload.query, results, t_cfg, history=history, temperature=payload.temperature, request_id=x_request_id, compacted_summary=summary, attached_notes=notes, format_instruction=fmt_instr, free_chat=is_free, persona_instruction=persona_instr, **({"web_search_requested": web_req} if supports_web_flag else {})) if rich_stream else stream_tutor(payload.query, results, t_cfg, history=history, temperature=payload.temperature, request_id=x_request_id))
                     async for item in stream_it:
                         if await request.is_disconnected():
                             raise InterruptedError("Generation stopped by user.")
@@ -99,6 +99,7 @@ def build_router(config: Callable[[], contracts.WorkspaceConfig], index: Callabl
                         if isinstance(item, dict):
                             et = item.get("type")
                             if et == "browser_sync":
+                                browser_steps += 1
                                 yield _sse("browser_sync", {k: v for k, v in item.items() if k != "type"})
                             elif et == "thinking" and item.get("delta"):
                                 thought.append(str(item["delta"]))
@@ -118,7 +119,7 @@ def build_router(config: Callable[[], contracts.WorkspaceConfig], index: Callabl
                     if inline_thoughts := [m.group(1).strip() for m in _THINK_RE.finditer(raw_answer) if m.group(1).strip()]:
                         thought.append(("\n\n" if thought else "") + "\n\n".join(inline_thoughts))
                         raw_answer = _THINK_RE.sub("", raw_answer).strip()
-                    response = contracts.TutorResponse(answer=raw_answer or ("The model reached its thinking limit before writing a final reply. Try again or switch to a faster model." if thought else "No answer was generated."), cited_titles=query_engine.cited_titles(results), knowledge_gap_detected=not use_browser and not is_free and not results and not notes, recommended_topics=[])
+                    response = contracts.TutorResponse(answer=raw_answer or ("The model reached its thinking limit before writing a final reply. Try again or switch to a faster model." if thought else "No answer was generated."), cited_titles=query_engine.cited_titles(results), knowledge_gap_detected=not is_free and not results and not notes and browser_steps == 0, recommended_topics=[])
                 cancellation.check_cancelled()
                 meta = dict[str, object](mode=intent) if intent else {**meta, "provider": eff_prov, "model": str(meta.get("model") or eff_model), "pinned_agent_model": is_pinned, **({"notice": model_notice} if model_notice else {})}
                 turn = contracts.ChatTurn(query=payload.query, tag=payload.tag, ask_tutor=payload.ask_tutor, tutor=response, results=results, created_at=chat_store.utc_now_iso(), top_k=query.top_k, retrieval_mode=query.retrieval_mode, rrf_k=query.rrf_k, temperature=payload.temperature, subfolder=payload.subfolder, doc_id=payload.doc_id, thinking="".join(thought).strip(), telemetry=meta, format_name=fmt.name if fmt else "", agent_id=agent.id, agent_name=agent.name)

@@ -82,9 +82,9 @@ def test_compact_copilot_keeps_recent_browser_evidence_and_retries_context_only(
     assert visits == [_SEARCH, _STORE] and len(model_calls) == 4
 
 
-@pytest.mark.parametrize("already_open", [False, True])
+@pytest.mark.parametrize("tool_kind", ["browser_open", "browser_read", "browser_act"])
 def test_browser_verification_stops_before_another_tool_or_model_call(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, already_open: bool,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tool_kind: str,
 ) -> None:
     visits: list[str] = []
     model_calls = 0
@@ -97,20 +97,19 @@ def test_browser_verification_stops_before_another_tool_or_model_call(
         nonlocal model_calls
         model_calls += 1
         assert model_calls == 1
-        return {"tool_calls": [
-            {"id": "one", "name": "browser_open", "arguments": {"url": _SEARCH}},
-            {"id": "two", "name": "browser_open", "arguments": {"url": _STORE}},
-        ]}
+        first_call = {"id": "one", "name": tool_kind, "arguments": {"url": _SEARCH} if tool_kind == "browser_open" else ({"action": "scroll"} if tool_kind == "browser_act" else {})}
+        return {"tool_calls": [first_call, {"id": "two", "name": "browser_open", "arguments": {"url": _STORE}}]}
 
     bridge = {
         "is_enabled": lambda: True, "is_local_only": lambda: False,
-        "status": lambda: {"running": already_open, "url": _CHALLENGE if already_open else ""},
-        "navigate": navigate,
+        "status": lambda: {"running": tool_kind != "browser_open", "url": _CHALLENGE if tool_kind != "browser_open" else ""},
+        "navigate": navigate, "read": lambda: {"url": _CHALLENGE, "title": "Verification", "text": "I'm not a robot"},
+        "act": lambda *_a: visits.append("act-should-not-run") or {},
     }
     text = _request(_client(tmp_path, monkeypatch, tools, bridge))
     assert "Complete the check in the open browser" in text and "event: done" in text
-    assert model_calls == (0 if already_open else 1)
-    assert visits == ([] if already_open else [_SEARCH])
+    assert model_calls == 1
+    assert visits == ([_SEARCH] if tool_kind == "browser_open" else [])
 
 
 def test_copilot_followup_search_with_open_browser_pane_uses_browser_tools(

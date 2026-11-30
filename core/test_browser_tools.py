@@ -1,4 +1,4 @@
-"""Tests for shared Built-In Browser agent tools (intent detection, multi-step loop & safety guards)."""
+"""Tests for shared Built-In Browser agent tools (capability gate, taint stripping, live streaming & safety)."""
 
 from __future__ import annotations
 
@@ -6,6 +6,11 @@ import asyncio
 from typing import Any
 
 from core import browser_tools
+from core.browser_tool_page import (
+    browser_system_note,
+    format_browser_snapshot,
+    strip_copilot_action_protocol,
+)
 from core.contracts import TutorConfig
 
 
@@ -35,67 +40,64 @@ def _bridge(*, enabled: bool = True, local_only: bool = False, running: bool = T
     }, log
 
 
-def test_should_use_browser_tools_matches_explicit_and_open_tab_and_respects_locks() -> None:
+def test_browser_availability_taint_stripping_and_redirect_unwrap() -> None:
     on_open, _ = _bridge(enabled=True, local_only=False, running=True)
     on_closed, _ = _bridge(enabled=True, local_only=False, running=False)
     locked, _ = _bridge(enabled=True, local_only=True, running=True)
     disabled, _ = _bridge(enabled=False, local_only=False, running=True)
 
-    assert browser_tools.should_use_browser_tools("saga, use the open broser to search on google the capital of france", on_open) is True
-    assert browser_tools.should_use_browser_tools("open google on the broser", on_closed) is True
-    assert browser_tools.should_use_browser_tools("open google on the browser", on_closed) is True
-    assert browser_tools.should_use_browser_tools("öffne google auf dem browser", on_closed) is True
-    assert browser_tools.should_use_browser_tools("please use the open browser here in the side bar and seaarch on google the capital of germany", on_open) is True
-    assert browser_tools.should_use_browser_tools("summarize this page", on_open) is True
-    assert browser_tools.should_use_browser_tools("Fasse diese Webseite zusammen", on_open) is True
-    assert browser_tools.should_use_browser_tools("Resume esta página", on_open) is True
-    assert browser_tools.should_use_browser_tools("summarize this page", on_closed) is False
-    assert browser_tools.should_use_browser_tools("Summarize AI Engineering Fundamentals", on_open) is False
-    assert browser_tools.should_use_browser_tools("Summarize Google Cloud deployment guidelines", on_open) is False
-    assert browser_tools.should_use_browser_tools("Find the note on prompt design", on_open) is False
-    assert browser_tools.should_use_browser_tools("open https://realmframework.org in the browser", on_closed) is True
-    assert browser_tools.should_use_browser_tools("search for niflheim records, open the page and tell me what is tha tpage about", on_open) is True
-    assert browser_tools.should_use_browser_tools("search for niflheim records", on_closed, browser_visible=True) is True
-    assert browser_tools.should_use_browser_tools("tell me what it says", on_open, recent_messages=["I opened Google. Tell me what to search for."]) is True
-    assert browser_tools.should_use_browser_tools("open niflheimrecords.com", on_closed) is True
-    assert browser_tools.should_use_browser_tools("open main.py", on_closed) is False
-    assert browser_tools.should_use_browser_tools("search my notes for niflheim", on_open) is False
-    assert browser_tools.should_use_browser_tools("what is 2 + 2?", on_closed) is False
-    assert browser_tools.should_use_browser_tools("use the open browser to search google", locked) is False
-    assert browser_tools.should_use_browser_tools("use the open browser to search google", disabled) is False
+    assert browser_tools.is_browser_available(on_open) is True
+    assert browser_tools.is_browser_available(on_closed) is True
+    assert browser_tools.is_browser_available(locked) is False
+    assert browser_tools.is_browser_available(disabled) is False
+    assert browser_tools.is_browser_available(None) is False
 
-    from core.browser_tool_page import format_browser_snapshot
+    base_sys = (
+        "You are Saga.\n\nACTION PROTOCOL:\n- Emit <copilot_action>{...}</copilot_action>.\n"
+        + browser_system_note(open_url="https://www.google.com/", open_title="Google")
+    )
+    stripped = strip_copilot_action_protocol(base_sys)
+    assert "ACTION PROTOCOL:" not in stripped and "NEVER emit <copilot_action> tags" in stripped
+    assert "BUILT-IN BROWSER TOOLS (LIVE):" in stripped
+    plain = "You are Saga.\n\nNo protocol here."
+    assert strip_copilot_action_protocol(plain) == plain
+
     snap = format_browser_snapshot({
         "url": "https://html.duckduckgo.com/html/?q=niflheim+records", "title": "DDG", "text": "Results",
-        "targets": [{"index": 1, "label": "Niflheim Records", "href": "//duckduckgo.com/l/?uddg=https%3A%2F%2Fniflheimrecords.com%2F&rut=abc"}],
+        "targets": [
+            {"index": 1, "label": "Niflheim Records", "href": "//duckduckgo.com/l/?uddg=https%3A%2F%2Fniflheimrecords.com%2F&rut=abc"},
+            {"index": 2, "label": "Google Redirect", "href": "https://www.google.com/url?q=https%3A%2F%2Fexample.org%2Fpage&sa=U"},
+        ],
     })
     assert "href=https://niflheimrecords.com/" in snap and "duckduckgo.com/l/" not in snap
+    assert "href=https://example.org/page" in snap and "google.com/url" not in snap
 
 
-def test_run_browser_tool_loop_executes_read_fill_submit_and_emits_browser_sync() -> None:
+def test_run_browser_tool_loop_streams_live_deltas_without_duplication() -> None:
     bridge, log = _bridge(enabled=True, local_only=False, running=True)
     step = {"n": 0}
 
-    async def _fake_call_tools(messages: list[dict[str, Any]], tools: list[dict[str, Any]], cfg: TutorConfig, **_kw: Any) -> dict[str, Any]:
+    async def _streaming_call_tools(
+        messages: list[dict[str, Any]], tools: list[dict[str, Any]], cfg: TutorConfig, *, on_delta: Any = None, **_kw: Any,
+    ) -> dict[str, Any]:
         _ = (cfg, tools)
         step["n"] += 1
         if step["n"] == 1:
             assert "BUILT-IN BROWSER TOOLS" in str(messages[0]["content"])
-            return {"text": "", "thinking": "", "tool_calls": [{"id": "tc1", "name": "browser_read", "arguments": {}}], "usage": {}}
-        if step["n"] == 2:
-            assert "<untrusted_reach_webpage" in str(messages[-1]["content"])
-            return {"text": "", "thinking": "", "tool_calls": [{"id": "tc2", "name": "browser_act", "arguments": {"action": "fill_and_submit", "target_index": 1, "text": "capital of france"}}], "usage": {}}
-        assert "Paris is the capital" in str(messages[-1]["content"])
-        return {"text": "I searched Google in your Built-In Browser: the capital of France is **Paris**.", "thinking": "", "tool_calls": [], "usage": {}}
+            await on_delta("thinking", "Reading tab.")
+            return {"text": "", "thinking": "Reading tab.", "thinking_streamed": True, "tool_calls": [{"id": "tc1", "name": "browser_read", "arguments": {}}], "usage": {}}
+        assert "<untrusted_reach_webpage" in str(messages[-1]["content"])
+        await on_delta("token", "Live ")
+        await on_delta("token", "Paris.")
+        return {"text": "Live Paris.", "thinking": "", "streamed": True, "tool_calls": [], "usage": {}}
 
     async def _collect() -> list[dict[str, Any]]:
-        return [ev async for ev in browser_tools.run_browser_tool_loop([{"role": "system", "content": "You are Saga."}, {"role": "user", "content": "use the open browser to search on google the capital of france"}], TutorConfig(provider="ollama", model="test"), _fake_call_tools, bridge)]
+        return [ev async for ev in browser_tools.run_browser_tool_loop([{"role": "system", "content": "You are Saga."}, {"role": "user", "content": "check open tab"}], TutorConfig(provider="ollama", model="test"), _streaming_call_tools, bridge)]
 
     events = asyncio.run(_collect())
-    assert log == ["read", "act:fill_and_submit:1:capital of france:Enter:520"]
-    assert any(ev.get("type") == "browser_sync" and ev.get("action") == "fill_and_submit" for ev in events)
-    tokens = "".join(str(ev.get("delta") or "") for ev in events if ev.get("type") == "token")
-    assert "Paris" in tokens
+    assert log == ["read"]
+    assert [ev["delta"] for ev in events if ev.get("type") == "thinking"] == ["Reading tab."]
+    assert [ev["delta"] for ev in events if ev.get("type") == "token"] == ["Live ", "Paris."]
 
 
 def test_native_browser_registry_and_dom_interact_js_builders() -> None:

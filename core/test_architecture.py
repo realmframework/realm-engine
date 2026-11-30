@@ -124,3 +124,12 @@ def test_single_provider_and_tool_transcript_boundaries() -> None:
     assert url_violations == [], f"Cloud chat URLs must live only in core/provider_caps.py: {url_violations}"
     assert tool_dict_violations == [], f"Use core.tool_messages.assistant_tool_step() instead of raw assistant tool_calls dicts: {tool_dict_violations}"
     assert wire_param_violations == [], f"Wire parameters belong only in core/provider_caps.py & core/provider_adapters.py: {wire_param_violations}"
+
+
+def test_no_browser_phrase_regex_routing() -> None:
+    """Forbid reintroducing hardcoded phrase-matching browser intent gates."""
+    forbidden = ("should_use_browser_tools", "is_explicit_browser_intent", "is_open_browser_intent")
+    for rel in ("core/browser_tools.py", "core/browser_tool_page.py"):
+        src = (REPO_ROOT / rel).read_text(encoding="utf-8")
+        for sym in forbidden:
+            assert sym not in src, f"Hardcoded browser phrase router '{sym}' must not exist in {rel}"

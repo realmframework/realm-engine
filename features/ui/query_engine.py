@@ -3,6 +3,7 @@
 import inspect
 from collections.abc import Callable
 
+from core.chat_prompts import build_stream_messages
 from core.contracts import (
     ChatTurnRequest,
     KnowledgeChunk,
@@ -93,6 +94,16 @@ def answer(payload: ChatTurnRequest, results: list[SearchResult], history: list[
     return tutor(payload.query, results, config, history=history, temperature=payload.temperature, **extra)
 
 
-def browser_messages(agent_name: str, persona: str, fmt: str, history: list[tuple[str, str]], query: str) -> list[dict[str, str]]:
-    sys_txt = "\n\n".join(p for p in (persona.strip(), fmt.strip()) if p) or f"You are {agent_name}, REALM Engine's workspace assistant."
-    return [{"role": "system", "content": sys_txt}, *(m for hq, ha in history[-6:] for m in ({"role": "user", "content": hq}, {"role": "assistant", "content": ha})), {"role": "user", "content": query}]
+def browser_messages(
+    agent_name: str, persona: str, fmt: str, history: list[tuple[str, str]], query: str,
+    *, results: list[SearchResult] | None = None, response_language: str = "en",
+    compacted_summary: str = "", attached_notes: list[dict[str, str]] | None = None,
+    free_chat: bool = False, web_search_requested: bool = False,
+) -> list[dict[str, str]]:
+    lead = persona.strip() or f"You are {agent_name}, REALM Engine's workspace assistant."
+    return build_stream_messages(
+        query, results or [], history=history, response_language=response_language,
+        compacted_summary=compacted_summary, attached_notes=attached_notes,
+        format_instruction=fmt, free_chat=free_chat, persona_instruction=lead,
+        web_search_requested=web_search_requested,
+    )
