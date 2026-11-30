@@ -156,7 +156,25 @@ async function pageCommand(window, method, params) {
       return { status: 'origin_mismatch', url: liveUrl };
     }
     if (typeof params.script !== 'string' || !params.script) throw new Error('Missing autofill script.');
-    const outcome = await contents.mainFrame.executeJavaScriptInIsolatedWorld(1, [{ code: params.script }]);
+    const tree = await contents.debugger.sendCommand('Page.getFrameTree');
+    const frameId = tree?.frameTree?.frame?.id;
+    const frameUrl = tree?.frameTree?.frame?.url || '';
+    if (!frameId || canonicalOrigin(frameUrl) !== expected) {
+      return { status: 'origin_mismatch', url: liveUrl };
+    }
+    const world = await contents.debugger.sendCommand('Page.createIsolatedWorld', {
+      frameId,
+      worldName: 'realm-vault-autofill',
+      grantUniveralAccess: false,
+    });
+    const evalRes = await contents.debugger.sendCommand('Runtime.evaluate', {
+      expression: params.script,
+      contextId: world.executionContextId,
+      returnByValue: true,
+      userGesture: true,
+    });
+    if (evalRes?.exceptionDetails) throw new Error('Isolated autofill evaluation failed.');
+    const outcome = evalRes?.result?.value;
     return { status: typeof outcome === 'string' ? outcome : '', url: liveUrl };
   }
   if (method === 'Page.navigate' && typeof params.url === 'string' &&
