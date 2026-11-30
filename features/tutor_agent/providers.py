@@ -7,6 +7,8 @@ from contextlib import nullcontext
 import httpx
 
 from core import custom_endpoint as ce
+from core import provider_caps as _pc
+from core import provider_http as _ph
 from core import tool_payloads as _tp
 from core.cancellation import post_cancellable
 from core.contracts import ProviderName, TutorConfig, TutorResponse
@@ -15,9 +17,12 @@ from core.local_ai_sidecar import ensure_sidecar_running
 from core.model_routing import ollama_slot
 from core.runtime import is_loopback_url, ollama_base_url
 from core.secrets import get_api_key
+from core.tool_messages import message_text
 from features.tutor_agent import models_discovery as _md
 
 _extract_anthropic_text = _md.extract_anthropic_text
+supports_reasoning_effort = _pc.supports_reasoning_effort
+supports_temperature = _pc.supports_temperature
 
 PROVIDER_ENDPOINTS: dict[ProviderName, tuple[str, str]] = {
     "builtin": ("http://127.0.0.1/v1/chat/completions", ""),
@@ -36,16 +41,9 @@ OLLAMA_PROVIDER: ProviderName = "ollama"
 ANTHROPIC_PROVIDER: ProviderName = "anthropic"
 ANTHROPIC_VERSION, OLLAMA_TAGS_URL = "2023-06-01", f"{ollama_base_url()}/api/tags"
 OLLAMA_TIMEOUT_SECONDS, REQUEST_TIMEOUT_SECONDS, LIST_TIMEOUT_SECONDS, MODELS_TIMEOUT_SECONDS = 90.0, 30.0, 5.0, 10.0
-_OPENAI_REASONING_PREFIXES = ("o1", "o3", "o4", "gpt-5", "gpt-6")
-_ANTHROPIC_NO_TEMP_RE = re.compile(r"claude-(?:[a-z]+-)?(?:4[.-][7-9]|[5-9])(?:[.-]|$)")
 _THINK_STRIP_RE, _ORIG_GET, _ORIG_POST = re.compile(r"<think>[\s\S]*?(?:</think>|$)", re.IGNORECASE), httpx.get, httpx.post
 
-def supports_reasoning_effort(provider: str, model: str) -> bool:
-    low = model.lower()
-    return (provider == "kimi" and low.startswith("kimi-k3")) or (provider == "openai" and low.startswith(_OPENAI_REASONING_PREFIXES)) or (provider == "xai" and low.startswith("grok-3-mini"))
-def supports_temperature(provider: str, model: str) -> bool:
-    low = model.lower()
-    return not ((provider == ANTHROPIC_PROVIDER and _ANTHROPIC_NO_TEMP_RE.search(low)) or (provider == "openai" and low.startswith(_OPENAI_REASONING_PREFIXES)) or (provider == "kimi" and low.startswith("kimi-k3")) or (provider == "deepseek" and "reasoner" in low))
+
 def strip_json_fence(text: str) -> str:
     cleaned = _THINK_STRIP_RE.sub("", text or "").strip()
     if cleaned.startswith("```"):
@@ -92,23 +90,19 @@ def call_provider(messages: list[dict[str, str]], config: TutorConfig, temperatu
             return str(response.json()["message"]["content"])
         if config.provider == ANTHROPIC_PROVIDER:
             system_prompt = "\n\n".join(m["content"] for m in messages if m.get("role") == "system" and m.get("content")) + f"\nJSON Schema: {json.dumps(TutorResponse.model_json_schema())}"
-            ant_body: dict[str, object] = {"model": model, "max_tokens": 1024, "system": system_prompt, "messages": _tp.normalize_anthropic_chat_messages(messages)}
-            if supports_temperature(config.provider, model):
-                ant_body["temperature"] = temp
+            ant_body: dict[str, object] = {"model": model, "max_tokens": 1024, "system": system_prompt, "messages": _tp.normalize_anthropic_chat_messages(messages), **({"temperature": temp} if supports_temperature(config.provider, model) else {})}
             response = post_cancellable(endpoint_url, ant_body, headers={"x-api-key": api_key or "", "anthropic-version": ANTHROPIC_VERSION}, timeout=REQUEST_TIMEOUT_SECONDS)
             _check_status(response)
             return _extract_anthropic_text(response.json())
-        limit_key = "max_completion_tokens" if config.provider == "openai" and model.lower().startswith(_OPENAI_REASONING_PREFIXES) else "max_tokens"
-        body: dict[str, object] = {"model": model, limit_key: 1536 if config.provider == BUILTIN_PROVIDER else 1024, "messages": messages, "response_format": {"type": "json_object"}}
-        if config.provider == BUILTIN_PROVIDER:
-            body["cache_prompt"] = True
-        if supports_temperature(config.provider, model):
-            body["temperature"] = temp
-        if config.provider == "kimi" and model.lower().startswith("kimi-k3"):
-            body["reasoning_effort"] = config.reasoning_effort or "low"
-        elif config.reasoning_effort and supports_reasoning_effort(config.provider, model):
-            body["reasoning_effort"] = config.reasoning_effort
         hdrs, ext, req_url = ({"Authorization": f"Bearer {api_key}"} if api_key else {}), {}, endpoint_url
+        if _pc.uses_responses_api(config.provider, model):
+            response = post_cancellable(_pc.RESPONSES_URLS[config.provider], _ph.responses_chat_payload(config.provider, model, messages, 1024, config.reasoning_effort, json_object=True), headers=hdrs, timeout=REQUEST_TIMEOUT_SECONDS)
+            _check_status(response)
+            return _ph.extract_responses_text(response.json())
+        limit_key = "max_completion_tokens" if _pc.uses_max_completion_tokens(config.provider, model) else "max_tokens"
+        body: dict[str, object] = {"model": model, limit_key: 1536 if config.provider == BUILTIN_PROVIDER else 1024, "messages": messages, "response_format": {"type": "json_object"}, **({"cache_prompt": True} if config.provider == BUILTIN_PROVIDER else {}), **({"temperature": temp} if supports_temperature(config.provider, model) else {})}
+        if effort := _pc.normalize_reasoning_effort(config.provider, model, config.reasoning_effort, default_if_required=(config.provider == "kimi")):
+            body["reasoning_effort"] = effort
         if config.provider == "custom" and httpx.post is _ORIG_POST:
             req_url, host_hdr, ext = ce.pin_custom_url(endpoint_url)
             hdrs.update(host_hdr)
@@ -118,7 +112,7 @@ def call_provider(messages: list[dict[str, str]], config: TutorConfig, temperatu
         choices = data.get("choices") if isinstance(data, dict) else None
         if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
             raise ValueError("Empty provider choices")
-        return str(choices[0]["message"]["content"])
+        return message_text(choices[0]["message"].get("content"))[0]
 def _fetch_json(url: str, timeout: float, headers: dict[str, str] | None = None, *, pin_custom: bool = False) -> object:
     response = _safe_get(url, timeout, headers=headers, pin_custom=pin_custom)
     _check_status(response)

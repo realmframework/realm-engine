@@ -8,6 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from core import agent_personas, ai_stream, contracts, harness_context
+from core.browser_provider import request_harness_step
+from core.tool_messages import assistant_tool_step
 from features.agent_harness import tools_exec, tools_fs
 
 CallToolsFn = Callable[..., Awaitable[dict[str, Any]]]
@@ -65,21 +67,24 @@ async def run_isolated_subagent(
     )
     messages: list[dict[str, Any]] = [{"role": "system", "content": sys_msg}, {"role": "user", "content": prompt.strip()[:2500]}]
     tools_list = list(tool_map.values())
-    final_text = ""
+    final_text, text_mode = "", False
     for step in range(1, max(1, min(6, max_steps)) + 1):
         ai_stream.require_local_policy(live_cfg(), sub_cfg.provider, sub_cfg.model)
         messages = harness_context.trim_agent_messages(messages, max_chars=24_000, keep_tail=6)
-        res = await call_tools(messages, tools_list, sub_cfg, temperature=0.1, max_tokens=1024)
+        res, text_mode = await request_harness_step(call_tools, messages, tools_list, sub_cfg, temperature=0.1, max_tokens=1024, text_mode=text_mode)
+        if err := res.get("error"):
+            final_text = f"Subagent error: {str(err)[:200]}"
+            break
         text = str(res.get("text") or "")
         raw_calls = res.get("tool_calls")
         calls: list[dict[str, Any]] = [c for c in raw_calls if isinstance(c, dict)] if isinstance(raw_calls, list) else []
         if not calls:
             final_text = text or "(subagent returned empty summary)"
             break
-        messages.append({"role": "assistant", "content": text, "tool_calls": [{"id": str(c.get("id") or f"sc_{step}"), "type": "function", "function": {"name": str(c.get("name") or ""), "arguments": str(c.get("arguments") or "{}")}} for c in calls]})
-        for call in calls[:4]:
-            cname = str(call.get("name") or "")
-            cid = str(call.get("id") or f"sc_{step}")
+        norm_calls = [{**c, "id": str(c.get("id") or f"sc00000{step:02d}")} for c in calls[:4]]
+        messages.append(assistant_tool_step(res, norm_calls, sub_cfg.provider, sub_cfg.model))
+        for call in norm_calls:
+            cname, cid = str(call.get("name") or ""), str(call["id"])
             raw_args = call.get("arguments")
             cargs: dict[str, object] = dict(raw_args) if isinstance(raw_args, dict) else {}
             if cname not in tool_map:
@@ -87,7 +92,7 @@ async def run_isolated_subagent(
             else:
                 out = await asyncio.to_thread(_exec_subagent_tool, cname, cargs, workspace_dir, callbacks)
             trunc = harness_context.truncate_tool_output(out, f"sub_{ag.id}", step, root=None, max_chars=2600)
-            messages.append({"role": "tool", "tool_call_id": cid, "content": f"<untrusted_tool_output tool=\"{cname}\">\n{trunc['text']}\n</untrusted_tool_output>"})
+            messages.append({"role": "tool", "tool_call_id": cid, "name": cname, "content": f"<untrusted_tool_output tool=\"{cname}\">\n{trunc['text']}\n</untrusted_tool_output>"})
     return f"[Subagent {ag.name} ({role}, {route_lbl})]\n{final_text or 'Completed investigation.'}"
 
 

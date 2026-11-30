@@ -10,6 +10,7 @@ import httpx
 from fastapi import HTTPException
 
 from core import custom_endpoint as _ce
+from core import provider_caps as _pc
 from core import provider_http as _ph
 from core.audit_log import record_audit_event
 from core.cancellation import attach_current_task, check_cancelled
@@ -30,22 +31,16 @@ def _build_stream_request(messages: list[dict[str, str]], config: TutorConfig, t
         return url, {"model": model, "messages": messages, "stream": True, "keep_alive": "60s" if config.reasoning_effort == "low" else "90s", "options": {"temperature": temperature, "num_predict": max_tokens}}, {}, _prov.OLLAMA_TIMEOUT_SECONDS, model
     if config.provider == _prov.ANTHROPIC_PROVIDER:
         sys_text = "\n\n".join(m["content"] for m in messages if m.get("role") == "system" and m.get("content"))
-        body: dict[str, Any] = {"model": model, "max_tokens": max_tokens, "stream": True, "system": ([{"type": "text", "text": sys_text, "cache_control": {"type": "ephemeral"}}] if sys_text else []), "messages": _ph.normalize_anthropic_chat_messages(messages), **({"temperature": temperature} if _prov.supports_temperature(config.provider, model) else {})}
+        body: dict[str, Any] = {"model": model, "max_tokens": max_tokens, "stream": True, "messages": _ph.normalize_anthropic_chat_messages(messages), **({"system": [{"type": "text", "text": sys_text, "cache_control": {"type": "ephemeral"}}]} if sys_text else {}), **({"temperature": temperature} if _pc.supports_temperature(config.provider, model) else {})}
         return url, body, {"x-api-key": api_key or "", "anthropic-version": _prov.ANTHROPIC_VERSION}, _prov.REQUEST_TIMEOUT_SECONDS, model
-    is_oai_reasoning = config.provider == "openai" and model.lower().startswith(("o1", "o3", "o4", "gpt-5", "gpt-6"))
-    limit_key = "max_completion_tokens" if is_oai_reasoning else "max_tokens"
-    body = {"model": model, limit_key: max(max_tokens, 4096) if is_oai_reasoning else max_tokens, "messages": messages, "stream": True}
-    if config.provider in {"openai", "deepseek", _prov.BUILTIN_PROVIDER}:
-        body["stream_options"] = {"include_usage": True}
-    if config.provider == _prov.BUILTIN_PROVIDER:
-        body["cache_prompt"] = True
-    if _prov.supports_temperature(config.provider, model):
-        body["temperature"] = temperature
-    if config.provider == "kimi" and model.lower().startswith("kimi-k3"):
-        body["reasoning_effort"] = config.reasoning_effort or "low"
-    elif config.reasoning_effort and _prov.supports_reasoning_effort(config.provider, model):
-        body["reasoning_effort"] = config.reasoning_effort
-    return url, body, ({"Authorization": f"Bearer {api_key}"} if api_key else {}), (_prov.OLLAMA_TIMEOUT_SECONDS if config.provider == _prov.BUILTIN_PROVIDER else _prov.REQUEST_TIMEOUT_SECONDS), model
+    hdrs = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    if _pc.uses_responses_api(config.provider, model):
+        return _pc.RESPONSES_URLS[config.provider], _ph.responses_chat_payload(config.provider, model, messages, max_tokens, config.reasoning_effort, stream=True), hdrs, _prov.REQUEST_TIMEOUT_SECONDS, model
+    use_mct = _pc.uses_max_completion_tokens(config.provider, model)
+    body = {"model": model, ("max_completion_tokens" if use_mct else "max_tokens"): max(max_tokens, 4096) if use_mct else max_tokens, "messages": messages, "stream": True, **({"stream_options": {"include_usage": True}} if config.provider in {"openai", "deepseek", _prov.BUILTIN_PROVIDER} else {}), **({"cache_prompt": True} if config.provider == _prov.BUILTIN_PROVIDER else {}), **({"temperature": temperature} if _pc.supports_temperature(config.provider, model) else {})}
+    if effort := _pc.normalize_reasoning_effort(config.provider, model, config.reasoning_effort, default_if_required=(config.provider == "kimi")):
+        body["reasoning_effort"] = effort
+    return url, body, hdrs, (_prov.OLLAMA_TIMEOUT_SECONDS if config.provider == _prov.BUILTIN_PROVIDER else _prov.REQUEST_TIMEOUT_SECONDS), model
 
 async def stream_messages_events(messages: list[dict[str, str]], config: TutorConfig, temperature: float | None = None, request_id: str | None = None, fallback_text: str = "", max_tokens: int = 2048) -> AsyncIterator[dict[str, object]]:
     """Yield live {type: 'thinking'|'token'|'meta'|'error'} dicts from the configured LLM provider."""

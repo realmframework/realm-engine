@@ -11,22 +11,16 @@ import httpx
 from core.cancellation import check_cancelled
 from core.contracts import TutorConfig
 from core.policy import is_provider_allowed
+from core.provider_caps import LOCAL_TEXT_TOOL_PROVIDERS, uses_responses_api
 from core.tool_messages import fold_unavailable_reasoning_history, text_tool_messages
 
 CallToolsFn = Callable[..., Awaitable[dict[str, Any]]]
 _BROWSER_ACCESS_CHANGED = "Browser access changed while the request was running."
-_OPENAI_RESPONSES_MODELS = (
-    "gpt-6.2-astra", "gpt-6.2-sol", "gpt-6-astra", "gpt-6.1-sol",
-    "gpt-6.1-terra", "gpt-6-sol", "gpt-6-luna", "gpt-5.6", "gpt-5.5-pro", "gpt-5.4-pro", "gpt-5.2-pro", "gpt-5-pro",
-)
-_XAI_RESPONSES_MODELS = ("grok-4.3", "grok-4.5", "grok-4.6", "grok-4.7")
-_TEXT_FALLBACK_PROVIDERS = frozenset({"builtin", "ollama", "custom"})
+_TEXT_FALLBACK_PROVIDERS = LOCAL_TEXT_TOOL_PROVIDERS
 
 
 def browser_uses_responses(config: TutorConfig) -> bool:
-    model = config.model.strip().lower()
-    models = {"openai": _OPENAI_RESPONSES_MODELS, "xai": _XAI_RESPONSES_MODELS}
-    return any(model == name or model.startswith(f"{name}-") for name in models.get(config.provider, ()))
+    return uses_responses_api(config.provider, config.model)
 
 
 async def request_browser_step(
@@ -64,6 +58,22 @@ async def request_browser_step(
     if result.get("tools_unsupported"):
         return {"error": "This model or endpoint does not accept browser tool requests."}
     return {**result, "text_tool_mode": True} if text_mode else result
+
+
+async def request_harness_step(
+    call_tools: CallToolsFn, messages: list[dict[str, Any]], tools: list[dict[str, Any]],
+    config: TutorConfig, *, temperature: float = 0.2, max_tokens: int = 2048, text_mode: bool = False,
+) -> tuple[dict[str, Any], bool]:
+    """Run one Agent Harness or Subagent step with Kimi/DeepSeek history folding and local-only text fallback."""
+    send_msgs = fold_unavailable_reasoning_history(messages) if config.provider in {"kimi", "deepseek"} else messages
+    if text_mode and config.provider in _TEXT_FALLBACK_PROVIDERS:
+        res = await call_tools(text_tool_messages(send_msgs, tools), [], config, temperature=temperature, max_tokens=max_tokens, allow_text_tool_calls=True)
+        return ({**res, "text_tool_mode": True}, True)
+    res = await call_tools(send_msgs, tools, config, temperature=temperature, max_tokens=max_tokens)
+    if res.get("tools_unsupported") and config.provider in _TEXT_FALLBACK_PROVIDERS and tools:
+        res = await call_tools(text_tool_messages(send_msgs, tools), [], config, temperature=temperature, max_tokens=max_tokens, allow_text_tool_calls=True)
+        return ({**res, "text_tool_mode": True}, True)
+    return (res, False)
 
 
 _NO_TOOLS = re.compile(

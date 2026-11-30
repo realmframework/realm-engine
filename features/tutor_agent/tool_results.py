@@ -89,11 +89,11 @@ def _usage_tokens(value: object) -> int:
     return value if type(value) is int and value >= 0 else 0
 
 
-def parse_responses_result(data: object, allowed_tools: set[str]) -> dict[str, Any]:
+def parse_responses_result(data: object, allowed_tools: set[str], *, max_calls: int = 4) -> dict[str, Any]:
     """Return normalized calls and their original Responses items for in-memory replay."""
     reply: dict[str, Any] = {"text": "", "thinking": "", "tool_calls": [], "usage": {}}
     if not isinstance(data, dict):
-        return {**reply, "error": "The provider returned an invalid browser response."}
+        return {**reply, "error": "The provider returned an invalid response."}
     usage = data.get("usage")
     if isinstance(usage, dict):
         details = usage.get("input_tokens_details", usage.get("prompt_tokens_details"))
@@ -105,36 +105,36 @@ def parse_responses_result(data: object, allowed_tools: set[str]) -> dict[str, A
             "cache_read_tokens": _usage_tokens(details.get("cached_tokens")) if isinstance(details, dict) else 0,
         }
     if data.get("status") == "incomplete":
-        return {**reply, "error": "The provider stopped before completing this browser step. Try a shorter request."}
+        return {**reply, "error": "The provider stopped before completing this step. Try a shorter request."}
     output = data.get("output")
     if data.get("status") != "completed" or not isinstance(output, list) or len(output) > _MAX_TOOL_CALLS:
-        return {**reply, "error": "The provider could not complete this browser step."}
-    text: list[str] = []
-    calls: list[dict[str, Any]] = []
-    call_ids: set[str] = set()
+        return {**reply, "error": "The provider could not complete this step."}
+    text, thought_parts, calls, call_ids = [], [], [], set()
     for item in output:
         if not isinstance(item, dict) or item.get("type") not in ("reasoning", "message", "function_call"):
-            return {**reply, "error": "The provider returned an unexpected browser response item."}
+            return {**reply, "error": "The provider returned an unexpected response item."}
+        if item["type"] == "reasoning" and isinstance(summary := item.get("summary"), list):
+            thought_parts.extend(str(p.get("text") or "") for p in summary if isinstance(p, dict) and p.get("text"))
         if item["type"] == "message":
             content = item.get("content")
             if item.get("role") != "assistant" or not isinstance(content, list):
-                return {**reply, "error": "The provider returned an invalid browser message."}
+                return {**reply, "error": "The provider returned an invalid assistant message."}
             text.extend(str(part.get("text") or part.get("refusal") or "") for part in content if isinstance(part, dict))
         if item["type"] == "function_call":
             name, call_id, raw_args = item.get("name"), item.get("call_id"), item.get("arguments")
             if not isinstance(name, str) or name not in allowed_tools or not isinstance(call_id, str) or not call_id or call_id in call_ids:
-                return {**reply, "error": "The provider returned an invalid browser tool call."}
+                return {**reply, "error": "The provider returned an invalid tool call."}
             try:
                 arguments = json.loads(raw_args) if isinstance(raw_args, str) else None
             except ValueError:
                 arguments = None
             if not isinstance(arguments, dict):
-                return {**reply, "error": "The provider returned invalid browser tool arguments."}
+                return {**reply, "error": "The provider returned invalid tool arguments."}
             calls.append({"id": call_id, "name": name, "arguments": arguments})
             call_ids.add(call_id)
     answer = "".join(text).strip()
-    if len(calls) > 4 or len(answer) > _MAX_RESPONSE_CHARS:
-        return {**reply, "error": "The browser response exceeded the output limit."}
+    if len(calls) > max_calls or len(answer) > _MAX_RESPONSE_CHARS:
+        return {**reply, "error": "The provider response exceeded the output limit."}
     if not (calls or answer):
-        return {**reply, "error": "The provider returned no answer for this browser step."}
-    return {**reply, "text": answer, "tool_calls": calls, **({"responses_items": output} if calls else {})}
+        return {**reply, "error": "The provider returned no answer for this step."}
+    return {**reply, "text": answer, "thinking": "\n".join(thought_parts).strip(), "tool_calls": calls, **({"responses_items": output} if calls else {})}

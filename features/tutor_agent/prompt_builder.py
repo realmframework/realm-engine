@@ -6,6 +6,8 @@ from typing import Any
 
 from core.contracts import SearchResult
 from core.net_security import scrub_secrets
+from core.provider_http import extract_responses_stream_chunk
+from core.tool_messages import message_text
 
 _LANG_HINTS: dict[str, str] = {
     "de": " Reply in German unless the user explicitly writes in another language.",
@@ -78,18 +80,22 @@ def build_stream_messages(
 
 def extract_stream_error(payload: dict[str, Any]) -> str:
     """Return a concise, secret-redacted error detail if a provider SSE frame reports an in-band failure."""
-    if payload.get("type") == "error":
+    if payload.get("type") == "response.failed":
+        resp = payload.get("response")
+        err = resp.get("error") if isinstance(resp, dict) else None
+        raw = str(err.get("message") or err.get("code") or "Provider response failed") if isinstance(err, dict) else str(err or "Provider response failed")
+        return scrub_secrets(raw)[:240]
+    if payload.get("type") == "error" or payload.get("error"):
         err = payload.get("error")
         raw = str(err.get("message") or err.get("type") or "Provider stream error") if isinstance(err, dict) else str(err or payload.get("message") or "Provider stream error")
-        return scrub_secrets(raw)[:240]
-    if err := payload.get("error"):
-        raw = str(err.get("message") or err.get("type") or "Provider stream error") if isinstance(err, dict) else str(err)
         return scrub_secrets(raw)[:240]
     return ""
 
 
 def extract_stream_chunk(provider: str, payload: dict[str, Any]) -> tuple[str, str, dict[str, int]]:
     """Return (content_delta, thinking_delta, usage_counts_with_cache) from one provider stream frame."""
+    if str(payload.get("type") or "").startswith("response."):
+        return extract_responses_stream_chunk(payload)
     usage: dict[str, int] = {}
     if provider == "ollama":
         msg = payload.get("message")
@@ -129,7 +135,9 @@ def extract_stream_chunk(provider: str, payload: dict[str, Any]) -> tuple[str, s
         usage["cache_read_tokens"] = int(tim["cache_n"])
     choices = payload.get("choices")
     if isinstance(choices, list) and choices and isinstance(choices[0], dict) and isinstance((delta := choices[0].get("delta")), dict):
-        return str(delta.get("content") or ""), str(delta.get("reasoning_content") or delta.get("reasoning") or ""), usage
+        content, chunk_think = message_text(delta.get("content"))
+        thinking = str(delta.get("reasoning_content") or delta.get("reasoning") or "") or chunk_think
+        return content, thinking, usage
     return "", "", usage
 
 

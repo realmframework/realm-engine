@@ -107,8 +107,13 @@ def trim_agent_messages(
     if total <= max_chars:
         return list(messages)
     head = messages[:2]
-    middle = messages[2:-keep_tail]
-    tail = messages[-keep_tail:]
+    cut = max(2, len(messages) - keep_tail)
+    while cut > 2 and (messages[cut].get("role") == "tool" or (cut < len(messages) and messages[cut - 1].get("responses_items"))):
+        cut -= 1
+    middle = messages[2:cut]
+    tail = messages[cut:]
+    if not middle:
+        return list(messages)
     notes: list[str] = []
     for msg in middle:
         role = str(msg.get("role") or "")
