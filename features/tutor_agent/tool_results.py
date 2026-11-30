@@ -33,7 +33,7 @@ def _bounded_blocks(value: object) -> list[Any]:
     return value
 
 
-def parse_tool_response(provider: str, data: dict[str, Any]) -> dict[str, Any]:
+def parse_tool_response(provider: str, data: dict[str, Any], *, allow_text_tool_calls: bool = False) -> dict[str, Any]:
     usage: dict[str, int] = {}
     calls: list[dict[str, Any]] = []
     text, thinking, assistant_content = "", "", None
@@ -77,7 +77,7 @@ def parse_tool_response(provider: str, data: dict[str, Any]) -> dict[str, Any]:
     if len(calls) > _MAX_TOOL_CALLS or len(text) + len(thinking) > _MAX_RESPONSE_CHARS:
         raise ValueError("Agent response exceeded the output limit.")
     native = bool(calls)
-    if not calls and "<tool_call>" in text.lower():
+    if allow_text_tool_calls and not calls and "<tool_call>" in text.lower():
         text, calls = parse_fallback_tool_calls(text)
     result = {"text": text.strip(), "thinking": thinking, "tool_calls": calls, "usage": usage}
     if native and provider != "anthropic":

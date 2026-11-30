@@ -9,6 +9,7 @@ from fastapi import HTTPException
 
 from core.agent_presets import AgentPersona
 from core.contracts import WorkspaceConfig
+from core.credential_documents import is_credential_document
 from core.db import atomic_write_bytes
 from core.json_store import store_lock
 from core.linked_vaults import cache_index_for_dir, is_linked_vault
@@ -74,6 +75,8 @@ def _apply_restore(
     for name, raw in entries.items():
         if not is_restorable_guide(name):
             continue
+        if is_credential_document(Path(name).name, raw.decode("utf-8", errors="replace")):
+            raise ValueError("Backup contains a credential file")
         path = folders.contained_path(target, name)
         if path.exists():
             if not path.is_file() or bounded_bytes(path) != raw:

@@ -290,16 +290,16 @@ function syncInspectorSidebar() {
     const live = Boolean(t.loadingTutor && t.streamingThinking);
     return "<details" + (live || i === currentTurns.length - 1 ? " open" : "") + " class='rounded-xl bg-[#04060F] border border-white/10 p-2.5'><summary class='cursor-pointer font-mono text-xs text-[#A0B0C8] hover:text-[#EEF2F8] select-none'>Turn #" + (i + 1) + (live ? " · Thinking live…" : " · " + Math.max(1, Math.round(txt.length / 4)) + " tok") + "</summary><pre" + (live ? " id='inspector-live-thinking'" : "") + " class='mt-2 whitespace-pre-wrap font-mono text-xs text-[#A0B0C8] leading-relaxed max-h-52 overflow-y-auto'>" + escapeHtml(txt) + "</pre></details>";
   }).filter(Boolean).join("");
+  const safeNum = (v) => (v !== "" && v !== null && v !== undefined && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null);
   const logRows = currentTurns.map(function (turnItem, i) {
     const m = turnItem.telemetry || {};
-    if (turnItem.loadingTutor && !m.model) {
-      return "<tr class='border-t border-white/[0.06]'><td class='py-1.5 pr-2 font-mono text-[#738196]'>#" + (i + 1) + "</td><td colspan='3' class='py-1.5 font-mono text-[#4BB8E8]'>" + escapeHtml(t("insp_generating")) + "</td></tr>";
-    }
-    const cTag = Number(m.cache_read_tokens || 0) > 0 ? (" <span class='text-[#38D399]'>· " + escapeHtml(t("hr_cache_hit", { n: fmtTokens(m.cache_read_tokens) })) + "</span>") : "";
-    return "<tr class='border-t border-white/[0.06]'><td class='py-1.5 pr-2 font-mono text-[#738196]'>#" + (i + 1) + "</td><td class='py-1.5 pr-2 truncate max-w-[7rem]'>" + escapeHtml(m.model || "—") + "</td><td class='py-1.5 pr-2 font-mono'>" + (m.prompt_tokens || "—") + "→" + (m.completion_tokens || "—") + cTag + "</td><td class='py-1.5 font-mono text-[#738196]'>" + (m.tokens_per_sec ? m.tokens_per_sec + " t/s" : (m.duration_ms ? (m.duration_ms / 1000).toFixed(1) + "s" : "—")) + "</td></tr>";
+    if (turnItem.loadingTutor && !m.model) return "<tr class='border-t border-white/[0.06]'><td class='py-1.5 pr-2 font-mono text-[#738196]'>#" + (i + 1) + "</td><td colspan='3' class='py-1.5 font-mono text-[#4BB8E8]'>" + escapeHtml(t("insp_generating")) + "</td></tr>";
+    const pTok = safeNum(m.prompt_tokens), cTok = safeNum(m.completion_tokens), tps = safeNum(m.tokens_per_sec), dur = safeNum(m.duration_ms), cRead = safeNum(m.cache_read_tokens);
+    const cTag = cRead && cRead > 0 ? (" <span class='text-[#38D399]'>· " + escapeHtml(t("hr_cache_hit", { n: fmtTokens(cRead) })) + "</span>") : "";
+    const spd = tps ? (tps + " t/s") : (dur ? (dur / 1000).toFixed(1) + "s" : "—");
+    return "<tr class='border-t border-white/[0.06]'><td class='py-1.5 pr-2 font-mono text-[#738196]'>#" + (i + 1) + "</td><td class='py-1.5 pr-2 truncate max-w-[7rem]'>" + escapeHtml(String(m.model || "—")) + "</td><td class='py-1.5 pr-2 font-mono'>" + escapeHtml(pTok !== null ? String(Math.round(pTok)) : "—") + "→" + escapeHtml(cTok !== null ? String(Math.round(cTok)) : "—") + cTag + "</td><td class='py-1.5 font-mono text-[#738196]'>" + escapeHtml(spd) + "</td></tr>";
   }).join("");
-  const agObj = typeof activeAgentObj === "function" ? activeAgentObj() : null;
-  const agLabel = (agObj && agObj.name) || activeAgentName();
+  const agObj = typeof activeAgentObj === "function" ? activeAgentObj() : null, agLabel = (agObj && agObj.name) || activeAgentName();
   const ecoBadge = workspaceConfig && workspaceConfig.eco_mode ? " <span class='px-1.5 py-0.5 rounded bg-[#38D399]/15 text-[#38D399] font-mono text-2xs'>ECO</span>" : "";
   const swTop = typeof inspSourceSwitcherHtml === "function" ? inspSourceSwitcherHtml("chat", true, hasCopilot) : "";
   body.innerHTML = swTop + "<div class='rounded-xl bg-[#04060F] border border-white/10 p-3 flex flex-col gap-2.5'>"

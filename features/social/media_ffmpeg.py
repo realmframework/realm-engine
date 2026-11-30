@@ -98,8 +98,8 @@ def _render_scene_segment(
         src_img = media_path if (kind == "image" and media_path is not None) else (tdir / f"card_{idx:02d}.png")
         if kind != "image":
             src_img.write_bytes(reel_overlays.render_reel_card_png(scene.caption, scene.spoken_line, brand_name, theme=scene.theme, accent_hex=accent_hex, glow_hex=glow_hex, scene_label=f"{idx:02d}/{total:02d}", aspect_ratio=req.aspect_ratio))
-        cmd, clip_has_a = [ffmpeg_bin, "-y", "-loop", "1", "-t", dur, "-i", str(src_img)], False
-    cmd += (["-i", str(cap_png)] if cap_png is not None else []) + (["-f", "lavfi", "-t", dur, "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"] if with_audio and not clip_has_a else [])
+        cmd, clip_has_a = [ffmpeg_bin, "-y", "-loop", "1", "-t", dur, *local_media_options(src_img), "-i", str(src_img)], False
+    cmd += ([*local_media_options(cap_png), "-i", str(cap_png)] if cap_png is not None else []) + (["-f", "lavfi", "-t", dur, "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"] if with_audio and not clip_has_a else [])
     cmd += ["-filter_complex", _scene_filter_graph(w, h, fps, scene, cap_png is not None, kind == "video"), "-map", "[v]"]
     if clip_has_a:
         cmd += (["-filter:a", f"atempo={scene.speed:.2f}"] if abs(scene.speed - 1.0) > 0.02 else []) + ["-map", "0:a:0", *_AAC_ARGS]
@@ -137,8 +137,8 @@ def render_slides_reel_mp4(
         segs = [_render_scene_segment(ffmpeg_bin, tdir, i, len(scenes), s, mp, req=req, accent_hex=accent_hex, glow_hex=glow_hex, brand_name=bname, with_audio=keep_audio) for i, (s, mp) in enumerate(zip(scenes, resolved, strict=True), 1)]
         concat_file, out_tmp = tdir / "segments.txt", tdir / "reel.mp4"
         concat_file.write_text("\n".join(f"file '{p.as_posix().replace(chr(39), chr(39) + chr(92) + chr(39) + chr(39))}'" for p in segs) + "\n", encoding="utf-8")
-        cmd = [ffmpeg_bin, "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file)]
-        cmd += ["-i", str(audio_path), "-map", "0:v:0", "-map", "1:a:0", "-filter:a", f"volume={req.audio_volume:.2f}", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", str(out_tmp)] if audio_path is not None else ["-c", "copy", "-movflags", "+faststart", str(out_tmp)]
+        cmd = [ffmpeg_bin, "-y", "-protocol_whitelist", "file", "-f", "concat", "-safe", "0", "-i", str(concat_file)]
+        cmd += [*local_media_options(audio_path), "-i", str(audio_path), "-map", "0:v:0", "-map", "1:a:0", "-filter:a", f"volume={req.audio_volume:.2f}", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", str(out_tmp)] if audio_path is not None else ["-c", "copy", "-movflags", "+faststart", str(out_tmp)]
         proc = run_utf8(cmd, timeout=_FFMPEG_TIMEOUT, check=False)
         if proc.returncode != 0 or not out_tmp.is_file():
             raise RuntimeError(f"ffmpeg concat failed: {(proc.stderr or 'unknown error')[-240:]}")

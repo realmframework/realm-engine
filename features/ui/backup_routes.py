@@ -12,9 +12,8 @@ from starlette.datastructures import UploadFile
 
 from core import audit_log
 from core.contracts import WorkspaceConfig
-from core.file_types import EDITABLE_TEXT_EXTENSIONS, is_ignored_relpath
 from core.linked_vaults import cache_study_path, is_linked_vault
-from features.ui import chat_store, folders, workspace
+from features.ui import chat_store, workspace
 from features.ui.backup_agents import (
     export_agent_settings,
     imported_personas,
@@ -23,7 +22,6 @@ from features.ui.backup_agents import (
 from features.ui.backup_apply import apply_restore
 from features.ui.backup_archive import (
     MAX_ARCHIVE_BYTES,
-    MAX_MEMBERS,
     bounded_bytes,
     make_archive,
     read_archive,
@@ -31,6 +29,7 @@ from features.ui.backup_archive import (
 from features.ui.backup_meta import AREA_SIDECAR_NAMES, collect_portable_meta
 from features.ui.backup_review import review_restore
 from features.ui.backup_state import current_chats
+from features.ui.backup_walk import collect_workspace_files
 
 
 def _portable_chat_dump(chat: object) -> dict[str, object]:
@@ -68,22 +67,7 @@ def build_router(config: Callable[[], WorkspaceConfig], activate: Callable[[Work
                         entries[extra_name] = bounded_bytes(extra_path)
                 entries.update(collect_portable_meta(workspace.REPO_ROOT, active.knowledge_dir))
                 entries.update(export_agent_settings(workspace.REPO_ROOT))
-                total = sum(map(len, entries.values()))
-                for path in target.rglob("*"):
-                    rel_obj = path.relative_to(target)
-                    if path.is_symlink() or is_ignored_relpath(rel_obj):
-                        continue
-                    if not path.is_dir() and (not path.is_file() or path.suffix.lower() not in EDITABLE_TEXT_EXTENSIONS):
-                        continue
-                    name = path.relative_to(target).as_posix()
-                    try:
-                        folders.contained_path(target, name)
-                    except ValueError:
-                        continue
-                    entries[name + "/" if path.is_dir() else name] = b"" if path.is_dir() else bounded_bytes(path)
-                    total += len(entries[name + "/" if path.is_dir() else name])
-                    if total > MAX_ARCHIVE_BYTES or len(entries) > MAX_MEMBERS:
-                        raise HTTPException(status_code=413, detail="Workspace exceeds the 64 MiB or 2,048-item backup limit.")
+                collect_workspace_files(target, entries, active.excluded_subfolders.get(active.knowledge_dir, []))
                 raw = make_archive(entries)
             except (ValueError, TypeError, OSError) as exc:
                 raise HTTPException(status_code=400, detail="Backup could not be read safely. Check workspace files and try again.") from exc

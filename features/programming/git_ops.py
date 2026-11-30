@@ -4,13 +4,13 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
-from core.subprocess_utils import run_utf8
+from core.subprocess_utils import run_utf8, safe_git_argv, sanitized_subprocess_env
 
 _MAX_DIFF_CHARS = 24_000
 
-def _run_git(cwd: Path, args: list[str], timeout: float = 10.0) -> tuple[int, str, str]:
+def _run_git(cwd: Path, args: list[str], timeout: float = 10.0, *, allow_remote: bool = False) -> tuple[int, str, str]:
     try:
-        proc = run_utf8(["git", *args], cwd=cwd, timeout=timeout, check=False)
+        proc = run_utf8(safe_git_argv(args, allow_remote=allow_remote), cwd=cwd, timeout=timeout, env=sanitized_subprocess_env(), check=False)
         return proc.returncode, proc.stdout, proc.stderr
     except (OSError, subprocess.SubprocessError) as exc:
         return 1, "", str(exc)
@@ -63,9 +63,9 @@ def git_overview(cwd: Path) -> dict[str, object]:
                 staged.append({"status": x, "path": rel})
             if y not in {" ", "?"}:
                 unstaged.append({"status": y, "path": rel})
-    rc_d, diff_out, _ = _run_git(cwd, ["diff", "HEAD"])
+    rc_d, diff_out, _ = _run_git(cwd, ["diff", "--no-ext-diff", "HEAD"])
     if rc_d != 0:
-        _, diff_out, _ = _run_git(cwd, ["diff"])
+        _, diff_out, _ = _run_git(cwd, ["diff", "--no-ext-diff"])
     if len(diff_out) > _MAX_DIFF_CHARS:
         diff_out = diff_out[:_MAX_DIFF_CHARS] + "\n... [diff truncated]"
     commits = [{"hash": p[0], "date": p[1], "subject": p[2], "refs": p[3] if len(p) > 3 else ""} for ln in _run_git(cwd, ["log", "-n", "12", "--pretty=format:%h|%ar|%s|%D"])[1].splitlines() if len(p := ln.split("|", 3)) >= 3]
@@ -83,9 +83,9 @@ def git_file_diff(cwd: Path, rel_path: str = "", *, staged: bool = False, commit
         clean_h = commit_hash.strip()
         if not clean_h or len(clean_h) > 40 or not all(c in "0123456789abcdefABCDEF" for c in clean_h):
             raise ValueError("Invalid commit hash.")
-        return _run_git(cwd, ["show", "--stat", "--patch", clean_h])[1][:_MAX_DIFF_CHARS]
+        return _run_git(cwd, ["show", "--no-ext-diff", "--stat", "--patch", clean_h])[1][:_MAX_DIFF_CHARS]
     root, safe = _safe_rel_path(cwd, rel_path)
-    out = _run_git(cwd, ["diff", "--cached", "--", safe] if staged else ["diff", "--", safe])[1]
+    out = _run_git(cwd, ["diff", "--no-ext-diff", "--cached", "--", safe] if staged else ["diff", "--no-ext-diff", "--", safe])[1]
     if not out and not staged and (fp := root / safe).is_file() and not fp.is_symlink():
         lines = fp.read_text(encoding="utf-8", errors="replace")[:_MAX_DIFF_CHARS].splitlines()
         out = f"--- /dev/null\n+++ b/{safe}\n@@ -0,0 +1,{len(lines)} @@\n" + "\n".join("+" + ln for ln in lines)
@@ -142,7 +142,7 @@ def sync_remote(cwd: Path, action: str) -> dict[str, str]:
         raise ValueError("Active folder is not a Git repository.")
     if (cmd := {"fetch": ["fetch", "--prune"], "pull": ["pull", "--ff-only"], "push": ["push"]}.get(action)) is None:
         raise ValueError(f"Unsupported git sync action: {action}")
-    rc, out, err = _run_git(cwd, cmd, timeout=30.0)
+    rc, out, err = _run_git(cwd, cmd, timeout=30.0, allow_remote=True)
     if rc != 0:
         raise ValueError(f"git {action} failed: {(err or out).strip() or 'check remote & credentials'}")
     return {"action": action, "output": (out or err or f"git {action} succeeded").strip()[:1000]}

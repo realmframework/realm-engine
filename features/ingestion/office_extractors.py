@@ -10,15 +10,19 @@ from itertools import islice
 
 from core.archive_limits import check_zip_member_count, read_zip_xml
 
-MAX_OFFICE_XML_BYTES = 20 * 1024 * 1024
-MAX_CUMULATIVE_OFFICE_XML_BYTES = 40 * 1024 * 1024
+MAX_OFFICE_XML_BYTES, MAX_CUMULATIVE_OFFICE_XML_BYTES = 20 * 1024 * 1024, 40 * 1024 * 1024
 MAX_XLSX_COLS, MAX_XLSX_ROWS, ROWS_PER_SECTION = 128, 2000, 40
-_COL_RE = re.compile(r"^([A-Z]+)")
-_SLIDE_NUM_RE = re.compile(r"slide(\d+)\.xml$", re.IGNORECASE)
+MAX_XLSX_CELL_CHARS, MAX_WORKBOOK_CHARS = 4096, 2_000_000
+_COL_RE, _SLIDE_NUM_RE = re.compile(r"^([A-Z]+)"), re.compile(r"slide(\d+)\.xml$", re.IGNORECASE)
+
+def _preflight_office_zip(raw_bytes: bytes) -> None:
+    try:
+        check_zip_member_count(raw_bytes, 4096)
+    except OverflowError as exc:
+        raise ValueError("Office archive exceeds the maximum member limit.") from exc
 
 def _escape_cell(value: str) -> str:
     return re.sub(r"\s+", " ", value).replace("|", "\\|").strip()
-
 def _rows_to_markdown(rows: list[list[str]]) -> str:
     cleaned = [[_escape_cell(c) for c in row] for row in rows if any(c.strip() for c in row)]
     if not cleaned:
@@ -26,7 +30,6 @@ def _rows_to_markdown(rows: list[list[str]]) -> str:
     width = max(len(r) for r in cleaned)
     padded = [r + [""] * (width - len(r)) for r in cleaned]
     return "\n".join(["| " + " | ".join(padded[0]) + " |", "| " + " | ".join(["---"] * width) + " |", *("| " + " | ".join(r) + " |" for r in padded[1:])])
-
 def _read_zip_xml(archive: zipfile.ZipFile, member: str, budget: list[int] | None = None) -> ET.Element:
     return read_zip_xml(archive, member, MAX_OFFICE_XML_BYTES, budget, MAX_CUMULATIVE_OFFICE_XML_BYTES)
 
@@ -61,15 +64,15 @@ def extract_csv(raw_bytes: bytes, fallback_title: str, delimiter: str = ",") -> 
     return fallback_title, _chunk_table_sections("Overview", rows) if rows else [("Overview", "No extractable tabular content.")]
 
 
-def _resolve_xlsx_sheets(archive: zipfile.ZipFile, names: set[str]) -> list[tuple[str, str]]:
+def _resolve_xlsx_sheets(archive: zipfile.ZipFile, names: set[str], budget: list[int]) -> list[tuple[str, str]]:
     rels: dict[str, str] = {}
     if "xl/_rels/workbook.xml.rels" in names:
-        for rel in _read_zip_xml(archive, "xl/_rels/workbook.xml.rels").iter():
+        for rel in _read_zip_xml(archive, "xl/_rels/workbook.xml.rels", budget).iter():
             if (rel.tag.endswith("}Relationship") or rel.tag == "Relationship") and (rid := rel.attrib.get("Id", "")) and (target := rel.attrib.get("Target", "")):
                 rels[rid] = posixpath.normpath(target.lstrip("/") if target.startswith("/") else posixpath.join("xl", target))
     ordered, wb_names = [], []
     if "xl/workbook.xml" in names:
-        for el in _read_zip_xml(archive, "xl/workbook.xml").iter():
+        for el in _read_zip_xml(archive, "xl/workbook.xml", budget).iter():
             if not (el.tag.endswith("}sheet") or el.tag == "sheet"):
                 continue
             title = el.attrib.get("name") or f"Sheet {len(wb_names) + 1}"
@@ -85,21 +88,19 @@ def _resolve_xlsx_sheets(archive: zipfile.ZipFile, names: set[str]) -> list[tupl
 
 
 def extract_xlsx(raw_bytes: bytes, fallback_title: str) -> tuple[str, list[tuple[str, str]]]:
-    """Extract sheets from an .xlsx workbook with bounded sparse columns & rel-mapped names."""
-    budget = [0]
-    check_zip_member_count(raw_bytes, 4096)
+    """Extract sheets from an .xlsx workbook with bounded sparse columns, rel-mapped names & char caps."""
+    budget, total_chars = [0], 0
+    _preflight_office_zip(raw_bytes)
     with zipfile.ZipFile(io.BytesIO(raw_bytes)) as archive:
         names = set(archive.namelist())
-        shared = [
-            "".join(t.text for t in si.iter() if (t.tag.endswith("}t") or t.tag == "t") and t.text)
-            for si in (_read_zip_xml(archive, "xl/sharedStrings.xml", budget).iter() if "xl/sharedStrings.xml" in names else [])
-            if si.tag.endswith("}si") or si.tag == "si"
-        ]
+        shared = ["".join(t.text for t in si.iter() if (t.tag.endswith("}t") or t.tag == "t") and t.text)[:MAX_XLSX_CELL_CHARS] for si in (_read_zip_xml(archive, "xl/sharedStrings.xml", budget).iter() if "xl/sharedStrings.xml" in names else []) if si.tag.endswith("}si") or si.tag == "si"]
         sections: list[tuple[str, str]] = []
-        for title, member in _resolve_xlsx_sheets(archive, names):
+        for title, member in _resolve_xlsx_sheets(archive, names, budget):
+            if total_chars >= MAX_WORKBOOK_CHARS:
+                break
             rows: list[list[str]] = []
             for row_el in _read_zip_xml(archive, member, budget).iter():
-                if not (row_el.tag.endswith("}row") or row_el.tag == "row") or len(rows) >= MAX_XLSX_ROWS:
+                if not (row_el.tag.endswith("}row") or row_el.tag == "row") or len(rows) >= MAX_XLSX_ROWS or total_chars >= MAX_WORKBOOK_CHARS:
                     continue
                 row_map, next_col = {}, 0
                 for cell in row_el:
@@ -107,17 +108,19 @@ def extract_xlsx(raw_bytes: bytes, fallback_title: str) -> tuple[str, list[tuple
                         continue
                     col = _col_index(cell.attrib["r"]) if cell.attrib.get("r") else next_col
                     next_col = col + 1
-                    if col >= MAX_XLSX_COLS:
+                    if col >= MAX_XLSX_COLS or total_chars >= MAX_WORKBOOK_CHARS:
                         continue
                     ctype = cell.attrib.get("t", "")
                     if ctype == "inlineStr":
-                        val = "".join(t.text for t in cell.iter() if (t.tag.endswith("}t") or t.tag == "t") and t.text)
+                        val = "".join(t.text for t in cell.iter() if (t.tag.endswith("}t") or t.tag == "t") and t.text)[:MAX_XLSX_CELL_CHARS]
                     else:
                         v_el = next((c for c in cell if c.tag.endswith("}v") or c.tag == "v"), None)
                         raw_v = (v_el.text or "").strip() if v_el is not None else ""
-                        val = shared[int(raw_v)] if (ctype == "s" and raw_v.isdigit() and int(raw_v) < len(shared)) else raw_v
+                        val = (shared[int(raw_v)] if (ctype == "s" and raw_v.isdigit() and int(raw_v) < len(shared)) else raw_v)[:MAX_XLSX_CELL_CHARS]
                     if val:
-                        row_map[col] = val
+                        rem = MAX_WORKBOOK_CHARS - total_chars
+                        clipped = val[:rem]
+                        row_map[col], total_chars = clipped, total_chars + len(clipped)
                 if row_map:
                     rows.append([row_map.get(c, "") for c in range(min(MAX_XLSX_COLS - 1, max(row_map)) + 1)])
             if rows:
@@ -128,7 +131,7 @@ def extract_xlsx(raw_bytes: bytes, fallback_title: str) -> tuple[str, list[tuple
 def extract_pptx(raw_bytes: bytes, fallback_title: str) -> tuple[str, list[tuple[str, str]]]:
     """Extract slide text in presentation order from a .pptx archive."""
     budget = [0]
-    check_zip_member_count(raw_bytes, 4096)
+    _preflight_office_zip(raw_bytes)
     with zipfile.ZipFile(io.BytesIO(raw_bytes)) as archive:
         slide_files = sorted(
             (n for n in archive.namelist() if _SLIDE_NUM_RE.search(n) and n.startswith("ppt/slides/")),

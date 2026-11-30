@@ -96,7 +96,7 @@ def convert_bytes_to_markdown(filename: str, raw_bytes: bytes, tags: list[str] |
     ext = Path(filename).suffix.lower()
     if ext not in ft.SUPPORTED_EXTENSIONS and ext not in ft.UPLOAD_MEDIA_EXTENSIONS:
         raise ValueError(f"Unsupported file extension: {ext}")
-    source = raw_bytes.decode("utf-8", errors="replace").lstrip("\ufeff") if ext in (".md", ".txt", ".json") else ""
+    source = raw_bytes.decode("utf-8", errors="replace").lstrip("\ufeff") if ext in (ft.EDITABLE_TEXT_EXTENSIONS | {".csv", ".tsv"}) else ""
     if is_credential_document(filename, source):
         raise ValueError("Credential files cannot be imported or indexed.")
     fb = _title_from_stem(filename)
@@ -127,7 +127,10 @@ def convert_bytes_to_markdown(filename: str, raw_bytes: bytes, tags: list[str] |
     else:
         title, sections = extract_pdf(raw_bytes, fb)
     sec_blocks = "\n\n".join(f"## {heading}\n{body}" for heading, body in sections)
-    return _topics.normalize_document_tags(f"# {title}\n\n{sec_blocks}\n", filename, tags)
+    rendered = _topics.normalize_document_tags(f"# {title}\n\n{sec_blocks}\n", filename, tags)
+    if is_credential_document(filename, rendered):
+        raise ValueError("Credential files cannot be imported or indexed.")
+    return rendered
 
 
 def convert_file_to_chunks(file_path: Path, tags: list[str] | None = None, knowledge_dir: Path | None = None, *, read_only: bool = False, stem_override: str | None = None) -> list[KnowledgeChunk]:

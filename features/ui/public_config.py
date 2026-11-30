@@ -17,7 +17,9 @@ from core.contracts import (
     TutorResponse,
     WorkspaceConfig,
 )
+from core.credential_documents import is_credential_document
 from core.db import load_chunks_meta
+from core.file_types import is_secret_filename
 from core.http_guard import install_safe_error_handlers
 from core.runtime import data_root
 from core.scope import resolve_chunk_url
@@ -103,7 +105,9 @@ def load_public_snapshot(
             if excl and selection.is_excluded(chunk.subfolder, excl):
                 continue
             local_doc = chunk.doc_id or Path(chunk.file_path).stem
-            if Path(local_doc).name.casefold() == "secrets":
+            leaf = Path(local_doc).name
+            stem_base = leaf.split("__", 1)[0].casefold()
+            if stem_base in {"secrets", "login_vault", "credentials"} or is_secret_filename(leaf) or is_credential_document(leaf, chunk.content):
                 continue
             tagged = chunk.model_copy(update={"area": name, "id": f"{name}::{chunk.id}", "doc_id": local_doc, "file_path": ""})
             url = public_routes.safe_public_url(resolve_chunk_url(tagged, url_template))

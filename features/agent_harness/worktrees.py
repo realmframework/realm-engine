@@ -12,7 +12,7 @@ from contextlib import suppress
 from pathlib import Path
 
 from core import json_store as js
-from core.subprocess_utils import run_utf8
+from core.subprocess_utils import run_utf8, safe_git_argv, sanitized_subprocess_env
 
 _WT_DIR = ".worktrees"
 _SAFE_RE = re.compile(r"[^a-zA-Z0-9_-]+")
@@ -28,7 +28,7 @@ def _rmtree_readonly(func: object, path: str, _exc: BaseException) -> None:
 
 def _git(argv: list[str], cwd: Path, timeout: float = 20.0) -> tuple[bool, str]:
     try:
-        proc = run_utf8(["git", "-c", "core.longpaths=true", "-c", "core.quotepath=false", *argv], cwd=cwd, timeout=timeout, check=False)
+        proc = run_utf8(safe_git_argv(["-c", "core.longpaths=true", "-c", "core.quotepath=false", *argv]), cwd=cwd, timeout=timeout, env=sanitized_subprocess_env(), check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return False, str(exc)
     out = "\n".join(p for p in (proc.stdout.rstrip("\r\n"), proc.stderr.rstrip("\r\n")) if p)
@@ -69,7 +69,7 @@ def worktree_diff_summary(wt_id: str) -> dict[str, object]:
         return {"id": wt_id, "exists": False, "changed_files": [], "diff": ""}
     wt_path = Path(meta["path"])
     _, st = _git(["status", "--short"], wt_path, timeout=8.0)
-    _, df = _git(["diff", "--no-color"], wt_path, timeout=10.0)
+    _, df = _git(["diff", "--no-ext-diff", "--no-color"], wt_path, timeout=10.0)
     files = [ln[3:].strip() for ln in st.splitlines() if len(ln) > 3]
     return {"id": wt_id, "exists": wt_path.is_dir(), "branch": meta["branch"], "changed_files": files, "diff": df[:8000]}
 

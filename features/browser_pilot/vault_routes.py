@@ -45,18 +45,16 @@ def build_router() -> APIRouter:
             ent = vault_store.get_entry(entry_id)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
-        if not session.is_alive():
-            raise HTTPException(status_code=400, detail="Open a webpage in the Built-In Browser first to autofill.")
-        live_url, _ = session.refresh_meta()
         root = runtime.data_root()
         try:
-            expected_origin = vault_store.require_autofill_origin(ent.origin, live_url)
-            script = vault_store.build_autofill_js(ent.username, ent.password, expected_origin)
+            outcome, expected_origin, _ = session.autofill_origin(ent.origin, ent.username, ent.password)
+        except LookupError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
         except PermissionError as exc:
+            _, live_url, _ = session.active_page_meta()
             live_canon = vault_store.canonical_origin(live_url, allow_bare=False) or "<none>"
             audit_log.record_audit_event(root, "vault_autofill_blocked", actor="browser_vault", detail=f"Blocked autofill for {ent.id}: saved={ent.origin} active={live_canon}")
             raise HTTPException(status_code=403, detail=str(exc)) from exc
-        outcome = session.eval_js(script)
         if outcome == "origin_mismatch":
             audit_log.record_audit_event(root, "vault_autofill_blocked", actor="browser_vault", detail=f"Aborted autofill race for {ent.id} on {expected_origin}")
             raise HTTPException(status_code=409, detail="Autofill aborted: page navigated to a different origin during autofill.")

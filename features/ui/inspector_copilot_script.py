@@ -87,10 +87,12 @@ function renderCopilotInspectorBody(body, hasMainChat) {
   }).filter(Boolean).join("");
   const logRows = turns.map(function (m, i) {
     const tm = m.telemetry || {}, mm = m.meta || {};
-    const pTok = tm.prompt_tokens || "—", cTok = tm.completion_tokens || Math.max(1, Math.round(String(m.content || "").length / 4));
-    const dur = m.streaming ? "Live…" : (tm.duration_ms ? ((tm.duration_ms / 1000).toFixed(1) + "s") : "—");
-    const steps = tm.browser_steps ? (" · " + tm.browser_steps + " web") : "";
-    return "<tr class='border-t border-white/[0.06]'><td class='py-1.5 pr-2 font-mono text-[#738196]'>#" + (i + 1) + "</td><td class='py-1.5 pr-2 truncate max-w-[7rem]'>" + escapeHtml(tm.model || mm.model || "—") + "</td><td class='py-1.5 pr-2 font-mono'>" + pTok + "→" + cTok + "</td><td class='py-1.5 font-mono text-[#738196]'>" + dur + steps + "</td></tr>";
+    const num = function (v) { return v !== "" && v !== null && v !== undefined && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null; };
+    const pN = num(tm.prompt_tokens), cN = num(tm.completion_tokens), dN = num(tm.duration_ms), bN = num(tm.browser_steps);
+    const pTok = pN !== null ? String(Math.round(pN)) : "—", cTok = String(cN !== null ? Math.round(cN) : Math.max(1, Math.round(String(m.content || "").length / 4)));
+    const dur = m.streaming ? "Live…" : (dN ? ((dN / 1000).toFixed(1) + "s") : "—");
+    const steps = bN ? (" · " + Math.round(bN) + " web") : "";
+    return "<tr class='border-t border-white/[0.06]'><td class='py-1.5 pr-2 font-mono text-[#738196]'>#" + (i + 1) + "</td><td class='py-1.5 pr-2 truncate max-w-[7rem]'>" + escapeHtml(String(tm.model || mm.model || "—")) + "</td><td class='py-1.5 pr-2 font-mono'>" + escapeHtml(pTok) + "→" + escapeHtml(cTok) + "</td><td class='py-1.5 font-mono text-[#738196]'>" + escapeHtml(dur + steps) + "</td></tr>";
   }).join("");
   body.innerHTML = swHtml
     + "<div class='rounded-xl bg-[#04060F] border border-white/10 p-3 flex flex-col gap-2.5'>"

@@ -67,7 +67,7 @@ def build_router(
         eff_provider = cast(ProviderName, eff_prov)
         tcfg = build_workspace_tutor_config(cfg, eff_provider, eff_model, eff_key, temperature=eff_temp)
         use_browser = not intent and call_tools is not None and browser_tools.should_use_browser_tools(latest.content, browser_bridge)
-        prompt_msgs = [] if intent else service.build_copilot_messages(body, cfg.language, agent.name, persona_instr, fmt_instr, include_context=not use_browser)
+        prompt_msgs = [] if intent else service.build_copilot_messages(body, cfg.language, agent.name, persona_instr, fmt_instr, include_context=not use_browser, allow_actions=not use_browser)
         aut_state = await asyncio.to_thread(autonomy.load_autonomy_state, root)
         run_meta: dict[str, object] = {
             "agent_id": agent.id, "agent_name": agent.name, "autonomy_ceiling": autonomy.effective_ceiling(aut_state, agent.id),
@@ -123,14 +123,14 @@ def build_router(
                                     emitted_len = safe_end
                 if not in_action and emitted_len < len(raw_buf):
                     yield _sse("token", {"delta": raw_buf[emitted_len:]})
-                reply, raw_actions = service.parse_copilot_response(raw_buf, body.context)
+                reply, raw_actions = service.parse_copilot_response(raw_buf, body.context, allow_actions=not use_browser and tool_steps == 0)
                 actions = []
                 for act in raw_actions:
                     tier = autonomy_rules.copilot_action_tier(act.kind)
                     gate = autonomy.evaluate_action(aut_state, tier, agent_id=agent.id)
-                    review_document = act.kind == "update_document"
-                    reason = "Review the proposed edit before applying changes to your document." if review_document else str(gate["reason"])
-                    actions.append(act.model_copy(update={"action_tier": tier, "needs_approval": review_document or bool(gate["needs_approval"]), "autonomy_reason": reason[:240]}))
+                    review_required = act.kind in {"update_document", "create_note", "upsert_agent", "upsert_workflow"}
+                    reason = "Review this proposed workspace change before applying." if review_required else str(gate["reason"])
+                    actions.append(act.model_copy(update={"action_tier": tier, "needs_approval": review_required or bool(gate["needs_approval"]), "autonomy_reason": reason[:240]}))
                 telemetry = {
                     "model": str(run_meta.get("model") or ""), "provider": eff_prov, "agent_name": agent.name,
                     "prompt_tokens": max(1, prompt_chars // 4), "completion_tokens": max(1, (len(raw_buf) + thinking_chars) // 4),

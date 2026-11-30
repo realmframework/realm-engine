@@ -84,15 +84,19 @@ def test_f03_chromium_cdp_path_enforces_origin_and_loopback_dev(tmp_path: Path, 
     assert added.status_code == 200
     eid = added.json()["entry"]["id"]
 
-    cdp_calls: list[str] = []
+    cdp_methods: list[str] = []
     live: dict[str, str] = {"url": "http://127.0.0.1:3000/login", "eval_val": "filled"}
 
     def _fake_cdp_batch(_ws: str, cmds: list[tuple[str, dict[str, Any]]]) -> list[dict[str, Any]]:
-        expr = str(cmds[0][1].get("expression", ""))
-        cdp_calls.append(expr)
-        if "location.href" in expr and "document.title" in expr:
-            return [{"result": {"value": f'{{"url":"{live["url"]}","title":"Dev"}}'}}]
-        return [{"result": {"value": live["eval_val"]}}]
+        method, params = cmds[0]
+        cdp_methods.append(method)
+        assert method != "Runtime.evaluate", "Metadata and autofill must never trust main-world Runtime.evaluate"
+        if method == "Realm.getPageMeta":
+            return [{"url": live["url"], "title": "Dev", "origin": "http://127.0.0.1:3000"}]
+        if method == "Realm.autofillOrigin":
+            assert params.get("expectedOrigin") == "http://127.0.0.1:3000"
+            return [{"status": live["eval_val"], "url": live["url"]}]
+        return [{}]
 
     monkeypatch.setattr(bp_session, "is_alive", lambda: True)
     tab = bp_session.tabs_cdp.active_tab(bp_session._SESSION)
@@ -103,8 +107,9 @@ def test_f03_chromium_cdp_path_enforces_origin_and_loopback_dev(tmp_path: Path, 
 
     r_ok = client.post(f"/api/browser/vault/{eid}/autofill")
     assert r_ok.status_code == 200 and r_ok.json()["origin"] == "http://127.0.0.1:3000"
+    assert cdp_methods == ["Realm.getPageMeta", "Realm.autofillOrigin"]
 
     live["url"] = "http://127.0.0.1:4000/login"
-    before = len(cdp_calls)
+    before = len(cdp_methods)
     r_bad = client.post(f"/api/browser/vault/{eid}/autofill")
-    assert r_bad.status_code == 403 and len(cdp_calls) == before + 1 and "dev-pw-not-logged" not in r_bad.text
+    assert r_bad.status_code == 403 and len(cdp_methods) == before + 1 and "dev-pw-not-logged" not in r_bad.text

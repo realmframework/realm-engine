@@ -1,5 +1,4 @@
 import atexit
-import json
 import threading
 import time
 from pathlib import Path
@@ -7,8 +6,9 @@ from typing import Any
 
 from core import browser_contracts as bc
 from core import native_browser as nb
+from core import vault_store
 from core.native_browser_store import url_allowed
-from features.browser_pilot import browser_network, cdp_ws, launcher, tabs_cdp
+from features.browser_pilot import browser_network, cdp_ws, launcher, meta_cdp, tabs_cdp
 
 _LOCK = threading.RLock()
 _SESSION: dict[str, Any] = {
@@ -48,19 +48,8 @@ def close_tab(tab_id: str) -> None:
         tabs_cdp.remove_tab(_SESSION, tab_id, cdp_ws)
 def _apply_window_and_metrics(ws_url: str) -> None:
     __import__("features.browser_pilot.stream", fromlist=["stream"]).apply_window_and_metrics(ws_url, int(_SESSION["viewport_w"]), int(_SESSION["viewport_h"]), float(_SESSION["dpr"]), str(_SESSION["color_scheme"] or "dark"))
-def _parse_meta(res_item: dict[str, object]) -> None:
-    inner = res_item.get("result")
-    val = inner.get("value", "") if isinstance(inner, dict) else ""
-    if isinstance(val, str) and val.startswith("{"):
-        meta, tb = json.loads(val), tabs_cdp.active_tab(_SESSION)
-        tb["url"], tb["title"] = str(meta.get("url") or ""), str(meta.get("title") or "")
-        tabs_cdp.sync_session_from_active(_SESSION)
 def _capture_state(ws_url: str) -> None:
-    clip = tabs_cdp.screenshot_clip(_SESSION)
-    res = cdp_ws.cdp_send_batch(ws_url, [("Runtime.evaluate", {"expression": "JSON.stringify({url: location.href, title: document.title})", "returnByValue": True}), ("Page.captureScreenshot", {"format": "jpeg", "quality": 84, "clip": clip})])
-    _parse_meta(res[0])
-    tabs_cdp.active_tab(_SESSION)["screenshot_b64"] = str(res[1].get("data") or "")
-    tabs_cdp.sync_session_from_active(_SESSION)
+    meta_cdp.capture_state(_SESSION, ws_url, cdp_ws, tabs_cdp)
 def snapshot() -> dict[str, object]:
     if nb.is_available():
         return nb.snapshot()
@@ -78,10 +67,18 @@ def refresh_meta() -> tuple[str, str]:
     if nb.is_available():
         return nb.refresh_meta()
     with _LOCK:
+        return meta_cdp.fetch_page_meta(_SESSION, str(_SESSION["ws_url"]), cdp_ws, tabs_cdp) if is_alive() else ("", "")
+def autofill_origin(entry_origin: str, username: str, password: str) -> tuple[str, str, str]:
+    if nb.is_available():
+        if not nb.is_running():
+            raise LookupError("Open a webpage in the Built-In Browser first to autofill.")
+        live_url, _ = nb.refresh_meta()
+        expected = vault_store.require_autofill_origin(entry_origin, live_url)
+        return str(nb.eval_js(vault_store.build_autofill_js(username, password, expected)) or ""), expected, live_url
+    with _LOCK:
         if not is_alive():
-            return "", ""
-        _parse_meta(cdp_ws.cdp_send_batch(str(_SESSION["ws_url"]), [("Runtime.evaluate", {"expression": "JSON.stringify({url: location.href, title: document.title})", "returnByValue": True})])[0])
-        return str(_SESSION["url"]), str(_SESSION["title"])
+            raise LookupError("Open a webpage in the Built-In Browser first to autofill.")
+        return meta_cdp.autofill_origin_cdp(_SESSION, str(_SESSION["ws_url"]), entry_origin, username, password, cdp_ws, tabs_cdp)
 def run_resize(w: int, h: int, dpr: float = 1.0, scheme: str | None = None) -> None:
     if nb.is_available():
         return

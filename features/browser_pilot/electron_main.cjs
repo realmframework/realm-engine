@@ -115,6 +115,22 @@ async function browserCommand(method, params) {
   }
 }
 
+function canonicalOrigin(raw) {
+  if (typeof raw !== 'string') return '';
+  const clean = raw.trim();
+  if (!clean || /[\x00-\x1f\x7f\s]/.test(clean)) return '';
+  try {
+    const parsed = new URL(clean);
+    if ((parsed.protocol !== 'http:' && parsed.protocol !== 'https:') || parsed.username || parsed.password) return '';
+    const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
+    if (!host || host === '0.0.0.0' || host === '::' || host === '[::]') return '';
+    const isDefault = (parsed.protocol === 'https:' && parsed.port === '443') || (parsed.protocol === 'http:' && parsed.port === '80');
+    return parsed.protocol + '//' + host + (parsed.port && !isDefault ? ':' + parsed.port : '');
+  } catch {
+    return '';
+  }
+}
+
 async function pageCommand(window, method, params) {
   if (method === 'Browser.getWindowForTarget') return { windowId: window.id, bounds: window.getContentBounds() };
   if (method === 'Browser.setWindowBounds') {
@@ -123,11 +139,30 @@ async function pageCommand(window, method, params) {
     window.setContentSize(Math.min(4096, Math.max(280, width)), Math.min(4096, Math.max(240, height)));
     return {};
   }
+  const contents = window.webContents;
+  if (method === 'Realm.getPageMeta') {
+    return {
+      url: contents.getURL() || '',
+      title: contents.getTitle() || '',
+      origin: contents.mainFrame?.origin || '',
+    };
+  }
+  if (method === 'Realm.autofillOrigin') {
+    const expected = canonicalOrigin(params.expectedOrigin);
+    const liveUrl = contents.getURL() || '';
+    const liveOrigin = canonicalOrigin(liveUrl);
+    const frameOrigin = contents.mainFrame ? canonicalOrigin(contents.mainFrame.origin || '') : '';
+    if (!contents.mainFrame || !expected || !liveOrigin || liveOrigin !== expected || frameOrigin !== expected) {
+      return { status: 'origin_mismatch', url: liveUrl };
+    }
+    if (typeof params.script !== 'string' || !params.script) throw new Error('Missing autofill script.');
+    const outcome = await contents.mainFrame.executeJavaScriptInIsolatedWorld(1, [{ code: params.script }]);
+    return { status: typeof outcome === 'string' ? outcome : '', url: liveUrl };
+  }
   if (method === 'Page.navigate' && typeof params.url === 'string' &&
       !/^https?:\/\//i.test(params.url) && params.url !== 'about:blank') {
     throw new Error('Browser Pilot accepts web URLs.');
   }
-  const contents = window.webContents;
   if (method === 'Page.startScreencast') contents.setBackgroundThrottling(false);
   try {
     return await contents.debugger.sendCommand(method, params);

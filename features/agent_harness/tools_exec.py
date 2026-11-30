@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from core.autonomy import ActionTier
-from core.subprocess_utils import run_utf8
+from core.subprocess_utils import run_utf8, safe_git_argv, sanitized_subprocess_env
 
 EXEC_TOOL_SCHEMAS: list[dict[str, Any]] = [
     {"type": "function", "function": {"name": "vault_search", "description": "Search indexed workspace knowledge passages using Hybrid RAG.", "parameters": {"type": "object", "properties": {"query": {"type": "string"}, "top_k": {"type": "integer", "default": 5}}, "required": ["query"]}}},
@@ -64,7 +64,7 @@ def detect_verify_presets(cwd: Path) -> list[dict[str, object]]:
 
 def _run_argv(argv: list[str], cwd: Path, timeout: float = 45.0) -> tuple[bool, str]:
     try:
-        proc = run_utf8(argv, cwd=cwd, timeout=timeout, check=False)
+        proc = run_utf8(argv, cwd=cwd, timeout=timeout, env=sanitized_subprocess_env(), check=False)
     except FileNotFoundError:
         return False, f"Command not found: {argv[0]}"
     except subprocess.TimeoutExpired:
@@ -76,15 +76,15 @@ def _run_argv(argv: list[str], cwd: Path, timeout: float = 45.0) -> tuple[bool, 
 
 
 def tool_git_status(cwd: Path) -> tuple[bool, str, str]:
-    ok, out = _run_argv(["git", "status", "--short", "--branch"], cwd, timeout=10.0)
+    ok, out = _run_argv(safe_git_argv(["status", "--short", "--branch"]), cwd, timeout=10.0)
     return ok, out, ""
 
 
 def tool_git_diff(cwd: Path, path: str = "") -> tuple[bool, str, str]:
-    argv = ["git", "diff", "--no-color"]
+    args = ["diff", "--no-ext-diff", "--no-color"]
     if path.strip() and ".." not in Path(path).parts and not path.startswith("-"):
-        argv.extend(["--", path.strip()])
-    ok, out = _run_argv(argv, cwd, timeout=12.0)
+        args.extend(["--", path.strip()])
+    ok, out = _run_argv(safe_git_argv(args), cwd, timeout=12.0)
     return ok, out, out if ok else ""
 
 
@@ -92,10 +92,10 @@ def tool_git_commit(cwd: Path, message: str) -> tuple[bool, str, str]:
     msg = (message or "").strip()[:200]
     if not msg:
         return False, "Commit message is required.", ""
-    ok_a, out_a = _run_argv(["git", "add", "-A"], cwd, timeout=15.0)
+    ok_a, out_a = _run_argv(safe_git_argv(["add", "-A"]), cwd, timeout=15.0)
     if not ok_a:
         return False, out_a, ""
-    ok_c, out_c = _run_argv(["git", "commit", "-m", msg], cwd, timeout=20.0)
+    ok_c, out_c = _run_argv(safe_git_argv(["commit", "-m", msg]), cwd, timeout=20.0)
     return ok_c, out_c, ""
 
 

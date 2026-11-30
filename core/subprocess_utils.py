@@ -9,7 +9,26 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from core.secrets import ENV_VARS as _SECRET_ENV_VARS
+
 WIN_CREATE_NO_WINDOW = 0x08000000
+_SENSITIVE_ENV_KEYS: frozenset[str] = frozenset({
+    *_SECRET_ENV_VARS.values(),
+    "REALM_LOCAL_API_TOKEN",
+    "REALM_CHANNELS_WEBHOOK_TOKEN",
+    "REALM_TELEGRAM_BOT_TOKEN",
+    "REALM_IP_SALT",
+    "REALM_CUSTOM_API_KEY",
+    "REALM_COMPANION_SECRET",
+    "REALM_DESKTOP_ACCESS_KEY",
+    "GIT_EXTERNAL_DIFF",
+    "GIT_SSH",
+    "GIT_SSH_COMMAND",
+    "GIT_ASKPASS",
+    "SSH_ASKPASS",
+    "GIT_CONFIG_PARAMETERS",
+    "GIT_CONFIG_COUNT",
+})
 _MACOS_EXTRA_PATHS = (
     "/opt/homebrew/bin",
     "/opt/homebrew/sbin",
@@ -53,6 +72,36 @@ def resolve_command_argv(argv: list[str]) -> list[str]:
         if resolved := shutil.which(head):
             return [resolved, *argv[1:]]
     return list(argv)
+
+
+def sanitized_subprocess_env(extra: dict[str, str] | None = None) -> dict[str, str]:
+    """Return a copy of os.environ with REALM/provider API secrets and Git execution hooks stripped."""
+    cleaned = {
+        key: val
+        for key, val in os.environ.items()
+        if key.upper() not in _SENSITIVE_ENV_KEYS and not key.upper().startswith("GIT_CONFIG_KEY_") and not key.upper().startswith("GIT_CONFIG_VALUE_")
+    }
+    if extra:
+        cleaned.update(extra)
+    return cleaned
+
+
+def safe_git_argv(args: list[str], *, allow_remote: bool = False) -> list[str]:
+    """Prefix git invocations with config overrides that block untrusted repo .git/config code execution."""
+    flags = [
+        "git",
+        "-c", "core.fsmonitor=false",
+        "-c", "diff.external=",
+        "-c", "core.pager=cat",
+        "-c", "protocol.ext.allow=never",
+    ]
+    if not allow_remote:
+        flags.extend([
+            "-c", "core.sshCommand=false",
+            "-c", "credential.helper=",
+            "-c", f"core.hooksPath={os.devnull}",
+        ])
+    return [*flags, *args]
 
 
 def run_utf8(

@@ -11,18 +11,41 @@ _MAX_STORE_CHARS = 256_000
 _SOURCE_HEADING = re.compile(r"(?m)^#[ \t]+([^\r\n]+)$")
 _LEGACY_CODE = re.compile(r"(?m)^## Lines \d+–\d+\n```json\n([\s\S]*?)^```[ \t]*$")
 _PRIVATE_KEY = re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----")
-_CREDENTIAL_FIELDS = frozenset({"client_secret", "private_key", "access_token", "refresh_token", "api_key", "secret_access_key", "aws_secret_access_key"})
+_CREDENTIAL_FIELDS = frozenset({
+    "client_secret", "private_key", "access_token", "refresh_token", "api_key",
+    "secret_access_key", "aws_secret_access_key", "telegram_bot_token", "webhook_token",
+})
 
 
-def _credential_map(value: object) -> bool:
+def _is_login_vault_entries(items: object) -> bool:
+    if not isinstance(items, list) or not items:
+        return False
+    return any(
+        isinstance(row, dict)
+        and isinstance(row.get("password"), str)
+        and bool(row["password"].strip())
+        and any(isinstance(row.get(k), str) and row[k].strip() for k in ("origin", "username"))
+        for row in items[:200]
+    )
+
+
+def _credential_map(value: object, depth: int = 0) -> bool:
+    if depth > 6:
+        return False
+    if isinstance(value, list):
+        return any(_credential_map(item, depth + 1) for item in value[:200])
     if not isinstance(value, dict) or not value:
         return False
-    if value.keys() <= ENV_VARS.keys() and all(isinstance(item, str) and item.strip() for item in value.values()):
+    if value.keys() <= ENV_VARS.keys() and any(isinstance(item, str) and item.strip() for item in value.values()):
         return True
-    return any(
-        key.casefold() in _CREDENTIAL_FIELDS and isinstance(item, str) and item.strip()
+    if _is_login_vault_entries(value.get("entries")):
+        return True
+    if any(
+        isinstance(key, str) and key.casefold() in _CREDENTIAL_FIELDS and isinstance(item, str) and item.strip()
         for key, item in value.items()
-    )
+    ):
+        return True
+    return any(_credential_map(item, depth + 1) for item in value.values() if isinstance(item, (dict, list)))
 
 
 def _parse_candidate(text: str) -> bool:

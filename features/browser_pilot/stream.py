@@ -69,23 +69,29 @@ def extract_rendered_dom() -> dict[str, str]:
     ws_url, url, title = session.active_page_meta()
     if not ws_url:
         raise ValueError("No active browser session — navigate to a URL first.")
+    live_url, live_title = session.refresh_meta()
     res = cdp_ws.cdp_send_batch(ws_url, [("Runtime.evaluate", {"expression": "document.documentElement.outerHTML", "returnByValue": True})])[0]
     raw_html = str(inner.get("value") or "") if isinstance((inner := res.get("result")), dict) else ""
-    return {"url": url, "title": title, "raw_html": raw_html[:350_000]}
+    return {"url": live_url or url, "title": live_title or title, "raw_html": raw_html[:350_000]}
 
 
 def extract_interactive_elements() -> dict[str, object]:
     ws_url, url, title = session.active_page_meta()
     if not ws_url:
         return {"url": "", "title": "", "text": "", "targets": []}
+    live_url, live_title = session.refresh_meta()
+    auth_url, auth_title = live_url or url, live_title or title
     res = cdp_ws.cdp_send_batch(ws_url, [("Runtime.evaluate", {"expression": _A11Y_JS, "returnByValue": True})])[0]
     val = str(inner.get("value") or "") if isinstance((inner := res.get("result")), dict) else ""
     try:
         if val.startswith("{") and isinstance((parsed := json.loads(val)), dict):
-            return parsed
+            text = str(parsed.get("text") or "")[:3500]
+            raw_targets = parsed.get("targets")
+            targets = raw_targets[:40] if isinstance(raw_targets, list) else []
+            return {"url": auth_url, "title": auth_title, "text": text, "targets": targets}
     except ValueError:
         pass
-    return {"url": url, "title": title, "text": "", "targets": []}
+    return {"url": auth_url, "title": auth_title, "text": "", "targets": []}
 
 
 async def sse_screencast(request: Request) -> AsyncIterator[str]:

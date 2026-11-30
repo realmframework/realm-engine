@@ -46,7 +46,7 @@ async def request_browser_step(
         messages = fold_unavailable_reasoning_history(messages)
     text_mode = any(message.get("text_tool_mode") for message in messages)
     if text_mode:
-        result = await call_tools(text_tool_messages(messages, tools), [], config, temperature=temperature, max_tokens=max_tokens, **options)
+        result = await call_tools(text_tool_messages(messages, tools), [], config, temperature=temperature, max_tokens=max_tokens, allow_text_tool_calls=True, **options)
     else:
         result = await call_tools(messages, tools, config, temperature=temperature, max_tokens=max_tokens, **options)
         if result.get("tools_unsupported") and config.provider in _TEXT_FALLBACK_PROVIDERS and tools:
@@ -54,7 +54,7 @@ async def request_browser_step(
             if not is_allowed():
                 return {"error": _BROWSER_ACCESS_CHANGED}
             text_mode = True
-            result = await call_tools(text_tool_messages(messages, tools), [], config, temperature=temperature, max_tokens=max_tokens, **options)
+            result = await call_tools(text_tool_messages(messages, tools), [], config, temperature=temperature, max_tokens=max_tokens, allow_text_tool_calls=True, **options)
     calls = result.get("tool_calls") or []
     names = {tool["function"]["name"] for tool in tools}
     if tools and (len(calls) > 4 or any(call.get("name") not in names for call in calls)):

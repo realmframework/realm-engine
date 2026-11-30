@@ -34,7 +34,7 @@ _RESPONSES_URLS = {
 _to_anthropic_tools = _tp.to_anthropic_tools
 
 
-async def call_model_with_tools(messages: list[dict[str, Any]], tools: list[dict[str, Any]], config: TutorConfig, *, temperature: float = 0.2, max_tokens: int = 2048, use_responses: bool = False, may_send: Callable[[], bool] | None = None) -> dict[str, Any]:
+async def call_model_with_tools(messages: list[dict[str, Any]], tools: list[dict[str, Any]], config: TutorConfig, *, temperature: float = 0.2, max_tokens: int = 2048, use_responses: bool = False, may_send: Callable[[], bool] | None = None, allow_text_tool_calls: bool = False) -> dict[str, Any]:
     """Invoke configured local/cloud model with native tool schemas + automatic JSON fallback."""
     check_cancelled()
     if may_send is not None and not may_send():
@@ -126,7 +126,7 @@ async def call_model_with_tools(messages: list[dict[str, Any]], tools: list[dict
         if use_responses:
             parsed = parse_responses_result(data, {tool["function"]["name"] for tool in tools})
         else:
-            parsed = parse_tool_response(config.provider, data)
+            parsed = parse_tool_response(config.provider, data, allow_text_tool_calls=allow_text_tool_calls)
         u: dict[str, Any] = parsed["usage"] if isinstance(parsed.get("usage"), dict) else {}
         in_t, out_t = int(u.get("prompt_tokens") or est_tokens), int(u.get("completion_tokens") or 128)
         _budget.reconcile_budget(config.provider, est_tokens, cost, in_t + out_t, _budget.estimate_tokens_cost(in_t, out_t, config.provider))
