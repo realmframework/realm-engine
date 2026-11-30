@@ -66,7 +66,7 @@ def build_router(config: Callable[[], contracts.WorkspaceConfig], index: Callabl
         history = mr.trim_history_for_model(history[-2:] if active.eco_mode else history, eff_prov, eff_model, summary)
         fmt_instr = "\n\n".join(p for p in (build_format_instruction(fmt) if fmt else "", payload.instruction_prefix.strip()) if p)
         p_tokens = cm.approx_tokens(persona_instr)
-        use_browser = bool(not intent and payload.ask_tutor and call_tools is not None and browser_tools.should_use_browser_tools(payload.query, browser_bridge))
+        use_browser = bool(not intent and payload.ask_tutor and call_tools is not None and browser_tools.should_use_browser_tools(payload.query, browser_bridge, recent_messages=[t for pair in history[-2:] for t in pair if t]))
         async def _generate() -> AsyncIterator[str]:
             token, emitted, thought, meta = cancellation.begin_request(x_request_id), [], [], {}
             try:

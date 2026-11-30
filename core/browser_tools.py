@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import re
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from typing import Any
 
@@ -12,6 +11,8 @@ from core.browser_tool_context import call_browser_model
 from core.browser_tool_page import (
     browser_system_note,
     format_browser_snapshot,
+    is_explicit_browser_intent,
+    is_open_browser_intent,
     manual_message,
     needs_verification,
 )
@@ -22,30 +23,22 @@ from core.tool_messages import assistant_tool_step
 
 BrowserBridge = dict[str, Callable[..., Any]]
 
-_EXPLICIT_BROWSER_RE = re.compile(
-    r"^\s*https?://\S+\s*$"
-    r"|\b(?:open|visit|(?:go|browse|navigate)\s+to|read|summarize|check|clip|öffne|lies|abre|visita|resume)\s+(?:the\s+)?(?:url\s+)?https?://"
-    r"|\b(?:use|open|in|on|with|im|auf|mit|öffne|nutze|abre|usa|en)\s+"
-    r"(?:(?:the|my|open|built-in|den|dem|el|mi)\s+)*(?:browser|broser|navegador)\b"
-    r"|\b(?:search|look\s*up|suche|such|busca)\s+(?:(?:on|in|with|using|auf|im|mit|en)\s+)?(?:google|duckduckgo|bing|wikipedia)\b",
-    re.IGNORECASE,
-)
-_OPEN_PAGE_RE = re.compile(
-    r"\b(?:(?:this|current|active|open) (?:web\s*)?(?:page|tab|site)|"
-    r"dies(?:e|em|er|en) (?:webseite|seite|tab)|esta (?:página|pestaña|web))\b",
-    re.IGNORECASE,
-)
-
 BROWSER_TOOL_SCHEMAS: list[dict[str, Any]] = [
     {"type": "function", "function": {"name": "browser_read", "description": "Read the currently open page in the user's Built-In Browser (URL, title, visible text, and numbered interactive elements).", "parameters": {"type": "object", "properties": {}}}},
-    {"type": "function", "function": {"name": "browser_open", "description": "Navigate the user's Built-In Browser split pane to a public http(s) URL (for example https://www.google.com/search?q=capital+of+france or any website).", "parameters": {"type": "object", "properties": {"url": {"type": "string", "description": "Public http(s) URL to open."}}, "required": ["url"]}}},
+    {"type": "function", "function": {"name": "browser_open", "description": "Navigate the user's Built-In Browser split pane to a public http(s) URL (for web search prefer https://html.duckduckgo.com/html/?q=your+query, or open any direct website URL).", "parameters": {"type": "object", "properties": {"url": {"type": "string", "description": "Public http(s) URL to open."}}, "required": ["url"]}}},
     {"type": "function", "function": {"name": "browser_act", "description": "Scroll the open browser page to see more content. Clicking, typing and form submission require user interaction.", "parameters": {"type": "object", "properties": {"action": {"type": "string", "enum": ["scroll"]}, "delta_y": {"type": "integer", "description": "Pixels to scroll down (positive) or up (negative)."}}, "required": ["action"]}}},
     {"type": "function", "function": {"name": "browser_clip", "description": "Save the current Built-In Browser page as clean Markdown into the user's workspace.", "parameters": {"type": "object", "properties": {"filename": {"type": "string", "description": "Optional filename slug."}}}}},
 ]
 
 
-def should_use_browser_tools(user_text: str, bridge: BrowserBridge | None) -> bool:
-    """Enable live Built-In Browser tools when user asks to browse or references an open browser tab."""
+def should_use_browser_tools(
+    user_text: str,
+    bridge: BrowserBridge | None,
+    *,
+    browser_visible: bool = False,
+    recent_messages: Sequence[str] | None = None,
+) -> bool:
+    """Enable live Built-In Browser tools when user asks to browse or works with an open browser pane."""
     if not bridge or not user_text.strip():
         return False
     try:
@@ -53,10 +46,12 @@ def should_use_browser_tools(user_text: str, bridge: BrowserBridge | None) -> bo
             return False
     except Exception:
         return False
-    if _EXPLICIT_BROWSER_RE.search(user_text):
+    if is_explicit_browser_intent(user_text):
         return True
-    if not _OPEN_PAGE_RE.search(user_text):
+    if not is_open_browser_intent(user_text, recent_messages):
         return False
+    if browser_visible:
+        return True
     try:
         st = bridge["status"]()
         return bool(isinstance(st, dict) and st.get("running") and st.get("url"))
@@ -92,6 +87,7 @@ def _run_tool_sync(
         "action": action, "verification_required": needs_verification(res),
     }
 
+
 async def run_browser_tool_loop(
     messages: Sequence[Mapping[str, Any]], tcfg: TutorConfig, call_tools: CallToolsFn, bridge: BrowserBridge,
     *, temperature: float = 0.2, max_steps: int = 6, workspace_context: str = "",
@@ -102,15 +98,19 @@ async def run_browser_tool_loop(
         return
     if seed[0].get("role") != "system":
         seed.insert(0, {"role": "system", "content": ""})
-    seed[0]["content"] = str(seed[0].get("content") or "") + browser_system_note()
     status = await asyncio.to_thread(bridge["status"]) if "status" in bridge else {}
+    open_url = str(status.get("url") or "") if isinstance(status, dict) and status.get("running") else ""
+    open_title = str(status.get("title") or "") if isinstance(status, dict) and status.get("running") else ""
+    seed[0]["content"] = str(seed[0].get("content") or "") + browser_system_note(open_url=open_url, open_title=open_title)
     if isinstance(status, dict) and status.get("running") and needs_verification(status):
         yield {"type": "token", "delta": manual_message(tcfg.response_language, verification=True)}
         return
     size = await asyncio.to_thread(model_context_window, tcfg.provider, tcfg.model)
     steps: list[list[dict[str, Any]]] = []
+
     def is_allowed() -> bool:
         return not bridge["is_local_only"]() and bool(bridge["is_enabled"]())
+
     for step in range(max_steps + 1):
         tools = BROWSER_TOOL_SCHEMAS if step < max_steps else []
         parsed = await call_browser_model(seed, steps, tools, tcfg, call_tools, size, temperature, workspace_context, is_allowed)
@@ -125,6 +125,8 @@ async def run_browser_tool_loop(
         if not calls:
             if text:
                 yield {"type": "token", "delta": text}
+            else:
+                yield {"type": "error", "detail": "The AI model finished without returning a browser answer. Try again or switch models."}
             return
         group = [assistant_tool_step(parsed, calls, tcfg.provider, tcfg.model)]
         for c in calls:

@@ -80,7 +80,8 @@ function cpCollectContext() {
   const activeWf = (typeof isModuleEnabled !== "function" || isModuleEnabled("workflows")) ? cpActiveWf() : null;
   const workflowSummary = activeWf ? JSON.stringify({ id: activeWf.id, name: activeWf.name, trigger_kind: activeWf.trigger_kind, nodes: activeWf.nodes, edges: activeWf.edges }).slice(0, 4400) : "";
   const agentsSummary = typeof agentTeam !== "undefined" && Array.isArray(agentTeam) && agentTeam.length ? agentTeam.map(function (a) { return a.id + " (" + a.name + (a.realm_class ? " · class=" + a.realm_class : "") + " · " + a.role + " · palette=" + a.palette + ")"; }).join("\n").slice(0, 3800) : "";
-  return { view: view, doc_id: ft ? String(ft.docId || "") : "", filename: ft ? String(ft.filename || "") : "", doc_content: String(docContent || "").slice(0, 23000), doc_readonly: ft ? Boolean(ft.readOnly) : false, work_summary: workSummary.slice(0, 5800), workflow_summary: workflowSummary, agents_summary: agentsSummary };
+  const bpOpen = Boolean(typeof wbLayout !== "undefined" && wbLayout.splitOpen && wbLayout.splitMode === "browser");
+  return { view: view, doc_id: ft ? String(ft.docId || "") : "", filename: ft ? String(ft.filename || "") : "", doc_content: String(docContent || "").slice(0, 23000), doc_readonly: ft ? Boolean(ft.readOnly) : false, work_summary: workSummary.slice(0, 5800), workflow_summary: workflowSummary, agents_summary: agentsSummary, browser_pane_open: bpOpen };
 }
 
 function cpStartersForView() {
@@ -285,7 +286,7 @@ async function cpSendPrompt(rawText) {
     if (!res.ok) { const e = await safeJson(res); throw new Error((e && e.detail) || "Copilot unavailable."); }
     await readSseStream(res, function (ev, d) {
       if (ev === "meta" && d) { aiMsg.meta = d; renderCopilotThread(); if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); } }
-      else if (ev === "browser_sync" && d) { aiMsg.tools.push((d.action || "browser") + (d.url ? (" · " + d.url) : "")); if (typeof syncAgentBrowserPane === "function") { syncAgentBrowserPane(d); } if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); } }
+      else if (ev === "browser_sync" && d) { aiMsg.tools.push((d.action || "browser") + (d.url ? (" · " + d.url) : "")); aiMsg.statusNote = ((d.action === "navigate" ? "Opened " : "Reading ") + String(d.title || d.url || "page")).slice(0, 56); renderCopilotThread(); if (typeof syncAgentBrowserPane === "function") { syncAgentBrowserPane(d); } if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); } }
       else if (ev === "thinking" && d && d.delta) { aiMsg.thinking += String(d.delta); aiMsg.statusNote = String(d.delta).trim().split("\n").pop() || t("cp_thinking"); renderCopilotThread(); if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); } }
       else if (ev === "token" && d && d.delta) { aiMsg.content += String(d.delta); renderCopilotThread(); }
       else if (ev === "done" && d) {

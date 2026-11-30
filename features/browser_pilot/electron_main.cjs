@@ -145,6 +145,7 @@ async function pageCommand(window, method, params) {
       url: contents.getURL() || '',
       title: contents.getTitle() || '',
       origin: contents.mainFrame?.origin || '',
+      loading: contents.isLoading(),
     };
   }
   if (method === 'Realm.autofillOrigin') {

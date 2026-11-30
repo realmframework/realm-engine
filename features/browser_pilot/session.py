@@ -95,12 +95,9 @@ def run_navigate(root: Path, safe_url: str, *, viewport_w: int = 0, viewport_h: 
         ws_url = tabs_cdp.ensure_tab_ws(_SESSION, root, launcher, cdp_ws, _apply_window_and_metrics, dev=browser_network.development_destination(safe_url))
         if was_alive and changed:
             _apply_window_and_metrics(ws_url)
+        prev_url = str(_SESSION.get("url") or "")
         cdp_ws.cdp_send_batch(ws_url, [("Page.navigate", {"url": safe_url})])
-        for _ in range(5):
-            time.sleep(0.22)
-            res = cdp_ws.cdp_send_batch(ws_url, [("Runtime.evaluate", {"expression": "document.readyState", "returnByValue": True})])[0]
-            if isinstance(r := res.get("result"), dict) and r.get("value") in {"interactive", "complete"}:
-                break
+        meta_cdp.wait_navigation_ready(ws_url, prev_url, cdp_ws)
         _capture_state(ws_url)
         return str(_SESSION["url"] or safe_url), str(_SESSION["title"] or safe_url)
 def run_interact(req: bc.BrowserInteractRequest) -> None:

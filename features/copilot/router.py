@@ -66,7 +66,7 @@ def build_router(
         eff_temp = max(0.0, min(1.0, float(agent.temperature)))
         eff_provider = cast(ProviderName, eff_prov)
         tcfg = build_workspace_tutor_config(cfg, eff_provider, eff_model, eff_key, temperature=eff_temp)
-        use_browser = not intent and call_tools is not None and browser_tools.should_use_browser_tools(latest.content, browser_bridge)
+        use_browser = not intent and call_tools is not None and browser_tools.should_use_browser_tools(latest.content, browser_bridge, browser_visible=body.context.browser_pane_open, recent_messages=[m.content for m in body.messages[-5:-1]])
         prompt_msgs = [] if intent else service.build_copilot_messages(body, cfg.language, agent.name, persona_instr, fmt_instr, include_context=not use_browser, allow_actions=not use_browser)
         aut_state = await asyncio.to_thread(autonomy.load_autonomy_state, root)
         run_meta: dict[str, object] = {

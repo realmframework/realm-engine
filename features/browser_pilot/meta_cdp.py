@@ -39,6 +39,29 @@ def fetch_page_meta(sess: dict[str, Any], ws_url: str, cdp_mod: Any, tabs_mod: A
     return apply_meta(sess, tabs_mod, tree)
 
 
+def wait_navigation_ready(ws_url: str, prev_url: str, cdp_mod: Any, *, max_polls: int = 14) -> None:
+    """Wait until Electron finishes committing and loading a Page.navigate (never breaking on the old page)."""
+    import time
+    for tick in range(max_polls):
+        time.sleep(0.24)
+        try:
+            batch = cdp_mod.cdp_send_batch(ws_url, [("Realm.getPageMeta", {}), ("Runtime.evaluate", {"expression": "document.readyState", "returnByValue": True})])
+        except (OSError, RuntimeError):
+            break
+        meta, ev = batch[0] if batch else {}, batch[1] if len(batch) > 1 else {}
+        live_url = str(meta.get("url") or "") if isinstance(meta, dict) else ""
+        loading = bool(meta.get("loading")) if isinstance(meta, dict) and "loading" in meta else None
+        ready = str(r.get("value") or "") if isinstance((r := ev.get("result") if isinstance(ev, dict) else None), dict) else ""
+        committed = bool(live_url and live_url != "about:blank" and (live_url != prev_url or tick >= 2))
+        if loading is False and committed and ready == "complete":
+            time.sleep(0.15)
+            return
+        if loading is None and ready in {"interactive", "complete"} and (committed or not live_url):
+            return
+        if committed and tick >= 8 and ready in {"interactive", "complete"}:
+            return
+
+
 def capture_state(sess: dict[str, Any], ws_url: str, cdp_mod: Any, tabs_mod: Any) -> None:
     """Atomically capture browser-process metadata and a bounded JPEG screenshot."""
     clip = tabs_mod.screenshot_clip(sess)

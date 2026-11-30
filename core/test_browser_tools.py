@@ -54,9 +54,22 @@ def test_should_use_browser_tools_matches_explicit_and_open_tab_and_respects_loc
     assert browser_tools.should_use_browser_tools("Summarize Google Cloud deployment guidelines", on_open) is False
     assert browser_tools.should_use_browser_tools("Find the note on prompt design", on_open) is False
     assert browser_tools.should_use_browser_tools("open https://realmframework.org in the browser", on_closed) is True
+    assert browser_tools.should_use_browser_tools("search for niflheim records, open the page and tell me what is tha tpage about", on_open) is True
+    assert browser_tools.should_use_browser_tools("search for niflheim records", on_closed, browser_visible=True) is True
+    assert browser_tools.should_use_browser_tools("tell me what it says", on_open, recent_messages=["I opened Google. Tell me what to search for."]) is True
+    assert browser_tools.should_use_browser_tools("open niflheimrecords.com", on_closed) is True
+    assert browser_tools.should_use_browser_tools("open main.py", on_closed) is False
+    assert browser_tools.should_use_browser_tools("search my notes for niflheim", on_open) is False
     assert browser_tools.should_use_browser_tools("what is 2 + 2?", on_closed) is False
     assert browser_tools.should_use_browser_tools("use the open browser to search google", locked) is False
     assert browser_tools.should_use_browser_tools("use the open browser to search google", disabled) is False
+
+    from core.browser_tool_page import format_browser_snapshot
+    snap = format_browser_snapshot({
+        "url": "https://html.duckduckgo.com/html/?q=niflheim+records", "title": "DDG", "text": "Results",
+        "targets": [{"index": 1, "label": "Niflheim Records", "href": "//duckduckgo.com/l/?uddg=https%3A%2F%2Fniflheimrecords.com%2F&rut=abc"}],
+    })
+    assert "href=https://niflheimrecords.com/" in snap and "duckduckgo.com/l/" not in snap
 
 
 def test_run_browser_tool_loop_executes_read_fill_submit_and_emits_browser_sync() -> None:

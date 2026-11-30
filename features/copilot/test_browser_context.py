@@ -111,3 +111,39 @@ def test_browser_verification_stops_before_another_tool_or_model_call(
     assert "Complete the check in the open browser" in text and "event: done" in text
     assert model_calls == (0 if already_open else 1)
     assert visits == ([] if already_open else [_SEARCH])
+
+
+def test_copilot_followup_search_with_open_browser_pane_uses_browser_tools(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    visits: list[str] = []
+    seen_sys: list[str] = []
+
+    def navigate(url: str) -> dict[str, object]:
+        visits.append(url)
+        if "duckduckgo" in url:
+            return {"url": url, "title": "DDG", "text": "Niflheim Records", "targets": [{"index": 1, "label": "Niflheim Records", "href": "//duckduckgo.com/l/?uddg=https%3A%2F%2Fniflheimrecords.com%2F&rut=1"}]}
+        return {"url": url, "title": "Niflheim Records", "text": "Independent underground music label.", "targets": []}
+
+    async def tools(messages: list[dict[str, Any]], _tools: list[dict[str, Any]], _cfg: object, **_kw: Any) -> dict[str, object]:
+        seen_sys.append(str(messages[0]["content"]))
+        if len(seen_sys) == 1:
+            return _call("browser_open", 1, url="https://html.duckduckgo.com/html/?q=niflheim+records")
+        if len(seen_sys) == 2:
+            assert "href=https://niflheimrecords.com/" in str(messages[-1]["content"])
+            return _call("browser_open", 2, url="https://niflheimrecords.com/")
+        return {"text": "Niflheim Records is an independent underground music label."}
+
+    bridge = {"is_enabled": lambda: True, "is_local_only": lambda: False, "status": lambda: {"running": True, "url": "https://www.google.com/", "title": "Google"}, "navigate": navigate}
+    res = _client(tmp_path, monkeypatch, tools, bridge).post("/api/copilot/chat/stream", json={
+        "model": "deepseek-flash", "provider": "deepseek", "api_key": "k", "agent_id": "saga",
+        "context": {"view": "chat", "browser_pane_open": True},
+        "messages": [
+            {"role": "user", "content": "open google on the broser"},
+            {"role": "assistant", "content": "Google is open — tell me what to search for."},
+            {"role": "user", "content": "search for niflheim records, open the page and tell me what is tha tpage about"},
+        ],
+    })
+    assert res.status_code == 200 and "independent underground music label" in res.text
+    assert "<untrusted_open_tab" in seen_sys[0] and "https://www.google.com/" in seen_sys[0]
+    assert visits == ["https://html.duckduckgo.com/html/?q=niflheim+records", "https://niflheimrecords.com/"]

@@ -42,6 +42,7 @@ class CopilotContext(StrictModel):
     work_summary: str = Field(default="", max_length=6000)
     workflow_summary: str = Field(default="", max_length=6000)
     agents_summary: str = Field(default="", max_length=4000)
+    browser_pane_open: bool = False
 
 
 class CopilotChatRequest(StrictModel):
