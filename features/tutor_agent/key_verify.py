@@ -4,8 +4,13 @@ from __future__ import annotations
 
 import httpx
 
-from core.custom_endpoint import custom_models_url, resolve_custom_settings
-from core.runtime import is_loopback_url, ollama_base_url
+from core.custom_endpoint import (
+    custom_models_url,
+    pin_custom_url,
+    resolve_custom_settings,
+)
+from core.http_body import request_capped
+from core.runtime import ollama_base_url
 from core.secrets import ENV_VARS, get_api_key
 from features.tutor_agent.models_discovery import filter_chat_models
 from features.tutor_agent.providers import (
@@ -61,9 +66,19 @@ def verify_provider_key(provider: str, api_key: str | None = None) -> dict[str, 
     if target is None:
         return {"ok": True, "status": "saved", "models_count": 0}
     url, headers = target
+    req_url, req_headers, ext = url, dict(headers), {}
+    if clean_provider == "custom":
+        try:
+            req_url, host_hdr, ext = pin_custom_url(url)
+            req_headers.update(host_hdr)
+        except ValueError:
+            return {"ok": False, "status": "unreachable", "models_count": 0}
     try:
-        with httpx.Client(trust_env=not is_loopback_url(url), follow_redirects=False, timeout=VERIFY_TIMEOUT_SECONDS) as client:
-            response = client.get(url, headers=headers)
+        with httpx.Client(trust_env=False, follow_redirects=False, timeout=VERIFY_TIMEOUT_SECONDS) as client:
+            if hasattr(client, "stream"):
+                response = request_capped(client, "GET", req_url, limit=512_000, headers=req_headers, extensions=ext)
+            else:
+                response = client.get(req_url, headers=req_headers)
     except httpx.HTTPError:
         return {"ok": False, "status": "unreachable", "models_count": 0}
     code = int(response.status_code)

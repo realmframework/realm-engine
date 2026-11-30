@@ -93,3 +93,22 @@ def has_windows_webview2() -> bool:
         return True
     except (OSError, ValueError):
         return False
+
+
+def focus_windows_window(title: str = "REALM Engine") -> bool:
+    """Bring an existing Windows REALM Engine native window to the foreground."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+
+        if (user32 := getattr(getattr(ctypes, "windll", None), "user32", None)) is None:
+            return False
+        hwnd = user32.FindWindowW(None, title)
+        if not hwnd:
+            return False
+        user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        user32.SetForegroundWindow(hwnd)
+        return True
+    except (OSError, AttributeError, ValueError):
+        return False

@@ -8,6 +8,7 @@ import math
 import re
 import xml.etree.ElementTree as ET
 import zipfile
+import zlib
 from datetime import datetime
 from pathlib import Path
 
@@ -36,17 +37,17 @@ def _extract_xml_bytes(filename: str, raw: bytes) -> bytes:
     if filename.lower().endswith(".zip") or raw[:4] == b"PK\x03\x04":
         try:
             check_zip_member_count(raw, 4096)
-        except OverflowError as exc:
-            raise ValueError("Apple Health ZIP contains too many members.") from exc
-        with zipfile.ZipFile(io.BytesIO(raw)) as zf:
-            xmls = [n for n in zf.namelist() if n.lower().endswith("export.xml") and not n.startswith("__MACOSX")]
-            if not xmls:
-                raise ValueError("ZIP archive does not contain an Apple Health export.xml file.")
-            info = zf.getinfo(xmls[0])
-            if info.file_size > MAX_IMPORT_BYTES:
-                raise ValueError("Apple Health export.xml exceeds the 50 MiB local import limit.")
-            with zf.open(info) as handle:
-                return handle.read(MAX_IMPORT_BYTES + 1)
+            with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+                xmls = [n for n in zf.namelist() if n.lower().endswith("export.xml") and not n.startswith("__MACOSX")]
+                if not xmls:
+                    raise ValueError("ZIP archive does not contain an Apple Health export.xml file.")
+                info = zf.getinfo(xmls[0])
+                if info.file_size > MAX_IMPORT_BYTES:
+                    raise ValueError("Apple Health export.xml exceeds the 50 MiB local import limit.")
+                with zf.open(info) as handle:
+                    return handle.read(MAX_IMPORT_BYTES + 1)
+        except (OverflowError, zipfile.BadZipFile, NotImplementedError, zlib.error, RuntimeError) as exc:
+            raise ValueError("Invalid, encrypted, or oversized Apple Health ZIP archive.") from exc
     return raw
 
 
@@ -86,7 +87,7 @@ def _parse_apple_xml(xml_bytes: bytes, unit: hc.WeightUnit) -> tuple[dict[str, d
                     clean = elem.attrib.get("workoutActivityType", "Workout").removeprefix("HKWorkoutActivityType") or "Workout"
                     pretty = re.sub(r"(?<!^)([A-Z])", r" \1", clean).strip()[:60]
                     workouts.append(hc.WorkoutEntry(id=js.new_id("wrk"), date=d, activity=pretty, duration_min=dur, intensity="moderate", notes="Imported from Apple Health", created_at=js.utc_now()))
-    except ET.ParseError as exc:
+    except (ET.ParseError, OverflowError, UnicodeDecodeError) as exc:
         raise ValueError(f"Could not parse Apple Health XML: {exc}") from exc
     return days, workouts
 
@@ -97,7 +98,11 @@ def _parse_csv(raw: bytes) -> dict[str, dict[str, object]]:
         raise ValueError("CSV file is empty.")
     delim = "\t" if ("\t" in text.splitlines()[0] and "," not in text.splitlines()[0]) else ","
     days: dict[str, dict[str, object]] = {}
-    for row in csv.DictReader(io.StringIO(text), delimiter=delim):
+    try:
+        rows = list(csv.DictReader(io.StringIO(text), delimiter=delim))
+    except csv.Error as exc:
+        raise ValueError(f"Invalid CSV file: {exc}") from exc
+    for row in rows:
         n = {str(k or "").strip().lower().replace(" ", "_"): str(v or "").strip() for k, v in row.items() if k}
         if not (d := _iso_date(n.get("date") or n.get("day") or "")):
             continue

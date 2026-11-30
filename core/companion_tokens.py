@@ -141,7 +141,7 @@ def revoke_session_cookie(root: Path, raw_value: str) -> bool:
 
 def verify_pairing_token(root: Path, token: str) -> bool:
     clean = (token or "").strip()
-    return bool(clean) and hmac.compare_digest(clean, load_or_create_secrets(root)["pairing_token"])
+    return bool(clean) and clean.isascii() and hmac.compare_digest(clean, load_or_create_secrets(root)["pairing_token"])
 
 def pair_session(root: Path, token: str) -> str | None:
     with store_lock(_secrets_path(root)):

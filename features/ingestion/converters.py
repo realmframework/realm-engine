@@ -3,13 +3,13 @@
 import html
 import io
 import re
-import xml.etree.ElementTree as ET
 import zipfile
 from contextlib import suppress
 from html.parser import HTMLParser
 from pathlib import Path
 
 from core import file_types as ft
+from core.archive_limits import check_zip_member_count, read_zip_xml
 from core.contained_io import approved_directory, read_contained_file
 from core.contracts import KnowledgeChunk
 from core.credential_documents import is_credential_document
@@ -29,8 +29,6 @@ SECTION_CHAR_TARGET, MAX_DOCX_XML_BYTES, MAX_LOCAL_INGEST_BYTES = 1200, 20 * 102
 
 def _title_from_stem(filename: str) -> str:
     return Path(filename).stem.replace("_", " ").replace("-", " ").strip().title() or "Untitled Document"
-
-
 def _chunk_paragraphs(paragraphs: list[str], target_chars: int = SECTION_CHAR_TARGET) -> list[tuple[str, str]]:
     cleaned = [p.strip() for p in paragraphs if p.strip()]
     if not cleaned:
@@ -45,8 +43,6 @@ def _chunk_paragraphs(paragraphs: list[str], target_chars: int = SECTION_CHAR_TA
     if bucket:
         sections.append(("Overview" if not sections else f"Section {len(sections) + 1}", "\n\n".join(bucket)))
     return sections
-
-
 def _extract_html(raw_text: str, fallback_title: str) -> tuple[str, list[tuple[str, str]]]:
     m = re.search(r"<title[^>]*>(.*?)</title>", raw_text, flags=re.IGNORECASE | re.DOTALL)
     title = html.unescape(m.group(1)).strip() if m else fallback_title
@@ -62,11 +58,13 @@ def _extract_html(raw_text: str, fallback_title: str) -> tuple[str, list[tuple[s
 
 
 def _extract_docx(raw_bytes: bytes, fallback_title: str) -> tuple[str, list[tuple[str, str]]]:
-    with zipfile.ZipFile(io.BytesIO(raw_bytes)) as archive, archive.open("word/document.xml") as handle:
-        xml_bytes = handle.read(MAX_DOCX_XML_BYTES + 1)
-    if len(xml_bytes) > MAX_DOCX_XML_BYTES:
-        raise ValueError("DOCX XML exceeds the 20 MiB decompression limit")
-    root, title, sections, cur_h, cur_p = ET.fromstring(xml_bytes), fallback_title, [], None, []
+    try:
+        check_zip_member_count(raw_bytes, 4096)
+    except OverflowError as exc:
+        raise ValueError("DOCX archive contains too many members") from exc
+    with zipfile.ZipFile(io.BytesIO(raw_bytes)) as archive:
+        root = read_zip_xml(archive, "word/document.xml", MAX_DOCX_XML_BYTES, [0], MAX_DOCX_XML_BYTES)
+    title, sections, cur_h, cur_p = fallback_title, [], None, []
     for elem in root.iter():
         if not elem.tag.endswith("}p") and elem.tag != "p":
             continue

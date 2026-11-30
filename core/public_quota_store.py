@@ -35,6 +35,15 @@ def _connect(db_path: Path) -> sqlite3.Connection:
     return conn
 
 
+def _chmod_db_files(db_path: Path) -> None:
+    if os.name == "nt":
+        return
+    for candidate in (db_path, Path(f"{db_path}-wal"), Path(f"{db_path}-shm")):
+        if candidate.is_file() and not candidate.is_symlink():
+            with suppress(OSError):
+                os.chmod(candidate, 0o600)
+
+
 def init_store(db_path: Path) -> Path:
     """Create schema, ensure persistent IP salt, and lock permissions to 0600 on POSIX."""
     conn = _connect(db_path)
@@ -51,9 +60,7 @@ def init_store(db_path: Path) -> Path:
         raise
     finally:
         conn.close()
-    if os.name != "nt":
-        with suppress(OSError):
-            os.chmod(db_path, 0o600)
+        _chmod_db_files(db_path)
     return db_path
 
 
@@ -106,6 +113,7 @@ def reserve(db_path: Path, *, client_ip: str, est_cost_usd: float, ip_rpm: int, 
         raise
     finally:
         conn.close()
+        _chmod_db_files(db_path)
 
 
 def reconcile(db_path: Path, *, day: str, reserved_usd: float, actual_usd: float, failed: bool = False) -> None:
@@ -124,3 +132,4 @@ def reconcile(db_path: Path, *, day: str, reserved_usd: float, actual_usd: float
             conn.execute("ROLLBACK")
     finally:
         conn.close()
+        _chmod_db_files(db_path)

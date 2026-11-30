@@ -62,7 +62,7 @@ def build_router(
     trusted_nets = public_proxy.parse_trusted_proxies(settings.get("trusted_proxies"))
     embed_provider = str(settings.get("embed_provider", ""))
 
-    search_slots, admit_work = BoundedSemaphore(4), public_admission.make_work_limiter()
+    search_slots, ai_slots, admit_work = BoundedSemaphore(4), BoundedSemaphore(4), public_admission.make_work_limiter()
 
     def admit(request: Request) -> None:
         visitor = public_proxy.client_ip(request, trust_proxy, trusted_hops, trusted_nets)
@@ -126,7 +126,12 @@ def build_router(
         if denied:
             return JSONResponse({"query": payload.query, "fallback_mode": "search_only", "limit_notice": denied, "tutor": None, "citations": [], "results": _serialize_results(results), "rag_config": {"router_label": routed["label"], "intent": routed["intent"]}}, headers={"X-Realm-Fallback": "quota_limit", "Cache-Control": "no-store"})
         tutor_cfg = contracts.TutorConfig.model_validate({"provider": settings["provider"], "model": settings["model"], "reasoning_effort": settings["reasoning_effort"], "daily_cloud_request_limit": int(str(settings["global_daily"])), "daily_budget_usd_limit": float(str(settings["global_usd"]))})
-        answer = tutor_fn(payload.query, bounded_results, tutor_cfg, history=history)
+        if not ai_slots.acquire(blocking=False):
+            return JSONResponse({"query": payload.query, "fallback_mode": "search_only", "limit_notice": "Public AI is busy right now. Showing instant search results instead.", "tutor": None, "citations": [], "results": _serialize_results(results), "rag_config": {"router_label": routed["label"], "intent": routed["intent"]}}, headers={"X-Realm-Fallback": "busy", "Cache-Control": "no-store"})
+        try:
+            answer = tutor_fn(payload.query, bounded_results, tutor_cfg, history=history)
+        finally:
+            ai_slots.release()
         return JSONResponse({"query": payload.query, "fallback_mode": None, "limit_notice": None, "tutor": answer.model_dump(), "citations": _citation_links(answer.cited_titles, results), "results": _serialize_results(results), "rag_config": {"router_label": routed["label"], "intent": routed["intent"]}}, headers={"Cache-Control": "no-store"})
     @router.get("/graph", dependencies=[Depends(admit)])
     def graph(area: str | None = None) -> dict[str, object]:

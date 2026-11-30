@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 from urllib.parse import urlparse
 
-from core.net_security import is_blocked_metadata_host
+from core.net_security import is_blocked_metadata_host, resolve_pinned_url
 from core.policy import load_admin_policy
 from core.runtime import data_root, is_loopback_url
 
@@ -79,3 +79,10 @@ def resolve_custom_settings(explicit_base: str = "", explicit_model: str = "", r
 def is_custom_loopback(explicit_base: str = "", root: Path | None = None) -> bool:
     eff_base, _ = resolve_custom_settings(explicit_base=explicit_base, root=root)
     return bool(eff_base and is_loopback_url(eff_base))
+
+
+def pin_custom_url(url: str) -> tuple[str, dict[str, str], dict[str, object]]:
+    """DNS-pin a custom endpoint URL (blocking metadata/link-local targets after DNS resolution)."""
+    _, pinned, host_hdr, sni_host = resolve_pinned_url(url, allow_private=True, resolve_dns=True)
+    ext: dict[str, object] = {"sni_hostname": sni_host} if pinned.startswith("https://") and sni_host else {}
+    return pinned, {"Host": host_hdr}, ext

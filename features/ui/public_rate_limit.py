@@ -8,6 +8,7 @@ import secrets
 import sqlite3
 import time
 from collections.abc import Callable
+from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
@@ -96,15 +97,20 @@ def create_sqlite_limiter(
     resolved = pqs.init_store(db_path)
 
     def check(client_ip: str, est_cost_usd: float) -> str | None:
-        denied, _day = pqs.reserve(
-            resolved, client_ip=client_ip, est_cost_usd=est_cost_usd,
-            ip_rpm=ip_rpm, ip_daily=ip_daily, global_daily=global_daily, global_usd=global_usd, now=clock(),
-        )
-        return denied
+        try:
+            denied, _day = pqs.reserve(
+                resolved, client_ip=client_ip, est_cost_usd=est_cost_usd,
+                ip_rpm=ip_rpm, ip_daily=ip_daily, global_daily=global_daily, global_usd=global_usd, now=clock(),
+            )
+            return denied
+        except (sqlite3.Error, OSError, ValueError) as exc:
+            get_logger("public").error("Public quota SQLite reserve failed (%s); failing closed to search-only mode", type(exc).__name__)
+            return "Public AI quota store unavailable; AI answers are disabled (instant search remains available)."
 
     def _reconcile(_client_ip: str, reserved_usd: float, actual_usd: float, *, failed: bool = False) -> None:
         today = datetime.fromtimestamp(clock(), UTC).date().isoformat()
-        pqs.reconcile(resolved, day=today, reserved_usd=reserved_usd, actual_usd=actual_usd, failed=failed)
+        with suppress(sqlite3.Error, OSError, ValueError):
+            pqs.reconcile(resolved, day=today, reserved_usd=reserved_usd, actual_usd=actual_usd, failed=failed)
 
     check.reconcile = _reconcile  # type: ignore[attr-defined]
     check.scope = "shared_sqlite"  # type: ignore[attr-defined]

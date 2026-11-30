@@ -11,7 +11,7 @@ from starlette.datastructures import UploadFile
 from core import agent_voice, ai_stream, local_stt, local_tts
 from core.contracts import WorkspaceConfig
 from core.http_body import request_capped
-from core.runtime import is_loopback_url, ollama_base_url
+from core.runtime import ollama_base_url
 from core.secrets import get_api_key
 from features.ui import agent_voice_routes, audio_text
 from features.ui.privacy import require_local
@@ -33,14 +33,14 @@ ELEVENLABS_VOICE_IDS: dict[str, str] = {"Rachel": "21m00Tcm4TlvDq8ikWAM", "Adam"
 OPENAI_VOICES = frozenset({"alloy", "nova", "echo", "shimmer", "onyx", "fable"})
 DEFAULT_PHONON_CATALOG: list[dict[str, object]] = [{"model": "phonon:latest", "provider": "ollama", "voices": KNOWN_VOICES["en"]}, {"model": "phonon:40m-de", "provider": "ollama", "voices": KNOWN_VOICES["de"]}]
 CLOUD_TTS_CATALOG: list[dict[str, object]] = [{"model": "openai:tts-1", "provider": "openai", "voices": ["alloy", "nova", "echo"]}, {"model": "elevenlabs:tts", "provider": "elevenlabs", "voices": list(ELEVENLABS_VOICE_IDS.keys())}, {"model": "disabled", "provider": "disabled", "voices": ["none"]}]
-def _local_req(method: str, url: str, timeout: float, payload: dict[str, object] | None = None) -> httpx.Response:
+def _local_req(method: str, url: str, timeout: float, payload: dict[str, object] | None = None, headers: dict[str, str] | None = None) -> httpx.Response:
     if method == "GET" and httpx.get is not _ORIG_GET:
-        return httpx.get(url, timeout=timeout)
+        return httpx.get(url, headers=headers, timeout=timeout) if headers else httpx.get(url, timeout=timeout)
     if method == "POST" and httpx.post is not _ORIG_POST:
-        return httpx.post(url, json=payload, timeout=timeout)
+        return httpx.post(url, headers=headers, json=payload, timeout=timeout) if headers else httpx.post(url, json=payload, timeout=timeout)
     live_url = url.replace(OLLAMA_BASE_URL, ollama_base_url(), 1) if url.startswith(OLLAMA_BASE_URL) else url
-    with httpx.Client(trust_env=not is_loopback_url(live_url), follow_redirects=False, timeout=timeout) as client:
-        return request_capped(client, method, live_url, limit=16 * 1024 * 1024, json=payload)
+    with httpx.Client(trust_env=False, follow_redirects=False, timeout=timeout) as client:
+        return request_capped(client, method, live_url, limit=16 * 1024 * 1024, headers=headers, json=payload)
 def _fallback_voices(model_name: str) -> list[str]:
     return list(KNOWN_VOICES["de"] if "-de" in model_name.lower() else KNOWN_VOICES["en"])
 def strip_voice_label(voice: str) -> str:
@@ -109,13 +109,13 @@ def api_audio_speak(payload: dict[str, object], x_api_key: str | None = Header(d
                 raise HTTPException(status_code=401, detail="OpenAI API key required for OpenAI TTS")
             cloud_admission("openai", text, "speech")
             oai_voice = agent_voice.select_voice(voice.lower(), voice.lower() in OPENAI_VOICES, "alloy", exact)
-            res = httpx.post(OPENAI_SPEECH_URL, headers={"Authorization": f"Bearer {key}"}, json={"model": "tts-1", "input": text, "voice": oai_voice, "response_format": "wav"}, timeout=30.0)
+            res = _local_req("POST", OPENAI_SPEECH_URL, 30.0, {"model": "tts-1", "input": text, "voice": oai_voice, "response_format": "wav"}, {"Authorization": f"Bearer {key}"})
         elif model.startswith("elevenlabs"):
             if not (key := get_api_key("elevenlabs", api_key)):
                 raise HTTPException(status_code=401, detail="ElevenLabs API key required for ElevenLabs TTS")
             cloud_admission("elevenlabs", text, "speech")
             vid = ELEVENLABS_VOICE_IDS[agent_voice.select_voice(voice, voice in ELEVENLABS_VOICE_IDS, "Rachel", exact)]
-            res = httpx.post(f"{ELEVENLABS_BASE_URL}/{vid}", headers={"xi-api-key": key, "Accept": "audio/mpeg"}, json={"text": text, "model_id": "eleven_multilingual_v2"}, timeout=30.0)
+            res = _local_req("POST", f"{ELEVENLABS_BASE_URL}/{vid}", 30.0, {"text": text, "model_id": "eleven_multilingual_v2"}, {"xi-api-key": key, "Accept": "audio/mpeg"})
         else:
             safe_voice = agent_voice.select_voice(voice, not any(p in voice.lower() for p in EXCLUDED_RPG_PATTERNS), "default", exact)
             body: dict[str, object] = {"model": model, "input": text, "voice": safe_voice, "response_format": "wav"}

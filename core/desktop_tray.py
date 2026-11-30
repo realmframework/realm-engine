@@ -104,28 +104,28 @@ def start_macos_menu_bar(win: Any, on_quit: Callable[[], None], url: str, *, on_
                 with suppress(Exception):
                     win.show()
                     appkit.NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
-
             def openBrowser_(self, _sender: object) -> None:
                 if url:
                     with suppress(Exception):
                         webbrowser.open(url, new=1)
-
             def quitApp_(self, _sender: object) -> None:
                 global _FORCE_QUIT
+                if getattr(win, "confirm_close", False):
+                    with suppress(Exception):
+                        win.show()
+                        appkit.NSApplication.sharedApplication().activateIgnoringOtherApps_(True)
+                        appkit.NSApplication.sharedApplication().terminate_(None)
+                    return
                 _FORCE_QUIT = True
                 with suppress(Exception):
                     on_quit()
                     win.destroy()
-
             def appDidBecomeActive_(self, _note: object) -> None:
                 with suppress(Exception):
                     win.show()
-
         delegate = _RealmTrayDelegate.alloc().init()
         with suppress(Exception):
-            foundation.NSNotificationCenter.defaultCenter().addObserver_selector_name_object_(
-                delegate, "appDidBecomeActive:", appkit.NSApplicationDidBecomeActiveNotification, None
-            )
+            foundation.NSNotificationCenter.defaultCenter().addObserver_selector_name_object_(delegate, "appDidBecomeActive:", appkit.NSApplicationDidBecomeActiveNotification, None)
         item = appkit.NSStatusBar.systemStatusBar().statusItemWithLength_(appkit.NSVariableStatusItemLength)
         item.button().setTitle_("REALM")
         menu = appkit.NSMenu.alloc().init()
@@ -139,12 +139,8 @@ def start_macos_menu_bar(win: Any, on_quit: Callable[[], None], url: str, *, on_
         item.setMenu_(menu)
         _TRAY_REFS.extend((delegate, item, menu))
         _TRAY_INSTALLED = True
-
     try:
-        if on_main_thread or app_helper is None:
-            _install()
-        else:
-            app_helper.callAfter(_install)
+        _install() if (on_main_thread or app_helper is None) else app_helper.callAfter(_install)
         return True
     except Exception:
         return False

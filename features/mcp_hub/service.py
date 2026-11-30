@@ -14,6 +14,7 @@ from core.json_store import load_model_json, save_model_json, store_lock, utc_no
 from core.mcp_target import execution_target
 from core.net_security import scrub_secrets
 from core.runtime import is_frozen
+from core.subprocess_utils import is_disallowed_auth_env_var
 from features.mcp_hub import client as mcp_client
 
 _ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{1,47}$")
@@ -47,23 +48,21 @@ def upsert_server(root: Path, payload: ac.McpServerUpsertRequest, *, local_only:
         raise ValueError("stdio MCP server requires a command")
     if payload.transport == "http" and not payload.url.strip():
         raise ValueError("HTTP MCP server requires a URL")
+    if is_disallowed_auth_env_var(payload.auth_env_var):
+        raise ValueError("This environment variable cannot be used for MCP server authentication.")
     path = _store_path(root)
     with store_lock(path):
         state = load_model_json(path, ac.McpHubState, ac.McpHubState)
         prev = next((s for s in state.servers if s.id == sid), None)
         cfg = ac.McpServerConfig(
-            id=sid, name=payload.name.strip()[:80], transport=payload.transport,
-            command=payload.command.strip()[:240], args=[str(a) for a in payload.args[:32]],
-            url=payload.url.strip()[:400], auth_env_var=payload.auth_env_var.strip()[:80],
-            enabled=payload.enabled, default_policy=payload.default_policy,
-            tool_policies=prev.tool_policies if prev else {},
-            discovered_tools=prev.discovered_tools if prev else [],
-            last_tested_at=prev.last_tested_at if prev else "", last_error="",
+            id=sid, name=payload.name.strip()[:80], transport=payload.transport, command=payload.command.strip()[:240],
+            args=[str(a) for a in payload.args[:32]], url=payload.url.strip()[:400], auth_env_var=payload.auth_env_var.strip()[:80],
+            enabled=payload.enabled, default_policy=payload.default_policy, tool_policies=prev.tool_policies if prev else {},
+            discovered_tools=prev.discovered_tools if prev else [], last_tested_at=prev.last_tested_at if prev else "", last_error="",
         )
         state.servers = [cfg, *[s for s in state.servers if s.id != sid]][:40]
         _save_state(root, state)
     return {"server": cfg.model_dump(), "overview": get_hub_overview(root, local_only=local_only)}
-
 def import_mcp_json(root: Path, raw_json: str, *, local_only: bool = False) -> dict[str, object]:
     try:
         parsed = json.loads(raw_json)

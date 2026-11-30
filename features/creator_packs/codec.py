@@ -6,11 +6,14 @@ import io
 import json
 import re
 import stat
+import unicodedata
 import zipfile
 
 from core import persona_codec, skills_store
 from core.agent_presets import AgentPersona
 from core.agentic_contracts import SkillSpec
+from core.archive_limits import check_zip_member_count
+from core.credential_documents import is_credential_document
 from core.module_registry import READY_MODULE_IDS
 from core.pack_contracts import BlueprintPackManifest
 from core.workflow_contracts import WorkflowDefinition
@@ -57,6 +60,8 @@ def _safe_entry_name(name: str) -> str:
 def _read_bounded(zf: zipfile.ZipFile, info: zipfile.ZipInfo) -> bytes:
     if info.flag_bits & 0x1:
         raise ValueError("Encrypted blueprint packs are not supported")
+    if info.compress_type not in {zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED}:
+        raise ValueError(f"Unsupported compression method in blueprint pack: {info.filename}")
     mode = info.external_attr >> 16
     if mode and stat.S_ISLNK(mode):
         raise ValueError(f"Symbolic links are forbidden in blueprint packs: {info.filename}")
@@ -76,6 +81,10 @@ def parse_pack_zip(raw_bytes: bytes) -> dict[str, object]:
     if len(raw_bytes) > MAX_ZIP_BYTES:
         raise ValueError("Blueprint pack exceeds 2 MB upload limit")
     try:
+        check_zip_member_count(raw_bytes, MAX_ENTRIES)
+    except OverflowError as exc:
+        raise ValueError(f"Blueprint pack contains too many entries (max {MAX_ENTRIES})") from exc
+    try:
         zf_ctx = zipfile.ZipFile(io.BytesIO(raw_bytes), mode="r")
     except zipfile.BadZipFile as exc:
         raise ValueError("Invalid ZIP archive — select a valid .realm-pack.zip") from exc
@@ -84,19 +93,28 @@ def parse_pack_zip(raw_bytes: bytes) -> dict[str, object]:
     agents: list[AgentPersona] = []
     skills: list[SkillSpec] = []
     workflows: list[WorkflowDefinition] = []
-    total_bytes = 0
+    total_bytes, seen_names = 0, set()
 
     with zf_ctx as zf:
-        infos = [i for i in zf.infolist() if not i.is_dir()]
-        if len(infos) > MAX_ENTRIES:
-            raise ValueError(f"Blueprint pack contains too many files (max {MAX_ENTRIES})")
-        for info in infos:
+        all_infos = zf.infolist()
+        if len(all_infos) > MAX_ENTRIES:
+            raise ValueError(f"Blueprint pack contains too many entries (max {MAX_ENTRIES})")
+        file_entries: list[tuple[str, zipfile.ZipInfo]] = []
+        for info in (i for i in all_infos if not i.is_dir()):
             name = _safe_entry_name(info.filename)
+            norm_key = unicodedata.normalize("NFC", name).casefold()
+            if norm_key in seen_names:
+                raise ValueError(f"Duplicate entry rejected in blueprint pack: {name}")
+            seen_names.add(norm_key)
+            file_entries.append((name, info))
+        for name, info in file_entries:
             data = _read_bounded(zf, info)
             total_bytes += len(data)
             if total_bytes > MAX_UNCOMPRESSED_BYTES:
                 raise ValueError("Blueprint pack exceeds 4 MB uncompressed safety limit")
             text = data.decode("utf-8", errors="strict")
+            if is_credential_document(name, text):
+                raise ValueError(f"Credential material is forbidden in blueprint packs: {name}")
             if name == "pack.json":
                 manifest = BlueprintPackManifest.model_validate_json(text)
             elif name == "workflows.json":

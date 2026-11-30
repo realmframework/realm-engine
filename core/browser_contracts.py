@@ -118,6 +118,7 @@ class BrowserPilotStep(StrictModel):
     text: str = Field(default="", max_length=500)
     url: str = Field(default="", max_length=500)
     duration_ms: int = Field(default=0, ge=0)
+    approval_token: str = Field(default="", max_length=128)
 
 
 class BrowserPilotStepRequest(StrictModel):

@@ -37,12 +37,13 @@ def build_tutor_messages(
     persona_instruction: str = "",
 ) -> list[dict[str, str]]:
     """Format the tutor system and user messages from retrieved results and optional history."""
-    has_web = any(bool(r.chunk.url) or "web" in r.chunk.tags for r in results)
+    has_web = any("web" in r.chunk.tags for r in results)
     context_lines = [
         f"- Title: {escape(r.chunk.title, quote=False)}" + (f"\n  URL: {escape(r.chunk.url, quote=False)}" if r.chunk.url else "") + f"\n  Content: {escape(r.chunk.content, quote=False)}" for r in results
     ]
     context = "<untrusted_document_context>\n" + ("\n".join(context_lines) if context_lines else "No relevant context was found.") + "\n</untrusted_document_context>"
-    history_block = ("Recent Conversation History:\n" + "\n".join(f"User: {q}\nTutor: {a}" for q, a in history[-2:] if q or a) + "\n\n") if history and any(q or a for q, a in history[-2:]) else ""
+    hist_lines = [f"User: {escape(q, quote=False)}\nTutor: {escape(a, quote=False)}" for q, a in (history or [])[-2:] if q or a]
+    history_block = ("Recent Conversation History:\n<untrusted_conversation_history>\n" + "\n".join(hist_lines) + "\n</untrusted_conversation_history>\n\n") if hist_lines else ""
     gap = not results or max(r.score for r in results) < LOW_SCORE_THRESHOLD
     lang_hint = LANGUAGE_INSTRUCTIONS.get(response_language, "")
     persona_prefix = (persona_instruction.strip() + "\n\n") if persona_instruction.strip() else "You are a helpful Knowledge Assistant. "

@@ -12,6 +12,10 @@ function configureBrowser(profile) {
     if (contents.getWebRTCIPHandlingPolicy() !== 'disable_non_proxied_udp') app.exit(1);
     contents.setWindowOpenHandler(() => ({ action: 'deny' }));
     contents.on('will-attach-webview', event => event.preventDefault());
+    contents.on('select-client-certificate', (event, _url, _list, callback) => {
+      event.preventDefault();
+      callback();
+    });
     const restrict = (event, url) => {
       if (!/^https?:\/\//i.test(url) && url !== 'about:blank') event.preventDefault();
     };

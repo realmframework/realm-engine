@@ -6,7 +6,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from core import audit_log, browser_fx, policy
+from core import audit_log, autonomy_rules, browser_fx, policy
 from core import browser_contracts as bc
 from core.browser_tools import BrowserBridge
 from features.browser_pilot import service, session
@@ -82,6 +82,19 @@ def build_agent_bridge(
     def _clip(filename: str = "") -> dict[str, object]:
         if is_local_only():
             raise PermissionError("Built-In Browser is blocked while Local-Only Lock is ON.")
-        return service.clip_current_page(get_root(), get_area(), filename)
+        root, area = get_root(), get_area()
+        url = session.refresh_meta()[0] if session.active_page_meta()[0] else str(session.snapshot().get("url") or "")
+        if not url or url == "about:blank":
+            raise ValueError("No active browser page — call browser_open(url) first.")
+        try:
+            service.validate_browser_url(url)
+        except ValueError as exc:
+            raise PermissionError("The current browser page cannot be clipped by the agent.") from exc
+        gate = autonomy_rules.check_action_gate(root, "tier_2")
+        if gate.get("needs_approval"):
+            return {"needs_approval": True, "gate": gate, "text": "Clipping this page to the vault requires your approval."}
+        res = service.clip_current_page(root, area, filename)
+        audit_log.record_audit_event(root, "agent_browser_clip", area=area, detail=f"Agent clipped {url[:160]} -> {res.get('path', '')}")
+        return res
 
     return {"is_enabled": _enabled, "is_local_only": is_local_only, "status": _status, "navigate": _navigate, "read": _read, "act": _act, "clip": _clip}

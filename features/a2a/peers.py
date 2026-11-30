@@ -15,6 +15,7 @@ from core import audit_log, autonomy_rules
 from core import json_store as js
 from core.http_body import request_capped
 from core.net_security import resolve_pinned_url, scrub_secrets
+from core.subprocess_utils import is_disallowed_auth_env_var
 
 _ENV_RE = re.compile(r"^[A-Z_][A-Z0-9_]{0,63}$")
 _SLUG_RE = re.compile(r"[^a-z0-9_-]+")
@@ -44,12 +45,13 @@ def _save(root: Path, st: pc.A2APeersState) -> pc.A2APeersState:
 def _headers(host_hdr: str, auth_env_var: str) -> dict[str, str]:
     hdrs = {"Accept": "application/json", "Content-Type": "application/json", "Host": host_hdr}
     ev = auth_env_var.strip()
-    if ev and _ENV_RE.fullmatch(ev) and (tok := os.environ.get(ev, "").strip()):
+    if ev and not is_disallowed_auth_env_var(ev) and _ENV_RE.fullmatch(ev) and (tok := os.environ.get(ev, "").strip()):
         hdrs["Authorization"] = f"Bearer {tok}"
     return hdrs
 
-
 def _pinned_request(method: str, raw_url: str, *, auth_env_var: str = "", body: dict[str, object] | None = None, timeout: float = 10.0) -> dict[str, object]:
+    if is_disallowed_auth_env_var(auth_env_var):
+        raise ValueError("This environment variable cannot be used for external peer authentication.")
     if auth_env_var and urlsplit(raw_url).scheme != "https":
         raise ValueError("Authenticated A2A peers must use HTTPS.")
     _, pinned, host_hdr, sni_host = resolve_pinned_url(raw_url, allow_private=False, allowed_ports=_ALLOWED_PORTS, resolve_dns=True)
@@ -61,15 +63,15 @@ def _pinned_request(method: str, raw_url: str, *, auth_env_var: str = "", body: 
         data = resp.json()
         return data if isinstance(data, dict) else {"result": data}
 
-
 def list_peers_overview(root: Path, *, local_only: bool = False) -> dict[str, object]:
     st = _load(root)
     return {"local_only": local_only, "peers": [p.model_dump() for p in st.peers], "calls": [c.model_dump() for c in st.calls]}
 
-
 def discover_and_save_peer(root: Path, req: pc.A2APeerUpsertRequest, *, local_only: bool = False) -> dict[str, object]:
     if local_only:
         raise PermissionError("External A2A peer discovery is blocked while Local-Only Lock is ON.")
+    if is_disallowed_auth_env_var(req.auth_env_var):
+        raise ValueError("This environment variable cannot be used for external peer authentication.")
     base = req.base_url.strip().rstrip("/")
     card_url = base if base.endswith("/.well-known/agent.json") else f"{base}/.well-known/agent.json"
     resolve_pinned_url(card_url, allow_private=False, allowed_ports=_ALLOWED_PORTS, resolve_dns=True)

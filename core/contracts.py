@@ -78,7 +78,7 @@ class AppearanceUpdate(AppearancePrefs):
     shortcuts_enabled: bool = True
     trusted_rule_areas: list[str] = Field(default_factory=list, max_length=64)
 class WorkspaceConfig(BudgetLimits, AppearanceUpdate):
-    custom_themes: list[SavedTheme] = Field(default_factory=list)
+    custom_themes: list[SavedTheme] = Field(default_factory=list, max_length=64)
     app_title: str = "My Knowledge Base"
     hero_greeting: str = "Where should we start?"
     search_placeholder: str = "Ask or search guides..."

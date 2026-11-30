@@ -8,7 +8,7 @@ from pathlib import Path
 from core import autonomy
 from core.autonomy import ActionTier
 
-_WF_READ_KINDS = frozenset({"trigger", "vault_search", "condition", "decision"})
+_WF_READ_KINDS = frozenset({"trigger", "vault_search", "condition"})
 _MCP_MUTATING_RE = re.compile(
     r"(^|[_\-.])(write|edit|delete|del|remove|rm|exec|execute|run|shell|eval|post|put|patch|create|update|send|publish|push|commit|drop|set)([_\-.]|$)",
     re.IGNORECASE,

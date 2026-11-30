@@ -74,6 +74,18 @@ def resolve_command_argv(argv: list[str]) -> list[str]:
     return list(argv)
 
 
+_DISALLOWED_AUTH_ENV_KEYS: frozenset[str] = _SENSITIVE_ENV_KEYS | frozenset({
+    "AWS_SECRET_ACCESS_KEY", "AWS_SESSION_TOKEN", "GITHUB_TOKEN", "GH_TOKEN",
+    "GITLAB_TOKEN", "NPM_TOKEN", "PYPI_API_TOKEN", "DATABASE_URL",
+})
+
+
+def is_disallowed_auth_env_var(name: str) -> bool:
+    """Reject env var names that hold REALM internals, AI provider keys, or ambient cloud/VCS tokens."""
+    clean = (name or "").strip().upper()
+    return bool(clean) and (clean in _DISALLOWED_AUTH_ENV_KEYS or clean.startswith("REALM_"))
+
+
 def sanitized_subprocess_env(extra: dict[str, str] | None = None) -> dict[str, str]:
     """Return a copy of os.environ with REALM/provider API secrets and Git execution hooks stripped."""
     cleaned = {

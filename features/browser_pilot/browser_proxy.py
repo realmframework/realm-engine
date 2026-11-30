@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import errno
 import secrets
 import select
 import socket
@@ -15,8 +16,11 @@ from features.browser_pilot.browser_network import connect_destination
 from features.browser_pilot.socks_handshake import read_destination
 
 Proxy = tuple[str, Callable[[], None], Callable[[Callable[[str], object]], None]]
-_ACTIVE_CLIENTS = threading.BoundedSemaphore(64)
 _REPLY = b"\x05%s\x00\x01\x00\x00\x00\x00\x00\x00"
+_TRANSIENT_ACCEPT_ERRNOS = frozenset({
+    e for name in ("EINTR", "EAGAIN", "EWOULDBLOCK", "ECONNABORTED", "ECONNRESET", "ENFILE", "EMFILE")
+    if (e := getattr(errno, name, None)) is not None
+})
 
 def _relay(client: socket.socket, upstream: socket.socket, stopping: threading.Event, can_continue: Callable[[], bool]) -> None:
     peers = {client: upstream, upstream: client}
@@ -48,6 +52,7 @@ def start_proxy(is_local_only: Callable[[], bool], dev: tuple[str, int] | None =
         listener.close()
         raise
     stop = threading.Event()
+    active_clients = threading.BoundedSemaphore(64)
     listener_port = int(listener.getsockname()[1])
     address = f"socks5://127.0.0.1:{listener_port}"
     marker = f"{secrets.token_hex(12)}.invalid"
@@ -77,7 +82,7 @@ def start_proxy(is_local_only: Callable[[], bool], dev: tuple[str, int] | None =
         except OSError:
             pass
         finally:
-            _ACTIVE_CLIENTS.release()
+            active_clients.release()
 
     def accept() -> None:
         while not stop.is_set():
@@ -85,9 +90,14 @@ def start_proxy(is_local_only: Callable[[], bool], dev: tuple[str, int] | None =
                 client, _ = listener.accept()
             except TimeoutError:
                 continue
-            except OSError:
+            except OSError as exc:
+                if stop.is_set():
+                    return
+                if exc.errno in _TRANSIENT_ACCEPT_ERRNOS:
+                    time.sleep(0.02)
+                    continue
                 return
-            if not _ACTIVE_CLIENTS.acquire(blocking=False):
+            if not active_clients.acquire(blocking=False):
                 client.close()
                 continue
             worker = threading.Thread(target=handle, args=(client,), name="realm-browser-connection", daemon=True)
@@ -95,7 +105,7 @@ def start_proxy(is_local_only: Callable[[], bool], dev: tuple[str, int] | None =
                 worker.start()
             except RuntimeError:
                 client.close()
-                _ACTIVE_CLIENTS.release()
+                active_clients.release()
 
     threading.Thread(target=accept, name="realm-browser-egress", daemon=True).start()
 

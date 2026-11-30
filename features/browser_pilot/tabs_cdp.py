@@ -1,6 +1,7 @@
 """Multi-tab state, CDP target management & plain-text clip fallback for Built-In Browser."""
 from __future__ import annotations
 
+import json
 import subprocess
 from contextlib import suppress
 from datetime import UTC, datetime
@@ -136,10 +137,10 @@ def fallback_clip_markdown(title_hint: str, source_url: str, body_text: str) -> 
     clean = body_text.strip()
     if not clean:
         raise ValueError("No readable article text could be extracted from this page")
-    title = (title_hint.strip() or source_url)[:140]
-    safe_title = title.replace('"', "'")
+    safe_url = " ".join(source_url.replace("\x00", "").split())[:500]
+    title = " ".join((title_hint or safe_url).replace("\x00", "").split())[:140] or "Web Clip"
     day = datetime.now(UTC).strftime("%Y-%m-%d")
-    return title, f'---\ntitle: "{safe_title}"\nsource_url: "{source_url}"\nclipped_at: {day}\ntags: [web-clip]\n---\n\n# {title}\n\n> Source: {source_url}\n\n{clean}\n'
+    return title, f"---\ntitle: {json.dumps(title)}\nsource_url: {json.dumps(safe_url)}\nclipped_at: {day}\ntags: [web-clip]\n---\n\n# {title}\n\n> Source: {safe_url}\n\n{clean}\n"
 
 def screenshot_clip(sess: dict[str, Any]) -> dict[str, object]:
     width, height, dpr = int(sess["viewport_w"]), int(sess["viewport_h"]), float(sess["dpr"])

@@ -32,32 +32,45 @@ class AdminPolicy(StrictModel):
     disable_scheduled_routines: bool = False
 
 
-def _policy_path(root: Path) -> Path | None:
+def _fail_closed_policy() -> AdminPolicy:
+    return AdminPolicy(
+        active=True,
+        organization_name="Policy Lock (Invalid policy.json)",
+        enforce_local_only=True,
+        max_autonomy_ceiling="review_all",
+        disable_scheduled_routines=True,
+    )
+
+
+def _policy_candidate(root: Path) -> tuple[Path | None, bool]:
+    """Return (candidate_path, explicitly_present_or_configured)."""
     env_p = os.environ.get("REALM_POLICY_PATH", "").strip()
-    cand = Path(env_p).expanduser() if env_p else (root / "policy.json")
-    if cand.is_symlink() or not cand.is_file():
-        return None
-    return cand
+    if env_p:
+        return Path(env_p).expanduser(), True
+    cand = root / "policy.json"
+    return (cand, True) if (cand.exists() or cand.is_symlink()) else (None, False)
 
 
 def load_admin_policy(root: Path | None = None) -> AdminPolicy:
-    """Load optional admin policy; returns inactive policy when absent (zero normal-user impact)."""
+    """Load optional admin policy; fail closed when an existing policy.json is corrupt or unreadable."""
     base = (root or data_root()).resolve()
-    path = _policy_path(base)
-    if path is None:
+    cand, present = _policy_candidate(base)
+    if not present or cand is None:
         return AdminPolicy(active=False)
+    if cand.is_symlink() or not cand.is_file():
+        return _fail_closed_policy()
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(cand.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return AdminPolicy(active=False)
+        return _fail_closed_policy()
     if not isinstance(raw, dict):
-        return AdminPolicy(active=False)
+        return _fail_closed_policy()
     cleaned = {k: v for k, v in raw.items() if k in AdminPolicy.model_fields}
     cleaned["active"] = True
     try:
         return AdminPolicy.model_validate(cleaned)
     except ValueError:
-        return AdminPolicy(active=False)
+        return _fail_closed_policy()
 
 
 def apply_policy_to_workspace(cfg: WorkspaceConfig, root: Path | None = None) -> WorkspaceConfig:

@@ -80,19 +80,22 @@ def terminate_browser(proc: subprocess.Popen[bytes] | None) -> None:
         return
     cdp_ws.unregister(proc.pid)
     try:
-        if proc.poll() is None:
-            if sys.platform == "win32":
-                subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True, timeout=3, check=False, **hidden_popen_kwargs())
-            else:
-                with suppress(OSError):
-                    os.killpg(proc.pid, signal.SIGTERM)
+        if sys.platform == "win32":
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)], capture_output=True, timeout=3, check=False, **hidden_popen_kwargs())
+        else:
+            with suppress(OSError):
+                os.killpg(proc.pid, signal.SIGTERM)
+            if proc.poll() is None:
                 proc.terminate()
+        if proc.poll() is None:
             proc.wait(timeout=3.0)
     except Exception:
         with suppress(Exception):
             if sys.platform != "win32":
                 os.killpg(proc.pid, signal.SIGKILL)
-            proc.kill()
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=1.0)
     finally:
         if close_proxy := _PROXIES.pop(proc.pid, None):
             close_proxy()

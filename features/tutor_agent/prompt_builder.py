@@ -14,7 +14,7 @@ _LANG_HINTS: dict[str, str] = {
 _THINK_RE, MAX_CONTEXT_CHARS, MAX_CHUNK_CHARS = re.compile(r"<think>([\s\S]*?)</think>", re.IGNORECASE), 24_000, 4_000
 
 def _is_web_result(result: SearchResult) -> bool:
-    return bool(result.chunk.url) or "web" in result.chunk.tags
+    return "web" in result.chunk.tags
 
 def build_stream_messages(
     question: str, results: list[SearchResult], history: list[tuple[str, str]] | None = None,

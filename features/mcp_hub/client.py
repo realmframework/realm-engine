@@ -11,12 +11,13 @@ from urllib.parse import urlsplit
 
 import httpx
 
+from core import subprocess_utils as sub
 from core.agentic_contracts import McpServerConfig, McpToolInfo
 from core.http_body import identity_headers, request_capped
 from core.net_security import resolve_pinned_url, scrub_secrets
 from core.runtime import is_loopback_url
-from core.subprocess_utils import hidden_popen_kwargs, resolve_command_argv
 from core.version import APP_VERSION
+from features.mcp_hub import stdio_io
 
 _ENV_NAME_RE = re.compile(r"^[A-Z_][A-Z0-9_]{0,63}$")
 _INIT_PARAMS: dict[str, object] = {"protocolVersion": "2024-11-05", "capabilities": {}, "clientInfo": {"name": "realm-engine", "version": APP_VERSION}}
@@ -33,6 +34,8 @@ def validate_server_target(server: McpServerConfig, *, local_only: bool = False)
     url = server.url.strip()
     if not url:
         raise ValueError("Enter an http:// or https:// MCP server URL")
+    if sub.is_disallowed_auth_env_var(server.auth_env_var):
+        raise ValueError("This environment variable cannot be used for MCP server authentication.")
     if server.auth_env_var and urlsplit(url).scheme != "https" and not is_loopback_url(url):
         raise PermissionError("Authenticated remote MCP servers must use HTTPS.")
     if local_only and not is_loopback_url(url):
@@ -43,15 +46,14 @@ def validate_server_target(server: McpServerConfig, *, local_only: bool = False)
 def _auth_headers(server: McpServerConfig, host_hdr: str) -> dict[str, str]:
     headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", "Host": host_hdr}
     env_var = server.auth_env_var.strip()
-    if env_var and _ENV_NAME_RE.fullmatch(env_var) and (tok := os.environ.get(env_var, "").strip()):
+    if env_var and not sub.is_disallowed_auth_env_var(env_var) and _ENV_NAME_RE.fullmatch(env_var) and (tok := os.environ.get(env_var, "").strip()):
         headers["Authorization"] = f"Bearer {tok}"
     return headers
 
 def _read_stdio_messages(stdout: str) -> dict[int, dict[str, Any]]:
     by_id: dict[int, dict[str, Any]] = {}
     for raw in stdout.splitlines():
-        line = raw.strip()
-        if not line or not line.startswith("{"):
+        if not (line := raw.strip()) or not line.startswith("{"):
             continue
         try:
             obj = json.loads(line)
@@ -67,16 +69,12 @@ def _rpc_stdio(server: McpServerConfig, method: str, params: dict[str, object], 
         {"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}},
         {"jsonrpc": "2.0", "id": 2, "method": method, "params": params},
     ]
-    payload = "\n".join(json.dumps(f) for f in frames) + "\n"
-    argv = resolve_command_argv([server.command.strip(), *server.args])
-    proc: subprocess.Popen[str] | None = None
+    payload = ("\n".join(json.dumps(f) for f in frames) + "\n").encode("utf-8")
+    argv = sub.resolve_command_argv([server.command.strip(), *server.args])
     try:
-        proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", **hidden_popen_kwargs())
-        out, err = proc.communicate(payload, timeout=timeout)
+        proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=sub.sanitized_subprocess_env(), **sub.hidden_popen_kwargs())
+        out, err = stdio_io.communicate_capped(proc, payload, timeout=timeout)
     except subprocess.TimeoutExpired as exc:
-        if proc is not None:
-            proc.kill()
-            proc.communicate()
         raise RuntimeError(f"MCP stdio server timed out after {int(timeout)}s") from exc
     except OSError as exc:
         raise RuntimeError(f"Could not launch MCP stdio server: {scrub_secrets(str(exc))}") from exc

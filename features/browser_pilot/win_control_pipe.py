@@ -5,7 +5,7 @@ from __future__ import annotations
 import sys
 from collections.abc import Buffer, Callable
 from contextlib import suppress
-from ctypes import byref, wintypes
+from ctypes import POINTER, Structure, byref, c_void_p, sizeof, wintypes
 from io import RawIOBase
 from subprocess import Popen, TimeoutExpired
 from threading import Lock
@@ -15,11 +15,40 @@ if sys.platform != "win32":
     raise ImportError("Windows control pipes require Windows.")
 
 import _winapi
-from ctypes import WinDLL
+from ctypes import WinDLL, get_last_error
 
 _REJECT_REMOTE_CLIENTS = 0x08
 _BUFFER_SIZE = 64 * 1024
 _TIMEOUT_MS = 10_000
+_INVALID_HANDLE = c_void_p(-1).value
+_OWNER_ONLY_SDDL = "D:P(A;;GA;;;OW)(A;;GA;;;SY)"
+
+
+class _SecurityAttributes(Structure):
+    _fields_ = [("nLength", wintypes.DWORD), ("lpSecurityDescriptor", c_void_p), ("bInheritHandle", wintypes.BOOL)]
+
+
+def _create_owner_pipe(name: str) -> int:
+    advapi32, kernel32 = WinDLL("advapi32", use_last_error=True), WinDLL("kernel32", use_last_error=True)
+    conv = advapi32.ConvertStringSecurityDescriptorToSecurityDescriptorW
+    conv.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, POINTER(c_void_p), POINTER(wintypes.ULONG)]
+    conv.restype = wintypes.BOOL
+    sd = c_void_p()
+    if not conv(_OWNER_ONLY_SDDL, 1, byref(sd), None):
+        raise OSError(get_last_error(), "Could not build owner-only named pipe security descriptor.")
+    try:
+        sa = _SecurityAttributes(sizeof(_SecurityAttributes), sd, False)
+        create = kernel32.CreateNamedPipeW
+        create.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, POINTER(_SecurityAttributes)]
+        create.restype = wintypes.HANDLE
+        open_mode = _winapi.PIPE_ACCESS_DUPLEX | _winapi.FILE_FLAG_OVERLAPPED | _winapi.FILE_FLAG_FIRST_PIPE_INSTANCE
+        handle = int(create(name, open_mode, _REJECT_REMOTE_CLIENTS, 1, _BUFFER_SIZE, _BUFFER_SIZE, 0, byref(sa)) or 0)
+        if not handle or handle == _INVALID_HANDLE:
+            raise OSError(get_last_error(), "Could not create owner-only Browser Pilot control pipe.")
+        return handle
+    finally:
+        kernel32.LocalFree.argtypes = [c_void_p]
+        kernel32.LocalFree(sd)
 
 
 class ControlPipe(RawIOBase):
@@ -67,6 +96,10 @@ class ControlPipe(RawIOBase):
         with self._closing:
             if not self.closed:
                 super().close()
+                with suppress(OSError, AttributeError):
+                    cancel = WinDLL("kernel32", use_last_error=True).CancelIoEx
+                    cancel.argtypes, cancel.restype = [wintypes.HANDLE, c_void_p], wintypes.BOOL
+                    cancel(self._handle, None)
                 _winapi.CloseHandle(self._handle)
 
 
@@ -82,10 +115,7 @@ def _client_pid(handle: int) -> int:
 
 def start(spawn: Callable[[str], Popen[bytes]]) -> tuple[Popen[bytes], ControlPipe, ControlPipe]:
     name = rf"\\.\pipe\realm-browser-{uuid4().hex}"
-    handle = _winapi.CreateNamedPipe(
-        name, _winapi.PIPE_ACCESS_DUPLEX | _winapi.FILE_FLAG_OVERLAPPED | _winapi.FILE_FLAG_FIRST_PIPE_INSTANCE,
-        _REJECT_REMOTE_CLIENTS, 1, _BUFFER_SIZE, _BUFFER_SIZE, 0, _winapi.NULL,
-    )
+    handle = _create_owner_pipe(name)
     proc = None
     try:
         proc = spawn(name)

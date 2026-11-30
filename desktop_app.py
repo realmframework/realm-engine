@@ -21,7 +21,7 @@ from core.subprocess_utils import hydrate_macos_path
 from core.version import APP_VERSION
 
 DEFAULT_HOST, DEFAULT_PORT, WINDOW_BG = "127.0.0.1", 8000, "#04060F"
-_ACTIVE_CLOSING: Callable[[], None] | None = None
+_ACTIVE_CLOSING: Callable[..., None] | None = None
 def find_available_port(preferred: int = DEFAULT_PORT, host: str = DEFAULT_HOST) -> int:
     with reserve_listener(preferred, host) as listener:
         return int(listener.getsockname()[1])
@@ -54,7 +54,7 @@ def open_native_window(url: str, title: str = "REALM Engine") -> None:
             if _ACTIVE_CLOSING is not None and desktop_tray.is_minimize_to_tray_enabled(runtime.data_root()):
                 desktop_tray.start_macos_menu_bar(win, _ACTIVE_CLOSING, external_url)
         if handoff is not None:
-            stop_observing = desktop_access.observe_macos_quit(handoff.cleanup, _ACTIVE_CLOSING)
+            stop_observing = desktop_access.observe_macos_quit(handoff.cleanup, (lambda fn=_ACTIVE_CLOSING: fn(True)) if _ACTIVE_CLOSING is not None else None)
         desktop_activity.start_profile(storage.parent, desktop_tray.is_minimize_to_tray_enabled)
         webview.start(_on_gui_ready, private_mode=False, storage_path=str(storage), menu=build_app_menus(win_holder, runtime.data_root()), gui="edgechromium" if sys.platform == "win32" else None)
     except Exception as exc:
@@ -64,10 +64,9 @@ def open_native_window(url: str, title: str = "REALM Engine") -> None:
             return
         raise
     finally:
-        if stop_observing is not None:
-            stop_observing()
-        if handoff is not None:
-            handoff.cleanup()
+        for clean in (stop_observing, handoff.cleanup if handoff is not None else None):
+            if clean is not None:
+                clean()
 def load_asgi_app() -> Any:
     return importlib.import_module("features.ui.app").app
 def run_native_desktop(port: int = DEFAULT_PORT, title: str = "REALM Engine", smoke_only: bool = False, window_runner: Callable[[str, str], None] = open_native_window) -> int:
@@ -79,10 +78,12 @@ def run_native_desktop(port: int = DEFAULT_PORT, title: str = "REALM Engine", sm
     server = uvicorn.Server(uvicorn.Config(protected, host=DEFAULT_HOST, port=bound_port, log_config=None, timeout_graceful_shutdown=3, proxy_headers=False, access_log=False))
     worker = threading.Thread(target=server.run, kwargs={"sockets": [listener.dup()]}, name="realm-desktop-server", daemon=True)
     cmp_pair, started = None, False
-    def _on_closing() -> None:
+    def _on_closing(sync: bool = False) -> None:
         server.should_exit = True
-        companion.stop_companion_listener(cmp_pair)
-        desktop_support.trigger_async_cleanup(runtime.data_root())
+        companion.stop_companion_listener(cmp_pair, join=sync)
+        desktop_support.trigger_async_cleanup(runtime.data_root(), wait_timeout=1.8 if sync else 0.0)
+        if sync and started:
+            worker.join(timeout=1.5)
     _ACTIVE_CLOSING = _on_closing
     try:
         worker.start()

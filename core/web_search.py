@@ -13,7 +13,6 @@ from core.cancellation import check_cancelled, post_cancellable
 from core.contracts import KnowledgeChunk, SearchResult, WorkspaceConfig
 from core.http_body import identity_headers, read_capped
 from core.net_security import is_blocked_metadata_host, resolve_pinned_url
-from core.runtime import is_loopback_url
 from core.version import APP_VERSION
 
 WEB_TIMEOUT_SECONDS, MAX_SEARCH_BYTES = 8.0, 1_048_576
@@ -82,7 +81,7 @@ def _search_searxng(query: str, base_url: str, max_results: int) -> list[SearchR
             return []
         raw_payload = response.json()
     else:
-        with httpx.Client(timeout=WEB_TIMEOUT_SECONDS, follow_redirects=False, trust_env=not is_loopback_url(clean_url)) as client:
+        with httpx.Client(timeout=WEB_TIMEOUT_SECONDS, follow_redirects=False, trust_env=False) as client:
             req = client.build_request("GET", f"{pinned_base.rstrip('/')}/search", params={"q": query, "format": "json"}, headers=identity_headers({"User-Agent": f"REALM-Engine/{APP_VERSION}", "Host": host_hdr}), extensions={"sni_hostname": sni_host})
             res = client.send(req, stream=True)
             try:

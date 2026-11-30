@@ -46,7 +46,7 @@ def download_verified_file(
     if existing > expected_size:
         part.unlink(missing_ok=True)
         existing = 0
-    http = client or httpx.Client(follow_redirects=False, timeout=httpx.Timeout(60.0, connect=15.0))
+    http = client or httpx.Client(follow_redirects=False, trust_env=False, timeout=httpx.Timeout(60.0, connect=15.0))
     try:
         current = _validate_download_url(url)
         headers = identity_headers({"Range": f"bytes={existing}-"} if existing > 0 else {})

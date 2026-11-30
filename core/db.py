@@ -2,7 +2,7 @@
 
 import json
 import os
-import shutil
+import stat
 import time
 from contextlib import suppress
 from datetime import UTC, datetime
@@ -74,10 +74,9 @@ def backup_corrupt_file(path: Path, *, mode: int | None = None) -> Path | None:
             backup = path.with_name(f"{path.name}.corrupt.{stamp}.{os.getpid()}")
     if backup.is_symlink():
         return None
-    with suppress(OSError):
-        shutil.copy2(path, backup)
-        if mode is not None and os.name != "nt":
-            os.chmod(backup, mode)
+    with suppress(OSError, ValueError):
+        eff_mode = mode if mode is not None else (stat.S_IMODE(path.stat().st_mode) if os.name != "nt" else None)
+        atomic_write_bytes(backup, path.read_bytes(), mode=eff_mode)
         _LOG.warning("Backed up corrupted store %s to %s", path.name, backup.name)
         return backup
     return None

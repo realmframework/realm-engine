@@ -11,12 +11,13 @@ import webbrowser
 from contextlib import suppress
 from pathlib import Path
 
+from core import desktop_win32
 from core.desktop_activity import stop_profile
-from core.desktop_win32 import ensure_safe_stdio, has_windows_webview2
 from core.logging_config import configure_logging, log_file_path, make_stdio_log_stream
 from core.runtime import data_root, is_frozen
 
 ACTIVE_URL_FILE = ".realm-active-url"
+ensure_safe_stdio, has_windows_webview2 = desktop_win32.ensure_safe_stdio, desktop_win32.has_windows_webview2
 __all__ = ["ACTIVE_URL_FILE", "clear_active_url", "configure_desktop_logging", "ensure_safe_stdio", "focus_existing_instance", "has_windows_webview2", "record_active_url", "run_browser_fallback", "show_native_error", "trigger_async_cleanup"]
 
 
@@ -24,15 +25,11 @@ def _is_devnull_stream(stream: object) -> bool:
     if stream is None:
         return True
     try:
-        fileno = getattr(stream, "fileno", None)
-        if callable(fileno) and sys.platform != "win32":
-            fd = int(str(fileno()))
-            return os.path.samefile(f"/dev/fd/{fd}", os.devnull)
+        if callable(fileno := getattr(stream, "fileno", None)) and sys.platform != "win32":
+            return os.path.samefile(f"/dev/fd/{int(str(fileno()))}", os.devnull)
     except (OSError, ValueError):
         return False
     return False
-
-
 def configure_desktop_logging(data_dir: Path) -> Path:
     """Configure rotating 0600 logs and route missing/devnull frozen stdio via the single log handler."""
     configure_logging(data_dir)
@@ -44,8 +41,6 @@ def configure_desktop_logging(data_dir: Path) -> Path:
     if _is_devnull_stream(sys.stderr):
         sys.stderr = make_stdio_log_stream(logging.ERROR)  # type: ignore[assignment]
     return target
-
-
 def show_native_error(title: str, message: str) -> None:
     """Display a native OS alert when a windowed desktop build hits a fatal startup error."""
     safe_title, safe_msg = title.replace("\x00", "").strip()[:120] or "REALM Engine", message.replace("\x00", "").strip()[:900]
@@ -70,8 +65,6 @@ def show_native_error(title: str, message: str) -> None:
     if sys.stderr is not None:
         with suppress(OSError):
             sys.stderr.write(f"{safe_title}: {safe_msg}\n")
-
-
 def record_active_url(data_dir: Path, url: str) -> None:
     path = data_dir / ACTIVE_URL_FILE
     if not path.is_symlink():
@@ -79,30 +72,37 @@ def record_active_url(data_dir: Path, url: str) -> None:
             path.write_text(url.strip() + "\n", encoding="utf-8")
             if os.name != "nt":
                 os.chmod(path, 0o600)
-
-
 def clear_active_url(data_dir: Path, *, non_blocking: bool = False) -> None:
     from core.local_ai_sidecar import shutdown_sidecar
     stop_profile(data_dir)
     with suppress(Exception):
         shutdown_sidecar(non_blocking=non_blocking)
-    path = data_dir / ACTIVE_URL_FILE
-    if not path.is_symlink():
+    if not (path := data_dir / ACTIVE_URL_FILE).is_symlink():
         with suppress(OSError):
             path.unlink(missing_ok=True)
 
 
-def trigger_async_cleanup(data_dir: Path) -> None:
-    """Kick off non-blocking teardown for sidecar, terminals, browser pilot & worktrees off the GUI thread."""
-    clear_active_url(data_dir, non_blocking=True)
+def trigger_async_cleanup(data_dir: Path, *, wait_timeout: float = 0.0) -> None:
+    """Kick off teardown for sidecar, terminals, browser pilot & worktrees (optionally bounded sync)."""
+    clear_active_url(data_dir, non_blocking=(wait_timeout <= 0.0))
+    threads: list[threading.Thread] = []
     for mod_name, fn_name, threaded in (
         ("features.terminal.service", "close_all_sessions_async", False),
         ("features.browser_pilot.session", "close_session", True),
         ("features.agent_harness.worktrees", "cleanup_all_worktrees", True),
     ):
         if (mod := sys.modules.get(mod_name)) is not None and callable(fn := getattr(mod, fn_name, None)):
-            threading.Thread(target=fn, daemon=True).start() if threaded else fn()
-
+            if threaded:
+                th = threading.Thread(target=fn, daemon=True)
+                th.start()
+                threads.append(th)
+            else:
+                fn()
+    if wait_timeout > 0.0:
+        deadline = time.monotonic() + wait_timeout
+        for th in threads:
+            if (rem := deadline - time.monotonic()) > 0.0:
+                th.join(timeout=rem)
 
 def focus_existing_instance(data_dir: Path) -> bool:
     """Bring an already-running desktop app to front or open its active local URL."""
@@ -115,16 +115,15 @@ def focus_existing_instance(data_dir: Path) -> bool:
                 url = cand
     if sys.platform == "darwin" and is_frozen():
         with suppress(OSError, subprocess.SubprocessError):
-            res = subprocess.run(["osascript", "-e", 'tell application "REALM Engine" to activate'], capture_output=True, timeout=3, check=False)
-            if res.returncode == 0:
+            if subprocess.run(["osascript", "-e", 'tell application "REALM Engine" to activate'], capture_output=True, timeout=3, check=False).returncode == 0:
                 return True
+    if sys.platform == "win32" and desktop_win32.focus_windows_window():
+        return True
     if url:
         with suppress(Exception):
             webbrowser.open(url, new=1)
             return True
     return False
-
-
 def run_browser_fallback(url: str) -> None:
     """Open local URL in an isolated app-mode browser profile and exit cleanly on close or SIGTERM."""
     import main as launcher
