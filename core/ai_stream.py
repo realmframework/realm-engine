@@ -26,10 +26,11 @@ def is_local_policy_satisfied(config: WorkspaceConfig, provider: str | None, mod
     eff = (provider or "ollama").strip().lower()
     if not is_provider_allowed(eff):
         return False
-    if not config.strict_local_only or eff == "builtin":
+    pol = load_admin_policy()
+    strict = config.strict_local_only or (pol.active and pol.enforce_local_only)
+    if not strict or eff == "builtin":
         return True
     if eff == "custom":
-        pol = load_admin_policy()
         return is_custom_loopback(config.custom_base_url) or bool(pol.active and pol.allow_custom_endpoint_under_local_lock)
     if eff != "ollama" or "cloud" in (model or "").lower():
         return False
@@ -41,10 +42,11 @@ def require_local_policy(config: WorkspaceConfig, provider: str | None, model: s
     eff = (provider or "ollama").strip().lower()
     if not is_provider_allowed(eff):
         raise HTTPException(status_code=403, detail=f"Provider '{eff}' is not permitted by your organization policy.")
-    if not config.strict_local_only or eff == "builtin":
+    pol = load_admin_policy()
+    strict = config.strict_local_only or (pol.active and pol.enforce_local_only)
+    if not strict or eff == "builtin":
         return
     if eff == "custom":
-        pol = load_admin_policy()
         if is_custom_loopback(config.custom_base_url) or (pol.active and pol.allow_custom_endpoint_under_local_lock):
             return
         raise HTTPException(status_code=403, detail="Strict Local-Only Lock allows loopback Custom Endpoints (e.g. LM Studio on 127.0.0.1), or disable the lock in Settings for remote gateways.")
@@ -130,7 +132,9 @@ def resolve_background_provider(
     base, fb_model = resolve_custom_settings(config.custom_base_url, config.custom_model)
     if base and is_custom_loopback(base) and is_provider_allowed("custom"):
         return "custom", fb_model
-    return "ollama", preferred_model.strip()
+    if is_local_policy_satisfied(config, "ollama", preferred_model):
+        return "ollama", preferred_model.strip()
+    raise PermissionError("No local-policy-compliant background AI provider is available.")
 
 
 def safe_download_filename(raw: str, fallback: str = "realm") -> str:

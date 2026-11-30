@@ -14,7 +14,7 @@ from pathlib import Path
 from core.desktop_activity import stop_profile
 from core.desktop_win32 import ensure_safe_stdio, has_windows_webview2
 from core.logging_config import configure_logging, log_file_path, make_stdio_log_stream
-from core.runtime import is_frozen
+from core.runtime import data_root, is_frozen
 
 ACTIVE_URL_FILE = ".realm-active-url"
 __all__ = ["ACTIVE_URL_FILE", "clear_active_url", "configure_desktop_logging", "ensure_safe_stdio", "focus_existing_instance", "has_windows_webview2", "record_active_url", "run_browser_fallback", "show_native_error", "trigger_async_cleanup"]
@@ -126,7 +126,7 @@ def focus_existing_instance(data_dir: Path) -> bool:
 
 
 def run_browser_fallback(url: str) -> None:
-    """Open local URL in app-mode browser and exit cleanly when it closes or SIGTERM arrives."""
+    """Open local URL in an isolated app-mode browser profile and exit cleanly on close or SIGTERM."""
     import main as launcher
     stop = threading.Event()
     if threading.current_thread() is threading.main_thread() and hasattr(signal, "SIGTERM"):
@@ -134,12 +134,16 @@ def run_browser_fallback(url: str) -> None:
             signal.signal(signal.SIGTERM, lambda *_a: stop.set())
     proc: subprocess.Popen[bytes] | None = None
     if browser := launcher.find_app_browser():
-        with suppress(OSError):
-            proc = subprocess.Popen([browser, f"--app={url}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        profile = data_root() / ".browser_app_profile"
+        if not profile.is_symlink():
+            with suppress(OSError):
+                profile.mkdir(parents=True, exist_ok=True, mode=0o700)
+                proc = subprocess.Popen([browser, f"--user-data-dir={profile.resolve()}", f"--app={url}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     if proc is None:
         webbrowser.open(url, new=1)
+        if sys.platform == "win32" and is_frozen():
+            show_native_error("REALM Engine (Browser Mode)", "WebView2 was unavailable, so REALM Engine opened in your browser.\n\nClick OK when finished to stop the local server.")
+            return
     with suppress(KeyboardInterrupt):
-        while not stop.is_set():
-            if proc is not None and proc.poll() is not None:
-                break
+        while not stop.is_set() and (proc is None or proc.poll() is None):
             time.sleep(0.5)

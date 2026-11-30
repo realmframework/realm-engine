@@ -113,7 +113,7 @@ def build_router(
 
         async def _gen() -> AsyncIterator[str]:
             run_id = ""
-            async for ev in engine.run_workflow_stream(wf, body.input_text, "manual", cfg, tcfg, x_api_key, cbs, root, interactive_approval=body.interactive_approval, can_dispatch=lambda: approvals.can_dispatch(wf, path, cfg, get_config, tcfg, root)):
+            async for ev in engine.run_workflow_stream(wf, body.input_text, "manual", cfg, tcfg, x_api_key, cbs, root, interactive_approval=body.interactive_approval, can_dispatch=lambda: approvals.can_dispatch(wf, path, cfg, get_config, tcfg, root), get_config=get_config):
                 ev_name = str(ev.get("event") or "message")
                 if ev_name == "run_start":
                     run_id = str(ev.get("run_id") or "")

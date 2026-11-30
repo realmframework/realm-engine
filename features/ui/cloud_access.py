@@ -26,7 +26,6 @@ def build_embedder(embed: Callable[..., list[float]], guard: Callable[[str, str,
     def guarded(text: str, provider: str = "ollama", api_key: str | None = None) -> list[float]:
         if provider == "builtin":
             return []
-        if provider != "ollama":
-            guard(provider, text, "embedding")
+        guard(provider, text, "embedding")
         return embed(text, provider=provider, api_key=api_key)
     return guarded

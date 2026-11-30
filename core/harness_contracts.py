@@ -102,6 +102,8 @@ class HarnessRunRequest(StrictModel):
 
 class HarnessApproveRequest(StrictModel):
     approved: bool = True
+    call_id: str = Field(default="", max_length=64)
+    token: str = Field(default="", max_length=64)
 
 
 class HarnessRulesTrustRequest(StrictModel):

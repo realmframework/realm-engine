@@ -44,7 +44,9 @@ def test_dev_services_detect_custom_run_logs_url_sniff_and_traversal_guard(tmp_p
     assert saved.status_code == 200
     sid = saved.json()["custom"][0]["id"]
     try:
-        assert client.post("/api/programming/services/start", json={"service_id": sid}).status_code == 200
+        gate = client.post("/api/programming/services/start", json={"service_id": sid})
+        assert gate.status_code == 202 and gate.json()["needs_approval"] is True
+        assert client.post("/api/programming/services/start", json={"service_id": sid, "approved": True}).status_code == 200
         detected = ""
         for _ in range(25):
             lg = client.get(f"/api/programming/services/{sid}/logs").json()
@@ -58,5 +60,6 @@ def test_dev_services_detect_custom_run_logs_url_sniff_and_traversal_guard(tmp_p
     finally:
         dev_services_runner.stop_all_services(ws)
 
-    assert client.post("/api/programming/services/start", json={"service_id": "bad_x", "cwd_rel": "../outside", "command": [py, "-V"]}).status_code == 400
+    # Ad-hoc command execution via unknown service_id is completely removed (404)
+    assert client.post("/api/programming/services/start", json={"service_id": "bad_x", "approved": True, "cwd_rel": "../outside", "command": [py, "-V"]}).status_code == 404
     assert client.delete(f"/api/programming/services/custom/{sid}").status_code == 200

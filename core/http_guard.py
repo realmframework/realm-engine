@@ -104,8 +104,8 @@ def validate_local_request(scope: Scope, headers: dict[bytes, bytes], has_dup: b
         return 403, "Forwarded headers are not permitted on local admin routes."
     path, method = str(scope.get("path", "")), str(scope.get("method", "GET")).upper()
     sec_fetch = headers.get(b"sec-fetch-site", b"").decode("latin-1").strip().lower()
-    if sec_fetch == "cross-site" and (method in _MUTATING_METHODS or path.startswith(("/api/", "/v1/"))):
-        return 403, "Cross-site requests to the local server are blocked."
+    if sec_fetch and sec_fetch not in {"same-origin", "none"} and (method in _MUTATING_METHODS or path.startswith(("/api/", "/v1/"))):
+        return 403, "Cross-origin requests to the local server are blocked."
     if method not in _MUTATING_METHODS:
         return None
     if sec_fetch and sec_fetch not in {"same-origin", "none"}:

@@ -86,7 +86,6 @@ def import_mcp_json(root: Path, raw_json: str, *, local_only: bool = False) -> d
     if not added:
         raise ValueError("No valid stdio or HTTP MCP servers found in JSON")
     return {"imported": added, "overview": get_hub_overview(root, local_only=local_only)}
-
 def delete_server(root: Path, server_id: str, *, local_only: bool = False) -> dict[str, object]:
     path = _store_path(root)
     with store_lock(path):
@@ -98,11 +97,13 @@ def delete_server(root: Path, server_id: str, *, local_only: bool = False) -> di
     return get_hub_overview(root, local_only=local_only)
 
 def test_server(root: Path, server_id: str, *, local_only: bool = False) -> dict[str, object]:
+    if admin_policy.is_module_policy_disabled("ai_engineering", root):
+        raise PermissionError("MCP Client Hub is disabled by your organization.")
     srv = next((s for s in load_state(root).servers if s.id == server_id), None)
     if srv is None:
         raise KeyError(f"Unknown MCP server: {server_id}")
     try:
-        tools, err = mcp_client.list_server_tools(srv, local_only=local_only), ""
+        tools, err = mcp_client.list_server_tools(srv, local_only=local_only or admin_policy.load_admin_policy(root).enforce_local_only), ""
     except PermissionError:
         raise
     except (ValueError, RuntimeError, OSError) as exc:
@@ -113,7 +114,6 @@ def test_server(root: Path, server_id: str, *, local_only: bool = False) -> dict
         state.servers = [s.model_copy(update={"discovered_tools": tools, "last_tested_at": utc_now(), "last_error": err}) if s.id == server_id else s for s in state.servers]
         _save_state(root, state)
     return {"ok": not err, "error": err, "tools_count": len(tools), "overview": get_hub_overview(root, local_only=local_only)}
-
 def set_tool_policy(root: Path, server_id: str, tool_name: str, policy: ac.ToolPolicy, *, local_only: bool = False) -> dict[str, object]:
     path = _store_path(root)
     with store_lock(path):
@@ -126,13 +126,13 @@ def set_tool_policy(root: Path, server_id: str, tool_name: str, policy: ac.ToolP
         state.servers = [s.model_copy(update={"tool_policies": policies, "discovered_tools": tools}) if s.id == server_id else s for s in state.servers]
         _save_state(root, state)
     return get_hub_overview(root, local_only=local_only)
-
 def describe_target(root: Path, server_id: str) -> dict[str, object]:
     if (server := next((s for s in load_state(root).servers if s.id == server_id and s.enabled), None)) is None:
         raise ValueError("The selected MCP server is unavailable.")
     return execution_target(server)
-
 def invoke_tool_guarded(root: Path, server_id: str, tool_name: str, arguments: dict[str, object], *, approved: bool = False, local_only: bool = False, agent_id: str = "", expected_target: dict[str, object] | None = None) -> dict[str, object]:
+    if admin_policy.is_module_policy_disabled("ai_engineering", root):
+        raise PermissionError("MCP Client Hub is disabled by your organization.")
     srv = next((s for s in load_state(root).servers if s.id == server_id), None)
     if srv is None:
         raise KeyError(f"Unknown MCP server: {server_id}")

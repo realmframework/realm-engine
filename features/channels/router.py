@@ -9,11 +9,12 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from core import channel_contracts as cc
+from core import policy
 from features.channels import service, telegram
 
 
 def build_router(get_root: Callable[[], Path], get_area: Callable[[], str], is_local_only: Callable[[], bool]) -> APIRouter:
-    router = APIRouter(prefix="/api/channels", tags=["channels"])
+    router = APIRouter(prefix="/api/channels", tags=["channels"], dependencies=[policy.module_access("channels_bridge", get_root)])
 
     @router.get("")
     def get_channels(request: Request) -> dict[str, object]:

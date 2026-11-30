@@ -46,13 +46,16 @@ async def run_isolated_subagent(
     call_tools: CallToolsFn,
     callbacks: dict[str, Callable[..., object]],
     api_key_lookup: Callable[[str], str | None] | None = None,
+    get_config: Callable[[], contracts.WorkspaceConfig] | None = None,
     max_steps: int = 5,
 ) -> str:
     """Run a bounded read/verify specialist subagent in a fresh isolated context window."""
-    sub_cfg, route_lbl = resolve_utility_tutor_config(cfg, primary_cfg, api_key_lookup)
-    ai_stream.require_local_policy(cfg, sub_cfg.provider, sub_cfg.model)
+    live_cfg = get_config or (lambda: cfg)
+    cur_cfg = live_cfg()
+    sub_cfg, route_lbl = resolve_utility_tutor_config(cur_cfg, primary_cfg, api_key_lookup)
+    ai_stream.require_local_policy(cur_cfg, sub_cfg.provider, sub_cfg.model)
     default_aid = "wasp" if role == "research" else "lisbeth"
-    ag, persona = agent_personas.active_persona_prompt(root, agent_id or default_aid, cfg.agent_name, area=area, query=prompt, is_local_model=ai_stream.is_local_model_call(cfg, sub_cfg.provider, sub_cfg.model))
+    ag, persona = agent_personas.active_persona_prompt(root, agent_id or default_aid, cur_cfg.agent_name, area=area, query=prompt, is_local_model=ai_stream.is_local_model_call(cur_cfg, sub_cfg.provider, sub_cfg.model))
     tool_map = _SUBAGENT_READ_TOOLS
     sys_msg = (
         f"{persona}\n\n"
@@ -64,6 +67,7 @@ async def run_isolated_subagent(
     tools_list = list(tool_map.values())
     final_text = ""
     for step in range(1, max(1, min(6, max_steps)) + 1):
+        ai_stream.require_local_policy(live_cfg(), sub_cfg.provider, sub_cfg.model)
         messages = harness_context.trim_agent_messages(messages, max_chars=24_000, keep_tail=6)
         res = await call_tools(messages, tools_list, sub_cfg, temperature=0.1, max_tokens=1024)
         text = str(res.get("text") or "")

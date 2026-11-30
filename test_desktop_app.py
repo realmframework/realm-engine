@@ -28,24 +28,34 @@ def test_find_available_port_falls_back_when_preferred_is_busy() -> None:
 
 
 def test_admin_listener_requires_owner_session(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    async def admin(_request: Request) -> JSONResponse:
+    seen_companion: list[bool] = []
+
+    async def admin(request: Request) -> JSONResponse:
+        seen_companion.append(bool(request.scope.get("realm_companion_listener")))
         return JSONResponse({"allowed": True})
 
     monkeypatch.setenv("REALM_DATA_DIR", str(tmp_path))
     monkeypatch.delenv("REALM_COMPANION_PUBLIC_URL", raising=False)
-    inner = Starlette(routes=[Route("/api/admin", admin)])
+    inner = Starlette(routes=[Route("/api/admin", admin), Route("/api/workspace/logo", admin)])
     app, bootstrap, _ = protect_desktop(inner, 8123)
     client = TestClient(app, base_url="http://127.0.0.1:8123")
     entry, key = bootstrap.split("#", 1)
     assert client.get("/api/admin").status_code == 401
     assert client.post(entry, content="invalid").status_code == 403
     assert client.post(entry, content=key, headers={"origin": "http://127.0.0.1:8124"}).status_code == 403
-    assert client.post(entry, content=key).status_code == 204
-    assert client.get("/api/admin").json() == {"allowed": True}
-    assert client.get("/api/admin", headers={"Host": "localhost:8123"}).status_code == 401
+    boot = client.post(entry, content=key)
+    tok = boot.headers.get("X-Realm-Desktop-Token", "")
+    assert boot.status_code == 204 and len(tok) >= 24
+    # Cookie alone without origin-bound sessionStorage token must NOT authorize /api/* calls
+    assert client.get("/api/admin").status_code == 401
+    assert client.get("/api/admin", headers={"X-Realm-Desktop-Token": "wrong"}).status_code == 401
+    assert client.get("/api/admin", headers={"X-Realm-Desktop-Token": tok}).json() == {"allowed": True}
+    # Browser-native GETs (e.g. logo/media/downloads) still work with HttpOnly cookie
+    assert client.get("/api/workspace/logo").status_code == 200
+    assert client.get("/api/admin", headers={"Host": "localhost:8123", "X-Realm-Desktop-Token": tok}).status_code == 401
     restarted, _, _ = protect_desktop(inner, 8123)
     other = TestClient(restarted, base_url="http://127.0.0.1:8123", cookies=client.cookies)
-    assert other.get("/api/admin").status_code == 401
+    assert other.get("/api/admin", headers={"X-Realm-Desktop-Token": tok}).status_code == 401
 
 
 def test_run_native_desktop_opens_window_and_stops_server_cleanly(monkeypatch: pytest.MonkeyPatch) -> None:

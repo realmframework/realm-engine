@@ -7,12 +7,13 @@ from pathlib import Path
 
 from fastapi import APIRouter, File, HTTPException, Response, UploadFile
 
+from core import policy
 from core.pack_contracts import PackExportRequest
 from features.creator_packs import codec, service
 
 
 def build_router(get_root: Callable[[], Path], get_area: Callable[[], str]) -> APIRouter:
-    router = APIRouter(prefix="/api/creator-packs", tags=["creator-packs"])
+    router = APIRouter(prefix="/api/creator-packs", tags=["creator-packs"], dependencies=[policy.module_access("ai_engineering", get_root)])
 
     @router.get("/inventory")
     def get_inventory() -> dict[str, object]:

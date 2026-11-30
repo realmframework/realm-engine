@@ -8,40 +8,40 @@ from collections.abc import AsyncIterator, Callable
 from pathlib import Path
 from typing import Any
 
-from core import agent_personas, autonomy, contracts, harness_context, harness_hooks
+from core import (
+    agent_personas,
+    ai_stream,
+    contracts,
+    harness_context,
+    harness_hooks,
+)
 from core import harness_contracts as hc
 from core import json_store as js
-from features.agent_harness import checkpoints, dispatch, worktrees
+from features.agent_harness import approvals, checkpoints, dispatch, worktrees
 
 CallToolsFn = dispatch.CallToolsFn
 _CANCEL_FLAGS: dict[str, asyncio.Event] = {}
-_PENDING_APPROVALS: dict[str, tuple[asyncio.Event, dict[str, bool]]] = {}
 
 def cancel_run(run_id: str) -> bool:
     ev = _CANCEL_FLAGS.get(run_id)
     if ev is None:
         return False
     ev.set()
-    if pend := _PENDING_APPROVALS.get(run_id):
-        pend[1]["approved"] = False
-        pend[0].set()
+    approvals.cancel(run_id)
     return True
 
-def resolve_approval(run_id: str, approved: bool) -> bool:
-    pend = _PENDING_APPROVALS.get(run_id)
-    if pend is None:
-        return False
-    pend[1]["approved"] = bool(approved)
-    pend[0].set()
-    return True
+def resolve_approval(run_id: str, approved: bool, *, call_id: str = "", token: str = "", area: str = "") -> bool:
+    return approvals.resolve(run_id, approved, call_id=call_id, token=token, area=area)
 
 async def run_harness_stream(
     req: hc.HarnessRunRequest, root: Path, area: str, workspace_dir: Path, cfg: contracts.WorkspaceConfig,
     tutor_cfg: contracts.TutorConfig, call_tools: CallToolsFn, callbacks: dict[str, Callable[..., object]],
     api_key_lookup: Callable[[str], str | None] | None = None,
+    get_config: Callable[[], contracts.WorkspaceConfig] | None = None,
 ) -> AsyncIterator[dict[str, object]]:
     run_id, cancel_ev = js.new_id("hrun"), asyncio.Event()
     _CANCEL_FLAGS[run_id] = cancel_ev
+    live_cfg = get_config or (lambda: cfg)
     snaps: dict[str, hc.CheckpointFileSnap] = {}
     edited_files: list[str] = []
     verified_ok, repair_cycles, wt_meta, active_cwd = False, 0, None, workspace_dir
@@ -60,6 +60,7 @@ async def run_harness_stream(
             if cancel_ev.is_set():
                 yield {"event": "run_done", "run_id": run_id, "status": "cancelled", "answer": final_answer}
                 return
+            ai_stream.require_local_policy(live_cfg(), tutor_cfg.provider, tutor_cfg.model)
             messages = harness_context.trim_agent_messages(messages)
             res = await call_tools(messages, list(tools.values()), tutor_cfg, temperature=0.2, max_tokens=2048)
             raw_u = res.get("usage")
@@ -101,22 +102,15 @@ async def run_harness_stream(
                     yield {"event": "tool_done", "run_id": run_id, "result": hc.ToolResult(call_id=cid, name=cname, tier=tier, ok=False, output=str(pre["reason"])).model_dump()}
                     messages.append({"role": "tool", "tool_call_id": cid, "content": str(pre["reason"])})
                     continue
-                gate = autonomy.evaluate_action(autonomy.load_autonomy_state(root), tier, agent_id=ag.id, explicit_approval=False)
                 approved = False
-                if cname in {"run_command", "git_commit", "mcp_tool"}:
-                    gate.update(allowed=False, needs_approval=True, reason="This action requires explicit approval.")
-                if cname == "run_verification":
-                    preset = dispatch.verification_preset(active_cwd, str(cargs.get("preset_id") or ""))
-                    if preset is None:
-                        messages.append({"role": "tool", "tool_call_id": cid, "content": "Verification preset is unavailable."})
-                        continue
-                    cargs = {"preset_id": preset["id"], "command": preset["command"], "workspace": str(active_cwd)}
-                    gate.update(allowed=False, needs_approval=True, reason="Verification runs code from this workspace.")
+                gate, cargs, expected_target, err_msg = approvals.evaluate_tool_gate(root, active_cwd, ag.id, cname, tier, cargs, callbacks)
+                if err_msg is not None:
+                    messages.append({"role": "tool", "tool_call_id": cid, "content": err_msg})
+                    continue
                 if gate["needs_approval"]:
-                    ev, holder = asyncio.Event(), {"approved": False}
-                    _PENDING_APPROVALS[run_id] = (ev, holder)
-                    yield {"event": "approval_required", "run_id": run_id, "call_id": cid, "name": cname, "tier": tier, "arguments": cargs, "gate": gate}
-                    approved = await dispatch.await_approval(_PENDING_APPROVALS, run_id, ev, holder)
+                    ev, holder, tok = approvals.prepare(run_id, cid, area, expected_target)
+                    yield {"event": "approval_required", "run_id": run_id, "call_id": cid, "token": tok, "name": cname, "tier": tier, "arguments": cargs, "destination": expected_target, "gate": gate}
+                    approved = await approvals.wait(run_id, ev, holder)
                     if not approved or cancel_ev.is_set():
                         if cname == "run_verification":
                             repair_cycles = 3
@@ -125,7 +119,7 @@ async def run_harness_stream(
                         messages.append({"role": "tool", "tool_call_id": cid, "content": msg})
                         continue
                 yield {"event": "tool_start", "run_id": run_id, "call_id": cid, "name": cname, "tier": tier, "arguments": cargs}
-                tr, ed_p, ver_now = await dispatch.execute_checked_tool(run_id=run_id, step=step, cid=cid, cname=cname, cargs=cargs, root=root, area=area, active_cwd=active_cwd, cfg=cfg, tutor_cfg=tutor_cfg, call_tools=call_tools, snaps=snaps, callbacks=callbacks, hook_rules=hook_rules, api_key_lookup=api_key_lookup, approved=approved)
+                tr, ed_p, ver_now = await dispatch.execute_checked_tool(run_id=run_id, step=step, cid=cid, cname=cname, cargs=cargs, root=root, area=area, active_cwd=active_cwd, cfg=live_cfg(), tutor_cfg=tutor_cfg, call_tools=call_tools, snaps=snaps, callbacks=callbacks, hook_rules=hook_rules, api_key_lookup=api_key_lookup, approved=approved, expected_target=expected_target, get_config=live_cfg)
                 if ed_p:
                     verified_ok = False
                     if ed_p not in edited_files:
@@ -144,4 +138,4 @@ async def run_harness_stream(
         yield {"event": "run_error", "run_id": run_id, "error": str(exc)[:300]}
     finally:
         _CANCEL_FLAGS.pop(run_id, None)
-        _PENDING_APPROVALS.pop(run_id, None)
+        approvals.discard(run_id)

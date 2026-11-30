@@ -35,7 +35,11 @@ def test_auto_verify_requires_the_same_approval_as_a_requested_verifier(tmp_path
             if event["event"] == "approval_required":
                 assert event["name"] == "run_verification"
                 saw_approval = True
-                assert engine.resolve_approval(str(event["run_id"]), approved)
+                if approved:
+                    assert not engine.resolve_approval(str(event["run_id"]), True)
+                assert engine.resolve_approval(
+                    str(event["run_id"]), approved, call_id=str(event["call_id"]), token=str(event["token"]), area="fixture"
+                )
         return saw_approval
 
     assert asyncio.run(run(False)) and not executed

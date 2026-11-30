@@ -8,6 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 
+from core import policy
 from core.a2a_peer_contracts import A2APeerSendRequest, A2APeerUpsertRequest
 from core.agentic_contracts import A2ADelegateRequest, A2ARulePatch
 from features.a2a import peers, service
@@ -20,7 +21,7 @@ def build_router(
     run_llm: service.RunHandoffLlmFn | None = None,
     is_local_only: Callable[[], bool] | None = None,
 ) -> APIRouter:
-    router = APIRouter(tags=["a2a"])
+    router = APIRouter(tags=["a2a"], dependencies=[policy.module_access("ai_engineering", get_root)])
     local_only_fn = is_local_only or (lambda: True)
 
     @router.get("/.well-known/agent.json")

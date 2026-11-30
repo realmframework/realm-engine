@@ -13,12 +13,13 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
 
-from core import audit_log, policy
+from core import ai_stream, audit_log, policy
 from core.contracts import KnowledgeChunk, SearchResult, WorkspaceConfig
 from core.file_watcher import get_sync_status
+from core.http_body import request_capped
 from core.linked_vaults import is_linked_vault
 from core.logging_config import log_file_path, recent_log_events
-from core.runtime import is_frozen, is_loopback_url, ollama_base_url
+from core.runtime import is_frozen, ollama_base_url
 from core.version import APP_VERSION
 from features.ui import workspace
 from features.ui.compliance_eval import benchmark
@@ -29,14 +30,16 @@ _STARTED_MONOTONIC = time.monotonic()
 _ORIG_GET = httpx.get
 
 
-def _probe_ollama_ps() -> list[str]:
+def _probe_ollama_ps(active: WorkspaceConfig | None = None) -> list[str]:
+    if not ai_stream.is_local_policy_satisfied(active or WorkspaceConfig(), "ollama"):
+        return []
     if os.environ.get("PYTEST_CURRENT_TEST") and httpx.get is _ORIG_GET:
         return []
     url = f"{ollama_base_url()}/api/ps"
     try:
         if httpx.get is _ORIG_GET:
-            with httpx.Client(trust_env=not is_loopback_url(url), follow_redirects=False, timeout=0.8) as client:
-                res = client.get(url)
+            with httpx.Client(trust_env=False, follow_redirects=False, timeout=0.8) as client:
+                res = request_capped(client, "GET", url, limit=512_000)
         else:
             res = httpx.get(url, timeout=0.8)
         if res.status_code == 200 and isinstance((raw := res.json()), dict):
@@ -123,7 +126,7 @@ def build_router(config: Callable[[], WorkspaceConfig], index: Callable[[], list
             "chunk_count": len(cur_chunks),
             "embeddings_active": any(bool(c.embedding) for c in cur_chunks),
             "watcher": get_sync_status(),
-            "ollama_loaded_models": _probe_ollama_ps(),
+            "ollama_loaded_models": _probe_ollama_ps(active),
             "log_file_exists": log_file_path(root).is_file(),
             "recent_events": recent_log_events(25),
             "argv_mode": "desktop" if is_frozen() or "desktop_app" in sys.modules else "server",

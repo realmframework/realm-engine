@@ -2,7 +2,7 @@ function Get-ReleaseSignTool {
     param([string]$Path, [string]$Thumbprint)
 
     # Inno passes the local executable through its sign command parser.
-    if ($Path -notmatch '^[A-Za-z]:\[A-Za-z0-9_(). \\-]+\signtool\.exe$') {
+    if ($Path -notmatch '^[A-Za-z]:\\[A-Za-z0-9_(). \\-]+\\signtool\.exe$' -or $Path -match '(^|\\)\.\.(\\|$)') {
         throw 'Use an absolute local Windows SDK path to signtool.exe.'
     }
     $tool = Get-Item -LiteralPath $Path

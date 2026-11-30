@@ -7,12 +7,13 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Response
 
+from core import policy
 from core import req_contracts as rc
 from features.requirements import exporters, linter, service
 
 
 def build_router(get_root: Callable[[], Path], get_area: Callable[[], str]) -> APIRouter:
-    router = APIRouter(prefix="/api/requirements", tags=["requirements"])
+    router = APIRouter(prefix="/api/requirements", tags=["requirements"], dependencies=[policy.module_access("requirements_eng", get_root)])
 
     @router.get("")
     def get_overview() -> dict[str, object]:

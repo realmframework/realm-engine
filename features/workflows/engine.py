@@ -38,7 +38,7 @@ async def run_workflow_stream(
     wf: wc.WorkflowDefinition, user_input: str, trigger_source: str, cfg: WorkspaceConfig,
     tutor_cfg: TutorConfig, api_key: str | None, callbacks: dict[str, object],
     root: Path | None = None, *, interactive_approval: bool = False,
-    can_dispatch: Callable[[], bool] | None = None,
+    can_dispatch: Callable[[], bool] | None = None, get_config: Callable[[], WorkspaceConfig] | None = None,
 ) -> AsyncIterator[dict[str, object]]:
     """Execute workflow DAG, yielding live SSE dicts and ending with run_done/run_error."""
     ordered = store.topological_order(wf.nodes, wf.edges)
@@ -100,7 +100,8 @@ async def run_workflow_stream(
             if is_mcp and challenge is not None:
                 out_text, note, cond_val = await extra_nodes.execute_reviewed_mcp(challenge, callbacks, cancel_ev.is_set)
             else:
-                out_text, note, cond_val = await nodes.execute_node(node, user_input, prev_text, cfg, tutor_cfg, api_key, cancel_ev, callbacks, root)
+                live_cfg = get_config() if get_config is not None else cfg
+                out_text, note, cond_val = await nodes.execute_node(node, user_input, prev_text, live_cfg, tutor_cfg, api_key, cancel_ev, callbacks, root)
             ms = max(0, int((time.monotonic() - t0) * 1000))
             outputs[node.id] = out_text
             active_nodes.add(node.id)

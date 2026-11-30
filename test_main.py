@@ -9,12 +9,14 @@ import pytest
 import main as launcher
 
 
-def test_app_mode_uses_detected_chromium_browser(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_app_mode_uses_detected_chromium_browser(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[list[str]] = []
+    monkeypatch.setattr(launcher, "data_root", lambda: tmp_path)
     monkeypatch.setattr(launcher, "find_app_browser", lambda: "/browser/chrome")
     monkeypatch.setattr(launcher.subprocess, "Popen", lambda command, **_kw: calls.append(command))
     assert launcher.open_desktop_window("http://127.0.0.1:8123")
-    assert calls == [["/browser/chrome", "--app=http://127.0.0.1:8123"]]
+    assert len(calls) == 1 and calls[0][0] == "/browser/chrome" and calls[0][-1] == "--app=http://127.0.0.1:8123"
+    assert calls[0][1].startswith("--user-data-dir=") and ".browser_app_profile" in calls[0][1]
 
 
 def test_browser_fallback_never_reuses_an_occupied_port(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -71,12 +73,12 @@ def test_desktop_stops_its_owned_server_on_interrupt(tmp_path: Path, monkeypatch
 
 
 def test_main_places_runtime_data_outside_application_source(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    calls: list[dict[str, object]] = []
-    monkeypatch.setattr(launcher.uvicorn, "run", lambda _app, **kwargs: calls.append(kwargs))
+    local_calls: list[tuple[str, int]] = []
+    monkeypatch.setattr(launcher, "run_local_server", lambda host, port: local_calls.append((host, port)))
     monkeypatch.setenv("REALM_DATA_DIR", str(tmp_path))
     launcher.main(["--data-dir", str(tmp_path), "--port", "8123"])
     assert (tmp_path / "knowledge_base").is_dir()
-    assert calls == [{"host": "127.0.0.1", "port": 8123, "proxy_headers": False}]
+    assert local_calls == [("127.0.0.1", 8123)]
 
 
 @pytest.mark.parametrize("arguments", [["--port", "0"], ["--desktop", "--host", "0.0.0.0"], ["--desktop", "--public"]])

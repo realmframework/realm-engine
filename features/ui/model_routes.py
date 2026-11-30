@@ -11,6 +11,7 @@ from core.http_body import request_capped
 from core.runtime import is_loopback_url, ollama_base_url
 from features.ui import workspace
 from features.ui.hardware import physical_ram_gb
+from features.ui.privacy import require_local
 
 EMBEDDING_MODEL = "nomic-embed-text:v1.5"
 PULL_LOCK = Lock()
@@ -26,7 +27,9 @@ def build_router(config: Callable[[], WorkspaceConfig], refresh: Callable[[], No
     @router.post("/api/system/pull-model")
     def pull_model(payload: dict[str, str], request: Request) -> dict[str, object]:
         with workspace.STATE_LOCK:
-            workspace.require_area(request, config())
+            active = config()
+            workspace.require_area(request, active)
+        require_local(active, "ollama")
         ram = physical_ram_gb()
         requested = (payload.get("model") or "embedding").strip()
         selected = EMBEDDING_MODEL if requested in {"recommended", "embedding", EMBEDDING_MODEL} else requested

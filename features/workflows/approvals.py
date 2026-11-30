@@ -49,7 +49,7 @@ def prepare_step(run_id: str, area: str, node: WorkflowNode, user_input: str, pr
 
 def can_dispatch(wf: WorkflowDefinition, path: Path, cfg: WorkspaceConfig, config: Callable[[], WorkspaceConfig], model: TutorConfig, root: Path | None) -> bool:
     active = config()
-    if active.active_dirs != cfg.active_dirs or not is_module_enabled(root or data_root(), "workflows"):
+    if active.active_dirs != cfg.active_dirs or active.strict_local_only != cfg.strict_local_only or not is_module_enabled(root or data_root(), "workflows"):
         return False
     if not is_local_policy_satisfied(active, model.provider, model.model):
         return False

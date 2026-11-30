@@ -72,7 +72,7 @@ def build_router(
         t_cfg = ai_stream.build_workspace_tutor_config(cfg, safe_prov, mod, x_api_key, temperature=0.2)
 
         async def _gen() -> AsyncIterator[str]:
-            async for ev in engine.run_harness_stream(body, root, area, cwd, cfg, t_cfg, call_tools, callbacks, api_key_lookup=lambda p: secrets.get_api_key(p)):
+            async for ev in engine.run_harness_stream(body, root, area, cwd, cfg, t_cfg, call_tools, callbacks, api_key_lookup=lambda p: secrets.get_api_key(p), get_config=get_config):
                 yield _sse(str(ev.get("event") or "message"), ev)
                 if ev.get("event") == "run_done" and ev.get("edited_files"):
                     _safe_reindex(cwd)
@@ -81,8 +81,9 @@ def build_router(
 
     @router.post("/runs/{run_id}/approve")
     def post_approve(run_id: str, body: hc.HarnessApproveRequest) -> dict[str, object]:
-        if not engine.resolve_approval(run_id, body.approved):
-            raise HTTPException(status_code=404, detail="No pending approval for this run.")
+        area = get_config().knowledge_dir or "knowledge_base"
+        if not engine.resolve_approval(run_id, body.approved, call_id=body.call_id, token=body.token, area=area):
+            raise HTTPException(status_code=404, detail="No matching pending approval for this run.")
         return {"ok": True, "run_id": run_id, "approved": body.approved}
 
     @router.post("/runs/{run_id}/cancel")

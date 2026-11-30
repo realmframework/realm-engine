@@ -7,7 +7,7 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
-from core import decision_models, web_clipper
+from core import decision_models, policy, web_clipper
 from core.contracts import WorkspaceConfig
 from core.workflow_contracts import WorkflowApproval, WorkflowNode
 
@@ -71,8 +71,11 @@ async def execute_extra_node(
         return out, note, passed
 
     if kind == "web_pilot_read":
-        if cfg.strict_local_only:
+        pol = policy.load_admin_policy(root)
+        if cfg.strict_local_only or (pol.active and pol.enforce_local_only):
             raise ValueError("Web Pilot Read is blocked while Strict Local-Only Lock is ON.")
+        if policy.is_module_policy_disabled("browser_pilot", root):
+            raise ValueError("Web Pilot Read is disabled by your organization policy.")
         url = _render(str(node.config.get("url") or "{{input}}"), user_input, prev_output).strip()
         if not url.startswith(("http://", "https://")):
             raise ValueError("Provide a valid public http(s) URL for Web Pilot Read.")

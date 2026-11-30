@@ -63,8 +63,6 @@ def _find_service(cwd: Path, req: DevServiceActionRequest) -> DevServiceDef:
     for item in (*detect.detect_workspace_services(cwd), *store.load_custom_services(cwd)):
         if item.id == req.service_id:
             return item
-    if req.command:
-        return DevServiceDef(id=req.service_id, name=req.name or req.service_id, kind=req.kind, cwd_rel=req.cwd_rel, command=req.command, stop_command=req.stop_command, display=" ".join(req.command), url=req.url, source="custom", detached=req.detached, compose_file=req.compose_file, compose_service=req.compose_service)
     raise KeyError(f"Service not found: {req.service_id}")
 def start_service(cwd: Path, req: DevServiceActionRequest) -> dict[str, object]:
     svc = _find_service(cwd, req)
@@ -75,7 +73,7 @@ def start_service(cwd: Path, req: DevServiceActionRequest) -> dict[str, object]:
         entry: dict[str, Any] = {"id": svc.id, "name": svc.name, "cwd_key": str(cwd.resolve()), "proc": None, "pid": 0, "status": "starting" if svc.detached else "running", "exit_code": None, "stopping": False, "detached": svc.detached, "detected_url": svc.url, "started_at": js.utc_now(), "logs": deque([f"$ {svc.display}  (in {target})"], maxlen=350)}
         _RUNS[k] = entry
     try:
-        proc = subprocess.Popen(subprocess_utils.resolve_command_argv(svc.command), cwd=str(target), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", bufsize=1, shell=False, start_new_session=(sys.platform != "win32"), creationflags=subprocess_utils.win_creationflags())
+        proc = subprocess.Popen(subprocess_utils.resolve_command_argv(svc.command), cwd=str(target), env=subprocess_utils.sanitized_subprocess_env(), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", bufsize=1, shell=False, start_new_session=(sys.platform != "win32"), creationflags=subprocess_utils.win_creationflags())
     except OSError as exc:
         with _LOCK:
             entry.update({"status": "error", "exit_code": 127})
@@ -97,7 +95,7 @@ def stop_service(cwd: Path, req: DevServiceActionRequest) -> dict[str, object]:
     if svc.stop_command:
         entry["logs"].append(f"$ {' '.join(svc.stop_command)}")
         try:
-            res = subprocess_utils.run_utf8(svc.stop_command, cwd=target, timeout=25.0)
+            res = subprocess_utils.run_utf8(svc.stop_command, cwd=target, env=subprocess_utils.sanitized_subprocess_env(), timeout=25.0)
             entry["logs"].extend(t for ln in ((res.stdout or "") + "\n" + (res.stderr or "")).splitlines() if (t := _ANSI_RE.sub("", ln).strip()))
             with _LOCK:
                 entry.update({"status": "stopped" if res.returncode == 0 else "error", "exit_code": res.returncode})

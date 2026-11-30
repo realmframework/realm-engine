@@ -50,6 +50,7 @@ def dispatch_sync_tool(
     cbs: dict[str, Callable[..., object]],
     *,
     approved: bool = False,
+    expected_target: dict[str, object] | None = None,
 ) -> tuple[bool, str, str]:
     """Execute one synchronous filesystem, Git, verify, command, or callback tool."""
     if name == "list_files":
@@ -72,6 +73,8 @@ def dispatch_sync_tool(
         return tools_exec.tool_run_verification(cwd, str(args.get("preset_id") or ""), approved=approved)
     if name == "run_command":
         return tools_exec.tool_run_command(cwd, str(args.get("command") or ""))
+    if name == "mcp_tool" and expected_target is not None:
+        return tools_exec.run_callback_tool(name, {**args, "expected_target": expected_target}, cbs)
     return tools_exec.run_callback_tool(name, args, cbs)
 
 
@@ -92,6 +95,8 @@ async def execute_checked_tool(
     callbacks: dict[str, Callable[..., object]],
     hook_rules: list[hc.HarnessHookRule],
     approved: bool = False,
+    expected_target: dict[str, object] | None = None,
+    get_config: Callable[[], contracts.WorkspaceConfig] | None = None,
     api_key_lookup: Callable[[str], str | None] | None,
 ) -> tuple[hc.ToolResult, str, bool]:
     """Run one approved tool call, fire PostTool hooks, truncate+spool output, return (ToolResult, edited_path, verified_now)."""
@@ -102,10 +107,11 @@ async def execute_checked_tool(
             root=root, area=area, workspace_dir=active_cwd, role=str(cargs.get("role") or "research"),
             prompt=str(cargs.get("prompt") or ""), agent_id=str(cargs.get("agent_id") or ""),
             cfg=cfg, primary_cfg=tutor_cfg, call_tools=call_tools, callbacks=callbacks, api_key_lookup=api_key_lookup,
+            get_config=get_config,
         )
         ok, out, diff = True, sub_out, ""
     else:
-        ok, out, diff = await asyncio.to_thread(dispatch_sync_tool, cname, cargs, active_cwd, snaps, callbacks, approved=approved)
+        ok, out, diff = await asyncio.to_thread(dispatch_sync_tool, cname, cargs, active_cwd, snaps, callbacks, approved=approved, expected_target=expected_target)
     edited_path = ""
     if ok and cname in {"edit_file", "write_file"} and (p := str(cargs.get("path") or "")):
         edited_path = p

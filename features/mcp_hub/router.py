@@ -7,7 +7,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 
-from core import mcp_presets
+from core import mcp_presets, policy
 from core.agentic_contracts import (
     McpImportJsonRequest,
     McpServerUpsertRequest,
@@ -18,7 +18,7 @@ from features.mcp_hub import service
 
 
 def build_router(get_root: Callable[[], Path], is_local_only: Callable[[], bool]) -> APIRouter:
-    router = APIRouter(prefix="/api/mcp-hub", tags=["mcp-hub"])
+    router = APIRouter(prefix="/api/mcp-hub", tags=["mcp-hub"], dependencies=[policy.module_access("ai_engineering", get_root)])
 
     @router.get("")
     def get_hub() -> dict[str, object]:

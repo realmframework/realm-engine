@@ -119,6 +119,8 @@ def dismiss_item(root: Path, item_id: str, *, local_only: bool = True, base_url:
 
 
 def poll_telegram(root: Path, area: str, *, local_only: bool = True, base_url: str = "http://127.0.0.1:8000") -> dict[str, object]:
+    if policy.is_module_policy_disabled("channels_bridge", root):
+        raise PermissionError("Channels Bridge is disabled by your organization.")
     st = load_state(root)
     msgs, next_offset = telegram.poll_telegram_updates(
         root, allowed_chat_ids=st.config.telegram_allowed_chat_ids,
@@ -135,6 +137,8 @@ def poll_telegram(root: Path, area: str, *, local_only: bool = True, base_url: s
 
 
 def reply_telegram(root: Path, req: cc.TelegramReplyRequest, *, local_only: bool = True) -> dict[str, object]:
+    if policy.is_module_policy_disabled("channels_bridge", root):
+        raise PermissionError("Channels Bridge is disabled by your organization.")
     if local_only:
         raise PermissionError("Telegram replies are blocked while Local-Only Lock is ON.")
     st = load_state(root)

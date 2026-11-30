@@ -1,7 +1,6 @@
 """Multi-provider TTS (Local Ollama Phonon, OpenAI TTS, ElevenLabs) and Whisper STT routes."""
 
 import re
-from collections.abc import Callable
 
 import httpx
 from fastapi import APIRouter, Header, HTTPException, Request
@@ -9,7 +8,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from starlette.datastructures import UploadFile
 
-from core import agent_voice, local_stt, local_tts
+from core import agent_voice, ai_stream, local_stt, local_tts
 from core.contracts import WorkspaceConfig
 from core.http_body import request_capped
 from core.runtime import is_loopback_url, ollama_base_url
@@ -17,10 +16,10 @@ from core.secrets import get_api_key
 from features.ui import agent_voice_routes, audio_text
 from features.ui.privacy import require_local
 
-privacy_config: Callable[[], WorkspaceConfig] = WorkspaceConfig
+
 def _noop(*_args: str) -> None:
     return None
-cloud_admission: Callable[[str, str, str], None] = _noop
+privacy_config, cloud_admission = WorkspaceConfig, _noop  # type: ignore[var-annotated]
 router, _ORIG_GET, _ORIG_POST = APIRouter(), httpx.get, httpx.post
 OLLAMA_BASE_URL = ollama_base_url()
 OLLAMA_TAGS_URL, OLLAMA_SHOW_URL, OLLAMA_SPEECH_URL = f"{OLLAMA_BASE_URL}/api/tags", f"{OLLAMA_BASE_URL}/api/show", f"{OLLAMA_BASE_URL}/v1/audio/speech"
@@ -62,6 +61,8 @@ def _discover_model_voices(model_name: str) -> tuple[bool, list[str]]:
         pass
     return is_speech, _fallback_voices(model_name)
 def _discover_tts_models() -> tuple[list[dict[str, object]], bool]:
+    if not ai_stream.is_local_policy_satisfied(privacy_config(), "ollama"):
+        return list(DEFAULT_PHONON_CATALOG), False
     discovered, speech_hints = [], ("phonon", "kokoro", "piper", "tts", "speech", "voice")
     try:
         res = _local_req("GET", OLLAMA_TAGS_URL, 1.0)

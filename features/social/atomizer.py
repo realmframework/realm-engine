@@ -100,7 +100,12 @@ async def atomize_content(
     drafts = [_offline_post(pl, title, raw, voice, req.source_doc_id) for pl in platforms]
     if not req.use_ai or stream_messages is None or not raw:
         return drafts
-    prov, model = ai_stream.resolve_background_provider(cfg)
+    try:
+        prov, model = ai_stream.resolve_background_provider(cfg)
+    except PermissionError:
+        return drafts
+    if not ai_stream.is_local_policy_satisfied(cfg, prov, model):
+        return drafts
     is_local = ai_stream.is_local_model_call(cfg, prov, model)
     _, persona = agent_personas.active_persona_prompt(root, req.agent_id or "mikael", cfg.agent_name, area=area, query=title, is_local_model=is_local)
     sys_msg = (

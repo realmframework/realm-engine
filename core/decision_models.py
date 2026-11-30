@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -45,11 +46,16 @@ def save_decision_config(provider: str, model: str = "", root: Path | None = Non
     cfg = {"provider": prov, "model": model.strip()[:120] or DEFAULT_MODELS[prov]}
     atomic_write_text(_cfg_path(root), json.dumps(cfg, indent=2), mode=0o600)
     return cfg
-def discover_ollama_decision_models() -> list[str]:
+def discover_ollama_decision_models(strict_local_only: bool = True, root: Path | None = None) -> list[str]:
+    pol = policy.load_admin_policy(root)
+    if pol.active and pol.allowed_providers and "ollama" not in {p.strip().lower() for p in pol.allowed_providers}:
+        return []
     url = f"{ollama_base_url()}/api/tags"
+    if (strict_local_only or (pol.active and pol.enforce_local_only)) and not is_loopback_url(url) and os.environ.get("REALM_ALLOW_REMOTE_OLLAMA", "").strip() != "1":
+        return []
     try:
-        with httpx.Client(trust_env=not is_loopback_url(url), follow_redirects=False, timeout=1.5) as c:
-            res = c.get(url)
+        with httpx.Client(trust_env=False, follow_redirects=False, timeout=1.5) as c:
+            res = request_capped(c, "GET", url, limit=512_000)
         raw = res.json().get("models") if res.status_code == 200 else []
         names = [str(m.get("name") or "") for m in (raw if isinstance(raw, list) else []) if isinstance(m, dict) and m.get("name")]
         return [n for n in names if any(h in n.lower() for h in _OLLAMA_DEC_HINTS)]
@@ -58,7 +64,7 @@ def discover_ollama_decision_models() -> list[str]:
 
 
 def decision_status(strict_local_only: bool = True, root: Path | None = None) -> dict[str, object]:
-    cfg, keys, ol_models = load_decision_config(root), key_status_map(), discover_ollama_decision_models()
+    cfg, keys, ol_models = load_decision_config(root), key_status_map(), discover_ollama_decision_models(strict_local_only, root)
     providers = [
         {"id": "ollama", "name": "Ollama (Local)", "default_model": DEFAULT_MODELS["ollama"], "region": "100% Local", "local": True, "configured": bool(ol_models), "models": ol_models, "install_hint": "ollama pull nimble"},
         {"id": "typesafe", "name": "TypeSafe Jev", "default_model": DEFAULT_MODELS["typesafe"], "region": "Cloud · US", "local": False, "configured": bool(keys.get("typesafe", {}).get("configured")), "models": ["jev-latest"], "install_hint": ""},

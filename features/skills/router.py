@@ -7,6 +7,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
 
+from core import policy
 from core.agentic_contracts import (
     SkillTestRequest,
     SkillToggleRequest,
@@ -20,7 +21,7 @@ def build_router(
     get_root: Callable[[], Path],
     get_area: Callable[[], str] | None = None,
 ) -> APIRouter:
-    router = APIRouter(prefix="/api/skills", tags=["skills"])
+    router = APIRouter(prefix="/api/skills", tags=["skills"], dependencies=[policy.module_access("ai_engineering", get_root)])
     resolve_area = get_area or (lambda: "knowledge_base")
 
     @router.get("")

@@ -109,7 +109,7 @@ def is_module_policy_disabled(module_id: str, root: Path | None = None) -> bool:
 def module_access(module: str, root: Callable[[], Path] | None = None):
     def require_module() -> None:
         if is_module_policy_disabled(module, root() if root else None):
-            raise HTTPException(status_code=403, detail="This module is disabled by your organization.")
+            raise HTTPException(status_code=403, detail="This module is disabled by your organization policy.")
     return Depends(require_module)
 
 

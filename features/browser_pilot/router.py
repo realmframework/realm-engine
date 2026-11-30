@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 
-from core import ai_stream, native_browser
+from core import ai_stream, native_browser, policy
 from core import browser_contracts as bc
 from core.contracts import WorkspaceConfig
 from features.browser_pilot import bridge, history_routes, pilot, service, vault_routes
@@ -24,7 +24,7 @@ def build_router(
     get_config: Callable[[], WorkspaceConfig] | None = None,
     stream_messages: ai_stream.StreamMessagesFn | None = None,
 ) -> APIRouter:
-    router = APIRouter(prefix="/api/browser", tags=["browser"])
+    router = APIRouter(prefix="/api/browser", tags=["browser"], dependencies=[policy.module_access("browser_pilot", get_root)])
     router.include_router(vault_routes.build_router())
     router.include_router(history_routes.build_router(get_root, get_config or (lambda: WorkspaceConfig(knowledge_dir=get_area()))))
     router.include_router(build_stream_router(is_local_only))

@@ -6,14 +6,18 @@ from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import JSONResponse
 
+from core import autonomy_rules, policy
 from core.dev_services_contracts import DevServiceActionRequest, DevServiceCreateRequest
+from core.runtime import data_root
 from features.programming import dev_services_runner as runner
 from features.programming import dev_services_store as store
 
 
-def build_router(get_cwd: Callable[[], Path]) -> APIRouter:
-    router = APIRouter(prefix="/api/programming/services", tags=["dev-services"])
+def build_router(get_cwd: Callable[[], Path], get_root: Callable[[], Path] | None = None) -> APIRouter:
+    root_fn = get_root or data_root
+    router = APIRouter(prefix="/api/programming/services", tags=["dev-services"], dependencies=[policy.module_access("programming", root_fn)])
 
     def _guard(fn: Callable[[], object]) -> object:
         try:
@@ -23,12 +27,20 @@ def build_router(get_cwd: Callable[[], Path]) -> APIRouter:
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
+    def _gate_exec(payload: DevServiceActionRequest) -> JSONResponse | None:
+        gate = autonomy_rules.check_action_gate(root_fn(), "tier_3", approved=payload.approved)
+        if gate.get("needs_approval"):
+            return JSONResponse(status_code=202, content={"needs_approval": True, "gate": gate, "service_id": payload.service_id})
+        return None
+
     @router.get("")
     def get_services() -> object:
         return _guard(lambda: runner.list_services_overview(get_cwd()))
 
     @router.post("/start")
     def post_start(payload: DevServiceActionRequest) -> object:
+        if paused := _gate_exec(payload):
+            return paused
         return _guard(lambda: {"run": runner.start_service(get_cwd(), payload), "overview": runner.list_services_overview(get_cwd())})
 
     @router.post("/stop")
@@ -37,6 +49,8 @@ def build_router(get_cwd: Callable[[], Path]) -> APIRouter:
 
     @router.post("/restart")
     def post_restart(payload: DevServiceActionRequest) -> object:
+        if paused := _gate_exec(payload):
+            return paused
         return _guard(lambda: {"run": runner.restart_service(get_cwd(), payload), "overview": runner.list_services_overview(get_cwd())})
 
     @router.post("/stop-all")

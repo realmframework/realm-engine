@@ -7,12 +7,13 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Response
 
+from core import policy
 from core import seo_contracts as sc
 from features.seo import generators, service
 
 
 def build_router(get_root: Callable[[], Path], get_area: Callable[[], str], is_local_only: Callable[[], bool]) -> APIRouter:
-    router = APIRouter(prefix="/api/seo", tags=["seo"])
+    router = APIRouter(prefix="/api/seo", tags=["seo"], dependencies=[policy.module_access("seo_aeo_geo", get_root)])
 
     @router.get("")
     def get_overview() -> dict[str, object]:

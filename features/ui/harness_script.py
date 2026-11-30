@@ -98,8 +98,10 @@ function renderHarnessRuns() {
 function bindHarnessMessageActions(box) {
   box.querySelectorAll("[data-hr-appr]").forEach(function (b) {
     b.addEventListener("click", async function () {
-      const parts = (b.getAttribute("data-hr-appr") || "").split(":");
-      await areaFetch("/api/harness/runs/" + encodeURIComponent(parts[1] || "") + "/approve", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ approved: parts[0] === "1" }) });
+      const parts = (b.getAttribute("data-hr-appr") || "").split(":"), rid = parts[1] || "";
+      const run = harnessRuns.find(function (r) { return r.runId === rid; });
+      const ap = (run && run.approval) || {};
+      await areaFetch("/api/harness/runs/" + encodeURIComponent(rid) + "/approve", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ approved: parts[0] === "1", call_id: ap.call_id || "", token: ap.token || "" }) });
     });
   });
   box.querySelectorAll("[data-hr-cancel]").forEach(function (b) {

@@ -156,17 +156,25 @@ async function loadDevServices(quiet) {
     }
   } catch (_e) { if (!quiet) { setProgStatus("Could not scan workspace services."); } }
 }
-async function runDevServiceAction(action, svc) {
+async function runDevServiceAction(action, svc, approved) {
   if (!svc || dsBusyId) { return; }
+  if (typeof hideProgApproval === "function") { hideProgApproval(); }
   dsBusyId = svc.id; dsSelectedId = svc.id;
   renderDevServices();
   setProgStatus((action === "start" ? "Starting " : (action === "stop" ? "Stopping " : "Restarting ")) + svc.name + "…");
   try {
     const r = await fetch("/api/programming/services/" + action, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ service_id: svc.id, name: svc.name, kind: svc.kind, cwd_rel: svc.cwd_rel, command: svc.command, stop_command: svc.stop_command || [], url: svc.url || "", detached: Boolean(svc.detached), compose_file: svc.compose_file || "", compose_service: svc.compose_service || "" }),
+      body: JSON.stringify({ service_id: svc.id, approved: Boolean(approved) }),
     });
     const d = await safeJson(r);
+    if (d && d.needs_approval) {
+      if (typeof showProgApproval === "function") {
+        showProgApproval(t("pr_app_t3"), (d.gate && d.gate.reason) || ("Confirm running workspace service " + svc.name), function () { runDevServiceAction(action, svc, true); });
+      }
+      setProgStatus(t("pr_app_t3"));
+      return;
+    }
     if (!r.ok) { setProgStatus((d && d.detail) || "Service action failed."); return; }
     if (d && d.overview) { dsOverview = d.overview; }
     if (d && d.run) { renderDevServiceLogs(d.run); }

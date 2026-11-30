@@ -14,7 +14,7 @@ from urllib.parse import urlparse
 
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from core.net_security import parse_ip
+from core.net_security import is_loopback_ip, parse_ip
 
 _LAN_V4_NETS = (ipaddress.ip_network("10.0.0.0/8"), ipaddress.ip_network("172.16.0.0/12"), ipaddress.ip_network("192.168.0.0/16"), ipaddress.ip_network("100.64.0.0/10"))
 _LAN_V6_NETS = (ipaddress.ip_network("fc00::/7"), ipaddress.ip_network("fe80::/10"))
@@ -66,7 +66,9 @@ def configured_public_url() -> str:
         return ""
     if port is not None and not (1 <= port <= 65535):
         return ""
-    host = parsed.hostname.lower().strip("[]")
+    host = parsed.hostname.lower().strip("[]").rstrip(".")
+    if not host or host == "localhost" or is_loopback_ip(host):
+        return ""
     netloc = f"[{host}]" if ":" in host else host
     if port and port != 443:
         netloc = f"{netloc}:{port}"
