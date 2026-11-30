@@ -65,7 +65,7 @@ async def call_model_with_tools(messages: list[dict[str, Any]], tools: list[dict
         elif config.provider == _prov.ANTHROPIC_PROVIDER:
             sys_blocks, ant_msgs = _tp.to_anthropic_messages(messages)
             body = {"model": model, "max_tokens": max_tokens, "system": sys_blocks, "messages": ant_msgs}
-            if not is_browser:
+            if not is_browser and _prov.supports_temperature(config.provider, model):
                 body["temperature"] = temperature
             if tools:
                 body["tools"] = _to_anthropic_tools(tools)

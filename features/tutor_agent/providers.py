@@ -7,6 +7,7 @@ from contextlib import nullcontext
 import httpx
 
 from core import custom_endpoint as ce
+from core import tool_payloads as _tp
 from core.cancellation import post_cancellable
 from core.contracts import ProviderName, TutorConfig, TutorResponse
 from core.local_ai_paths import list_installed_builtin_models
@@ -36,6 +37,7 @@ ANTHROPIC_PROVIDER: ProviderName = "anthropic"
 ANTHROPIC_VERSION, OLLAMA_TAGS_URL = "2023-06-01", f"{ollama_base_url()}/api/tags"
 OLLAMA_TIMEOUT_SECONDS, REQUEST_TIMEOUT_SECONDS, LIST_TIMEOUT_SECONDS, MODELS_TIMEOUT_SECONDS = 90.0, 30.0, 5.0, 10.0
 _OPENAI_REASONING_PREFIXES = ("o1", "o3", "o4", "gpt-5", "gpt-6")
+_ANTHROPIC_NO_TEMP_RE = re.compile(r"claude-(?:[a-z]+-)?(?:4[.-][7-9]|[5-9])(?:[.-]|$)")
 _THINK_STRIP_RE, _ORIG_GET, _ORIG_POST = re.compile(r"<think>[\s\S]*?(?:</think>|$)", re.IGNORECASE), httpx.get, httpx.post
 
 def supports_reasoning_effort(provider: str, model: str) -> bool:
@@ -43,7 +45,7 @@ def supports_reasoning_effort(provider: str, model: str) -> bool:
     return (provider == "kimi" and low.startswith("kimi-k3")) or (provider == "openai" and low.startswith(_OPENAI_REASONING_PREFIXES)) or (provider == "xai" and low.startswith("grok-3-mini"))
 def supports_temperature(provider: str, model: str) -> bool:
     low = model.lower()
-    return not ((provider == "openai" and low.startswith(_OPENAI_REASONING_PREFIXES)) or (provider == "kimi" and low.startswith("kimi-k3")) or (provider == "deepseek" and "reasoner" in low))
+    return not ((provider == ANTHROPIC_PROVIDER and _ANTHROPIC_NO_TEMP_RE.search(low)) or (provider == "openai" and low.startswith(_OPENAI_REASONING_PREFIXES)) or (provider == "kimi" and low.startswith("kimi-k3")) or (provider == "deepseek" and "reasoner" in low))
 def strip_json_fence(text: str) -> str:
     cleaned = _THINK_STRIP_RE.sub("", text or "").strip()
     if cleaned.startswith("```"):
@@ -59,11 +61,8 @@ def resolve_endpoint(config: TutorConfig) -> tuple[str, str, str | None]:
         if not (model := config.model.strip() or fallback_m):
             raise ValueError("Set a Default Model ID for your Custom Endpoint in Settings → AI & Voice.")
         return ce.custom_chat_url(base), model, get_api_key("custom", config.api_key)
-    endpoint_url, _ = PROVIDER_ENDPOINTS[config.provider]
-    if config.provider == OLLAMA_PROVIDER:
-        endpoint_url = f"{ollama_base_url()}/api/chat"
-    model = config.model.strip()
-    if not model:
+    endpoint_url = f"{ollama_base_url()}/api/chat" if config.provider == OLLAMA_PROVIDER else PROVIDER_ENDPOINTS[config.provider][0]
+    if not (model := config.model.strip()):
         raise ValueError(f"No model selected for {config.provider}. Open Settings and choose an available model.")
     return endpoint_url, model, get_api_key(config.provider, config.api_key)
 def _check_status(response: object) -> None:
@@ -93,7 +92,10 @@ def call_provider(messages: list[dict[str, str]], config: TutorConfig, temperatu
             return str(response.json()["message"]["content"])
         if config.provider == ANTHROPIC_PROVIDER:
             system_prompt = "\n\n".join(m["content"] for m in messages if m.get("role") == "system" and m.get("content")) + f"\nJSON Schema: {json.dumps(TutorResponse.model_json_schema())}"
-            response = post_cancellable(endpoint_url, {"model": model, "max_tokens": 1024, "temperature": temp, "system": system_prompt, "messages": [m for m in messages if m.get("role") != "system"]}, headers={"x-api-key": api_key or "", "anthropic-version": ANTHROPIC_VERSION}, timeout=REQUEST_TIMEOUT_SECONDS)
+            ant_body: dict[str, object] = {"model": model, "max_tokens": 1024, "system": system_prompt, "messages": _tp.normalize_anthropic_chat_messages(messages)}
+            if supports_temperature(config.provider, model):
+                ant_body["temperature"] = temp
+            response = post_cancellable(endpoint_url, ant_body, headers={"x-api-key": api_key or "", "anthropic-version": ANTHROPIC_VERSION}, timeout=REQUEST_TIMEOUT_SECONDS)
             _check_status(response)
             return _extract_anthropic_text(response.json())
         limit_key = "max_completion_tokens" if config.provider == "openai" and model.lower().startswith(_OPENAI_REASONING_PREFIXES) else "max_tokens"

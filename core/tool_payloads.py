@@ -9,6 +9,13 @@ from uuid import uuid4
 
 import httpx
 
+from core.provider_http import (
+    extract_provider_error_detail as extract_provider_error_detail,
+)
+from core.provider_http import (
+    normalize_anthropic_chat_messages as normalize_anthropic_chat_messages,
+)
+
 
 def parse_json_args(raw: object) -> dict[str, object]:
     if isinstance(raw, dict):
@@ -77,18 +84,6 @@ def sanitize_openai_messages(messages: list[dict[str, Any]], provider: str, mode
             row.pop("reasoning_content", None)
         out.append(row)
     return out
-
-
-def extract_provider_error_detail(resp: httpx.Response) -> str:
-    """Return a concise sanitized error hint from an HTTP >= 400 provider JSON body."""
-    try:
-        data = resp.json()
-        err = data.get("error") if isinstance(data, dict) else None
-        msg = err.get("message") if isinstance(err, dict) else (data.get("detail") if isinstance(data, dict) else "")
-        clean = re.sub(r"\s+", " ", str(msg or "")).strip()[:160]
-        return f" ({clean})" if clean else ""
-    except Exception:
-        return ""
 
 
 def retry_delay_for_status(resp: httpx.Response, attempt: int) -> float | None:

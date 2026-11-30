@@ -25,7 +25,7 @@ BrowserBridge = dict[str, Callable[..., Any]]
 _EXPLICIT_BROWSER_RE = re.compile(
     r"^\s*https?://\S+\s*$"
     r"|\b(?:open|visit|(?:go|browse|navigate)\s+to|read|summarize|check|clip|öffne|lies|abre|visita|resume)\s+(?:the\s+)?(?:url\s+)?https?://"
-    r"|\b(?:use|open|in|with|im|mit|öffne|nutze|abre|usa|en)\s+"
+    r"|\b(?:use|open|in|on|with|im|auf|mit|öffne|nutze|abre|usa|en)\s+"
     r"(?:(?:the|my|open|built-in|den|dem|el|mi)\s+)*(?:browser|broser|navegador)\b"
     r"|\b(?:search|look\s*up|suche|such|busca)\s+(?:(?:on|in|with|using|auf|im|mit|en)\s+)?(?:google|duckduckgo|bing|wikipedia)\b",
     re.IGNORECASE,

@@ -10,6 +10,7 @@ import httpx
 from fastapi import HTTPException
 
 from core import custom_endpoint as _ce
+from core import provider_http as _ph
 from core.audit_log import record_audit_event
 from core.cancellation import attach_current_task, check_cancelled
 from core.contracts import SearchResult, TutorConfig
@@ -26,11 +27,10 @@ MAX_STREAM_SECONDS, MAX_STREAM_CHARS, _LOG = 300.0, 131_072, get_logger("streami
 def _build_stream_request(messages: list[dict[str, str]], config: TutorConfig, temperature: float, max_tokens: int = 2048) -> tuple[str, dict[str, Any], dict[str, str], float, str]:
     url, model, api_key = _prov.resolve_endpoint(config)
     if config.provider == _prov.OLLAMA_PROVIDER:
-        keep_alive = "60s" if config.reasoning_effort == "low" else "90s"
-        return url, {"model": model, "messages": messages, "stream": True, "keep_alive": keep_alive, "options": {"temperature": temperature, "num_predict": max_tokens}}, {}, _prov.OLLAMA_TIMEOUT_SECONDS, model
+        return url, {"model": model, "messages": messages, "stream": True, "keep_alive": "60s" if config.reasoning_effort == "low" else "90s", "options": {"temperature": temperature, "num_predict": max_tokens}}, {}, _prov.OLLAMA_TIMEOUT_SECONDS, model
     if config.provider == _prov.ANTHROPIC_PROVIDER:
         sys_text = "\n\n".join(m["content"] for m in messages if m.get("role") == "system" and m.get("content"))
-        body: dict[str, Any] = {"model": model, "max_tokens": max_tokens, "temperature": temperature, "stream": True, "system": ([{"type": "text", "text": sys_text, "cache_control": {"type": "ephemeral"}}] if sys_text else []), "messages": [m for m in messages if m.get("role") != "system"]}
+        body: dict[str, Any] = {"model": model, "max_tokens": max_tokens, "stream": True, "system": ([{"type": "text", "text": sys_text, "cache_control": {"type": "ephemeral"}}] if sys_text else []), "messages": _ph.normalize_anthropic_chat_messages(messages), **({"temperature": temperature} if _prov.supports_temperature(config.provider, model) else {})}
         return url, body, {"x-api-key": api_key or "", "anthropic-version": _prov.ANTHROPIC_VERSION}, _prov.REQUEST_TIMEOUT_SECONDS, model
     is_oai_reasoning = config.provider == "openai" and model.lower().startswith(("o1", "o3", "o4", "gpt-5", "gpt-6"))
     limit_key = "max_completion_tokens" if is_oai_reasoning else "max_tokens"
@@ -76,7 +76,7 @@ async def stream_messages_events(messages: list[dict[str, str]], config: TutorCo
                     return
                 if response.status_code >= 400:
                     if not fallback_text:
-                        yield {"type": "error", "code": response.status_code, "detail": f"AI provider returned HTTP {response.status_code}. Check model settings or try again."}
+                        yield {"type": "error", "code": response.status_code, "detail": f"AI provider returned HTTP {response.status_code}{await _ph.read_stream_error_detail(response)}. Check model settings or try again."}
                         return
                     emitted_chars, used_fallback = len(fallback_text), True
                     yield {"type": "token", "delta": fallback_text}

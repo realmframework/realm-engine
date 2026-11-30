@@ -42,6 +42,9 @@ def test_should_use_browser_tools_matches_explicit_and_open_tab_and_respects_loc
     disabled, _ = _bridge(enabled=False, local_only=False, running=True)
 
     assert browser_tools.should_use_browser_tools("saga, use the open broser to search on google the capital of france", on_open) is True
+    assert browser_tools.should_use_browser_tools("open google on the broser", on_closed) is True
+    assert browser_tools.should_use_browser_tools("open google on the browser", on_closed) is True
+    assert browser_tools.should_use_browser_tools("öffne google auf dem browser", on_closed) is True
     assert browser_tools.should_use_browser_tools("please use the open browser here in the side bar and seaarch on google the capital of germany", on_open) is True
     assert browser_tools.should_use_browser_tools("summarize this page", on_open) is True
     assert browser_tools.should_use_browser_tools("Fasse diese Webseite zusammen", on_open) is True
