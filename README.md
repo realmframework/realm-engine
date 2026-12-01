@@ -4,7 +4,7 @@
 
 **Your local-first desktop workspace for organizing files, thinking with AI, and turning knowledge into verified work — with zero cloud lock-in.**
 
-[**Download for macOS (Apple Silicon · v0.11.0)**](https://github.com/realmframework/realm-engine/releases/download/v0.11.0/REALM-Engine-0.11.0-macos-apple-silicon.dmg) · [All Releases & Checksums](https://github.com/realmframework/realm-engine/releases) · [User Guide](docs/USER_GUIDE.md) · [Security](SECURITY.md)
+[**Download for macOS (Apple Silicon · v0.12.0)**](https://github.com/realmframework/realm-engine/releases/download/v0.12.0/REALM-Engine-0.12.0-macos-apple-silicon.dmg) · [All Releases & Checksums](https://github.com/realmframework/realm-engine/releases) · [User Guide](docs/USER_GUIDE.md) · [Security](SECURITY.md)
 
 `Local-First by Default` · `Apple Notarized macOS App` · `Built-In Offline AI + 10 Providers` · `MIT Licensed`
 
@@ -37,11 +37,11 @@
 
 | Platform | Status | Download / Install | Verification |
 |---|---|---|---|
-| **macOS (Apple Silicon / `arm64`)** | **Signed & Apple-Notarized** | [**Download `REALM-Engine-0.11.0-macos-apple-silicon.dmg`**](https://github.com/realmframework/realm-engine/releases/download/v0.11.0/REALM-Engine-0.11.0-macos-apple-silicon.dmg) *(158 MB)* | [SHA256SUMS.txt](https://github.com/realmframework/realm-engine/releases/download/v0.11.0/SHA256SUMS.txt) · [CycloneDX SBOM](https://github.com/realmframework/realm-engine/releases/download/v0.11.0/REALM-Engine-0.11.0-sbom.cdx.json) |
+| **macOS (Apple Silicon / `arm64`)** | **Signed & Apple-Notarized** | [**Download `REALM-Engine-0.12.0-macos-apple-silicon.dmg`**](https://github.com/realmframework/realm-engine/releases/download/v0.12.0/REALM-Engine-0.12.0-macos-apple-silicon.dmg) | [SHA256SUMS.txt](https://github.com/realmframework/realm-engine/releases/download/v0.12.0/SHA256SUMS.txt) · [CycloneDX SBOM](https://github.com/realmframework/realm-engine/releases/download/v0.12.0/REALM-Engine-0.12.0-sbom.cdx.json) |
 | **Windows (`x64`)** | Run from source *(signed `.exe` planned)* | Install [uv](https://docs.astral.sh/uv/) and double-click `start.bat` (or use Docker below) | [Source Quickstart](#run-from-source-macos-windows--linux) |
 | **Linux / macOS Intel** | Run from source or Docker | `./start.sh` / `./start.command` or `docker compose up` | [Docker Quickstart](#docker--docker-compose) |
 
-> **macOS install:** Open the `.dmg`, drag **REALM Engine** into **Applications**, and launch with Gatekeeper enabled. To verify the installer hash, compare `shasum -a 256` against [`SHA256SUMS.txt`](https://github.com/realmframework/realm-engine/releases/download/v0.11.0/SHA256SUMS.txt).
+> **macOS install:** Open the `.dmg`, drag **REALM Engine** into **Applications**, and launch with Gatekeeper enabled. To verify the installer hash, compare `shasum -a 256` against [`SHA256SUMS.txt`](https://github.com/realmframework/realm-engine/releases/download/v0.12.0/SHA256SUMS.txt).
 
 ---
 
