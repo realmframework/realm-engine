@@ -7,7 +7,7 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
-from core import decision_models, policy, secret_broker, web_clipper
+from core import decision_models, idempotency, policy, secret_broker, web_clipper
 from core.contracts import WorkspaceConfig
 from core.workflow_contracts import WorkflowApproval, WorkflowNode
 
@@ -33,42 +33,25 @@ def _web_pilot_read_sync(url: str) -> tuple[str, str]:
 
 
 async def execute_extra_node(
-    node: WorkflowNode,
-    user_input: str,
-    prev_output: str,
-    cfg: WorkspaceConfig,
-    callbacks: dict[str, object],
-    root: Path | None,
+    node: WorkflowNode, user_input: str, prev_output: str, cfg: WorkspaceConfig,
+    callbacks: dict[str, object], root: Path | None,
 ) -> tuple[str, str, bool | None]:
-    """Execute web_pilot_read, social_atomize, or mcp_tool workflow nodes."""
+    """Execute decision, web_pilot_read, social_atomize, or mcp_tool workflow nodes."""
     kind = node.kind
     if kind == "decision":
         q_kind = str(node.config.get("decision_kind") or "yes_no").strip().lower()
         instr = _render(str(node.config.get("instructions") or "Does this meet the condition?"), user_input, prev_output).strip()
-        raw_opts = str(node.config.get("options") or "")
-        opts = [o.strip() for o in raw_opts.split(",") if o.strip()]
-        match_val = str(node.config.get("match_value") or "").strip()
-        prov = str(node.config.get("decision_provider") or "").strip()
-        mdl = str(node.config.get("decision_model") or "").strip()
-        decision_guard = callbacks.get("decision_guard")
+        opts = [o.strip() for o in str(node.config.get("options") or "").split(",") if o.strip()]
+        dg = callbacks.get("decision_guard")
         res = await asyncio.to_thread(
-            decision_models.run_decision,
-            (prev_output or user_input).strip() or "empty",
-            instr,
-            kind=q_kind,
-            options=opts,
-            match_value=match_val,
-            provider=prov,
-            model=mdl,
-            strict_local_only=cfg.strict_local_only,
-            root=root,
-            admit_cloud=decision_guard if callable(decision_guard) else None,
+            decision_models.run_decision, (prev_output or user_input).strip() or "empty", instr,
+            kind=q_kind, options=opts, match_value=str(node.config.get("match_value") or "").strip(),
+            provider=str(node.config.get("decision_provider") or "").strip(), model=str(node.config.get("decision_model") or "").strip(),
+            strict_local_only=cfg.strict_local_only, root=root, admit_cloud=dg if callable(dg) else None,
         )
-        passed = bool(res.get("passed"))
-        conf_pct = round(float(str(res.get("confidence") or 0)) * 100)
+        passed, conf_pct = bool(res.get("passed")), round(float(str(res.get("confidence") or 0)) * 100)
         note = f"Decision ({res.get('model')}): {res.get('answer')} ({conf_pct}%, {res.get('latency_ms')}ms) -> {'TRUE' if passed else 'FALSE'}"
-        out = f"{prev_output or user_input}\n\n[Decision: {res.get('answer')} | confidence={conf_pct}%]".strip()
-        return out, note, passed
+        return f"{prev_output or user_input}\n\n[Decision: {res.get('answer')} | confidence={conf_pct}%]".strip(), note, passed
 
     if kind == "web_pilot_read":
         pol = policy.load_admin_policy(root)
@@ -94,19 +77,29 @@ async def execute_extra_node(
         body = (prev_output or user_input).strip()
         if secret_broker.contains_secret_placeholder((title, body)):
             raise PermissionError("Destination-bound secrets cannot be passed into Social Studio drafts.")
+        idem = _render(str(node.config.get("idempotency_key") or ""), user_input, prev_output).strip()
+        if idem:
+            claimed, cached = await asyncio.to_thread(idempotency.claim_or_replay, "wf_social", idem, root=root)
+            if not claimed:
+                return str((cached or {}).get("output") or body), f"Replayed Social Atomize ({plats})", None
         fn = callbacks.get("social_atomize")
-        if callable(fn):
-            summary = await asyncio.to_thread(fn, title, body, plats)
-            return str(summary), f"Atomized to Social Studio ({plats})", None
-        return body, f"Social Atomize preview ({plats})", None
+        out_s = str(await asyncio.to_thread(fn, title, body, plats)) if callable(fn) else body
+        if idem:
+            await asyncio.to_thread(idempotency.complete_key, "wf_social", idem, {"output": out_s}, root=root)
+        return out_s, (f"Atomized to Social Studio ({plats})" if callable(fn) else f"Social Atomize preview ({plats})"), None
 
     # mcp_tool (Tier 3 gated in engine before reaching execute_node)
     server_id, tool_name, parsed_args = mcp_action(node, user_input, prev_output)
+    idem = _render(str(node.config.get("idempotency_key") or ""), user_input, prev_output).strip()
+    if idem:
+        claimed, cached = await asyncio.to_thread(idempotency.claim_or_replay, "wf_mcp", idem, root=root)
+        if not claimed:
+            return str((cached or {}).get("output") or ""), f"Replayed MCP {server_id}.{tool_name}", None
     fn = callbacks.get("mcp_tool")
-    if callable(fn):
-        res = await asyncio.to_thread(fn, server_id, tool_name, parsed_args)
-        return str(res)[:4000], f"MCP {server_id}.{tool_name}", None
-    return json.dumps(parsed_args), f"MCP preview: {server_id}.{tool_name}", None
+    out_m = str(await asyncio.to_thread(fn, server_id, tool_name, parsed_args))[:4000] if callable(fn) else json.dumps(parsed_args)
+    if idem:
+        await asyncio.to_thread(idempotency.complete_key, "wf_mcp", idem, {"output": out_m}, root=root)
+    return out_m, (f"MCP {server_id}.{tool_name}" if callable(fn) else f"MCP preview: {server_id}.{tool_name}"), None
 
 
 def mcp_action(node: WorkflowNode, user_input: str, prev_output: str) -> tuple[str, str, dict[str, object]]:
@@ -125,17 +118,23 @@ def mcp_action(node: WorkflowNode, user_input: str, prev_output: str) -> tuple[s
         raise ValueError("MCP workflow arguments exceed the review limit.")
     return server_id, tool_name, parsed_args
 
-async def execute_reviewed_mcp(approval: WorkflowApproval, callbacks: dict[str, object], cancelled: Callable[[], bool]) -> tuple[str, str, None]:
+async def execute_reviewed_mcp(approval: WorkflowApproval, callbacks: dict[str, object], cancelled: Callable[[], bool], root: Path | None = None) -> tuple[str, str, None]:
+    ikey = idempotency.make_idempotency_key("wf_approved_mcp", approval.token, approval.server_id, approval.tool_name, approval.arguments)
+    claimed, cached = await asyncio.to_thread(idempotency.claim_or_replay, "wf_approved_mcp", ikey, root=root)
+    if not claimed:
+        if (cached or {}).get("duplicate_in_progress"):
+            raise RuntimeError("This approved MCP action is already executing.")
+        return str((cached or {}).get("output") or ""), f"Replayed MCP {approval.server_id}.{approval.tool_name}", None
+
     def invoke() -> object:
         if cancelled():
             raise asyncio.CancelledError
-        action = callbacks.get("mcp_reviewed_tool")
-        if callable(action):
+        if callable(action := callbacks.get("mcp_reviewed_tool")):
             return action(approval.server_id, approval.tool_name, approval.arguments, approval.destination)
-        fallback = callbacks.get("mcp_tool")
-        if callable(fallback):
+        if callable(fallback := callbacks.get("mcp_tool")):
             return fallback(approval.server_id, approval.tool_name, approval.arguments)
         return json.dumps(approval.arguments)
 
-    result = await asyncio.to_thread(invoke)
-    return str(result)[:4000], f"MCP {approval.server_id}.{approval.tool_name}", None
+    out_text = str(await asyncio.to_thread(invoke))[:4000]
+    await asyncio.to_thread(idempotency.complete_key, "wf_approved_mcp", ikey, {"output": out_text}, root=root)
+    return out_text, f"MCP {approval.server_id}.{approval.tool_name}", None

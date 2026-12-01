@@ -53,14 +53,18 @@ def save_checkpoint(
     run_id: str,
     summary: str,
     snaps: dict[str, hc.CheckpointFileSnap],
+    *,
+    checkpoint_id: str = "",
 ) -> hc.TurnCheckpoint | None:
     """Persist a turn checkpoint containing all modified/created file snapshots."""
     if not snaps:
         return None
     cp_dir = _area_cp_dir(root, area)
     cp_dir.mkdir(parents=True, exist_ok=True)
+    safe_cid = _SAFE_RE.sub("", checkpoint_id)[:48]
+    cid = safe_cid if safe_cid.startswith("cp_") else js.new_id("cp")
     cp = hc.TurnCheckpoint(
-        id=js.new_id("cp"),
+        id=cid,
         area=area or "knowledge_base",
         run_id=run_id,
         created_at=js.utc_now(),
@@ -78,6 +82,20 @@ def save_checkpoint(
         with suppress(OSError):
             stale.unlink()
     return cp
+
+
+def persist_pre_tool_checkpoint(
+    root: Path,
+    area: str,
+    run_id: str,
+    summary: str,
+    workspace_dir: Path,
+    rel_path: str,
+    snaps: dict[str, hc.CheckpointFileSnap],
+) -> hc.TurnCheckpoint | None:
+    """Capture original file bytes AND atomically persist the checkpoint BEFORE any mutating tool runs."""
+    snapshot_before_write(snaps, workspace_dir, rel_path)
+    return save_checkpoint(root, area, run_id, summary, snaps, checkpoint_id=f"cp_{run_id}")
 
 
 def list_checkpoints(root: Path, area: str, limit: int = 12) -> list[dict[str, object]]:

@@ -90,7 +90,7 @@ _SECRET_TOKENS: tuple[str, ...] = (
 )
 _SECRET_FILENAMES: frozenset[str] = frozenset({
     "secrets.json", "credentials.json", "service-account.json", "client_secret.json",
-    "login_vault.json", ".channels_secrets.json", ".companion_secrets.json", ".bound_secrets.json",
+    "login_vault.json", ".channels_secrets.json", ".companion_secrets.json", ".bound_secrets.json", ".idempotency_ledger.json",
 })
 REALM_RESERVED_ROOT_DIRS: frozenset[str] = frozenset(
     {

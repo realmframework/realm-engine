@@ -8,9 +8,16 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from core import ai_stream, contracts, harness_context, harness_hooks, skills_store
+from core import (
+    ai_stream,
+    contracts,
+    harness_context,
+    harness_hooks,
+    idempotency,
+    skills_store,
+)
 from core import harness_contracts as hc
-from features.agent_harness import subagents, tools_exec, tools_fs
+from features.agent_harness import checkpoints, subagents, tools_exec, tools_fs
 
 CallToolsFn = subagents.CallToolsFn
 ALL_TOOLS: list[dict[str, Any]] = [*tools_fs.FS_TOOL_SCHEMAS, *tools_exec.EXEC_TOOL_SCHEMAS]
@@ -98,10 +105,14 @@ async def execute_checked_tool(
     expected_target: dict[str, object] | None = None,
     get_config: Callable[[], contracts.WorkspaceConfig] | None = None,
     api_key_lookup: Callable[[str], str | None] | None,
+    wt_active: bool = False,
+    run_summary: str = "",
 ) -> tuple[hc.ToolResult, str, bool]:
-    """Run one approved tool call, fire PostTool hooks, truncate+spool output, return (ToolResult, edited_path, verified_now)."""
+    """Run one approved tool call with pre-tool checkpointing, idempotency, PostTool hooks & spooling."""
     tier = tools_exec.TOOL_TIERS.get(cname, "tier_3")
     t0 = time.monotonic()
+    if cname in {"edit_file", "write_file"} and not wt_active and (rel_p := str(cargs.get("path") or "").strip()):
+        await asyncio.to_thread(checkpoints.persist_pre_tool_checkpoint, root, area, run_id, run_summary, active_cwd, rel_p, snaps)
     if cname == "spawn_subagent":
         sub_out = await subagents.run_isolated_subagent(
             root=root, area=area, workspace_dir=active_cwd, role=str(cargs.get("role") or "research"),
@@ -110,6 +121,15 @@ async def execute_checked_tool(
             get_config=get_config,
         )
         ok, out, diff = True, sub_out, ""
+    elif cname == "mcp_tool":
+        ikey = idempotency.make_idempotency_key("harness_mcp", run_id, cid, cargs)
+        claimed, cached = await asyncio.to_thread(idempotency.claim_or_replay, "harness_mcp", ikey, root=root)
+        if not claimed:
+            ok = not bool((cached or {}).get("duplicate_in_progress"))
+            out, diff = str((cached or {}).get("output") or "Duplicate MCP tool call already in progress; skipped."), ""
+        else:
+            ok, out, diff = await asyncio.to_thread(dispatch_sync_tool, cname, cargs, active_cwd, snaps, callbacks, approved=approved, expected_target=expected_target)
+            await asyncio.to_thread(idempotency.complete_key, "harness_mcp", ikey, {"output": out, "ok": ok}, root=root)
     else:
         ok, out, diff = await asyncio.to_thread(dispatch_sync_tool, cname, cargs, active_cwd, snaps, callbacks, approved=approved, expected_target=expected_target)
     edited_path = ""

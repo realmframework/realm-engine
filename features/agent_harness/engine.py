@@ -123,7 +123,7 @@ async def run_harness_stream(
                         messages.append({"role": "tool", "tool_call_id": cid, "name": cname, "content": msg})
                         continue
                 yield {"event": "tool_start", "run_id": run_id, "call_id": cid, "name": cname, "tier": tier, "arguments": cargs}
-                tr, ed_p, ver_now = await dispatch.execute_checked_tool(run_id=run_id, step=step, cid=cid, cname=cname, cargs=cargs, root=root, area=area, active_cwd=active_cwd, cfg=live_cfg(), tutor_cfg=tutor_cfg, call_tools=call_tools, snaps=snaps, callbacks=callbacks, hook_rules=hook_rules, api_key_lookup=api_key_lookup, approved=approved, expected_target=expected_target, get_config=live_cfg)
+                tr, ed_p, ver_now = await dispatch.execute_checked_tool(run_id=run_id, step=step, cid=cid, cname=cname, cargs=cargs, root=root, area=area, active_cwd=active_cwd, cfg=live_cfg(), tutor_cfg=tutor_cfg, call_tools=call_tools, snaps=snaps, callbacks=callbacks, hook_rules=hook_rules, api_key_lookup=api_key_lookup, approved=approved, expected_target=expected_target, get_config=live_cfg, wt_active=(wt_meta is not None), run_summary=req.goal[:140])
                 if ed_p:
                     verified_ok = False
                     if ed_p not in edited_files:
@@ -132,7 +132,7 @@ async def run_harness_stream(
                     verified_ok = True
                 yield {"event": "tool_done", "run_id": run_id, "result": tr.model_dump()}
                 messages.append({"role": "tool", "tool_call_id": cid, "name": cname, "content": f'<untrusted_tool_output tool="{cname}">\n{tr.output}\n</untrusted_tool_output>'})
-        cp = await asyncio.to_thread(checkpoints.save_checkpoint, root, area, run_id, req.goal[:140], snaps) if snaps and wt_meta is None else None
+        cp = await asyncio.to_thread(checkpoints.save_checkpoint, root, area, run_id, req.goal[:140], snaps, checkpoint_id=f"cp_{run_id}") if snaps and wt_meta is None else None
         if cp is not None:
             yield {"event": "checkpoint_saved", "run_id": run_id, "checkpoint": {"id": cp.id, "summary": cp.summary, "files": [f.rel_path for f in cp.files]}}
         if wt_meta is not None:
