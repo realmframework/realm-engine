@@ -14,6 +14,7 @@ from core import (
     harness_context,
     harness_hooks,
     idempotency,
+    sandbox_driver,
     skills_store,
 )
 from core import harness_contracts as hc
@@ -50,14 +51,9 @@ async def await_approval(pending: dict[str, tuple[asyncio.Event, dict[str, bool]
 
 
 def dispatch_sync_tool(
-    name: str,
-    args: dict[str, object],
-    cwd: Path,
-    snaps: dict[str, hc.CheckpointFileSnap],
-    cbs: dict[str, Callable[..., object]],
-    *,
-    approved: bool = False,
-    expected_target: dict[str, object] | None = None,
+    name: str, args: dict[str, object], cwd: Path, snaps: dict[str, hc.CheckpointFileSnap],
+    cbs: dict[str, Callable[..., object]], *, approved: bool = False,
+    expected_target: dict[str, object] | None = None, sandbox_mode: sandbox_driver.SandboxMode = "off",
 ) -> tuple[bool, str, str]:
     """Execute one synchronous filesystem, Git, verify, command, or callback tool."""
     if name == "list_files":
@@ -77,48 +73,33 @@ def dispatch_sync_tool(
     if name == "git_commit":
         return tools_exec.tool_git_commit(cwd, str(args.get("message") or ""))
     if name == "run_verification":
-        return tools_exec.tool_run_verification(cwd, str(args.get("preset_id") or ""), approved=approved)
+        return tools_exec.tool_run_verification(cwd, str(args.get("preset_id") or ""), approved=approved, sandbox_mode=sandbox_mode)
     if name == "run_command":
-        return tools_exec.tool_run_command(cwd, str(args.get("command") or ""))
+        return tools_exec.tool_run_command(cwd, str(args.get("command") or ""), sandbox_mode=sandbox_mode)
     if name == "mcp_tool" and expected_target is not None:
         return tools_exec.run_callback_tool(name, {**args, "expected_target": expected_target}, cbs)
     return tools_exec.run_callback_tool(name, args, cbs)
 
 
 async def execute_checked_tool(
-    *,
-    run_id: str,
-    step: int,
-    cid: str,
-    cname: str,
-    cargs: dict[str, object],
-    root: Path,
-    area: str,
-    active_cwd: Path,
-    cfg: contracts.WorkspaceConfig,
-    tutor_cfg: contracts.TutorConfig,
-    call_tools: subagents.CallToolsFn,
-    snaps: dict[str, hc.CheckpointFileSnap],
-    callbacks: dict[str, Callable[..., object]],
-    hook_rules: list[hc.HarnessHookRule],
-    approved: bool = False,
-    expected_target: dict[str, object] | None = None,
+    *, run_id: str, step: int, cid: str, cname: str, cargs: dict[str, object], root: Path, area: str,
+    active_cwd: Path, cfg: contracts.WorkspaceConfig, tutor_cfg: contracts.TutorConfig,
+    call_tools: subagents.CallToolsFn, snaps: dict[str, hc.CheckpointFileSnap],
+    callbacks: dict[str, Callable[..., object]], hook_rules: list[hc.HarnessHookRule],
+    approved: bool = False, expected_target: dict[str, object] | None = None,
     get_config: Callable[[], contracts.WorkspaceConfig] | None = None,
     api_key_lookup: Callable[[str], str | None] | None,
-    wt_active: bool = False,
-    run_summary: str = "",
+    wt_active: bool = False, run_summary: str = "", sandbox_mode: sandbox_driver.SandboxMode = "off",
 ) -> tuple[hc.ToolResult, str, bool]:
     """Run one approved tool call with pre-tool checkpointing, idempotency, PostTool hooks & spooling."""
-    tier = tools_exec.TOOL_TIERS.get(cname, "tier_3")
-    t0 = time.monotonic()
+    tier, t0 = tools_exec.TOOL_TIERS.get(cname, "tier_3"), time.monotonic()
     if cname in {"edit_file", "write_file"} and not wt_active and (rel_p := str(cargs.get("path") or "").strip()):
         await asyncio.to_thread(checkpoints.persist_pre_tool_checkpoint, root, area, run_id, run_summary, active_cwd, rel_p, snaps)
     if cname == "spawn_subagent":
         sub_out = await subagents.run_isolated_subagent(
             root=root, area=area, workspace_dir=active_cwd, role=str(cargs.get("role") or "research"),
             prompt=str(cargs.get("prompt") or ""), agent_id=str(cargs.get("agent_id") or ""),
-            cfg=cfg, primary_cfg=tutor_cfg, call_tools=call_tools, callbacks=callbacks, api_key_lookup=api_key_lookup,
-            get_config=get_config,
+            cfg=cfg, primary_cfg=tutor_cfg, call_tools=call_tools, callbacks=callbacks, api_key_lookup=api_key_lookup, get_config=get_config,
         )
         ok, out, diff = True, sub_out, ""
     elif cname == "mcp_tool":
@@ -128,10 +109,10 @@ async def execute_checked_tool(
             ok = not bool((cached or {}).get("duplicate_in_progress"))
             out, diff = str((cached or {}).get("output") or "Duplicate MCP tool call already in progress; skipped."), ""
         else:
-            ok, out, diff = await asyncio.to_thread(dispatch_sync_tool, cname, cargs, active_cwd, snaps, callbacks, approved=approved, expected_target=expected_target)
+            ok, out, diff = await asyncio.to_thread(dispatch_sync_tool, cname, cargs, active_cwd, snaps, callbacks, approved=approved, expected_target=expected_target, sandbox_mode=sandbox_mode)
             await asyncio.to_thread(idempotency.complete_key, "harness_mcp", ikey, {"output": out, "ok": ok}, root=root)
     else:
-        ok, out, diff = await asyncio.to_thread(dispatch_sync_tool, cname, cargs, active_cwd, snaps, callbacks, approved=approved, expected_target=expected_target)
+        ok, out, diff = await asyncio.to_thread(dispatch_sync_tool, cname, cargs, active_cwd, snaps, callbacks, approved=approved, expected_target=expected_target, sandbox_mode=sandbox_mode)
     edited_path = ""
     if ok and cname in {"edit_file", "write_file"} and (p := str(cargs.get("path") or "")):
         edited_path = p

@@ -13,11 +13,10 @@ from fastapi.responses import StreamingResponse
 from core import ai_stream, contracts, harness_hooks, secrets, workspace_rules
 from core import harness_contracts as hc
 from core import json_store as js
+from core import sandbox_driver as sd
 from features.agent_harness import checkpoints, engine, tools_exec, worktrees
 
 cleanup_worktrees = worktrees.cleanup_all_worktrees
-
-
 def _sse(event: str, data: dict[str, object]) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
@@ -50,6 +49,7 @@ def build_router(
             "presets": [{k: v for k, v in p.items() if k != "argv"} for p in tools_exec.detect_verify_presets(cwd)],
             "checkpoints": checkpoints.list_checkpoints(root, area),
             "hooks": [r.model_dump() for r in harness_hooks.load_hooks(root).rules],
+            "sandbox": sd.detect_sandbox_drivers(),
             "utility_provider": cfg.utility_provider, "utility_model": cfg.utility_model,
         }
 

@@ -90,6 +90,7 @@ def trigger_async_cleanup(data_dir: Path, *, wait_timeout: float = 0.0) -> None:
         ("features.terminal.service", "close_all_sessions_async", False),
         ("features.browser_pilot.session", "close_session", True),
         ("features.agent_harness.worktrees", "cleanup_all_worktrees", True),
+        ("core.sandbox_driver", "cleanup_active_sandboxes", True),
     ):
         if (mod := sys.modules.get(mod_name)) is not None and callable(fn := getattr(mod, fn_name, None)):
             if threaded:

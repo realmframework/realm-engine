@@ -96,6 +96,7 @@ class HarnessRunRequest(StrictModel):
     max_steps: int = Field(default=12, ge=1, le=24)
     auto_verify: bool = True
     use_worktree: bool = False
+    sandbox_mode: Literal["off", "auto", "docker", "sbx"] = "off"
     open_file: str = Field(default="", max_length=320)
     history: list[HarnessHistoryTurn] = Field(default_factory=list, max_length=16)
 

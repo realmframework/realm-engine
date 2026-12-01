@@ -123,7 +123,7 @@ async def run_harness_stream(
                         messages.append({"role": "tool", "tool_call_id": cid, "name": cname, "content": msg})
                         continue
                 yield {"event": "tool_start", "run_id": run_id, "call_id": cid, "name": cname, "tier": tier, "arguments": cargs}
-                tr, ed_p, ver_now = await dispatch.execute_checked_tool(run_id=run_id, step=step, cid=cid, cname=cname, cargs=cargs, root=root, area=area, active_cwd=active_cwd, cfg=live_cfg(), tutor_cfg=tutor_cfg, call_tools=call_tools, snaps=snaps, callbacks=callbacks, hook_rules=hook_rules, api_key_lookup=api_key_lookup, approved=approved, expected_target=expected_target, get_config=live_cfg, wt_active=(wt_meta is not None), run_summary=req.goal[:140])
+                tr, ed_p, ver_now = await dispatch.execute_checked_tool(run_id=run_id, step=step, cid=cid, cname=cname, cargs=cargs, root=root, area=area, active_cwd=active_cwd, cfg=live_cfg(), tutor_cfg=tutor_cfg, call_tools=call_tools, snaps=snaps, callbacks=callbacks, hook_rules=hook_rules, api_key_lookup=api_key_lookup, approved=approved, expected_target=expected_target, get_config=live_cfg, wt_active=(wt_meta is not None), run_summary=req.goal[:140], sandbox_mode=req.sandbox_mode)
                 if ed_p:
                     verified_ok = False
                     if ed_p not in edited_files:

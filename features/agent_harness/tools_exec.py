@@ -9,6 +9,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from core import sandbox_driver
 from core.autonomy import ActionTier
 from core.subprocess_utils import run_utf8, safe_git_argv, sanitized_subprocess_env
 
@@ -104,26 +105,24 @@ def verification_preset(cwd: Path, preset_id: str = "") -> dict[str, object] | N
     return next((p for p in presets if p["id"] == preset_id), None) if preset_id else next(iter(presets), None)
 
 
-def tool_run_verification(cwd: Path, preset_id: str, *, approved: bool = False) -> tuple[bool, str, str]:
+def tool_run_verification(cwd: Path, preset_id: str, *, approved: bool = False, sandbox_mode: sandbox_driver.SandboxMode = "off") -> tuple[bool, str, str]:
     if not approved:
         return False, "Project verification requires explicit approval.", ""
     chosen = verification_preset(cwd, preset_id) if preset_id else None
     if chosen is None:
         return False, "The approved verification preset is unavailable.", ""
-    argv = chosen["argv"]
-    ok, out = _run_argv(argv if isinstance(argv, list) else [], cwd, timeout=60.0)
+    argv = chosen["argv"] if isinstance(chosen["argv"], list) else []
+    ok, out = sandbox_driver.run_in_sandbox(sandbox_mode, cwd, argv, timeout=60.0) if sandbox_mode != "off" else _run_argv(argv, cwd, timeout=60.0)
     return ok, f"[{chosen['label']}] {out}", ""
 
 
 def _split_command_argv(raw: str, *, is_windows: bool | None = None) -> list[str]:
     win = (os.name == "nt") if is_windows is None else is_windows
     parts = shlex.split(raw, posix=not win)
-    if not win:
-        return parts
-    return [tok[1:-1] if len(tok) >= 2 and tok[0] == tok[-1] and tok[0] in ('"', "'") else tok for tok in parts]
+    return [tok[1:-1] if len(tok) >= 2 and tok[0] == tok[-1] and tok[0] in ('"', "'") else tok for tok in parts] if win else parts
 
 
-def tool_run_command(cwd: Path, command: str) -> tuple[bool, str, str]:
+def tool_run_command(cwd: Path, command: str, *, sandbox_mode: sandbox_driver.SandboxMode = "off") -> tuple[bool, str, str]:
     raw = (command or "").strip()
     if not raw or len(raw) > 400:
         return False, "Provide a concise workspace command (1–400 chars).", ""
@@ -133,7 +132,7 @@ def tool_run_command(cwd: Path, command: str) -> tuple[bool, str, str]:
         return False, f"Invalid command syntax: {exc}", ""
     if not argv or any(tok in {"|", ";", "&&", "||", "`", "$(", ">", ">>"} for tok in argv):
         return False, "Shell pipes/chaining are disabled for safety; run one command at a time.", ""
-    ok, out = _run_argv(argv, cwd, timeout=45.0)
+    ok, out = sandbox_driver.run_in_sandbox(sandbox_mode, cwd, argv, timeout=45.0) if sandbox_mode != "off" else _run_argv(argv, cwd, timeout=45.0)
     return ok, out, ""
 
 
