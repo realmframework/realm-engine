@@ -67,8 +67,19 @@ jobs:
       - name: Run Linux verification gate
         run: uv run ruff check . && uv run pyright && uv run pytest
 
+      - name: Install Linux Electron runtime libs and Xvfb
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libnss3 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libgtk-3-0t64
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
       - name: Build, smoke-test, and archive Linux x86_64 bundle
-        run: ./packaging/build_linux.sh
+        run: xvfb-run -a -s "-screen 0 1280x960x24" ./packaging/build_linux.sh
+
+      - name: Verify packaged Browser Pilot on Linux
+        env:
+          REALM_TEST_PACKAGED_BROWSER: '1'
+        run: xvfb-run -a -s "-screen 0 1280x960x24" uv run --frozen pytest features/browser_pilot/test_electron_runtime.py
 
       - name: Upload Linux x86_64 bundle artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
