@@ -17,14 +17,14 @@ from features.ui.test_backup import archive_bytes
 def test_portable_module_stores_round_trip_through_the_backup_api(area_client: TestClient, tmp_path: Path) -> None:
     source = tmp_path / "knowledge_base"
     for name, model in AREA_SIDECAR_MODELS.items():
-        (source / name).write_text(model().model_dump_json())
+        (source / name).write_text(model().model_dump_json(), encoding="utf-8")
     rule = RoutineDefinition(
         id="weekday", name="Morning plan", prompt="Review the work board", allow_cloud=True,
         created_at="fixture", updated_at="fixture", last_slot_key="fixture",
     )
     social = SocialStudioState(posts=[SocialPost(id="draft", title="Saved idea", content="Synthetic draft.")])
-    (source / "routines.json").write_text(RoutinesState(routines=[rule]).model_dump_json())
-    (source / "social_studio.json").write_text(social.model_dump_json())
+    (source / "routines.json").write_text(RoutinesState(routines=[rule]).model_dump_json(), encoding="utf-8")
+    (source / "social_studio.json").write_text(social.model_dump_json(), encoding="utf-8")
     download = area_client.get("/api/backup/export")
     assert download.status_code == 200
     with zipfile.ZipFile(io.BytesIO(download.content)) as archive:
@@ -46,7 +46,7 @@ def test_conflicting_social_state_does_not_replace_an_existing_draft(area_client
     local = SocialStudioState(posts=[SocialPost(id="draft", title="Local draft")])
     other = SocialStudioState(posts=[SocialPost(id="draft", title="From archive")])
     target = tmp_path / "knowledge_base"
-    (target / "social_studio.json").write_text(local.model_dump_json())
+    (target / "social_studio.json").write_text(local.model_dump_json(), encoding="utf-8")
     raw = archive_bytes({"guide.md": "# Synthetic guide", "social_studio.json": other.model_dump_json()})
     result = area_client.post("/api/backup/import", files={"file": ("backup.zip", raw)})
     assert result.status_code == 409

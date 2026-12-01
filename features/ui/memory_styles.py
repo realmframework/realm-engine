@@ -79,7 +79,7 @@ MEMORY_STYLES_CSS: str = r"""<style id="realm-memory-styles">
 #finance-modal .mem-tab[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0.55rem 0; border-block-end: 2px solid currentColor; }
 .fin-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0.65rem; }
 .fin-kpi { padding: 0.72rem 0.9rem; border-radius: 0.82rem; border: 1px solid var(--border-subtle); background: color-mix(in oklab, var(--background) 84%, transparent); display: flex; flex-direction: column; gap: 0.18rem; }
-#cmp-pair-panel[hidden], #stt-install-row[hidden], #hr-verify-wrap[hidden], #hr-worktree-wrap[hidden], #hr-rewind-last-btn[hidden] { display: none !important; }
+#cmp-pair-panel[hidden], #stt-install-row[hidden], #hr-verify-wrap[hidden], #hr-worktree-wrap[hidden], #hr-sandbox-wrap[hidden], #hr-specs-wrap[hidden], #hr-rewind-last-btn[hidden] { display: none !important; }
 .cp-head-actions { display: inline-flex; align-items: center; gap: 0.3rem; flex-shrink: 0; }
 #cp-options-btn { position: relative; }
 #cp-options-btn.is-tools-on { color: var(--accent); background: color-mix(in oklab, var(--accent) 13%, transparent); }

@@ -17,6 +17,7 @@ def _local_client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient
     kb.mkdir(parents=True)
     (kb / "AGENTS.md").write_text("# Workspace Rules\nAlways run pytest before finishing.\n", encoding="utf-8")
     (kb / "hello.md").write_text("# Hello\nWorld\n", encoding="utf-8")
+    monkeypatch.setenv("REALM_DATA_DIR", str(tmp_path))
     monkeypatch.setattr(workspace, "REPO_ROOT", tmp_path)
     cfg = WorkspaceConfig(knowledge_dir="knowledge_base", active_dirs=["knowledge_base"])
     monkeypatch.setattr(ui_app, "WORKSPACE_CONFIG", cfg)
@@ -33,6 +34,10 @@ def test_harness_ui_markers_and_routes_local(tmp_path: Path, monkeypatch: pytest
         'id="cp-workspace-tools-toggle"',
         'id="hr-auto-verify"',
         'id="hr-worktree-toggle"',
+        'id="hr-sandbox-toggle"',
+        'id="hr-specs-toggle"',
+        'id="al-sec-drawer"',
+        'id="al-sec-form"',
         'id="hr-hooks-btn"',
         'id="pr-tab-hooks"',
         'id="hr-hook-form"',
@@ -51,6 +56,24 @@ def test_harness_ui_markers_and_routes_local(tmp_path: Path, monkeypatch: pytest
     assert body["rules"]["found"] is True
     assert body["rules"]["filename"] == "AGENTS.md"
     assert len(body["hooks"]) >= 3
+    assert "sandbox" in body and "specs" in body
+
+    sec_empty = client.get("/api/secrets/bound")
+    assert sec_empty.status_code == 200
+    assert sec_empty.json()["secrets"] == []
+    sec_add = client.post(
+        "/api/secrets/bound",
+        json={"slug": "demo_key", "bound_origin": "https://api.example.com", "value": "sk_test_12345678", "note": "QA"},
+    )
+    assert sec_add.status_code == 200
+    assert sec_add.json()["secret"]["placeholder"] == "{{secret:demo_key}}"
+    assert "sk_test_12345678" not in sec_add.text
+    assert client.delete("/api/secrets/bound/demo_key").json()["deleted"] is True
+
+    spec_res = client.post("/api/harness/verify-specs", json={})
+    assert spec_res.status_code == 200
+    assert spec_res.json()["checked"] == 0
+    assert spec_res.json()["passed"] is False
 
     created = client.post(
         "/api/harness/hooks",
@@ -102,3 +125,6 @@ def test_harness_routes_blocked_in_public_mode(tmp_path: Path, monkeypatch: pyte
     assert pub_client.get("/api/harness/hooks").status_code == 404
     assert pub_client.get("/api/harness/checkpoints").status_code == 404
     assert pub_client.post("/api/harness/run/stream", json={"goal": "hi"}).status_code == 404
+    assert pub_client.post("/api/harness/verify-specs", json={}).status_code == 404
+    assert pub_client.get("/api/secrets/bound").status_code == 404
+    assert pub_client.post("/api/secrets/bound", json={"slug": "k", "bound_origin": "https://a.test", "value": "v"}).status_code == 404

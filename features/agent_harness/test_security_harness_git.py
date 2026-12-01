@@ -49,3 +49,4 @@ def test_harness_git_and_worktree_never_execute_repo_config_or_leak_secrets(tmp_
     monkeypatch.setenv("OPENAI_API_KEY", "sk-never-leak-to-child")
     ok_env, out_env, _ = tools_exec.tool_run_command(repo, f'{sys.executable} -c "import os; print(os.environ.get(\'OPENAI_API_KEY\', \'MISSING\'))"')
     assert ok_env and "MISSING" in out_env and "sk-never-leak-to-child" not in out_env
+    assert tools_exec._split_command_argv(r'C:\Py\python.exe -c "print(1)"', is_windows=True) == [r"C:\Py\python.exe", "-c", "print(1)"]

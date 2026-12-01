@@ -13,11 +13,11 @@ from fastapi.responses import StreamingResponse
 from core import ai_stream, contracts, harness_hooks, secrets, workspace_rules
 from core import harness_contracts as hc
 from core import json_store as js
+from core import sandbox_driver as sd
+from core import spec_verifier as sv
 from features.agent_harness import checkpoints, engine, tools_exec, worktrees
 
 cleanup_worktrees = worktrees.cleanup_all_worktrees
-
-
 def _sse(event: str, data: dict[str, object]) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
@@ -50,8 +50,17 @@ def build_router(
             "presets": [{k: v for k, v in p.items() if k != "argv"} for p in tools_exec.detect_verify_presets(cwd)],
             "checkpoints": checkpoints.list_checkpoints(root, area),
             "hooks": [r.model_dump() for r in harness_hooks.load_hooks(root).rules],
+            "sandbox": sd.detect_sandbox_drivers(),
+            "specs": sv.summarize_requirements_status(root, area),
             "utility_provider": cfg.utility_provider, "utility_model": cfg.utility_model,
         }
+
+    @router.post("/verify-specs")
+    def post_verify_specs(body: hc.HarnessSpecVerifyRequest) -> dict[str, object]:
+        root, cfg, cwd = get_root(), get_config(), resolve_cwd()
+        area = cfg.knowledge_dir or "knowledge_base"
+        items = sv.select_target_requirements(sv.load_area_requirements(root, area), body.req_ids)
+        return sv.evaluate_spec_coverage(items, cwd, body.edited_files)
 
     @router.post("/rules/trust")
     def post_trust_rules(body: hc.HarnessRulesTrustRequest) -> dict[str, object]:
@@ -85,15 +94,12 @@ def build_router(
         if not engine.resolve_approval(run_id, body.approved, call_id=body.call_id, token=body.token, area=area):
             raise HTTPException(status_code=404, detail="No matching pending approval for this run.")
         return {"ok": True, "run_id": run_id, "approved": body.approved}
-
     @router.post("/runs/{run_id}/cancel")
     def post_cancel(run_id: str) -> dict[str, object]:
         return {"ok": engine.cancel_run(run_id), "run_id": run_id}
-
     @router.get("/checkpoints")
     def get_checkpoints() -> dict[str, object]:
         return {"checkpoints": checkpoints.list_checkpoints(get_root(), get_config().knowledge_dir or "knowledge_base")}
-
     @router.post("/checkpoints/{cp_id}/rewind")
     def post_rewind(cp_id: str) -> dict[str, object]:
         root, cfg, cwd = get_root(), get_config(), resolve_cwd()
@@ -103,11 +109,9 @@ def build_router(
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         _safe_reindex(cwd)
         return res
-
     @router.get("/hooks")
     def get_hooks() -> dict[str, object]:
         return {"hooks": [r.model_dump() for r in harness_hooks.load_hooks(get_root()).rules]}
-
     @router.post("/hooks")
     def post_hook(body: hc.HarnessHookCreate) -> dict[str, object]:
         root = get_root()
@@ -115,7 +119,6 @@ def build_router(
         rule = hc.HarnessHookRule(id=js.new_id("hk"), **body.model_dump())
         saved = harness_hooks.save_hooks(root, st.model_copy(update={"rules": [*st.rules, rule][:64]}))
         return {"rule": rule.model_dump(), "hooks": [r.model_dump() for r in saved.rules]}
-
     @router.patch("/hooks/{hook_id}")
     def patch_hook(hook_id: str, body: hc.HarnessHookToggle) -> dict[str, object]:
         root = get_root()
@@ -124,14 +127,12 @@ def build_router(
             raise HTTPException(status_code=404, detail="Hook not found")
         saved = harness_hooks.save_hooks(root, st.model_copy(update={"rules": [r.model_copy(update={"enabled": body.enabled}) if r.id == hook_id else r for r in st.rules]}))
         return {"ok": True, "hooks": [r.model_dump() for r in saved.rules]}
-
     @router.delete("/hooks/{hook_id}")
     def del_hook(hook_id: str) -> dict[str, object]:
         root = get_root()
         st = harness_hooks.load_hooks(root)
         saved = harness_hooks.save_hooks(root, st.model_copy(update={"rules": [r for r in st.rules if r.id != hook_id or r.builtin]}))
         return {"ok": True, "hooks": [r.model_dump() for r in saved.rules]}
-
     @router.post("/worktrees/{wt_id}/merge")
     def post_merge_wt(wt_id: str) -> dict[str, object]:
         try:
@@ -140,9 +141,7 @@ def build_router(
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         _safe_reindex(resolve_cwd())
         return res
-
     @router.delete("/worktrees/{wt_id}")
     def del_wt(wt_id: str) -> dict[str, object]:
         return worktrees.discard_worktree(wt_id)
-
     return router

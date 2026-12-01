@@ -123,7 +123,7 @@ async def run_harness_stream(
                         messages.append({"role": "tool", "tool_call_id": cid, "name": cname, "content": msg})
                         continue
                 yield {"event": "tool_start", "run_id": run_id, "call_id": cid, "name": cname, "tier": tier, "arguments": cargs}
-                tr, ed_p, ver_now = await dispatch.execute_checked_tool(run_id=run_id, step=step, cid=cid, cname=cname, cargs=cargs, root=root, area=area, active_cwd=active_cwd, cfg=live_cfg(), tutor_cfg=tutor_cfg, call_tools=call_tools, snaps=snaps, callbacks=callbacks, hook_rules=hook_rules, api_key_lookup=api_key_lookup, approved=approved, expected_target=expected_target, get_config=live_cfg)
+                tr, ed_p, ver_now = await dispatch.execute_checked_tool(run_id=run_id, step=step, cid=cid, cname=cname, cargs=cargs, root=root, area=area, active_cwd=active_cwd, cfg=live_cfg(), tutor_cfg=tutor_cfg, call_tools=call_tools, snaps=snaps, callbacks=callbacks, hook_rules=hook_rules, api_key_lookup=api_key_lookup, approved=approved, expected_target=expected_target, get_config=live_cfg, wt_active=(wt_meta is not None), run_summary=req.goal[:140], sandbox_mode=req.sandbox_mode)
                 if ed_p:
                     verified_ok = False
                     if ed_p not in edited_files:
@@ -132,12 +132,15 @@ async def run_harness_stream(
                     verified_ok = True
                 yield {"event": "tool_done", "run_id": run_id, "result": tr.model_dump()}
                 messages.append({"role": "tool", "tool_call_id": cid, "name": cname, "content": f'<untrusted_tool_output tool="{cname}">\n{tr.output}\n</untrusted_tool_output>'})
-        cp = await asyncio.to_thread(checkpoints.save_checkpoint, root, area, run_id, req.goal[:140], snaps) if snaps and wt_meta is None else None
+        cp = await asyncio.to_thread(checkpoints.save_checkpoint, root, area, run_id, req.goal[:140], snaps, checkpoint_id=f"cp_{run_id}") if snaps and wt_meta is None else None
         if cp is not None:
             yield {"event": "checkpoint_saved", "run_id": run_id, "checkpoint": {"id": cp.id, "summary": cp.summary, "files": [f.rel_path for f in cp.files]}}
+        spec_report = await dispatch.run_independent_spec_check(req=req, root=root, area=area, active_cwd=active_cwd, edited_files=edited_files, cfg=live_cfg(), tutor_cfg=tutor_cfg, call_tools=call_tools, callbacks=callbacks, api_key_lookup=api_key_lookup, get_config=live_cfg)
+        if spec_report is not None:
+            yield {"event": "spec_verification", "run_id": run_id, "report": spec_report}
         if wt_meta is not None:
             yield {"event": "worktree_ready", "run_id": run_id, "worktree": worktrees.worktree_diff_summary(wt_meta["id"])}
-        yield {"event": "run_done", "run_id": run_id, "status": "completed", "answer": final_answer, "edited_files": edited_files, "verified": verified_ok, "cache_read_tokens": total_cache_read}
+        yield {"event": "run_done", "run_id": run_id, "status": "completed", "answer": final_answer, "edited_files": edited_files, "verified": verified_ok, "cache_read_tokens": total_cache_read, **({"spec_verification": spec_report} if spec_report is not None else {})}
     except Exception as exc:
         yield {"event": "run_error", "run_id": run_id, "error": str(exc)[:300]}
     finally:

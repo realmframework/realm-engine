@@ -96,8 +96,16 @@ class HarnessRunRequest(StrictModel):
     max_steps: int = Field(default=12, ge=1, le=24)
     auto_verify: bool = True
     use_worktree: bool = False
+    sandbox_mode: Literal["off", "auto", "docker", "sbx"] = "off"
+    verify_specs: bool = False
+    spec_req_ids: list[str] = Field(default_factory=list, max_length=12)
     open_file: str = Field(default="", max_length=320)
     history: list[HarnessHistoryTurn] = Field(default_factory=list, max_length=16)
+
+
+class HarnessSpecVerifyRequest(StrictModel):
+    req_ids: list[str] = Field(default_factory=list, max_length=12)
+    edited_files: list[str] = Field(default_factory=list, max_length=24)
 
 
 class HarnessApproveRequest(StrictModel):

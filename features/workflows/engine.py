@@ -98,7 +98,7 @@ async def run_workflow_stream(
             if can_dispatch is not None and not can_dispatch():
                 raise ValueError("The workflow, workspace, or permissions changed. Review it before running again.")
             if is_mcp and challenge is not None:
-                out_text, note, cond_val = await extra_nodes.execute_reviewed_mcp(challenge, callbacks, cancel_ev.is_set)
+                out_text, note, cond_val = await extra_nodes.execute_reviewed_mcp(challenge, callbacks, cancel_ev.is_set, root=root)
             else:
                 live_cfg = get_config() if get_config is not None else cfg
                 out_text, note, cond_val = await nodes.execute_node(node, user_input, prev_text, live_cfg, tutor_cfg, api_key, cancel_ev, callbacks, root)

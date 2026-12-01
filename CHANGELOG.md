@@ -6,6 +6,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-01
+
+### Added
+- **Destination-Bound Placeholder Secrets (`core/secret_broker.py`, `/api/secrets/bound`):** Store API tokens in `0600` owner-only storage locked to a single canonical `(scheme, host, port)` origin (`https://` required outside explicit loopback). Reference them as `{{secret:<slug>}}` in **Programming Studio → API Lab** (via the new **Bound Secrets** drawer with 1-click placeholder copy) and HTTP **MCP Client Hub** configs; REALM injects values only on exact origin match, fails closed with `PermissionError` + `secret_broker_denied` audit logging on mismatch, rejects secrets in request URLs, `stdio` MCP servers, and workflow web/social nodes, preserves placeholders in exported `curl` commands, and redacts echoed tokens from responses and errors.
+- **Pre-Tool Checkpointing & Durable Idempotency Keys (`core/idempotency.py`, `features/agent_harness/checkpoints.py`):** Agent Mode now persists an atomic `0600` pre-mutation undo snapshot (`cp_<run_id>.json`) *before* `edit_file` or `write_file` touches disk, and deduplicates approved MCP/workflow side effects through a bounded `0600` `.idempotency_ledger.json` so retries and resumes never double-execute external actions.
+- **Opt-In No-Egress Sandbox Driver (`core/sandbox_driver.py`):** Added an opt-in **Sandbox (No Egress)** toggle inside Copilot Options (hidden automatically unless Docker or `sbx` is available; default `off`) that executes verification commands inside a hardened `--network=none`, `--read-only`, `--cap-drop=ALL`, `--security-opt=no-new-privileges` container with resource limits, fail-closed refusal when unavailable, and forced container cleanup on timeout and app shutdown.
+- **Independent Spec & Acceptance Verification (`core/spec_verifier.py`, `POST /api/harness/verify-specs`):** Added an **Independent Spec Check** toggle inside Copilot Options (shown automatically when Requirements Studio has active `REQ-*` items) that deterministically verifies test references and `Given/When/Then` acceptance criteria, then runs an isolated read-only reviewer pass without the coding agent's chat reasoning and renders a live `Specs Verified` / `Spec Gaps` card.
+- **Redesigned Visual README & Plain-English Docs:** Refreshed `README.md` with adaptive Dark/Light heroes, direct macOS download links, a 6-agent living-theme showcase gallery, and a Mermaid privacy/safety architecture flow, alongside plain-English walkthroughs across `docs/USER_GUIDE.md`, `docs/INTEGRATIONS.md`, and `SECURITY.md`.
+
+### Fixed
+- **Windows CI Cross-Platform Compatibility:** Unquoted outer matching quotes on Windows `shlex` (`posix=False`) in `features/agent_harness/tools_exec.py`, enforced explicit UTF-8 encoding in backup store tests, and switched local file-URI handoff parsing to `url2pathname` in `test_desktop_app.py`.
+
 ## [0.11.0] - 2026-12-01
 
 ### Added

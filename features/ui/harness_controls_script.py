@@ -32,9 +32,21 @@ async function loadHarnessStatus() {
     const d = await safeJson(r);
     if (!d) { return null; }
     harnessStatus = d;
-    const wtWrap = document.getElementById("hr-worktree-wrap");
+    const wtWrap = document.getElementById("hr-worktree-wrap"), sbxWrap = document.getElementById("hr-sandbox-wrap"), spWrap = document.getElementById("hr-specs-wrap");
     const toolsOn = typeof cpHarnessMode !== "undefined" && cpHarnessMode === "agent";
     if (wtWrap) { wtWrap.hidden = !toolsOn || !Boolean(d.is_git_repo); }
+    const sbx = d.sandbox || {};
+    if (sbxWrap) {
+      sbxWrap.hidden = !toolsOn || !Boolean(sbx.available);
+      const sd = document.getElementById("hr-sandbox-desc");
+      if (sd && sbx.default_driver) { sd.textContent = "Run checks via " + String(sbx.default_driver) + " (--network=none)"; }
+    }
+    const sp = d.specs || {};
+    if (spWrap) {
+      spWrap.hidden = !toolsOn || !(Number(sp.total || 0) > 0);
+      const spd = document.getElementById("hr-specs-desc");
+      if (spd && sp.total) { spd.textContent = "Verify against " + String(sp.total) + " active REQ specs"; }
+    }
     const rwBtn = document.getElementById("hr-rewind-last-btn");
     const cps = Array.isArray(d.checkpoints) ? d.checkpoints : [];
     if (rwBtn) {

@@ -17,6 +17,7 @@ from features.ui import (
     area_routes,
     audio_routes,
     backup_routes,
+    bound_secrets_routes,
     budget_routes,
     chat_routes,
     companion_routes,
@@ -140,4 +141,5 @@ def build_ui_routers(
         study_routes.build_router(get_config, get_index, deps["stream_messages"]),  # type: ignore[arg-type]
         companion_routes.build_router(get_config),
         decision_routes.build_router(get_config, cloud_guard),  # type: ignore[arg-type]
+        bound_secrets_routes.build_router(),
     )
