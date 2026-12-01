@@ -7,7 +7,7 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
-from core import decision_models, policy, web_clipper
+from core import decision_models, policy, secret_broker, web_clipper
 from core.contracts import WorkspaceConfig
 from core.workflow_contracts import WorkflowApproval, WorkflowNode
 
@@ -77,6 +77,8 @@ async def execute_extra_node(
         if policy.is_module_policy_disabled("browser_pilot", root):
             raise ValueError("Web Pilot Read is disabled by your organization policy.")
         url = _render(str(node.config.get("url") or "{{input}}"), user_input, prev_output).strip()
+        if secret_broker.contains_secret_placeholder(url):
+            raise PermissionError("Destination-bound secrets cannot be embedded in Web Pilot Read URLs.")
         if not url.startswith(("http://", "https://")):
             raise ValueError("Provide a valid public http(s) URL for Web Pilot Read.")
         fn = callbacks.get("web_pilot_read")
@@ -90,6 +92,8 @@ async def execute_extra_node(
         title = _render(str(node.config.get("title") or "Workflow Post"), user_input, prev_output).strip()[:120]
         plats = str(node.config.get("platforms") or "linkedin,x_thread").strip()
         body = (prev_output or user_input).strip()
+        if secret_broker.contains_secret_placeholder((title, body)):
+            raise PermissionError("Destination-bound secrets cannot be passed into Social Studio drafts.")
         fn = callbacks.get("social_atomize")
         if callable(fn):
             summary = await asyncio.to_thread(fn, title, body, plats)

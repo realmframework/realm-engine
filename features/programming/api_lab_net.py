@@ -9,6 +9,7 @@ from urllib.parse import urljoin, urlparse, urlunsplit
 
 import httpx
 
+from core import secret_broker
 from core.http_body import identity_headers, read_capped
 from core.net_security import (
     is_blocked_metadata_host,
@@ -100,15 +101,20 @@ def send_with_safe_redirects(
 ) -> tuple[httpx.Response, str]:
     """Execute an API Lab HTTP request with trust_env=False and per-hop redirect validation & DNS pinning."""
     cur_method, cur_url = method.upper(), url
-    cur_headers = dict(headers)
-    cur_params: dict[str, str] | None = params or None
-    cur_body: bytes | None = body.encode("utf-8") if body and cur_method not in {"GET", "HEAD"} else None
-    prev_origin = ""
+    if secret_broker.contains_secret_placeholder(cur_url):
+        raise PermissionError("Bound secret placeholders are not allowed inside the request URL; place them in headers, params, or body.")
+    cur_headers, cur_params, raw_body = dict(headers), dict(params), body
+    cur_body: bytes | None = raw_body.encode("utf-8") if raw_body and cur_method not in {"GET", "HEAD"} else None
+    prev_origin, used_secrets = "", ()
     with httpx.Client(timeout=timeout_sec, follow_redirects=False, trust_env=False, transport=transport) as client:
         for hop in range(MAX_REDIRECTS + 1):
             pinned_url, host_hdr, sni_host, origin = validate_and_pin_api_url(
                 cur_url, strict_local_only=strict_local_only, resolver=resolver, resolve_dns=(transport is None or strict_local_only),
             )
+            if hop == 0:
+                resolved, used_secrets = secret_broker.resolve_for_origin({"h": cur_headers, "p": cur_params, "b": raw_body}, origin)
+                cur_headers, cur_params = dict(resolved["h"]), dict(resolved["p"])
+                cur_body = str(resolved["b"]).encode("utf-8") if resolved["b"] and cur_method not in {"GET", "HEAD"} else None
             cross = bool(prev_origin and origin != prev_origin)
             if cross:
                 if cur_method not in {"GET", "HEAD"} or cur_body is not None:
@@ -118,17 +124,20 @@ def send_with_safe_redirects(
             target_url = cur_url if transport is not None else pinned_url
             hop_hdrs = _next_hop_headers(cur_headers, host_hdr, pin_host=(transport is None and pinned_url != cur_url))
             ext = {"sni_hostname": sni_host} if target_url.startswith("https://") and target_url != cur_url and sni_host else {}
-            with client.stream(cur_method, target_url, headers=hop_hdrs, params=cur_params, content=cur_body, extensions=ext) as resp:
+            with client.stream(cur_method, target_url, headers=hop_hdrs, params=cur_params or None, content=cur_body, extensions=ext) as resp:
                 status = resp.status_code
                 loc = resp.headers.get("location", "").strip() if status in _REDIRECT_CODES else ""
                 if not loc:
                     content = read_capped(resp, 2 * 1024 * 1024)
-                    return httpx.Response(status, headers=resp.headers, content=content, request=resp.request), cur_url
+                    if used_secrets:
+                        content = secret_broker.redact_resolved(content.decode("utf-8", errors="replace"), used_secrets).encode("utf-8")
+                    hdrs = {k: secret_broker.redact_resolved(v, used_secrets) for k, v in resp.headers.items()} if used_secrets else resp.headers
+                    return httpx.Response(status, headers=hdrs, content=content, request=resp.request), cur_url
             if hop >= MAX_REDIRECTS:
                 raise ValueError(f"Too many redirects (exceeded {MAX_REDIRECTS} hops).")
             cur_url = urljoin(cur_url, loc)
             prev_origin = origin
-            cur_params = None
+            cur_params = {}
             if status == 303 or (status in {301, 302} and cur_method == "POST"):
                 if cur_method not in {"GET", "HEAD"}:
                     cur_method = "GET"
