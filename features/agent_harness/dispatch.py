@@ -16,16 +16,15 @@ from core import (
     idempotency,
     sandbox_driver,
     skills_store,
+    spec_verifier,
 )
 from core import harness_contracts as hc
 from features.agent_harness import checkpoints, subagents, tools_exec, tools_fs
 
 CallToolsFn = subagents.CallToolsFn
-ALL_TOOLS: list[dict[str, Any]] = [*tools_fs.FS_TOOL_SCHEMAS, *tools_exec.EXEC_TOOL_SCHEMAS]
 TOOL_TIERS = tools_exec.TOOL_TIERS
-detect_verify_presets = tools_exec.detect_verify_presets
-verification_preset = tools_exec.verification_preset
-
+ALL_TOOLS: list[dict[str, Any]] = [*tools_fs.FS_TOOL_SCHEMAS, *tools_exec.EXEC_TOOL_SCHEMAS]
+detect_verify_presets, verification_preset = tools_exec.detect_verify_presets, tools_exec.verification_preset
 
 def scoped_tools(root: Path, query: str, realm_class: str) -> dict[str, dict[str, Any]]:
     available = {tool["function"]["name"]: tool for tool in ALL_TOOLS}
@@ -34,7 +33,6 @@ def scoped_tools(root: Path, query: str, realm_class: str) -> dict[str, dict[str
         names = set(skill.allowed_tools) or {name for name in available if TOOL_TIERS.get(name) == "tier_1" and name != "spawn_subagent"}
         available = {name: tool for name, tool in available.items() if name in names}
     return available
-
 
 def is_local_model(cfg: contracts.WorkspaceConfig, tutor_cfg: contracts.TutorConfig) -> bool:
     return ai_stream.is_local_model_call(cfg, tutor_cfg.provider, tutor_cfg.model)
@@ -124,3 +122,27 @@ async def execute_checked_tool(
         diff=diff[:6000], spool_path=str(trunc["spool_path"]), duration_ms=int((time.monotonic() - t0) * 1000),
     )
     return tr, edited_path, (cname == "run_verification" and ok)
+
+
+async def run_independent_spec_check(
+    *, req: hc.HarnessRunRequest, root: Path, area: str, active_cwd: Path, edited_files: list[str],
+    cfg: contracts.WorkspaceConfig, tutor_cfg: contracts.TutorConfig, call_tools: subagents.CallToolsFn,
+    callbacks: dict[str, Callable[..., object]], api_key_lookup: Callable[[str], str | None] | None,
+    get_config: Callable[[], contracts.WorkspaceConfig] | None,
+) -> dict[str, object] | None:
+    """Run deterministic REQ/Gherkin coverage check plus optional isolated read-only verify subagent."""
+    if not (req.verify_specs or req.spec_req_ids):
+        return None
+    state = await asyncio.to_thread(spec_verifier.load_area_requirements, root, area)
+    items = spec_verifier.select_target_requirements(state, req.spec_req_ids)
+    report = await asyncio.to_thread(spec_verifier.evaluate_spec_coverage, items, active_cwd, edited_files)
+    if req.verify_specs and items:
+        _, diff_out, _ = await asyncio.to_thread(tools_exec.tool_git_diff, active_cwd, "")
+        prompt = spec_verifier.build_independent_verifier_prompt(items, edited_files, diff_out)
+        review = await subagents.run_isolated_subagent(
+            root=root, area=area, workspace_dir=active_cwd, role="verify", prompt=prompt, agent_id="",
+            cfg=cfg, primary_cfg=tutor_cfg, call_tools=call_tools, callbacks=callbacks,
+            api_key_lookup=api_key_lookup, get_config=get_config, max_steps=4,
+        )
+        report["independent_review"] = review
+    return report

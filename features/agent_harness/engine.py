@@ -135,9 +135,12 @@ async def run_harness_stream(
         cp = await asyncio.to_thread(checkpoints.save_checkpoint, root, area, run_id, req.goal[:140], snaps, checkpoint_id=f"cp_{run_id}") if snaps and wt_meta is None else None
         if cp is not None:
             yield {"event": "checkpoint_saved", "run_id": run_id, "checkpoint": {"id": cp.id, "summary": cp.summary, "files": [f.rel_path for f in cp.files]}}
+        spec_report = await dispatch.run_independent_spec_check(req=req, root=root, area=area, active_cwd=active_cwd, edited_files=edited_files, cfg=live_cfg(), tutor_cfg=tutor_cfg, call_tools=call_tools, callbacks=callbacks, api_key_lookup=api_key_lookup, get_config=live_cfg)
+        if spec_report is not None:
+            yield {"event": "spec_verification", "run_id": run_id, "report": spec_report}
         if wt_meta is not None:
             yield {"event": "worktree_ready", "run_id": run_id, "worktree": worktrees.worktree_diff_summary(wt_meta["id"])}
-        yield {"event": "run_done", "run_id": run_id, "status": "completed", "answer": final_answer, "edited_files": edited_files, "verified": verified_ok, "cache_read_tokens": total_cache_read}
+        yield {"event": "run_done", "run_id": run_id, "status": "completed", "answer": final_answer, "edited_files": edited_files, "verified": verified_ok, "cache_read_tokens": total_cache_read, **({"spec_verification": spec_report} if spec_report is not None else {})}
     except Exception as exc:
         yield {"event": "run_error", "run_id": run_id, "error": str(exc)[:300]}
     finally:
