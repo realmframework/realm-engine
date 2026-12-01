@@ -71,10 +71,10 @@ def _stream_frame() -> dict[str, object]:
 def test_electron_runtime_preserves_browser_pilot_and_exact_relay_after_restart(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     if os.environ.get("REALM_TEST_PACKAGED_BROWSER") == "1":
         dist = Path(__file__).resolve().parents[2] / "dist"
-        if sys.platform == "darwin":
-            binary = dist / "REALM Engine.app/Contents/Helpers/Electron.app/Contents/MacOS/Electron"
-        else:
-            binary = dist / "REALM Engine/browser-runtime/electron.exe"
+        binary = dist / (
+            "REALM Engine.app/Contents/Helpers/Electron.app/Contents/MacOS/Electron" if sys.platform == "darwin"
+            else "REALM Engine/browser-runtime/electron.exe" if sys.platform == "win32" else "REALM Engine/browser-runtime/electron"
+        )
         assert binary.is_file(), "Build the packaged runtime before requesting this check."
         monkeypatch.setattr(launcher, "browser_runtime_path", lambda: binary)
     if launcher.detect_browser_binary() is None:

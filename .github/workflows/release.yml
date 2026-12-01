@@ -1,4 +1,4 @@
-name: Build Windows Test Candidate
+name: Build Desktop Candidates (Windows & Linux)
 
 on: workflow_dispatch
 
@@ -6,12 +6,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-candidate-${{ github.ref }}
+  group: desktop-candidates-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build-windows:
-    name: Build Windows test candidate (x64)
+    name: Build Windows candidate (x64)
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -45,5 +45,35 @@ jobs:
           path: |
             dist/REALM-Engine-*-windows-x64-setup.exe
             dist/REALM-Engine-*-windows-x64-portable.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  build-linux:
+    name: Build Linux bundle (x86_64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6
+        with:
+          enable-cache: true
+
+      - name: Install desktop build dependencies
+        run: uv sync --frozen --group desktop
+
+      - name: Run Linux verification gate
+        run: uv run ruff check . && uv run pyright && uv run pytest
+
+      - name: Build, smoke-test, and archive Linux x86_64 bundle
+        run: ./packaging/build_linux.sh
+
+      - name: Upload Linux x86_64 bundle artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-x86_64-${{ github.sha }}
+          path: dist/REALM-Engine-*-linux-x86_64.tar.gz
           if-no-files-found: error
           retention-days: 7

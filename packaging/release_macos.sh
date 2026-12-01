@@ -37,19 +37,24 @@ signing_ready() {
 }
 
 write_receipt() {
-  printf '%s\n' "revision=$revision" "tag=$tag" "installer=$dmg"
+  printf '%s\n' "revision=$revision" "tag=$tag"
+  for d in "${dmgs[@]}"; do
+    printf 'installer=%s\n' "$d"
+  done
 }
 
 verify_assets() {
-  for asset in "$dmg" "$sbom" RELEASE-CANDIDATE.txt SHA256SUMS.txt; do
+  for asset in "${dmgs[@]}" "$sbom" RELEASE-CANDIDATE.txt SHA256SUMS.txt; do
     [[ -f "$asset" && ! -L "$asset" ]] || die "Missing or invalid release file: $asset"
   done
   write_receipt | cmp -s - RELEASE-CANDIDATE.txt || die 'The candidate was prepared for another source revision or tag.'
-  shasum -a 256 "$dmg" "$sbom" RELEASE-CANDIDATE.txt | cmp -s - SHA256SUMS.txt ||
+  shasum -a 256 "${dmgs[@]}" "$sbom" RELEASE-CANDIDATE.txt | cmp -s - SHA256SUMS.txt ||
     die 'The staged artifacts differ from their recorded hashes.'
-  codesign --verify --strict -R '=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$dmg" || die 'Developer ID signature verification failed.'
-  xcrun stapler validate "$dmg" || die 'The disk image has no valid stapled notarization ticket.'
-  spctl --assess --type open --context context:primary-signature "$dmg" || die 'Gatekeeper did not accept the disk image.'
+  for d in "${dmgs[@]}"; do
+    codesign --verify --strict -R '=anchor apple generic and certificate leaf[field.1.2.840.113635.100.6.1.13] exists' "$d" || die "Developer ID signature verification failed: $d"
+    xcrun stapler validate "$d" || die "The disk image has no valid stapled notarization ticket: $d"
+    spctl --assess --type open --context context:primary-signature "$d" || die "Gatekeeper did not accept the disk image: $d"
+  done
 }
 
 case "$1" in
@@ -67,10 +72,12 @@ esac
 
 [[ -z "$(git status --porcelain --untracked-files=all)" ]] || die 'Start from a clean release checkout.'
 tag_available
-case "$(uname -m)" in
-  arm64) dmg="REALM-Engine-$version-macos-apple-silicon.dmg" ;;
-  x86_64) dmg="REALM-Engine-$version-macos-intel.dmg" ;;
-  *) die 'Unsupported Mac architecture.' ;;
+arch_mode="${REALM_MACOS_ARCH:-$(uname -m)}"
+case "$arch_mode" in
+  arm64|apple-silicon) target_arches=(apple-silicon); dmgs=("REALM-Engine-$version-macos-apple-silicon.dmg") ;;
+  x86_64|intel) target_arches=(intel); dmgs=("REALM-Engine-$version-macos-intel.dmg") ;;
+  all|both) target_arches=(apple-silicon intel); dmgs=("REALM-Engine-$version-macos-apple-silicon.dmg" "REALM-Engine-$version-macos-intel.dmg") ;;
+  *) die "Unsupported Mac architecture selection: $arch_mode" ;;
 esac
 sbom="REALM-Engine-$version-sbom.cdx.json"
 
@@ -81,9 +88,9 @@ if [[ "$1" == prepare ]]; then
   output="$(CDPATH='' cd -- "$2" && pwd -P)"
   scratch="$(mktemp -d "${TMPDIR:-/tmp}/realm-release.XXXXXX")"
   cleanup() {
-    if [[ -f "$scratch/source/.git" ]]; then git -C "$root" worktree remove "$scratch/source" || return; fi
+    if [[ -f "$scratch/source/.git" ]]; then git -C "$root" worktree remove --force "$scratch/source" || return; fi
     [[ ! -f "$scratch/requirements.txt" ]] || rm -- "$scratch/requirements.txt"
-    rmdir -- "$scratch"
+    rmdir -- "$scratch" 2>/dev/null || true
   }
   trap 'cleanup' EXIT
   git worktree add --detach "$scratch/source" "$revision"
@@ -92,19 +99,27 @@ if [[ "$1" == prepare ]]; then
     uv lock --check
     uv sync --frozen --group desktop
     uv run ruff check . && uv run pyright && uv run pytest || exit 1
-    ./packaging/build_macos.sh --auto-sign --require-signed --notarize-profile "$profile"
+    for target_arch in "${target_arches[@]}"; do
+      ./packaging/build_macos.sh --arch "$target_arch" --auto-sign --require-signed --notarize-profile "$profile"
+      mv -- "dist/REALM-Engine-$version-macos-$target_arch.dmg" "$output/REALM-Engine-$version-macos-$target_arch.dmg"
+    done
     uv export --frozen --no-dev --group desktop --no-hashes --no-emit-project -o "$scratch/requirements.txt"
-    mv -- "dist/$dmg" "$output/$dmg"
   )
   cd -- "$output"
   uvx --from 'cyclonedx-bom==9.0.0' cyclonedx-py requirements "$scratch/requirements.txt" --of JSON -o "$sbom"
-  uv run --project "$scratch/source" --frozen python "$scratch/source/packaging/stage_browser_runtime.py" --sbom "$sbom"
+  for target_arch in "${target_arches[@]}"; do
+    if [[ "$target_arch" == "intel" && "$(uname -m)" == "arm64" ]]; then
+      UV_PROJECT_ENVIRONMENT="$scratch/source/build/venv-x86_64" uv run --project "$scratch/source" --python cpython-3.12-macos-x86_64-none --frozen python "$scratch/source/packaging/stage_browser_runtime.py" --sbom "$sbom"
+    else
+      uv run --project "$scratch/source" --frozen python "$scratch/source/packaging/stage_browser_runtime.py" --sbom "$sbom"
+    fi
+  done
   write_receipt > RELEASE-CANDIDATE.txt
-  shasum -a 256 "$dmg" "$sbom" RELEASE-CANDIDATE.txt > SHA256SUMS.txt
+  shasum -a 256 "${dmgs[@]}" "$sbom" RELEASE-CANDIDATE.txt > SHA256SUMS.txt
   verify_assets
   trap - EXIT
   cleanup
-  printf '%s\n' "Prepared $output" 'Install and manually test this exact disk image before approving the tag.'
+  printf '%s\n' "Prepared $output" 'Install and manually test the disk image(s) before approving the tag.'
   exit 0
 fi
 

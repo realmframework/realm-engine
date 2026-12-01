@@ -22,12 +22,14 @@ def test_macos_spec_includes_permissions_and_quartz_hiddenimport() -> None:
 
 
 def test_build_macos_script_syntax_sha1_auto_sign_and_inner_app_staple() -> None:
-    script_path = ROOT / "packaging" / "build_macos.sh"
-    if os.name != "nt" and shutil.which("bash"):
-        res = subprocess.run(["bash", "-n", str(script_path)], capture_output=True, text=True, check=False)
-        assert res.returncode == 0, res.stderr
-    src = script_path.read_text(encoding="utf-8")
-    assert "([0-9A-Fa-f]{40})" in src
+    for rel in ("packaging/build_macos.sh", "packaging/build_linux.sh"):
+        script_path = ROOT / rel
+        assert script_path.is_file(), rel
+        if os.name != "nt" and shutil.which("bash"):
+            res = subprocess.run(["bash", "-n", str(script_path)], capture_output=True, text=True, check=False)
+            assert res.returncode == 0, res.stderr
+    src = (ROOT / "packaging" / "build_macos.sh").read_text(encoding="utf-8")
+    assert "([0-9A-Fa-f]{40})" in src and "--arch" in src
     assert 'xcrun stapler staple "$APP_BUNDLE"' in src
     assert 'xcrun stapler validate "$APP_BUNDLE"' in src
 
@@ -57,9 +59,10 @@ def test_windows_candidate_workflow_requires_manual_dispatch_and_only_stages() -
     release = (workflows / "release.yml").read_text(encoding="utf-8")
     assert "--group desktop" in ci and "--group desktop" in release
     assert re.search(r"(?m)^on: workflow_dispatch\n\n\S", release)
-    assert "runs-on: windows-latest" in release
+    assert "runs-on: windows-latest" in release and "runs-on: ubuntu-latest" in release
     assert "./packaging/build_windows.ps1 -RequireInstaller" in release
-    assert "actions/upload-artifact@" in release and "windows-test-only-x64-" in release
+    assert "./packaging/build_linux.sh" in release
+    assert "actions/upload-artifact@" in release and "windows-test-only-x64-" in release and "linux-x86_64-" in release
 
 
 @pytest.mark.skipif(os.name == "nt", reason="Exercises the trusted Mac's Bash release helper")

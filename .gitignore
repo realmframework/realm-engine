@@ -9,6 +9,7 @@ packaging/icons/
 
 # Virtual environments
 .venv
+.venv-*
 
 # IDE, OS, and local agent/pilot metadata (kept locally, not published)
 .idea/
