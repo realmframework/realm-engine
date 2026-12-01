@@ -1,86 +1,162 @@
+<div align="center">
+
 # REALM Knowledge Engine
 
-REALM is a local-first desktop workspace for organizing your files, asking AI questions about them, and turning the answers into useful work.
+**Your local-first desktop workspace for organizing files, thinking with AI, and turning knowledge into verified work — with zero cloud lock-in.**
 
-**[Download REALM](https://github.com/realmframework/realm-engine/releases)** · [User guide](docs/USER_GUIDE.md) · [Security and reporting](SECURITY.md)
+[**Download for macOS (Apple Silicon · v0.11.0)**](https://github.com/realmframework/realm-engine/releases/download/v0.11.0/REALM-Engine-0.11.0-macos-apple-silicon.dmg) · [All Releases & Checksums](https://github.com/realmframework/realm-engine/releases) · [User Guide](docs/USER_GUIDE.md) · [Security](SECURITY.md)
 
-![REALM Engine workspace with the file explorer, editor, and Copilot](docs/assets/realm-workspace-dark.png)
+`Local-First by Default` · `Apple Notarized macOS App` · `Built-In Offline AI + 10 Providers` · `MIT Licensed`
 
-## Privacy and permissions
+<br/>
 
-- **On your device:** Your vault, chats, settings, and keys are stored locally. The Local-Only Lock starts enabled. You can use local AI with a compatible model.
-- **When data leaves:** If you unlock external connections and use a cloud model, it can receive the conversation and relevant file excerpts. Web browsing and connected services can also send requests outside your device when enabled.
-- **Skills and tools:** Review a skill’s instructions before enabling it. Connected tools have separate `allow`, `ask`, or `block` controls. An allowed tool can reach the files or accounts it was configured to use. Keep unfamiliar tools blocked.
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/realm-workspace-light.png">
+  <img alt="REALM Knowledge Engine workspace showing the file explorer, Markdown preview, and Copilot Agent Options" src="docs/assets/realm-workspace-dark.png" width="100%">
+</picture>
+
+*REALM Engine running **Saga (REALM Cyan)** with the Files Explorer, Markdown preview, and Copilot Agent Options (`Workspace File Tools`, `Auto-Verify`, and `Independent Spec Check`).*
 
 <details>
-<summary>See the light theme</summary>
+<summary>Compare Dark &amp; Light themes side by side</summary>
 
-![REALM Engine workspace in the light theme](docs/assets/realm-workspace-light.png)
+<table>
+  <tr>
+    <td width="50%"><img alt="REALM Engine Dark Theme" src="docs/assets/realm-workspace-dark.png" width="100%"><br/><sub><b>Dark Workspace (Saga · REALM Cyan)</b> — 4-Zone IDE workbench with Copilot &amp; Agent Mode controls.</sub></td>
+    <td width="50%"><img alt="REALM Engine Light Theme" src="docs/assets/realm-workspace-light.png" width="100%"><br/><sub><b>Light (Clear) Theme</b> — Clean, high-contrast daylight reading &amp; editing layout.</sub></td>
+  </tr>
+</table>
 
 </details>
 
+</div>
+
 ---
 
-## Highlights
+## Downloads
 
-- **100% Local-First & Private by Default:** Starts with **Strict Local-Only Lock** enabled, zero external CDN or telemetry requests, loopback-only binding, strict Host/Origin/CSRF/CSP middleware, `0o600` owner-only local secret storage, and automatic skipping of `.env*`, credentials, lockfiles, and build folders (`node_modules/`, `dist/`, `.venv/`, `__pycache__/`).
-- **Lean Core + 13 Self-Contained Opt-In Modules (`Modules Hub`):**
-  - Fresh workspaces start lean and calm; enable only the studios you need (or apply 1-click **Role Starter Packs**: *Everyday & Study*, *Solo Creator*, *Builder & Dev*) and bind a preferred REALM agent to each module. Disabling a module cleanly hides its rail icons, bottom-panel tabs, and command-palette actions while keeping your files intact on disk.
-  - **All 13 Ready Modules:**
-    1. **Work OS & Project Management** *(Mage)* — Kanban Board, Local Calendar (`.ics` + read-only external `.ics`/`webcal://` feeds), Focus Seasons & Goals, Time & Impact ROI Ledger.
-    2. **Workflows & Automation** *(Warrior)* — Visual node-graph multi-agent pipelines with calendar schedules and cross-studio nodes (`Web Pilot Read` [Tier 1], `Social Atomize` [Tier 2], `MCP Tool` [Tier 3]) plus 5 starter templates.
-    3. **Developer & Integrated Terminal** *(Warrior)* — Built-in PTY/ANSI shell (`` Ctrl+` ``) with Theme-Synced / Classic Neutral toggle & `Send to Copilot`.
-    4. **Study & Presentations** *(Bard)* — Active Recall Study Cards, Socratic Quiz, Anki `.tsv`, Slide Decks (`.pptx`/`.pdf`), and offline Solo/Duo Audio Briefings.
-    5. **AI Engineering & Creator Forge** *(Mage / Hunter)* — File-first `SKILL.md` skills with progressive disclosure & Skill Wizard/Converter, guarded **MCP Client Hub** (schema inspector + per-tool `allow`/`ask`/`block` + 1-click **Creator MCP Presets** for OpenCut, Concat, Remotion, ComfyUI & local OS notes), **A2A Agent Cards** (`/.well-known/agent.json`), internal party delegation & opt-in Tier 3 guarded **External A2A Peers**, and shareable declarative **Blueprint Packs (`.realm-pack.zip`)**.
-    6. **Health & Vitality** *(Cleric · Strict Local-Only)* — Weight & 7-day average, water hydration, sitting/standing posture, sleep, workouts & streaks, symptom notes, doctor appointments, opt-in cycle log, dedicated Health Calendar with optional masked Work Calendar sync, local **Apple Health XML/ZIP & CSV importer**, plus weekly Markdown, `.ics`, and CSV exports.
-    7. **Requirements Engineering Studio** *(Mage + Hunter)* — `REQ-*` catalog, MoSCoW prioritization, Gherkin Given/When/Then acceptance criteria, Hunter IEEE 29148 ambiguity linter, responsive Traceability Matrix, frozen baselines with scope-drift tracking, Work Board task push, and SRS/Gherkin/CSV exports.
-    8. **SEO, AEO & GEO Growth Studio** *(Bard + Hunter)* — Offline Markdown/HTML and SSRF-guarded live URL scoring across Search (SEO), Answer Engines (AEO), and Generative AI (GEO), Schema.org JSON-LD builder, `llms.txt` & `robots.txt` generators, Content Briefs + Work Board push, and live SPA DOM handoff from Built-In Browser.
-    9. **Programming Studio** *(Warrior + Mage)* — Git status/diff viewer + Tier 3 local commit, auto-detected `shell=False` test/lint presets, Postman-style **API Lab** with **Destination-Bound Placeholder Secrets (`{{secret:<slug>}}`)** locked to exact `https://` or loopback origins, append-only official REALM v2.0 `DECISIONS/` (ADR) ledger with Supersede linking, and Spec-to-Code handoff from Requirements Studio.
-    10. **Built-In Browser & Autonomous Web Pilot** *(Hunter)* — Isolated Chromium browser pane with a dedicated runtime (`<data_dir>/.browser_profile`, zero personal cookies) with goal-driven **Autonomous Web Pilot** (DOM Accessibility snapshot, bounded multi-step trace, `<untrusted_reach_webpage>` safety framing, SSRF & Local-Only Lock guards, **REALM Tier 3 Step-In Pause** before clicks/typing), 1-click **Clip to Codex**, and 1-click **Audit in SEO Studio** on live JS-rendered DOMs.
-    11. **Messaging Channels Bridge** *(Cleric)* — Opt-in mobile capture via authenticated local **Apple Shortcuts / Signal-Bridge Webhook** (`0o600` Bearer token) and fail-closed allowlisted **Telegram Bot** long-poll; 100% offline parser routes incoming texts into **Health & Vitality**, **Work OS Tasks**, or **Codex Inbox (`mobile-inbox.md`)** with review queue and REALM Tier 3 outbound reply approval.
-    12. **Social, Media & Reels Studio** *(Bard + Hunter)* — 100% local creator studio: Multi-Platform Content Atomizer (LinkedIn + Carousel outline, X/Threads, IG Reels / YT Shorts beat sheets, Newsletter) paired with Brand Voice & Person Card *Work* facet, zero-token **Hunter Hook & Cliché Linter (`0–100`)**, Editorial Calendar + Work Board push, zero-dependency **4:5 PDF Carousel** (`fpdf2`, auto-branded with workspace logo), **PNG Quote/Thumbnail Graphics** (`Pillow`), **`.srt` Captions**, **Asset Pack `.zip`**, optional auto-detected local `ffmpeg` **9:16 Quick Reel `.mp4`** renderer (`shell=False`, Tier 2 gated), and 1-click bridge to OpenCut/Concat/Remotion/ComfyUI MCP presets.
-    13. **Solo Finance, Receipts & Invoices** *(Cleric · Strict Local-Only)* — Personal bookkeeping helper (`0o600` `finance.json`, excluded from RAG & cloud) with deterministic **OCR Receipt Parser** from scanned Codex receipts, recurring **Subscriptions Burn Rate**, **Time-to-Invoice Branded PDF** (`fpdf2` + workspace logo + Impact Ledger tracked hours), and formula-injection-safe **Accountant Tax CSV**.
-- **REALM Agentic Harness Core (Copilot Agent Mode, Workspace Constitution, Sandbox, Spec Check & Rewind):**
-  - **Copilot Workspace File Tools (Agent Mode):** Open Copilot (`⌘J`) → **Options → Workspace File Tools** to run a bounded multi-step local tool loop (`list_files`, `grep_search`, `read_file`, surgical `edit_file`, `write_file`, `run_verification`, Tier 3 `run_command`, `update_plan`, `spawn_subagent`) using native provider tool calling, live plan checklists, collapsible diffs, **Auto-Verify** self-repair cycles, **pre-tool crash-safe Checkpoints with 1-click `↺ Rewind`**, durable **idempotency keys** for approved MCP/workflow actions, optional **Git Worktree** isolated branches, opt-in **`--network=none` Docker/`sbx` Sandbox**, and **Independent Spec Check** verifying edits against Requirements Studio (`REQ-*` + Gherkin) in an isolated read-only pass.
-  - **Workspace Constitution (`AGENTS.md` / `REALM.md` / `CLAUDE.md` / `.realm/rules.md`):** Auto-discovers project rules for every workspace (inspectable in the Right Sidebar **Inspector** tab, with an explicit trust toggle for external Linked Folders), plus **prefix-stable multi-turn prompt caching** (Anthropic `cache_control` + `cache_read_tokens` telemetry), automatic threshold **context compaction**, and head/tail tool-output spooling.
-  - **Deterministic Lifecycle Hooks & Dual-Speed Utility Model:** Configure `PreToolUse`, `PostToolUse`, and `OnStop` hard rules outside the LLM inside **Programming Studio → Lifecycle Hooks** (or via the **Hooks** button in Copilot Agent Mode), optionally assign a fast local **Dual-Speed Utility Model** in **Settings → AI & Voice** for compaction & read-only research subagents, and toggle **Enable Global Keyboard Shortcuts** ON/OFF in **Settings → Workspace** to avoid shortcut collisions.
-- **Everyday Offline Power & Private Mobile Companion:**
-  - **100% Offline Voice & Multimodal Ingestion:** Auto-detected local Whisper STT (`whisper-cpp` / `mlx_whisper` / `whisper` CLI) lets the prompt microphone and uploaded audio notes (`.m4a`, `.mp3`, `.wav`, `.ogg`, `.webm`) transcribe cleanly even while **Strict Local-Only Lock** is ON; local **Image OCR** (macOS Apple Vision / `tesseract`) + optional local Ollama vision + **Scanned PDF OCR Rescue** turn photos, screenshots, and scanned receipts into searchable Codex Markdown.
-  - **Desktop Menu Bar / System Tray & Launch at Login:** Opt-in background presence in Settings → Workspace keeps Scheduled Routines, Briefings, and local webhooks alive quietly when closing the window.
-  - **Opt-In Private LAN / Tailscale Mobile Companion PWA (`/companion`):** OFF by default (strict `127.0.0.1`). When enabled in Settings → Workspace, pairs your phone via an offline-rendered local **QR code** and `HttpOnly; SameSite=Strict` HMAC cookie restricted strictly to RFC 1918 LAN and Tailscale (`100.64.0.0/10`) peers (Briefings, Quick Capture, Vault Search, Social Drafts).
-- **Authentic REALM Framework v2.0 — 5 Operating Classes & Platform Autonomy Tiers:**
-  - **5 Optional Operating Classes + Classless Mode:** **Warrior**, **Mage**, **Hunter**, **Cleric**, and **Bard** (or **Custom / Classless**) — recognized at a glance via bespoke color-coded 1.65px geometric SVG icons across Chat headers, `@mention` search (supports `@cleric`, `@warrior`, etc.), Sidebar, and Copilot; plus 1-click **Duplicate / Clone-as-Class**, safe in-place reclassification, guided `mode` / `reach` / `owes_back` fields, 8 built-in specialist personas, and 13 structured Answer Formats.
-  - **App-Wide Platform Autonomy Tiers & Evidence-Backed Patches (`autonomy.json`):** Enforces REALM v2.0's reversibility-cut **Tier 1 / Tier 2 / Tier 3** boundaries across **Programming Studio**, **Built-In Browser**, **Workflows** (read nodes never gated; Tier 2 pipelines pause with inline *Approve & Run Once*), **MCP Client Hub** (local reads vs. remote/mutating Tier 3 calls), **Copilot** (Tier 1/2 action badges), and **Agents Roster & Editor** (per-agent override pills & 1-click patching) — with an immutable Patch Ledger where raising any ceiling requires documented reliability evidence.
-- **Person Card, Living Memory (`USER.md` / `MEMORY.md`) & Calendar Scheduled Routines:** Define yourself once in structured, `0o600` local **Person Card** facets (*Core*, *Work*, *Health*, *Personal*, plus custom facets) with per-agent/per-class visibility controls, a **hard Local-Only cloud guard** (preventing Health/Personal facets from ever entering cloud LLM prompts or backups), and a live transparency preview. Schedule any agent or workflow on a real calendar (*Daily*, *Weekdays*, *Every Monday at 07:00*, *Monthly*) with local-first routing, polite 24-hour missed-run catch-up, **Pre-Flight Action Plans**, and interactive **Briefings** pause/approve handoff cards.
-- **Built-in Private AI + Ollama + Custom Gateways + 7 Cloud Providers:** Run offline out of the box with REALM's managed **`llama-server` sidecar** (5-tier hardware-matched Apache 2.0 catalog), connect local [Ollama](https://ollama.com/download), configure any **Custom OpenAI-Compatible Endpoint** (LM Studio, local vLLM, LiteLLM, Azure OpenAI EU), or optionally unlock OpenAI, Gemini, Anthropic, Kimi, DeepSeek, xAI, and Mistral behind a daily spend guard.
-- **Invisible Enterprise Trust Layer (Zero Clutter for Everyday Users):** Complete full-workspace ZIP backups (covering all studio stores, agents, skills, living memory, and autonomy rules while strictly excluding secrets and private health data), append-only `0o600` structured Activity Audit Logs (`logs/audit.jsonl`, exportable as JSONL/CSV), and an optional file-based IT **Admin Policy Lock (`policy.json`)** that stays 100% invisible unless deployed.
-- **4-Zone IDE Workbench, Copilot (`⌘J`) & Hybrid RAG Inspector (`⌘I`):**
-  - Left Activity Rail + VS Code-style Files Explorer (live filter, `Expand/Collapse All`, `Auto-reveal`, `Always open in new tab`, `+ New File`/`+ New Note`, Rename/Duplicate/Move/Delete, GDPR Anonymize), Center tabbed Markdown & Code Editor (line numbers, `Ln/Col`, `⌘S`, tab Pin/Unpin, Working/Unread/Modified indicators, app-wide Unsaved Guard), `⌘P` Quick Open, `⌘K` Command Palette, Highlight-to-Copilot, `#file` multi-doc chips, inline diff previews + universal 1-click Undo, and BM25 + Vector Cosine RRF with Retrieval X-Ray (Pin/Mute) and lossless Compress Context.
-- **Accessibility, Themes & Multilingual UI:** **English**, **Deutsch**, and **Español**; **15 WCAG 2.1 AA Dark/Light palettes** with **Fix Global Theme** and **Sync Terminal Theme** toggles; Hyperlegible & Dyslexia fonts, S–XL text scaling, High-Contrast Focus, Reduce Motion, and **Eco Mode**.
-- **Developer & Headless Integrations:** Opt-in loopback-only **OpenAI-compatible `/v1` API**, terminal CLI (`realm-engine ask`), **stdio MCP server** (`realm-engine mcp`), outbound **MCP Client Hub**, **A2A Agent Cards** (`/.well-known/agent.json`), and **Headless Read-Only Public API** (`REALM_MODE=public`).
+| Platform | Status | Download / Install | Verification |
+|---|---|---|---|
+| **macOS (Apple Silicon / `arm64`)** | **Signed & Apple-Notarized** | [**Download `REALM-Engine-0.11.0-macos-apple-silicon.dmg`**](https://github.com/realmframework/realm-engine/releases/download/v0.11.0/REALM-Engine-0.11.0-macos-apple-silicon.dmg) *(158 MB)* | [SHA256SUMS.txt](https://github.com/realmframework/realm-engine/releases/download/v0.11.0/SHA256SUMS.txt) · [CycloneDX SBOM](https://github.com/realmframework/realm-engine/releases/download/v0.11.0/REALM-Engine-0.11.0-sbom.cdx.json) |
+| **Windows (`x64`)** | Run from source *(signed `.exe` planned)* | Install [uv](https://docs.astral.sh/uv/) and double-click `start.bat` (or use Docker below) | [Source Quickstart](#run-from-source-macos-windows--linux) |
+| **Linux / macOS Intel** | Run from source or Docker | `./start.sh` / `./start.command` or `docker compose up` | [Docker Quickstart](#docker--docker-compose) |
+
+> **macOS install:** Open the `.dmg`, drag **REALM Engine** into **Applications**, and launch with Gatekeeper enabled. To verify the installer hash, compare `shasum -a 256` against [`SHA256SUMS.txt`](https://github.com/realmframework/realm-engine/releases/download/v0.11.0/SHA256SUMS.txt).
+
+---
+
+## Why REALM?
+
+Most AI tools force you to upload your private notes to a cloud service, mix everything into one noisy chat, and hope prompts alone keep tools from making mistakes. **REALM works differently:**
+
+| Private on Your Machine | Starts Calm, Grows With You | Real Guardrails — Not Just Prompts |
+|---|---|---|
+| Your files, chats, memories, and `0600` keys stay on your device. **Strict Local-Only Lock starts ON**, with built-in offline AI (`llama-server`), local Whisper voice, and Apple Vision / Tesseract OCR. | Open a clean, distraction-free workspace first. Turn on only the studios you want from **Modules Hub** (or pick a 1-click **Starter Pack**). Turning a studio off hides its clutter while keeping your data safe on disk. | Every file edit saves a crash-safe **Pre-Tool Undo Checkpoint (`↺ Rewind`)**, external/shell actions pause for explicit **Tier 3 Approval**, API keys lock to one exact site (`{{secret:<slug>}}`), and checks can run inside a **`--network=none` sandbox**. |
+
+---
+
+## Living Agent Themes & Visual Tour
+
+REALM ships with **6 editable specialist agents** built on the **5 REALM Framework v2.0 Operating Classes** (**Warrior**, **Mage**, **Hunter**, **Cleric**, **Bard**) plus **Saga** as your everyday generalist.
+
+Each agent has its own **analytical lens, visual palette, and subtle ambient aura** — switching agents mid-workflow transforms the workspace atmosphere automatically (or toggle **Fix Global Theme** in Settings to keep one look everywhere).
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img alt="Mikael Bard Resonant Tide Hero Canvas" src="docs/assets/realm-hero-bard.png" width="100%">
+      <br/>
+      <b>Calm Hero Canvas — Mikael (Bard · Resonant Tide)</b><br/>
+      <sub>Zero toolbar clutter: one clean prompt pill, instant starter prompts from your real documents, voice dictation, and glowing per-agent auras.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img alt="3D Knowledge Brain in Lisbeth Mage Astral Violet theme" src="docs/assets/realm-knowledge-brain.png" width="100%">
+      <br/>
+      <b>3D Knowledge Brain — Lisbeth (Mage · Astral Violet)</b><br/>
+      <sub>Explore how your notes, specs, and ADRs connect in interactive 3D or 2D, paired with hybrid BM25 + Vector Retrieval X-Ray (<code>⌘I</code>).</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img alt="Agent Team and 5 REALM Classes in Lisbeth Mage theme" src="docs/assets/realm-agents-mage.png" width="100%">
+      <br/>
+      <b>Agent Team &amp; 5 Operating Classes — Lisbeth (Mage)</b><br/>
+      <sub>Switch analytical lenses anytime (<code>@Lisbeth</code>, <code>@Salander</code>, <code>@Wasp</code>), tune answer size, clone/create custom agents, or set per-agent models and voices.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img alt="Modules Hub and Role Starter Packs in Wasp Hunter Emerald theme" src="docs/assets/realm-modules-hunter.png" width="100%">
+      <br/>
+      <b>Modules Hub &amp; Starter Packs — Wasp (Hunter · Shadow Hunt)</b><br/>
+      <sub>Apply 1-click starter packs (<i>Everyday &amp; Study</i>, <i>Solo Creator</i>, <i>Builder &amp; Dev</i>) or toggle individual studios on and off cleanly.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img alt="Programming Studio API Lab and Destination-Bound Secrets in Salander Warrior Crimson theme" src="docs/assets/realm-apilab-warrior.png" width="100%">
+      <br/>
+      <b>API Lab &amp; Destination-Bound Secrets — Salander (Warrior · Crimson Forge)</b><br/>
+      <sub>Test APIs with saved servers, test users, and <code>{{secret:&lt;slug&gt;}}</code> placeholders locked to one exact origin — real tokens never leak into <code>curl</code> exports, logs, or other domains.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img alt="Requirements Studio with Gherkin acceptance criteria in Erika Cleric Solar Gold theme" src="docs/assets/realm-requirements-cleric.png" width="100%">
+      <br/>
+      <b>Requirements Studio &amp; Spec Check — Erika (Cleric · Solar Aegis)</b><br/>
+      <sub>Author <code>REQ-*</code> specs with MoSCoW priorities, Hunter ambiguity scoring, and Gherkin <code>Given/When/Then</code> criteria — then verify AI code edits independently against them.</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## How REALM Protects Your Privacy & Data
+
+```mermaid
+flowchart LR
+    Vault["Your Local Files & Vault"] --> Lock{"Strict Local-Only Lock (Default ON)"}
+    Lock -->|Offline Default| LocalAI["Built-In Private AI / Ollama / Local OCR & Whisper"]
+    Lock -->|Explicitly Unlocked| Cloud["Cloud LLMs / Built-In Browser / HTTP MCP"]
+    Vault --> Tiers["REALM Autonomy Tiers"]
+    Tiers --> T1["Tier 1: Read & Inspect (Instant)"]
+    Tiers --> T2["Tier 2: Local Edits (Pre-Tool 0600 Checkpoint + Rewind)"]
+    Tiers --> T3["Tier 3: Shell / External Actions (Human Approval + Idempotency)"]
+    Cloud --> Secrets["Bound Secrets ({{secret:slug}}) — Exact Origin Check + Redaction"]
+    T2 --> Verify["Auto-Verify + Opt-In --network=none Sandbox + Independent Spec Check"]
+```
+
+- **On your device by default:** Your vault, chats, Person Card memories, settings, and `0600` credentials stay strictly local. Strict Local-Only Lock blocks external AI APIs, cloud embeddings, live web fetches, remote HTTP MCP servers, and Telegram polling (`403`) until you explicitly unlock it.
+- **Destination-Bound Secrets (`{{secret:<slug>}}`):** Store API tokens locked to one exact `https://` (or `localhost` loopback) origin in **Programming Studio → API Lab → Bound Secrets**. REALM injects the secret only at egress if the target matches — otherwise it fails closed and logs the denial, and scrubs any echoed secret from responses and errors.
+- **Crash-Safe Rewind & Idempotency:** Before Copilot Agent Mode modifies a file, REALM writes an atomic pre-tool undo snapshot (**↺ Rewind**). Approved external MCP and workflow actions carry durable idempotency keys so retries never accidentally run twice.
+- **Opt-In No-Internet Sandbox & Independent Spec Check:** When Docker (or `sbx`) is running, turn on **Sandbox (No Egress)** in Copilot Options to run verification presets inside a read-only `--network=none` container (failing closed if unavailable). When your workspace has Requirements Studio specs, turn on **Independent Spec Check** to verify edits in an isolated read-only pass that never saw the coding agent's reasoning.
+- **When data leaves:** Unlocking external connections lets your chosen cloud provider receive the active conversation and relevant excerpts, or lets Built-In Browser / remote MCP tools contact permitted destinations. Connected tools have per-tool `allow`, `ask`, or `block` permissions — keep unfamiliar tools blocked.
+
+---
+
+## 13 Opt-In Studios (`Modules Hub`)
+
+Fresh workspaces start lean with core **Chat, Files, Search, Knowledge Brain, Agents, and Copilot**. Enable only what you need:
+
+| Category | Studios Included |
+|---|---|
+| **Everyday & Study** | **Work OS & Project Management** *(Kanban Board, Local + read-only `.ics` Calendar, Focus & Goals, Time/Impact Ledger)* · **Study & Presentations** *(Active Recall Flashcards, Socratic Quiz, Anki `.tsv`, `.pptx`/`.pdf` Slide Decks, Offline Solo/Duo Audio Briefings)* · **Messaging Channels Bridge** *(Offline Apple Shortcuts webhook + allowlisted Telegram capture parser)* |
+| **Builder & Developer** | **Programming Studio** *(Git status/diff + Tier 3 commit, `shell=False` test/lint runner, Postman-style API Lab + Bound Secrets, `DECISIONS/` ADRs, Spec-to-Code, Autonomy Tiers & Lifecycle Hooks)* · **Requirements Studio** *(`REQ-*` catalog, MoSCoW, Gherkin Given/When/Then, Hunter ambiguity linter, Traceability Matrix & Baselines)* · **AI Engineering & Creator Forge** *(`SKILL.md` skills, outbound MCP Client Hub with Creator Presets, A2A Agent Cards & `.realm-pack.zip` Blueprint Packs)* · **Workflows & Automation** *(Visual node-graph multi-agent pipelines & calendar schedules)* · **Integrated Terminal** *(Built-in PTY/ANSI shell `` Ctrl+` ``)* |
+| **Research & Creator** | **Built-In Browser & Autonomous Web Pilot** *(Isolated Chromium profile, native AI browser tool calling, Tier 3 step-in approval before clicks/typing, 1-click Clip to Codex)* · **SEO, AEO & GEO Growth Studio** *(Offline & live-DOM audit scoring, Schema JSON-LD, `llms.txt` & `robots.txt`)* · **Social, Media & Reels Studio** *(Multi-platform Content Atomizer, Hunter Hook Linter, 4:5 PDF Carousels, PNG graphics, `.srt` captions & optional `ffmpeg` 9:16 Quick Reels)* |
+| **Private Personal** *(Strict Local-Only)* | **Health & Vitality** *(Weight, hydration, posture, sleep, workouts, symptoms, appointments, opt-in cycle log, Apple Health XML/ZIP/CSV local import)* · **Solo Finance, Receipts & Invoices** *(Local `0600` bookkeeping helper, OCR receipt parser, subscription burn rate, branded PDF invoices & tax CSV)* |
+
+Plus: **100% Offline Whisper STT + Apple Vision/Tesseract OCR**, **Person Card & Living Memory** (with hard cloud guards on Health/Personal facets), **Desktop Menu Bar / System Tray**, **Opt-In HTTPS Mobile Companion PWA (`/companion`)**, **English / Deutsch / Español**, **WCAG 2.1 AA Accessibility** (Hyperlegible/Dyslexia fonts, S–XL scaling, Eco Mode), and **10 AI Providers** (Built-in `llama-server`, Ollama, Custom OpenAI-Compatible Gateways, OpenAI, Gemini, Anthropic, Kimi, DeepSeek, xAI, Mistral).
 
 ---
 
 ## Quickstart
 
-### Install a desktop release
-
-Use the **Download REALM** link above. Each published release lists the platforms and architectures tested for that version and names the installer publisher. If your platform has no listed installer, use the source instructions below.
-
-- **macOS:** Open the disk image for your Mac architecture, drag **REALM Engine** to **Applications**, and launch it with Gatekeeper enabled.
-- **Windows:** Use the x64 installer if the release lists your Windows version. Confirm that Windows shows the publisher named in the release notes. The installer runs for your account.
-
-To verify a download, compare its SHA-256 with `SHA256SUMS.txt` on the release. Stop if the signature or publisher differs from the release notes. [Release verification](https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/verify-release-integrity)
-
 ### Run From Source (macOS, Windows & Linux)
 
-Install [uv](https://docs.astral.sh/uv/), then launch directly:
+Install [uv](https://docs.astral.sh/uv/), clone the repository, and launch directly:
 
-- **macOS:** Double-click `start.command` (or `./start.command`)
-- **Windows:** Double-click `start.bat` (or `start.bat`)
+- **macOS:** Double-click `start.command` (or run `./start.command`)
+- **Windows:** Double-click `start.bat` (or run `start.bat`)
 - **Linux:** Run `./start.sh`
 
-All launchers run `uv run python main.py --desktop` on `http://127.0.0.1:8000`. To launch the native WebView window from source, run `uv run --group desktop python desktop_app.py`.
+All launchers start `uv run python main.py --desktop` on `http://127.0.0.1:8000`. To launch the native desktop window from source, run `uv run --group desktop python desktop_app.py`.
 
 ### CLI, Python Package & MCP Server
 
@@ -118,13 +194,13 @@ Open `http://127.0.0.1:8000` (override host port with `REALM_PORT`). Runs as an 
 
 | Guide | What It Covers |
 |---|---|
-| [User Guide](docs/USER_GUIDE.md) | Workspaces, 45+ doc/code/OCR/audio formats, Linked Folders, Modules Hub & all 13 opt-in studios (Work OS, Workflows, Terminal, Study, AI Forge, Health & Vitality, Requirements, SEO/AEO/GEO, Programming, Built-In Browser, Messaging Channels Bridge, Social Studio, Solo Finance), Living Memory & Heartbeat, Desktop Tray, Private Mobile Companion PWA, Copilot (`⌘J` / `#file`), `⌘P` Quick Open, `⌘K` Command Palette, Inspector (`⌘I`), and Backups. |
-| [Agents, REALM Classes & Answer Formats](docs/AGENTS_AND_FORMATS.md) | Authentic REALM Framework v2.0 5 Classes (Warrior, Mage, Hunter, Cleric, Bard), Character Files (`secondary_classes`, `mode`, `reach`, `owes_back`), Platform Autonomy Tiers 1–3 & Patches, `@mention` summons, per-agent model pinning & RAM safety, Second Opinion, and 13 structured Answer Formats. |
-| [Integrations, Protocols & Public API](docs/INTEGRATIONS.md) | `SKILL.md` Skills, outbound MCP Client Hub, A2A Agent Cards (`/.well-known/agent.json`) & party delegation, `.realm-pack.zip` Blueprint Packs, isolated CDP Built-In Browser, Messaging Channels Bridge (Apple Shortcuts/Webhook & Telegram), local OpenAI-compatible `/v1` API, `realm-engine ask` CLI, `realm-engine mcp` server, and Headless Read-Only Public API (`REALM_MODE=public`). |
-| [Privacy, Security & Compliance](docs/PRIVACY_AND_COMPLIANCE.md) | Threat model, Strict Local-Only Lock, optional IT `policy.json` lock, append-only `audit.jsonl` export, localhost CSRF/SSRF/CSP perimeter, REALM Autonomy Tiers & Reach boundaries, isolated browser profile & CDP security, local-only Health guarantee, MCP/Pack safety, Copilot prompt-injection defense, secret-file ignores, GDPR/DSGVO redaction, and EU AI Act audit reports. |
+| [User Guide](docs/USER_GUIDE.md) | Workspaces, 45+ doc/code/OCR/audio formats, Modules Hub & all 13 studios, API Lab & Bound Secrets, Copilot Agent Mode (`Workspace File Tools`, Pre-Tool Rewind, Sandbox, Independent Spec Check), Living Memory, Shortcuts (`⌘K`/`⌘P`/`⌘J`/`⌘I`), and Backups. |
+| [Agents, REALM Classes & Answer Formats](docs/AGENTS_AND_FORMATS.md) | Authentic REALM Framework v2.0 5 Operating Classes, Character Files, Platform Autonomy Tiers 1–3 & Evidence-Backed Patches, `@mention` summons, per-agent model pinning & RAM safety, and 13 structured Answer Formats. |
+| [Integrations, Protocols & Public API](docs/INTEGRATIONS.md) | `SKILL.md` Skills, outbound MCP Client Hub + Bound Secrets, A2A Agent Cards & party delegation, `.realm-pack.zip` Blueprint Packs, Built-In Browser provider table, Mobile Companion PWA, `/v1` API, `realm-engine ask`, `realm-engine mcp`, and `REALM_MODE=public`. |
+| [Privacy, Security & Compliance](docs/PRIVACY_AND_COMPLIANCE.md) | Threat model, Strict Local-Only Lock, optional IT `policy.json`, `audit.jsonl` export, localhost CSRF/SSRF/CSP perimeter, Autonomy Tiers, isolated browser security, secret exclusions, GDPR/DSGVO redaction, and EU AI Act audit reports. |
 | [Building Custom Modules](docs/BUILDING_MODULES.md) | 6-step developer guide for authoring private or open-source vertical-slice REALM modules and deploying read-only `policy.json` organization policies. |
-| [Packaging & Releasing](packaging/RELEASING.md) | Building macOS `.dmg` (signed & notarized), Windows `.exe`/`.zip`, Linux launchers, Python wheels, and Docker images. |
-| [Security Policy](SECURITY.md) | Responsible vulnerability disclosure and supported versions. |
+| [Packaging & Releasing](packaging/RELEASING.md) | Building signed/notarized macOS `.dmg`, Windows `.exe`/`.zip`, Linux launchers, Python wheels, and Docker images. |
+| [Security Policy](SECURITY.md) | Trust boundaries, supported versions, security gates, and private vulnerability reporting. |
 | [Contributing](CONTRIBUTING.md) | Architectural rules, local verification gate, and pull request workflow. |
 | [Changelog](CHANGELOG.md) | Release history and notable changes. |
 
@@ -134,8 +210,9 @@ Open `http://127.0.0.1:8000` (override host port with `REALM_PORT`). Runs as an 
 
 Every run enforces strict architectural boundaries in [core/test_architecture.py](core/test_architecture.py):
 
-- **Strict Vertical Slices:** Feature slices live under `features/` (`a2a`, `browser_pilot`, `channels`, `copilot`, `creator_packs`, `finance`, `focus`, `health`, `impact_ledger`, `ingestion`, `local_ai`, `mcp_hub`, `memory`, `modules`, `programming`, `requirements`, `routines`, `search`, `seo`, `skills`, `slides`, `social`, `terminal`, `tutor_agent`, `ui`, `work_board`, `workflows`) with zero cross-slice imports (`features/ui/app.py` is the composition root).
+- **Strict Vertical Slices:** Feature slices live under `features/` with zero cross-slice imports (`features/ui/app.py` is the composition root).
 - **Contract-First:** Shared Pydantic v2 models live in `core/` with `ConfigDict(strict=True)`.
+- **Single Provider & Wire Boundary:** Provider endpoints and model capability rules live in `core/provider_caps.py`; wire encoding and SSE/tool-call parsing live in 4 polymorphic adapters (`core/provider_adapters.py` + `core/provider_parsers.py`).
 - **Line Ceilings:** Backend Python files stay `<= 150` lines; frontend template/script modules in `features/ui/` and static `.js`/`.css` assets stay `<= 350` lines.
 
 ### Verification Gate
