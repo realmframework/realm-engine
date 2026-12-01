@@ -4,7 +4,7 @@
 
 **Your local-first desktop workspace for organizing files, thinking with AI, and turning knowledge into verified work — with zero cloud lock-in.**
 
-[**Download for macOS (Apple Silicon · v0.12.0)**](https://github.com/realmframework/realm-engine/releases/download/v0.12.0/REALM-Engine-0.12.0-macos-apple-silicon.dmg) · [All Releases & Checksums](https://github.com/realmframework/realm-engine/releases) · [User Guide](docs/USER_GUIDE.md) · [Security](SECURITY.md)
+[**Download REALM v0.12.1 (macOS · Windows · Linux)**](#downloads) · [All Releases & Checksums](https://github.com/realmframework/realm-engine/releases) · [User Guide](docs/USER_GUIDE.md) · [Security](SECURITY.md)
 
 `Local-First by Default` · `Apple Notarized macOS App` · `Built-In Offline AI + 10 Providers` · `MIT Licensed`
 
@@ -35,13 +35,17 @@
 
 ## Downloads
 
-| Platform | Status | Download / Install | Verification |
+| Platform | Signing / Status | Direct Download (`v0.12.1`) | Verification |
 |---|---|---|---|
-| **macOS (Apple Silicon / `arm64`)** | **Signed & Apple-Notarized** | [**Download `REALM-Engine-0.12.0-macos-apple-silicon.dmg`**](https://github.com/realmframework/realm-engine/releases/download/v0.12.0/REALM-Engine-0.12.0-macos-apple-silicon.dmg) | [SHA256SUMS.txt](https://github.com/realmframework/realm-engine/releases/download/v0.12.0/SHA256SUMS.txt) · [CycloneDX SBOM](https://github.com/realmframework/realm-engine/releases/download/v0.12.0/REALM-Engine-0.12.0-sbom.cdx.json) |
-| **Windows (`x64`)** | Run from source *(signed `.exe` planned)* | Install [uv](https://docs.astral.sh/uv/) and double-click `start.bat` (or use Docker below) | [Source Quickstart](#run-from-source-macos-windows--linux) |
-| **Linux / macOS Intel** | Run from source or Docker | `./start.sh` / `./start.command` or `docker compose up` | [Docker Quickstart](#docker--docker-compose) |
+| **macOS Apple Silicon (`arm64`)** | **Developer ID Signed & Apple-Notarized** | [**`REALM-Engine-0.12.1-macos-apple-silicon.dmg`**](https://github.com/realmframework/realm-engine/releases/download/v0.12.1/REALM-Engine-0.12.1-macos-apple-silicon.dmg) | [SHA256SUMS.txt](https://github.com/realmframework/realm-engine/releases/download/v0.12.1/SHA256SUMS.txt) · [SBOM](https://github.com/realmframework/realm-engine/releases/download/v0.12.1/REALM-Engine-0.12.1-sbom.cdx.json) |
+| **macOS Intel (`x86_64`)** | **Developer ID Signed & Apple-Notarized** | [**`REALM-Engine-0.12.1-macos-intel.dmg`**](https://github.com/realmframework/realm-engine/releases/download/v0.12.1/REALM-Engine-0.12.1-macos-intel.dmg) | [SHA256SUMS.txt](https://github.com/realmframework/realm-engine/releases/download/v0.12.1/SHA256SUMS.txt) · [SBOM](https://github.com/realmframework/realm-engine/releases/download/v0.12.1/REALM-Engine-0.12.1-sbom.cdx.json) |
+| **Linux (`x86_64`)** | **Attested Standalone Bundle** | [**`REALM-Engine-0.12.1-linux-x86_64.tar.gz`**](https://github.com/realmframework/realm-engine/releases/download/v0.12.1/REALM-Engine-0.12.1-linux-x86_64.tar.gz) | [SHA256SUMS.txt](https://github.com/realmframework/realm-engine/releases/download/v0.12.1/SHA256SUMS.txt) |
+| **Windows (`x64`)** | **Unsigned Preview** *(SmartScreen: More info → Run anyway)* | [**`setup.exe`**](https://github.com/realmframework/realm-engine/releases/download/v0.12.1/REALM-Engine-0.12.1-windows-x64-setup.exe) · [**`portable.zip`**](https://github.com/realmframework/realm-engine/releases/download/v0.12.1/REALM-Engine-0.12.1-windows-x64-portable.zip) | [SHA256SUMS.txt](https://github.com/realmframework/realm-engine/releases/download/v0.12.1/SHA256SUMS.txt) |
 
-> **macOS install:** Open the `.dmg`, drag **REALM Engine** into **Applications**, and launch with Gatekeeper enabled. To verify the installer hash, compare `shasum -a 256` against [`SHA256SUMS.txt`](https://github.com/realmframework/realm-engine/releases/download/v0.12.0/SHA256SUMS.txt).
+> **Install notes:**
+> - **macOS (Apple Silicon & Intel):** Open the `.dmg`, drag **REALM Engine** into **Applications**, and launch with Gatekeeper enabled.
+> - **Linux:** Extract the `.tar.gz` and run `./"REALM Engine"/start-realm.sh` (or double-click `REALM Engine`).
+> - **Windows:** Run `setup.exe` (or extract `portable.zip`). Because this preview is not yet Authenticode-signed, Windows SmartScreen will show *"Unknown publisher"* — click **More info → Run anyway** after verifying its SHA-256 against [`SHA256SUMS.txt`](https://github.com/realmframework/realm-engine/releases/download/v0.12.1/SHA256SUMS.txt).
 
 ---
 
