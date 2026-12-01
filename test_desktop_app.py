@@ -4,7 +4,8 @@ import socket
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
-from urllib.parse import unquote, urlsplit
+from urllib.parse import urlsplit
+from urllib.request import url2pathname
 
 import pytest
 from starlette.applications import Starlette
@@ -117,7 +118,7 @@ def test_committed_macos_quit_deletes_the_private_browser_handoff(monkeypatch: p
     url = "http://127.0.0.1:8123/_realm_desktop_access#test-launch-token"
     external, handoff = desktop_access.prepare_browser_handoff(url)
     assert handoff is not None
-    path = Path(unquote(urlsplit(external).path))
+    path = Path(url2pathname(urlsplit(external).path))
     stop = desktop_access.observe_macos_quit(handoff.cleanup, lambda: quit_confirmed.append(True))
     assert stop is not None and path.is_file() and not quit_confirmed
     callbacks[0](object())

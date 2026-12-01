@@ -115,12 +115,20 @@ def tool_run_verification(cwd: Path, preset_id: str, *, approved: bool = False) 
     return ok, f"[{chosen['label']}] {out}", ""
 
 
+def _split_command_argv(raw: str, *, is_windows: bool | None = None) -> list[str]:
+    win = (os.name == "nt") if is_windows is None else is_windows
+    parts = shlex.split(raw, posix=not win)
+    if not win:
+        return parts
+    return [tok[1:-1] if len(tok) >= 2 and tok[0] == tok[-1] and tok[0] in ('"', "'") else tok for tok in parts]
+
+
 def tool_run_command(cwd: Path, command: str) -> tuple[bool, str, str]:
     raw = (command or "").strip()
     if not raw or len(raw) > 400:
         return False, "Provide a concise workspace command (1–400 chars).", ""
     try:
-        argv = shlex.split(raw, posix=(os.name != "nt"))
+        argv = _split_command_argv(raw)
     except ValueError as exc:
         return False, f"Invalid command syntax: {exc}", ""
     if not argv or any(tok in {"|", ";", "&&", "||", "`", "$(", ">", ">>"} for tok in argv):
