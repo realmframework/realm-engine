@@ -19,7 +19,7 @@ Connect REALM agents and workflows outward to external **Model Context Protocol 
 - **Transports:** Local `stdio` subprocess servers and Streamable HTTP JSON-RPC 2.0 endpoints.
 - **Import, Creator Presets & Schema Inspector:** Paste standard `mcpServers` JSON (`POST /api/mcp-hub/import-json`), add 1-click **Creator & Local App MCP Presets** (`GET /api/mcp-hub/presets`, `POST /api/mcp-hub/presets/{id}`) for **OpenCut**, **Concat**, **Remotion**, **ComfyUI Local**, and **Local OS Notes** (all pre-configured fail-closed with `ask` / Tier 3 policy), run **Test Connection** (`POST /api/mcp-hub/servers/{id}/test`), and inspect every tool's input JSON schema visually.
 - **Per-Tool Permission Matrix & REALM Autonomy Tiers:** Assign `allow`, `ask`, or `block` per tool (`PATCH /api/mcp-hub/servers/{id}/policy`). Explicit `block` always denies (`403`); local `stdio` read-only `allow` calls run at **Tier 1** (pausing under `review_all`), while remote HTTP calls, `ask` tools, and mutating/exec tool names (`write`, `delete`, `exec`, `create`, `push`, etc.) enforce **Tier 3 Player Approval**.
-- **Local-Only Respect:** Remote HTTP MCP servers are blocked whenever **Strict Local-Only Lock** is enabled; secrets stay in `core/secrets.py`, never in Markdown.
+- **Local-Only Respect & Destination-Bound Secrets:** Remote HTTP MCP servers are blocked whenever **Strict Local-Only Lock** is enabled; secrets stay in `core/secrets.py` or `0o600` Destination-Bound Secrets (`{{secret:<slug>}}`, managed via **Programming Studio → API Lab → Bound Secrets** or `/api/secrets/bound`), never in Markdown. Bound placeholders resolve only for HTTP MCP servers whose canonical `(scheme, host, port)` matches the bound origin, are rejected on `stdio` subprocesses, and are scrubbed from tool results and errors.
 
 ### C. A2A Protocol — Agent Cards, Party Delegation & External Peers (`/api/a2a`)
 - **Standard Agent Cards:** Serves `GET /.well-known/agent.json` and `GET /api/a2a/cards` synthesized directly from each Character's `persona.md`, REALM v2.0 Class, and bound Skills.
@@ -57,7 +57,7 @@ REALM runs browser actions through the built-in browser and sends the results to
 | Mistral | Chat Completions with matching tool IDs and support for structured reasoning chunks. |
 | Built-in Private AI, Ollama, and Custom / Gateway | Native tool calls when accepted. If the endpoint explicitly rejects native tools, REALM requests a text-form tool call from the same model. Text fallback depends on the model’s ability to produce valid tool instructions. |
 
-Responses requests use \`store: false\`. REALM keeps the continuation items in memory during the browser turn and returns them only to the selected provider.
+Responses requests use `store: false`. REALM keeps the continuation items in memory during the browser turn and returns them only to the selected provider.
 
 ### B. Messaging Channels Bridge (`/api/channels`, Partner: Cleric)
 
