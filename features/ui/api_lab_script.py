@@ -151,27 +151,82 @@ function renderApiLabState(st) {
   }
   renderApiLabCases();
 }
+async function loadBoundSecrets() {
+  try { const r = await fetch("/api/secrets/bound"), d = await safeJson(r); if (r.ok && d) { renderBoundSecrets(d.secrets || []); } } catch (_e) {}
+}
+function renderBoundSecrets(list) {
+  const box = document.getElementById("al-sec-list"); if (!box) { return; }
+  box.innerHTML = (list || []).length ? list.map(function (s) {
+    const ph = s.placeholder || ("{{secret:" + s.slug + "}}");
+    return "<div class='al-suite-row'><div class='flex-1 min-w-0 truncate'><strong class='font-mono text-[#EEF2F8]'>" + escapeHtml(s.slug) + "</strong> "
+      + "<span class='font-mono text-2xs text-[#4BB8E8]'>" + escapeHtml(s.bound_origin) + "</span> "
+      + "<span class='font-mono text-2xs text-[#738196]'>" + escapeHtml(s.value_hint || "••••") + "</span></div>"
+      + "<div class='flex items-center gap-1 shrink-0'>"
+      + "<button type='button' data-al-copy-sec='" + escapeHtml(ph) + "' class='wb-btn wb-btn-sm'>Copy {{}}</button>"
+      + "<button type='button' data-al-del-sec='" + escapeHtml(s.slug) + "' aria-label='Delete bound secret " + escapeHtml(s.slug) + "' class='wb-btn wb-btn-sm wb-btn-danger'>✕</button></div></div>";
+  }).join("") : "<span class='text-xs text-[#738196]'>No bound secrets yet — add a slug and exact origin to use {{secret:slug}} safely in headers, body, or MCP.</span>";
+  box.querySelectorAll("[data-al-copy-sec]").forEach(function (b) {
+    b.addEventListener("click", async function () {
+      const ph = b.getAttribute("data-al-copy-sec") || "";
+      if (typeof copyTextSafe === "function" && await copyTextSafe(ph)) { if (typeof showToast === "function") { showToast("Copied " + ph, 2000); } }
+    });
+  });
+  box.querySelectorAll("[data-al-del-sec]").forEach(function (b) {
+    b.addEventListener("click", async function () {
+      const slug = b.getAttribute("data-al-del-sec") || "";
+      const r = await fetch("/api/secrets/bound/" + encodeURIComponent(slug), { method: "DELETE" }), d = await safeJson(r);
+      if (r.ok && d) { renderBoundSecrets(d.secrets || []); if (typeof showToast === "function") { showToast("Deleted bound secret: " + slug, 1800); } }
+    });
+  });
+}
 async function loadApiLabState() {
   try { const r = await fetch("/api/programming/api-lab"), d = await safeJson(r); if (r.ok && d) { renderApiLabState(d); } } catch (_e) {}
+  loadBoundSecrets();
 }
 function toggleApiLabDrawer(which) {
-  ["env", "user", "curl"].forEach(function (k) {
+  ["env", "user", "curl", "sec"].forEach(function (k) {
     const dr = document.getElementById("al-" + k + "-drawer"), btn = document.getElementById("al-" + k + "-toggle-btn");
     const openNow = k === which && dr && dr.hidden;
     if (dr) { dr.hidden = !openNow; }
-    if (btn) { btn.setAttribute("aria-pressed", String(Boolean(openNow))); }
+    if (btn) {
+      btn.setAttribute("aria-pressed", String(Boolean(openNow)));
+      if (btn.hasAttribute("aria-expanded")) { btn.setAttribute("aria-expanded", String(Boolean(openNow))); }
+    }
+    if (openNow && k === "sec") { loadBoundSecrets(); }
   });
 }
 function bindApiLabUX() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
   const on = function (id, ev, fn) { const el = document.getElementById(id); if (el) { el.addEventListener(ev, fn); } };
-  if (typeof bindSecretToggle === "function") { bindSecretToggle("al-u-pass", "al-u-pass-eye"); }
+  if (typeof bindSecretToggle === "function") { bindSecretToggle("al-u-pass", "al-u-pass-eye"); bindSecretToggle("al-sec-val", "al-sec-val-eye"); }
   window.REALM_MODULE_COMMANDS = window.REALM_MODULE_COMMANDS || [];
   window.REALM_MODULE_COMMANDS.push(function () { return { group: "cmd_grp_actions", id: "act-apilab", mod: "programming", label: "API Lab (Postman)", sub: "Servers, Test Users, curl Import & Assertions", kbd: "", run: function () { openProgrammingHub("apilab"); } }; });
-  ["env", "user", "curl"].forEach(function (k) {
+  ["env", "user", "curl", "sec"].forEach(function (k) {
     on("al-" + k + "-toggle-btn", "click", function () { toggleApiLabDrawer(k); });
     on("al-" + k + "-close", "click", function () { toggleApiLabDrawer(""); });
   });
+  on("al-sec-form", "submit", async function (e) {
+    e.preventDefault();
+    const btn = document.getElementById("al-sec-save-btn"), st = document.getElementById("al-sec-status");
+    const slugEl = document.getElementById("al-sec-slug"), origEl = document.getElementById("al-sec-origin"), valEl = document.getElementById("al-sec-val"), noteEl = document.getElementById("al-sec-note");
+    if (!slugEl || !origEl || !valEl) { return; }
+    if (btn) { btn.disabled = true; }
+    try {
+      const r = await fetch("/api/secrets/bound", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slug: slugEl.value.trim(), bound_origin: origEl.value.trim(), value: valEl.value, note: (noteEl && noteEl.value.trim()) || "" }) }), d = await safeJson(r);
+      if (!r.ok) {
+        const msg = (d && d.detail) || "Failed to save bound secret.";
+        if (st) { st.textContent = msg; }
+        origEl.setAttribute("aria-invalid", "true"); origEl.focus();
+        return;
+      }
+      origEl.removeAttribute("aria-invalid"); valEl.value = "";
+      if (d && d.secrets) { renderBoundSecrets(d.secrets); }
+      const ph = (d && d.secret && d.secret.placeholder) || ("{{secret:" + slugEl.value.trim().toLowerCase() + "}}");
+      if (st) { st.textContent = "Saved " + ph + " (bound to " + ((d && d.secret && d.secret.bound_origin) || origEl.value.trim()) + ")."; }
+      if (typeof showToast === "function") { showToast("Saved " + ph, 2200); }
+    } finally { if (btn) { btn.disabled = false; } }
+  });
+  on("al-sec-origin", "input", function (e) { e.target.removeAttribute("aria-invalid"); });
   on("al-env-sel", "change", async function (e) { const r = await fetch("/api/programming/api-lab/active", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active_env_id: e.target.value }) }), d = await safeJson(r); if (r.ok) { renderApiLabState(d); } });
   on("al-user-sel", "change", async function (e) { const r = await fetch("/api/programming/api-lab/active", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ active_user_id: e.target.value }) }), d = await safeJson(r); if (r.ok) { renderApiLabState(d); } });
   on("al-env-reset", "click", function () { ["al-env-id", "al-env-name", "al-env-url", "al-env-vars"].forEach(function (id) { const el = document.getElementById(id); if (el) { el.value = ""; } }); });

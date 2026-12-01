@@ -11,10 +11,13 @@ function setCopilotMode(mode) {
   const on = cpHarnessMode === "agent";
   const tog = document.getElementById("cp-workspace-tools-toggle");
   const verWrap = document.getElementById("hr-verify-wrap"), wtWrap = document.getElementById("hr-worktree-wrap");
+  const sbxWrap = document.getElementById("hr-sandbox-wrap"), spWrap = document.getElementById("hr-specs-wrap");
   const optBtn = document.getElementById("cp-options-btn"), inp = document.getElementById("cp-input");
   if (tog) { tog.checked = on; }
   if (verWrap) { verWrap.hidden = !on; }
   if (wtWrap) { wtWrap.hidden = !on || !(typeof harnessStatus !== "undefined" && harnessStatus && harnessStatus.is_git_repo); }
+  if (sbxWrap) { sbxWrap.hidden = !on || !(typeof harnessStatus !== "undefined" && harnessStatus && harnessStatus.sandbox && harnessStatus.sandbox.available); }
+  if (spWrap) { spWrap.hidden = !on || !(typeof harnessStatus !== "undefined" && harnessStatus && harnessStatus.specs && harnessStatus.specs.total > 0); }
   if (optBtn) { optBtn.classList.toggle("is-tools-on", on); }
   if (inp) { inp.placeholder = on ? t("hr_agent_ph") : t("cp_ph"); }
   if (on) {
@@ -68,6 +71,12 @@ function renderHarnessRuns() {
       return "<div class='hr-card'><span class='" + (v.ok ? "text-[#38D399]" : "text-[#FBBF24]") + " font-mono'>" + escapeHtml((v.ok ? "✓ " + t("hr_ver_ok") : "✕ " + t("hr_ver_fail")) + " (#" + v.cycle + ")") + "</span>"
         + (v.output ? ("<pre class='hr-tool-pre'>" + escapeHtml(v.output.slice(0, 900)) + "</pre>") : "") + "</div>";
     }).join("");
+    const specHtml = run.specReport
+      ? ("<div class='hr-card'><span class='" + (run.specReport.passed ? "text-[#38D399]" : "text-[#FBBF24]") + " font-mono'>"
+        + escapeHtml((run.specReport.passed ? "✓ Specs Verified" : "✕ Spec Gaps") + " (" + String(run.specReport.covered || 0) + "/" + String(run.specReport.checked || 0) + ")") + "</span>"
+        + ((run.specReport.gaps && run.specReport.gaps.length) ? ("<pre class='hr-tool-pre'>" + escapeHtml(run.specReport.gaps.join("\n").slice(0, 700)) + "</pre>") : "")
+        + (run.specReport.independent_review ? ("<pre class='hr-tool-pre'>" + escapeHtml(String(run.specReport.independent_review).slice(0, 1100)) + "</pre>") : "") + "</div>")
+      : "";
     const cpHtml = run.checkpoint
       ? ("<div class='hr-card flex-row items-center justify-between flex-wrap'><span class='text-[#A0B0C8]'>" + escapeHtml(t("hr_cp_saved") + " (" + (run.checkpoint.files || []).length + ")") + "</span>"
         + "<button type='button' data-hr-rewind='" + escapeHtml(run.checkpoint.id) + "' class='wb-btn wb-btn-sm'>" + escapeHtml(t("hr_rewind_btn")) + "</button></div>")
@@ -85,7 +94,7 @@ function renderHarnessRuns() {
     const meta = run.agentName ? ("<div class='cp-msg-meta flex items-center gap-1.5 flex-wrap'><span>" + escapeHtml(run.agentName) + "</span>" + cacheTag + "</div>") : "";
     const uCopy = typeof cpCopyBtnHtml === "function" ? cpCopyBtnHtml("hu:" + rIdx, "cp-user-copy") : "";
     const aCopy = (!run.running && run.answer && typeof cpCopyBtnHtml === "function") ? ("<div class='cp-msg-actions'>" + cpCopyBtnHtml("ha:" + rIdx, "") + "</div>") : "";
-    return "<div class='cp-msg-user-wrap'>" + uCopy + "<div class='cp-msg-user'>" + escapeHtml(run.goal) + "</div></div><div class='cp-msg-ai'>" + meta + planHtml + toolsHtml + apprHtml + verHtml + ansHtml + (run.error ? ("<div class='text-xs text-[#FCA5A5]'>" + escapeHtml(run.error) + "</div>") : "") + cpHtml + wtHtml + aCopy + "</div>";
+    return "<div class='cp-msg-user-wrap'>" + uCopy + "<div class='cp-msg-user'>" + escapeHtml(run.goal) + "</div></div><div class='cp-msg-ai'>" + meta + planHtml + toolsHtml + apprHtml + verHtml + specHtml + ansHtml + (run.error ? ("<div class='text-xs text-[#FCA5A5]'>" + escapeHtml(run.error) + "</div>") : "") + cpHtml + wtHtml + aCopy + "</div>";
   }).join("");
   bindHarnessMessageActions(box);
   if (typeof cpBindCopyButtons === "function") {
@@ -163,7 +172,7 @@ async function startHarnessRun(goalText) {
     return out;
   });
   const ft = typeof cpActiveFileTab === "function" ? cpActiveFileTab() : null;
-  const run = { runId: "", goal: goal, agentName: cfg.agentName, running: true, plan: [], tools: [], verifies: [], approval: null, checkpoint: null, worktree: null, worktreeDone: false, answer: "", error: "", cacheRead: 0 };
+  const run = { runId: "", goal: goal, agentName: cfg.agentName, running: true, plan: [], tools: [], verifies: [], specReport: null, approval: null, checkpoint: null, worktree: null, worktreeDone: false, answer: "", error: "", cacheRead: 0 };
   harnessRuns.push(run);
   renderHarnessRuns();
   if (harnessAbort) { harnessAbort.abort(); }
@@ -177,6 +186,8 @@ async function startHarnessRun(goalText) {
         goal: goal, agent_id: cfg.agentId, provider: cfg.provider, model: cfg.model || null,
         auto_verify: Boolean((document.getElementById("hr-auto-verify") || {}).checked),
         use_worktree: Boolean((document.getElementById("hr-worktree-toggle") || {}).checked),
+        sandbox_mode: Boolean((document.getElementById("hr-sandbox-toggle") || {}).checked) ? "auto" : "off",
+        verify_specs: Boolean((document.getElementById("hr-specs-toggle") || {}).checked),
         open_file: ft ? String(ft.filename || "") : "", history: hist,
       }),
     });
@@ -194,6 +205,7 @@ async function startHarnessRun(goalText) {
         if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); }
       }
       else if (ev === "verify_cycle") { run.verifies.push(p); }
+      else if (ev === "spec_verification" && p.report) { run.specReport = p.report; }
       else if (ev === "checkpoint_saved" && p.checkpoint) { run.checkpoint = p.checkpoint; }
       else if (ev === "worktree_ready" && p.worktree) { run.worktree = p.worktree; }
       else if (ev === "token") { run.answer += String(p.delta || ""); }

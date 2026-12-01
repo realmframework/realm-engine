@@ -113,6 +113,8 @@ RIGHT_SIDEBAR_HTML: str = (
     + '<label class="cp-opt-row"><span><strong data-i18n="cp_tools_lbl">Workspace File Tools</strong><small data-i18n="cp_tools_desc">Read &amp; edit files, run checks &amp; save undo points</small></span><input id="cp-workspace-tools-toggle" type="checkbox" switch role="switch"/></label>'
     '<label id="hr-verify-wrap" hidden class="cp-opt-row"><span><strong data-i18n="hr_auto_verify">Auto-Verify</strong><small data-i18n="cp_verify_desc">Run checks automatically after edits</small></span><input id="hr-auto-verify" type="checkbox" switch role="switch" checked/></label>'
     '<label id="hr-worktree-wrap" hidden class="cp-opt-row"><span><strong data-i18n="hr_worktree">Git Worktree</strong><small data-i18n="cp_wt_desc">Stage edits in an isolated branch first</small></span><input id="hr-worktree-toggle" type="checkbox" switch role="switch"/></label>'
+    '<label id="hr-sandbox-wrap" hidden class="cp-opt-row"><span><strong>Sandbox (No Egress)</strong><small id="hr-sandbox-desc">Run checks in an isolated container</small></span><input id="hr-sandbox-toggle" type="checkbox" switch role="switch"/></label>'
+    '<label id="hr-specs-wrap" hidden class="cp-opt-row"><span><strong>Independent Spec Check</strong><small id="hr-specs-desc">Verify edits against Requirements Studio specs</small></span><input id="hr-specs-toggle" type="checkbox" switch role="switch"/></label>'
     '<div class="shell-pop-sep"><button id="hr-hooks-btn" type="button" class="shell-pop-item"><span data-i18n="hr_hooks_tab">Lifecycle Hooks</span></button></div>'
     "</div>"
     '<div id="cp-messages" class="cp-messages" aria-live="polite"></div>'
