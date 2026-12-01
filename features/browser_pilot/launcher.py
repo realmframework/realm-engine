@@ -63,7 +63,7 @@ def launch_isolated_browser(root: Path) -> tuple[subprocess.Popen[bytes], str, s
     try:
         control = cdp_ws.register(proc.pid, reader, writer)
         manifest = json.loads(Path(__file__).with_name("runtime_manifest.json").read_text(encoding="utf-8"))
-        product = cdp_ws.cdp_send_batch(control, [("Browser.getVersion", {})], timeout=10.0)[0].get("product")
+        product = cdp_ws.cdp_send_batch(control, [("Browser.getVersion", {})], timeout=25.0)[0].get("product")
         if product != f"REALM Electron/{manifest['version']}":
             raise RuntimeError("The Browser Pilot companion is not the version built for this app.")
         ws_url, _, context = cdp_private.create_protected_cdp_target(proc.pid, cdp_ws, proxy=proxy, verify_proxy=verify_proxy)

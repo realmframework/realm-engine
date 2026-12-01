@@ -6,6 +6,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-01
+
+### Added
+- **Full 4-Platform Desktop Releases (`macOS Apple Silicon`, `macOS Intel`, `Linux x86_64`, `Windows x64`):**
+  - Added `--arch intel` / `REALM_MACOS_ARCH=all` support to `packaging/build_macos.sh` and `packaging/release_macos.sh` to build, smoke-test (via Rosetta 2), Developer ID sign, and Apple-notarize both **Apple Silicon (`arm64`)** and **Intel (`x86_64`)** macOS disk images locally with zero secrets in CI.
+  - Added `packaging/build_linux.sh` and a read-only `build-linux` job in `.github/workflows/release.yml` packaging a standalone `REALM-Engine-<version>-linux-x86_64.tar.gz` bundle with pinned `linux-x64` Electron, headless smoke test, `start-realm.sh`, and `.desktop` launcher.
+  - Published verified GitHub Actions **Windows `x64`** (`setup.exe` + `portable.zip`, clearly labeled as Unsigned Preview until Authenticode signing is configured) alongside **Linux `x86_64`** and signed/notarized **macOS Apple Silicon & Intel** installers with unified `SHA256SUMS.txt` and CycloneDX SBOM.
+
+### Fixed
+- **Cold Browser Startup & Linux Packaged Test Path (`features/browser_pilot/launcher.py`, `test_electron_runtime.py`):** Increased the initial Electron `Browser.getVersion` handshake timeout from `10s` to `25s` so cold Rosetta / slower Intel & Windows startups succeed reliably, and fixed Linux packaged binary path detection in `test_electron_runtime.py`.
+
 ## [0.12.0] - 2026-12-01
 
 ### Added

@@ -1,6 +1,6 @@
 # Release and code signing
 
-GitHub Actions can build a Windows x64 test candidate at a manually selected ref. The workflow has read-only repository access and uploads short-lived, unsigned test artifacts. Build and sign macOS packages on a trusted local Mac. The repository owner authorizes publication after reviewing the exact candidate and its evidence. [Windows candidate workflow](../.github/workflows/release.yml)
+GitHub Actions can build Windows `x64` (unsigned preview until Authenticode signing is configured) and Linux `x86_64` desktop packages at a manually selected ref. The workflow has read-only repository access and uploads short-lived artifacts for owner review. Build, sign, and notarize both macOS Apple Silicon (`arm64`) and macOS Intel (`x86_64`, via Rosetta 2) packages on a trusted local Mac. The repository owner authorizes publication after reviewing the exact candidates and their evidence. [Windows & Linux candidate workflow](../.github/workflows/release.yml)
 
 ## Local macOS candidate
 
@@ -41,10 +41,16 @@ An existing Developer ID Application identity and an authenticated `realm-notary
 After the owner manually tests the local app and explicitly authorizes preparing the release, choose an unused version and refresh the lockfile. Have the changes reviewed and merged through the `main` pull request. Build from the resulting exact `main` commit. Use a fresh candidate directory outside the checkout:
 
 ```bash
+# Single native Mac architecture:
 ./packaging/release_macos.sh prepare "$HOME/Downloads/REALM-Engine-Candidate"
+
+# Or build, sign, and Apple-notarize BOTH Apple Silicon and Intel DMGs on an Apple Silicon Mac (requires Rosetta 2):
+REALM_MACOS_ARCH=all ./packaging/release_macos.sh prepare "$HOME/Downloads/REALM-Engine-Candidate"
 ```
 
-The helper builds on the current Mac architecture from the exact Git commit in a temporary worktree. It runs the local verification gate, submits the signed app and disk image to Apple for notarization, verifies the result, and stages the installer, SBOM, and checksums. Install and test the exact final disk image with Gatekeeper active. Record the required platform and security evidence.
+The helper builds on the trusted Mac from the exact Git commit in a temporary worktree (`REALM_MACOS_ARCH=all` uses Rosetta 2 + `uv`'s managed `x86_64` Python to also build and notarize the Intel `.dmg` with the same Developer ID certificate). It runs the local verification gate, submits each signed app and disk image to Apple for notarization, verifies the result, and stages the installer(s), SBOM, and checksums. Install and test the exact final disk image(s) with Gatekeeper active. Record the required platform and security evidence.
+
+To include **Linux `x86_64`** (`REALM-Engine-VERSION-linux-x86_64.tar.gz`) and **Windows `x64`** (`REALM-Engine-VERSION-windows-x64-setup.exe` + `portable.zip`, clearly labeled as an unsigned preview when no Authenticode cert is configured) in the same release: trigger [release.yml](../.github/workflows/release.yml) on the exact merged `main` commit, download the verified artifacts into the same staging folder, verify their hashes, and regenerate `SHA256SUMS.txt` covering all staged `REALM-Engine-*` and `RELEASE-CANDIDATE.txt` files before uploading. Note: leave the GitHub asset display label empty on unsigned Windows previews so the in-app updater (`features/ui/update_routes.py`) directs Windows users to the release notes until a signed Windows installer is published.
 
 Once the owner has approved the tested disk image, run the tag step and enter the displayed confirmation. It checks the installer signature, notarization, manifest, Git revision, and local and remote tag availability.
 

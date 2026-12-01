@@ -13,9 +13,14 @@ NOTARY_KEY_ID=""
 NOTARY_ISSUER=""
 SKIP_DMG=0
 CLEAN_BUILD=1
+TARGET_ARCH=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
+    --arch)
+      TARGET_ARCH="${2:?Missing architecture after --arch (apple-silicon|intel|arm64|x86_64)}"
+      shift 2
+      ;;
     --sign)
       SIGN_IDENTITY="${2:?Missing signing identity after --sign}"
       shift 2
@@ -53,7 +58,7 @@ while [[ $# -gt 0 ]]; do
       shift
       ;;
     -h|--help)
-      echo "Usage: $0 [--sign \"Developer ID Application: ...\"] [--auto-sign] [--require-signed] [--notarize-profile <profile> | --notary-key <p8> --notary-key-id <id> --notary-issuer <uuid>] [--skip-dmg] [--no-clean]"
+      echo "Usage: $0 [--arch apple-silicon|intel|arm64|x86_64] [--sign \"Developer ID Application: ...\"] [--auto-sign] [--require-signed] [--notarize-profile <profile> | --notary-key <p8> --notary-key-id <id> --notary-issuer <uuid>] [--skip-dmg] [--no-clean]"
       exit 0
       ;;
     *)
@@ -63,13 +68,28 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-VERSION="$(uv run python -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')"
-RAW_ARCH="$(uname -m)"
-case "$RAW_ARCH" in
-  arm64) ARCH_LABEL="apple-silicon" ;;
-  x86_64) ARCH_LABEL="intel" ;;
-  *) ARCH_LABEL="$RAW_ARCH" ;;
+HOST_ARCH="$(uname -m)"
+case "${TARGET_ARCH:-$HOST_ARCH}" in
+  arm64|apple-silicon) RAW_ARCH="arm64"; ARCH_LABEL="apple-silicon" ;;
+  x86_64|intel) RAW_ARCH="x86_64"; ARCH_LABEL="intel" ;;
+  *) echo "Unsupported macOS target architecture: ${TARGET_ARCH:-$HOST_ARCH}" >&2; exit 1 ;;
 esac
+
+UV_RUN=(uv run)
+if [[ "$RAW_ARCH" != "$HOST_ARCH" ]]; then
+  if [[ "$HOST_ARCH" == "arm64" && "$RAW_ARCH" == "x86_64" ]]; then
+    arch -x86_64 /usr/bin/true >/dev/null 2>&1 || { echo "Error: Rosetta 2 is required to build macOS Intel (x86_64) on Apple Silicon." >&2; exit 1; }
+    export UV_PROJECT_ENVIRONMENT="$ROOT/build/venv-x86_64"
+    echo "==> Syncing isolated macOS Intel (x86_64) Python environment ($UV_PROJECT_ENVIRONMENT)"
+    uv sync --frozen --group desktop --python cpython-3.12-macos-x86_64-none
+    UV_RUN=(uv run --python cpython-3.12-macos-x86_64-none)
+  else
+    echo "Error: Cross-building $RAW_ARCH on a $HOST_ARCH host is not supported." >&2
+    exit 1
+  fi
+fi
+
+VERSION="$(uv run python -c 'import tomllib; print(tomllib.load(open("pyproject.toml","rb"))["project"]["version"])')"
 
 VOL_NAME="REALM Engine"
 APP_BUNDLE="$ROOT/dist/REALM Engine.app"
@@ -101,9 +121,14 @@ if [[ "$CLEAN_BUILD" -eq 1 ]]; then
   PYI_FLAGS+=(--clean)
 fi
 echo "==> Building REALM Engine.app (${VERSION}, ${ARCH_LABEL} / ${RAW_ARCH}) with PyInstaller"
-uv run --group desktop pyinstaller "${PYI_FLAGS[@]}" "$ROOT/packaging/realm-engine.spec"
+"${UV_RUN[@]}" --group desktop pyinstaller "${PYI_FLAGS[@]}" "$ROOT/packaging/realm-engine.spec"
 rm -rf "$ROOT/dist/REALM Engine"
-uv run --frozen python packaging/stage_browser_runtime.py "$BROWSER_RUNTIME"
+if ! file "$APP_BUNDLE/Contents/MacOS/REALM Engine" | grep -q "$RAW_ARCH"; then
+  echo "Error: Built executable architecture does not match expected $RAW_ARCH:" >&2
+  file "$APP_BUNDLE/Contents/MacOS/REALM Engine" >&2
+  exit 1
+fi
+"${UV_RUN[@]}" --frozen python packaging/stage_browser_runtime.py "$BROWSER_RUNTIME"
 codesign --force --deep --sign - "$BROWSER_RUNTIME"
 
 run_smoke_test() {
@@ -197,7 +222,7 @@ else
   find "$ROOT/dist" -maxdepth 1 -name "REALM-Engine-*-macos-*.dmg" ! -name "$(basename "$DMG_PATH")" -delete 2>/dev/null || true
   echo "==> Creating styled drag-to-Applications DMG: $DMG_PATH"
   BG_PNG="$ICON_DIR/installer-bg.png"
-  uv run --group desktop python "$ROOT/packaging/make_dmg_background.py" "$BG_PNG"
+  "${UV_RUN[@]}" --group desktop python "$ROOT/packaging/make_dmg_background.py" "$BG_PNG"
 
   if [[ -d "/Volumes/$VOL_NAME" ]]; then
     echo "Error: Eject the mounted '$VOL_NAME' disk image before preparing a new one." >&2
@@ -208,7 +233,7 @@ else
   REALM_DMG_APP="$APP_BUNDLE" \
   REALM_DMG_BG="$BG_PNG" \
   REALM_DMG_ICON="$ICNS" \
-  uv run --group desktop dmgbuild -s "$ROOT/packaging/dmg_settings.py" "$VOL_NAME" "$DMG_PATH"
+  "${UV_RUN[@]}" --group desktop dmgbuild -s "$ROOT/packaging/dmg_settings.py" "$VOL_NAME" "$DMG_PATH"
 
   if [[ -n "$SIGN_IDENTITY" ]]; then
     codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG_PATH"
