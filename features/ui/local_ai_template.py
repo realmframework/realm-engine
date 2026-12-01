@@ -41,6 +41,7 @@ def builtin_ai_panel(prefix: str) -> str:
         f'<label for="{prefix}-lai-tier-select" data-i18n="lai_tier_lbl" class="text-xs text-[#A0B0C8]">Private AI Size</label>'
         f'<select id="{prefix}-lai-tier-select" data-lai-tier-select="{prefix}" '
         'class="w-full rounded-lg bg-[#0B1020] border border-[rgba(238,242,248,0.14)] focus:border-[#4BB8E8] px-3 py-1.5 text-sm text-[#EEF2F8] outline-none cursor-pointer"></select>'
+        f'<p id="{prefix}-lai-model-meta" class="text-2xs font-mono text-[#738196] mt-1 leading-relaxed"></p>'
         '</div></details>'
         f'<div id="{prefix}-lai-progress-box" hidden class="rounded-xl bg-[#0B1020] border border-[#4BB8E8]/35 px-3.5 py-2.5 flex flex-col gap-2">'
         '<div class="flex items-center justify-between gap-2 text-xs">'

@@ -1,0 +1,8 @@
+{
+  "name": "REALM release tags",
+  "target": "tag",
+  "enforcement": "active",
+  "bypass_actors": [{"actor_type": "User", "actor_id": 272337854, "bypass_mode": "always"}],
+  "conditions": {"ref_name": {"include": ["refs/tags/v*"], "exclude": []}},
+  "rules": [{"type": "creation"}, {"type": "update"}, {"type": "deletion"}]
+}

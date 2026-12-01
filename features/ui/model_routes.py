@@ -7,9 +7,11 @@ import httpx
 from fastapi import APIRouter, HTTPException, Request
 
 from core.contracts import WorkspaceConfig
+from core.http_body import request_capped
 from core.runtime import is_loopback_url, ollama_base_url
 from features.ui import workspace
 from features.ui.hardware import physical_ram_gb
+from features.ui.privacy import require_local
 
 EMBEDDING_MODEL = "nomic-embed-text:v1.5"
 PULL_LOCK = Lock()
@@ -25,7 +27,9 @@ def build_router(config: Callable[[], WorkspaceConfig], refresh: Callable[[], No
     @router.post("/api/system/pull-model")
     def pull_model(payload: dict[str, str], request: Request) -> dict[str, object]:
         with workspace.STATE_LOCK:
-            workspace.require_area(request, config())
+            active = config()
+            workspace.require_area(request, active)
+        require_local(active, "ollama")
         ram = physical_ram_gb()
         requested = (payload.get("model") or "embedding").strip()
         selected = EMBEDDING_MODEL if requested in {"recommended", "embedding", EMBEDDING_MODEL} else requested
@@ -37,7 +41,7 @@ def build_router(config: Callable[[], WorkspaceConfig], refresh: Callable[[], No
         try:
             target_url = pull_url()
             with httpx.Client(trust_env=not is_loopback_url(target_url), follow_redirects=False, timeout=httpx.Timeout(1800, connect=2)) as client:
-                response = client.post(target_url, json={"name": selected, "model": selected, "stream": False})
+                response = request_capped(client, "POST", target_url, json={"name": selected, "model": selected, "stream": False})
                 response.raise_for_status()
                 result = response.json()
                 if not isinstance(result, dict) or result.get("status") != "success":

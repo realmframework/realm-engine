@@ -8,10 +8,14 @@ from typing import Annotated
 from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
+from core import desktop_tray, policy
 from core.contracts import AppearanceUpdate, WorkspaceConfig
+from core.custom_endpoint import normalize_custom_base
 from core.db import atomic_write_bytes
+from core.output_formats import get_format
 from core.runtime import bundle_root
-from features.ui import agent_routes, workspace
+from core.theme_catalog import theme_colors
+from features.ui import agent_routes, theme_routes, workspace
 
 MAX_LOGO_BYTES = 2 * 1024 * 1024
 LOGO_MEDIA_TYPES: dict[str, str] = {".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp"}
@@ -55,11 +59,33 @@ def build_router(
 
     @router.post("/api/workspace/appearance")
     def save_appearance(update: AppearanceUpdate) -> dict[str, object]:
+        patch = update.model_dump(exclude_unset=True)
+        if "custom_base_url" in patch:
+            try:
+                patch["custom_base_url"] = normalize_custom_base(str(patch["custom_base_url"] or ""))
+            except ValueError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
         with workspace.STATE_LOCK:
-            updated = get_config().model_copy(update=update.model_dump(exclude_unset=True))
+            if update.default_answer_format and not get_format(workspace.REPO_ROOT, update.default_answer_format):
+                raise HTTPException(status_code=400, detail="Choose an available answer format.")
+            current = get_config()
+            if update.theme_selection:
+                colors = theme_colors(current, update.theme_selection)
+                if colors is None:
+                    raise HTTPException(status_code=400, detail="Choose an available theme.")
+                patch.update(theme_accent=colors[0], theme_glow=colors[1])
+            elif {"theme_accent", "theme_glow"} & patch.keys():
+                patch["theme_selection"] = ""
+            updated = policy.apply_policy_to_workspace(current.model_copy(update=patch), workspace.REPO_ROOT)
             workspace.save_workspace_config(updated)
             set_config(updated)
-        return {"config": updated.model_dump()}
+        autostart: dict[str, object] | None = None
+        if "launch_at_login" in patch:
+            autostart = desktop_tray.sync_launch_at_login(bool(updated.launch_at_login), data_dir=workspace.REPO_ROOT)
+        payload: dict[str, object] = {"config": updated.model_dump(), "policy": policy.public_policy_summary(workspace.REPO_ROOT)}
+        if autostart is not None:
+            payload["autostart"] = autostart
+        return payload
 
     @router.post("/api/workspace/reset-defaults")
     def reset_all_defaults() -> dict[str, object]:
@@ -67,12 +93,13 @@ def build_router(
         with workspace.STATE_LOCK:
             current = get_config()
             _clear_custom_logos(workspace.REPO_ROOT)
-            restored = WorkspaceConfig(
-                knowledge_dir=current.knowledge_dir,
-                active_dirs=list(current.active_dirs),
+            restored = policy.apply_policy_to_workspace(
+                WorkspaceConfig(knowledge_dir=current.knowledge_dir, active_dirs=list(current.active_dirs), custom_themes=current.custom_themes),
+                workspace.REPO_ROOT,
             )
             workspace.save_workspace_config(restored)
             set_config(restored)
+        desktop_tray.sync_launch_at_login(False, data_dir=workspace.REPO_ROOT)
         return {"config": restored.model_dump(), "logo_url": "/static/logo-512.png"}
 
     @router.get("/api/workspace/logo")
@@ -118,6 +145,6 @@ def build_router(
         with workspace.STATE_LOCK:
             _clear_custom_logos(workspace.REPO_ROOT)
         return {"custom": False, "url": "/static/logo-512.png"}
-
     router.include_router(agent_routes.build_router(get_config, set_config))
+    router.include_router(theme_routes.build_router(get_config, set_config))
     return router

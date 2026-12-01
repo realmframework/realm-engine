@@ -4,6 +4,7 @@ I18N_SPLIT_SCRIPT: str = r"""
 const I18N_SPLIT = {
   en: {
     sp_close: "Close Split Chat",
+    sp_close_left: "Close Left Pane",
     sp_resize_aria: "Resize split chats",
     sp_pane_aria: "Split Chat",
     sp_mode_chat: "Chat",
@@ -16,6 +17,7 @@ const I18N_SPLIT = {
   },
   de: {
     sp_close: "Geteilten Chat schließen",
+    sp_close_left: "Linken Bereich schließen",
     sp_resize_aria: "Geteilte Chats anpassen",
     sp_pane_aria: "Geteilter Chat",
     sp_mode_chat: "Chat",
@@ -28,6 +30,7 @@ const I18N_SPLIT = {
   },
   es: {
     sp_close: "Cerrar chat dividido",
+    sp_close_left: "Cerrar panel izquierdo",
     sp_resize_aria: "Ajustar tamaño de chats divididos",
     sp_pane_aria: "Chat dividido",
     sp_mode_chat: "Chat",

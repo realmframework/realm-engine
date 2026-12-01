@@ -39,6 +39,18 @@ IDE_MENUS_HTML: str = (
     '<button id="np-cancel-btn" type="button" data-i18n="cancel" class="rounded-xl border border-white/15 px-4 py-2 text-sm">Cancel</button>'
     '<button id="np-submit-btn" type="submit" class="rounded-xl bg-[#4BB8E8] text-[#04060F] px-4 py-2 text-sm font-semibold">Confirm</button>'
     "</div></form></dialog>"
+    '<div id="md-link-context-menu" popover="auto" class="rail-popover" aria-label="Link actions"><div focusgroup="menu nomemory" class="bp-menu-group">'
+    '<button id="mlm-open-builtin" type="button" data-mlm-act="builtin" class="shell-pop-item"><span>Open in Built-in Browser</span></button>'
+    '<button id="mlm-open-private" type="button" data-mlm-act="private" class="shell-pop-item"><span>Open in Private Tab</span></button>'
+    '<button id="mlm-open-external" type="button" data-mlm-act="external" class="shell-pop-item"><span>Open in External Browser</span></button>'
+    '<button id="mlm-open-tab" type="button" hidden data-mlm-act="tab" class="shell-pop-item"><span>Open in New Tab</span></button>'
+    '<div class="ft-pop-sep"></div>'
+    '<button id="mlm-copy-link" type="button" data-mlm-act="copy" class="shell-pop-item"><span>Copy Link</span></button>'
+    "</div></div>"
+    '<div id="md-link-hover-bar" hidden class="md-link-hover-bar" aria-hidden="true">'
+    '<span id="md-link-hover-url" class="md-link-hover-url"></span>'
+    '<span id="md-link-hover-hint" class="md-link-hover-hint"></span>'
+    "</div>"
     '<div id="cf-sel-pill" hidden role="toolbar" aria-label="Selection Copilot actions" class="cf-sel-pill">'
     '<button id="cf-sel-ask-btn" type="button" class="cf-sel-btn">✦ <span data-i18n="cp_sel_ask">Ask Copilot</span></button>'
     '<button id="cf-sel-edit-btn" type="button" class="cf-sel-btn cf-sel-btn-primary">✦ <span data-i18n="cp_sel_edit">Edit Selection</span></button>'

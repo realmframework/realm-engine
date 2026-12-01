@@ -20,17 +20,21 @@ function buildCommandPaletteItems() {
   if (cmdPaletteMode === "files" && typeof buildQuickFileItems === "function") { return buildQuickFileItems(); }
   const items = [];
   const inChat = Boolean(typeof currentChatId !== "undefined" && currentChatId && Array.isArray(currentTurns) && currentTurns.length);
+  const modOn = function (m) { return typeof isModuleEnabled !== "function" || isModuleEnabled(m); };
   items.push(
     { group: "cmd_grp_actions", id: "act-new-chat", label: t("new_chat"), sub: "", kbd: "", run: () => resetHome() },
     { group: "cmd_grp_actions", id: "act-free-chat", label: t("free_chat"), sub: (typeof freeChatMode !== "undefined" && freeChatMode) ? "ON" : "OFF", kbd: "", run: () => { if (typeof setFreeChatMode === "function") { setFreeChatMode(!freeChatMode); } } },
+    { group: "cmd_grp_actions", id: "act-modules", label: t("mod_hub_title"), sub: t("mod_cmd_sub"), kbd: "", run: () => { if (typeof openModulesHub === "function") { openModulesHub(); } } },
+    { group: "cmd_grp_actions", id: "act-memory", label: t("mem_title"), sub: "USER.md · MEMORY.md", kbd: "", run: () => { if (typeof openMemoryHub === "function") { openMemoryHub("briefings"); } } },
     { group: "cmd_grp_actions", id: "act-library", label: t("library"), sub: String(workspaceDocCount || 0), kbd: "", run: () => { setActiveTag(null); openLibraryCatalog(null); } },
-    { group: "cmd_grp_actions", id: "act-work-board", label: t("work_board_nav"), sub: "Work OS", kbd: "", run: () => { if (typeof openWorkBoardView === "function") { openWorkBoardView("kanban"); } } },
-    { group: "cmd_grp_actions", id: "act-focus", label: t("focus_nav"), sub: "Work OS", kbd: "", run: () => { if (typeof openFocusView === "function") { openFocusView(); } } },
-    { group: "cmd_grp_actions", id: "act-impact", label: t("impact_nav"), sub: "Work OS", kbd: "", run: () => { if (typeof openImpactView === "function") { openImpactView("roi"); } } },
-    { group: "cmd_grp_actions", id: "act-workflows", label: t("workflows_nav"), sub: "", kbd: "", run: () => { if (typeof openWorkflowsView === "function") { openWorkflowsView(); } } },
+    { group: "cmd_grp_actions", id: "act-work-board", mod: "work_os", label: t("work_board_nav"), sub: "Work OS", kbd: "", run: () => { if (typeof openWorkBoardView === "function") { openWorkBoardView("kanban"); } } },
+    { group: "cmd_grp_actions", id: "act-focus", mod: "work_os", label: t("focus_nav"), sub: "Work OS", kbd: "", run: () => { if (typeof openFocusView === "function") { openFocusView(); } } },
+    { group: "cmd_grp_actions", id: "act-impact", mod: "work_os", label: t("impact_nav"), sub: "Work OS", kbd: "", run: () => { if (typeof openImpactView === "function") { openImpactView("roi"); } } },
+    { group: "cmd_grp_actions", id: "act-workflows", mod: "workflows", label: t("workflows_nav"), sub: "", kbd: "", run: () => { if (typeof openWorkflowsView === "function") { openWorkflowsView(); } } },
+    { group: "cmd_grp_actions", id: "act-forge", mod: "ai_engineering", label: t("fg_title"), sub: "SKILL.md · MCP · A2A", kbd: "", run: () => { if (typeof openForgeHub === "function") { openForgeHub("skills"); } } },
     { group: "cmd_grp_actions", id: "act-split-chat", label: t("sh_toggle_right"), sub: "", kbd: "", run: () => { if (typeof openSplitChat === "function") { if (typeof wbLayout !== "undefined" && wbLayout.splitOpen) { closeSplitChat(); } else { openSplitChat({}); } } } },
     { group: "cmd_grp_actions", id: "act-bottom-panel", label: t("sh_toggle_bottom"), sub: "", kbd: "", run: () => { if (typeof toggleBottomPanel === "function") { toggleBottomPanel(); } } },
-    { group: "cmd_grp_actions", id: "act-terminal", label: t("term_tab"), sub: "Ctrl+`", kbd: "", run: () => { if (typeof toggleBottomPanel === "function") { toggleBottomPanel("terminal"); } } },
+    { group: "cmd_grp_actions", id: "act-terminal", label: t("term_tab"), sub: "", kbd: "", run: () => { if (typeof toggleBottomPanel === "function") { toggleBottomPanel("terminal"); } } },
     { group: "cmd_grp_actions", id: "act-right-sidebar", label: t("sh_toggle_right_sb"), sub: "", kbd: "", run: () => { if (typeof setRightSidebarOpen === "function" && typeof wbLayout !== "undefined") { setRightSidebarOpen(!wbLayout.rightOpen); } } },
     { group: "cmd_grp_actions", id: "act-graph", label: t("graph_view"), sub: "2D", kbd: "", run: () => { setActiveTag(null); openGraphView(); } },
     { group: "cmd_grp_actions", id: "act-agents", label: t("agents_nav"), sub: typeof activeAgentName === "function" ? activeAgentName() : "", kbd: "", run: () => { if (typeof openAgentStudio === "function") { openAgentStudio("roster"); } } },
@@ -38,8 +42,8 @@ function buildCommandPaletteItems() {
     { group: "cmd_grp_actions", id: "act-upload", label: t("up_title"), sub: "", kbd: "", run: () => openUploadDialog() },
     { group: "cmd_grp_actions", id: "act-new-note", label: t("lib_new_note"), sub: ".md", kbd: "", run: () => { if (typeof openNewNoteModal === "function") { openNewNoteModal(); } } },
     { group: "cmd_grp_actions", id: "act-gap-scan", label: t("gap_title"), sub: "", kbd: "", run: () => { if (typeof openGapAnalysisModal === "function") { openGapAnalysisModal(); } } },
-    { group: "cmd_grp_actions", id: "act-study", label: t("study_title"), sub: "", kbd: "", run: () => { if (typeof openStudyDeck === "function") { openStudyDeck({}); } } },
-    { group: "cmd_grp_actions", id: "act-briefing", label: t("br_title"), sub: "", kbd: "", run: () => { if (typeof openBriefingModal === "function") { openBriefingModal({}); } } },
+    { group: "cmd_grp_actions", id: "act-study", mod: "learning_craft", label: t("study_title"), sub: "", kbd: "", run: () => { if (typeof openStudyDeck === "function") { openStudyDeck({}); } } },
+    { group: "cmd_grp_actions", id: "act-briefing", mod: "learning_craft", label: t("br_title"), sub: "", kbd: "", run: () => { if (typeof openBriefingModal === "function") { openBriefingModal({}); } } },
     { group: "cmd_grp_actions", id: "act-voice-loop", label: t("vl_title"), sub: (typeof voiceLoopEnabled !== "undefined" && voiceLoopEnabled) ? "ON" : "OFF", kbd: "", run: () => { if (typeof setVoiceLoopEnabled === "function") { setVoiceLoopEnabled(!voiceLoopEnabled); } } },
     { group: "cmd_grp_actions", id: "act-new-area", label: t("new_area_btn"), sub: "", kbd: "", run: () => openNewAreaDialog() },
     { group: "cmd_grp_actions", id: "act-link-folder", label: t("open_vault"), sub: "", kbd: "", run: () => linkExistingFolder() },
@@ -50,6 +54,7 @@ function buildCommandPaletteItems() {
     { group: "cmd_grp_actions", id: "act-motion", label: t("cmd_act_reduce_motion"), sub: (typeof readingComfort !== "undefined" && readingComfort.reduce_motion) ? "ON" : "OFF", kbd: "", run: () => { if (typeof updateReadingComfort === "function") { updateReadingComfort({ reduce_motion: !readingComfort.reduce_motion }); } } },
     { group: "cmd_grp_actions", id: "act-eco", label: t("eco_title"), sub: (workspaceConfig && workspaceConfig.eco_mode) ? "ON" : "OFF", kbd: "", run: () => { if (typeof setEcoModeUI === "function") { setEcoModeUI(!(workspaceConfig && workspaceConfig.eco_mode)); } } }
   );
+  if (Array.isArray(window.REALM_MODULE_COMMANDS)) { window.REALM_MODULE_COMMANDS.forEach((fn) => { const ex = typeof fn === "function" ? fn() : fn; if (ex) { items.push(ex); } }); }
   if (inChat) {
     items.push(
       { group: "cmd_grp_actions", id: "act-inspector", label: t("cmd_act_inspector"), sub: "", kbd: "", run: () => { if (typeof setInspectorOpen === "function") { setInspectorOpen(true); } } },
@@ -59,7 +64,7 @@ function buildCommandPaletteItems() {
   }
   if (typeof agentTeam !== "undefined" && Array.isArray(agentTeam)) {
     for (const ag of agentTeam) {
-      items.push({ group: "cmd_grp_agents", id: "ag-" + ag.id, label: ag.name, sub: ag.role || ag.tagline || "", color: (typeof paletteColorsFor === "function" ? paletteColorsFor(ag.palette).accent : "#4BB8E8"), run: () => { if (typeof selectAgentUI === "function") { selectAgentUI(ag.id); } } });
+      items.push({ group: "cmd_grp_agents", id: "ag-" + ag.id, label: ag.name, sub: ag.role || ag.tagline || "", color: (typeof paletteColorsFor === "function" ? agentPaletteColors(ag).accent : "#4BB8E8"), run: () => { if (typeof selectAgentUI === "function") { selectAgentUI(ag.id); } } });
     }
   }
   if (Array.isArray(knowledgeAreas)) {
@@ -78,12 +83,8 @@ function buildCommandPaletteItems() {
       items.push({ group: "cmd_grp_guides", id: "doc-" + g.doc_id, label: g.title || g.doc_id, sub: sub, run: () => renderGuideReader(g, null, -1) });
     }
   }
-  if (Array.isArray(savedChats)) {
-    for (const c of savedChats.slice(0, 30)) {
-      items.push({ group: "cmd_grp_chats", id: "chat-" + c.chat_id, label: c.title || c.chat_id, sub: "", run: () => openSavedChat(c.chat_id) });
-    }
-  }
-  return items;
+  if (Array.isArray(savedChats)) { for (const c of savedChats.slice(0, 30)) { items.push({ group: "cmd_grp_chats", id: "chat-" + c.chat_id, label: c.title || c.chat_id, sub: "", run: () => openSavedChat(c.chat_id) }); } }
+  return items.filter(function (it) { return !it.mod || modOn(it.mod); });
 }
 
 function renderCommandResults(queryText) {
@@ -170,7 +171,7 @@ function buildSlashCommands() {
     for (const ag of agentTeam) {
       const slug = String(ag.id || ag.name || "").toLowerCase().replace(/[^a-z0-9_-]+/g, "");
       if (slug) {
-        cmds.push({ group: "slash_grp_agents", slug: slug, label: "/" + slug, desc: ag.name + (ag.role ? " — " + ag.role : ""), kind: "agent", agentId: ag.id, agentName: ag.name, color: (typeof paletteColorsFor === "function" ? paletteColorsFor(ag.palette).accent : "#4BB8E8") });
+        cmds.push({ group: "slash_grp_agents", slug: slug, label: "/" + slug, desc: ag.name + (ag.role ? " — " + ag.role : ""), kind: "agent", agentId: ag.id, agentName: ag.name, color: (typeof paletteColorsFor === "function" ? agentPaletteColors(ag).accent : "#4BB8E8") });
       }
     }
   }
@@ -314,7 +315,7 @@ function bindCommandUX() {
     });
   }
   document.addEventListener("keydown", function (e) {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k" && !(e.target && e.target.closest && e.target.closest(".xterm"))) {
       e.preventDefault();
       if (modal && modal.open) { modal.close(); return; }
       const otherOpen = document.querySelector("dialog[open]");

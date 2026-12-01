@@ -1,5 +1,6 @@
 """Folder deletion stays within its active vault, including mixed files and aliases."""
 
+import os
 from pathlib import Path
 
 import pytest
@@ -41,9 +42,17 @@ def test_deleting_alias_cannot_follow_it_outside_the_area(area_client: TestClien
     assert not (base / "safe").exists() and sentinel.read_text() == "Synthetic sentinel"
 
 
-def test_folder_creation_has_no_artificial_total_path_depth_limit(area_client: TestClient, tmp_path: Path) -> None:
-    path = "/".join(f"level_{i:02d}" for i in range(35))
-    assert len(path) > 255
+@pytest.mark.parametrize("depth", [10, 35])
+def test_folder_creation_respects_native_path_limits(area_client: TestClient, tmp_path: Path, depth: int) -> None:
+    path = "/".join(f"level_{i:02d}" for i in range(depth))
+    if depth == 35 and os.name == "nt":
+        try:
+            (tmp_path / "probe_directory" / path).mkdir(parents=True)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) != 206:
+                raise
+            assert area_client.post("/api/subfolders", json={"name": path}).status_code == 400
+            return
     result = area_client.post("/api/subfolders", json={"name": path})
     assert result.status_code == 200 and result.json()["created"] == path
     assert (tmp_path / "knowledge_base" / path).is_dir()

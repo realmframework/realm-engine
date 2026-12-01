@@ -7,6 +7,7 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+from core import policy
 from core.ai_stream import (
     StreamMessagesFn,
     build_workspace_tutor_config,
@@ -44,13 +45,20 @@ def log_workflow_impact(area: str, root: Path | None, what_done: str, effect: st
         return entry.id
 
 
+def total_tracked_hours(area: str, root: Path | None) -> float:
+    """Read-only total tracked hours callback for cross-studio Solo Finance Time-to-Invoice."""
+    path = store.ledger_path(area, root)
+    with store_lock(path):
+        return round(sum(e.duration_minutes for e in store.load_ledger(path).time_entries) / 60.0, 2)
+
+
 def build_router(
     get_config: Callable[[], WorkspaceConfig],
     stream_messages: StreamMessagesFn | None = None,
     project_names: ProjectNamesFn | None = None,
     root_provider: Callable[[], Path] | None = None,
 ) -> APIRouter:
-    router = APIRouter()
+    router = APIRouter(dependencies=[policy.module_access("work_os", root_provider)])
 
     def _area_and_path(request: Request | None = None) -> tuple[WorkspaceConfig, Path]:
         cfg = get_config()

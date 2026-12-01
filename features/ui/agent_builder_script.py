@@ -62,7 +62,7 @@ function renderAgentBuilderChat() {
     + "<div class='flex items-center gap-2 min-w-0'><span aria-hidden='true' class='w-3 h-3 rounded-full shrink-0' style='background:linear-gradient(135deg," + pal.accent + "," + pal.glow + ")'></span>"
     + "<span class='text-xs font-mono uppercase tracking-wider text-[#4BB8E8]'>" + escapeHtml(t("ab_preview_lbl")) + "</span></div>"
     + "<span class='text-xs font-mono text-[#738196]'>temp " + Number(d.temperature ?? 0.25).toFixed(2) + (d.palette ? " · " + escapeHtml(d.palette) : "") + "</span></div>"
-    + "<div class='flex flex-col gap-0.5'><div class='text-sm font-semibold text-[#EEF2F8]'>" + escapeHtml(d.name) + " <span class='font-normal text-[#A0B0C8]'>— " + escapeHtml(d.role || "Specialist") + "</span></div>"
+    + "<div class='flex flex-col gap-0.5'><div class='flex items-center gap-2 flex-wrap text-sm font-semibold text-[#EEF2F8]'><span>" + escapeHtml(d.name) + "</span>" + (typeof realmClassBadgeHtml === "function" ? realmClassBadgeHtml(d.realm_class) : "") + "<span class='font-normal text-[#A0B0C8]'>— " + escapeHtml(d.role || "Specialist") + "</span></div>"
     + (d.tagline ? "<p class='text-xs text-[#A0B0C8]'>" + escapeHtml(d.tagline) + "</p>" : "") + "</div>"
     + (d.instructions ? "<pre class='max-h-28 overflow-y-auto whitespace-pre-wrap rounded-lg bg-[#0B1020] border border-white/10 px-3 py-2 text-xs font-mono text-[#C8D4E6]'>" + escapeHtml(d.instructions) + "</pre>" : "")
     + "<div class='flex items-center justify-end gap-2 pt-1 flex-wrap'>"
@@ -134,7 +134,7 @@ async function saveBuilderDraft() {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: d.name, role: d.role || "Specialist", tagline: d.tagline || "",
+        name: d.name, role: d.role || "Specialist", realm_class: d.realm_class || "", tagline: d.tagline || "",
         palette: d.palette || "realm", default_format: d.default_format || "",
         temperature: Number(d.temperature ?? 0.25), instructions: d.instructions || "",
       }),
@@ -145,7 +145,7 @@ async function saveBuilderDraft() {
     defaultAgentId = data.active_agent || defaultAgentId;
     syncActiveAgentBadge(); renderAgentRoster();
     resetAgentBuilder();
-    setAgentStudioTab("roster");
+    if (document.getElementById("agent-editor-form").hidden) { setAgentStudioTab("roster"); }
     showToast(t("toast_saved_agent", { name: (data.agent && data.agent.name) || d.name }));
   } catch (err) {
     if (st) { st.textContent = err.message || "Could not save agent."; }
@@ -160,10 +160,11 @@ function openBuilderDraftInEditor() {
   document.getElementById("agent-ed-name").value = d.name || "";
   document.getElementById("agent-ed-role").value = d.role || "Specialist";
   document.getElementById("agent-ed-tagline").value = d.tagline || "";
-  document.getElementById("agent-ed-palette").value = d.palette || "realm";
+  setAgentFormTheme(d);
   document.getElementById("agent-ed-format").value = d.default_format || "";
   document.getElementById("agent-ed-temp").value = String(d.temperature ?? 0.25);
   document.getElementById("agent-ed-instructions").value = d.instructions || "";
+  if (typeof renderRealmClassPicker === "function") { renderRealmClassPicker(d.realm_class || ""); }
 }
 
 function bindAgentBuilderUX() {

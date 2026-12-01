@@ -11,6 +11,7 @@ from typing import Any
 
 import httpx
 
+from core.http_body import post_capped
 from core.runtime import is_loopback_url
 
 _LOCK = Lock()
@@ -120,12 +121,13 @@ def attach_current_task(req_id: str | None = None) -> Callable[[], None]:
     return lambda: _detach_closer(active_id, _abort)
 
 
-def _run_async_post(req_id: str | None, url: str, payload: dict[str, Any], headers: dict[str, str] | None, timeout: float) -> Any:
+def _run_async_post(req_id: str | None, url: str, payload: dict[str, Any], headers: dict[str, str] | None, timeout: float, extensions: dict[str, object] | None = None, trust_env: bool | None = None) -> Any:
     async def _send() -> Any:
         detach = attach_current_task(req_id)
         try:
-            async with httpx.AsyncClient(timeout=timeout, trust_env=not is_loopback_url(url)) as client:
-                return await client.post(url=url, json=payload, headers=headers)
+            use_env = (not is_loopback_url(url)) if trust_env is None else trust_env
+            async with httpx.AsyncClient(timeout=timeout, trust_env=use_env, follow_redirects=False) as client:
+                return await post_capped(client, url, json=payload, headers=headers, extensions=extensions)
         except asyncio.CancelledError as exc:
             raise InterruptedError("Generation stopped by user.") from exc
         finally:
@@ -134,7 +136,7 @@ def _run_async_post(req_id: str | None, url: str, payload: dict[str, Any], heade
     return asyncio.run(_send())
 
 
-def post_cancellable(url: str, payload: dict[str, Any], headers: dict[str, str] | None = None, timeout: float = 30.0) -> Any:
+def post_cancellable(url: str, payload: dict[str, Any], headers: dict[str, str] | None = None, timeout: float = 30.0, *, extensions: dict[str, object] | None = None, trust_env: bool | None = None) -> Any:
     """Execute an HTTP POST that immediately closes its TCP socket if cancelled."""
     check_cancelled()
     req_id = _CURRENT_REQUEST_ID.get()
@@ -143,6 +145,6 @@ def post_cancellable(url: str, payload: dict[str, Any], headers: dict[str, str] 
     try:
         asyncio.get_running_loop()
     except RuntimeError:
-        return _run_async_post(req_id, url, payload, headers, timeout)
+        return _run_async_post(req_id, url, payload, headers, timeout, extensions, trust_env)
     with ThreadPoolExecutor(max_workers=1) as pool:
-        return pool.submit(_run_async_post, req_id, url, payload, headers, timeout).result()
+        return pool.submit(_run_async_post, req_id, url, payload, headers, timeout, extensions, trust_env).result()

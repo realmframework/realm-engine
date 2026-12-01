@@ -73,6 +73,7 @@ esac
 
 VOL_NAME="REALM Engine"
 APP_BUNDLE="$ROOT/dist/REALM Engine.app"
+BROWSER_RUNTIME="$APP_BUNDLE/Contents/Helpers/Electron.app"
 DMG_PATH="$ROOT/dist/REALM-Engine-${VERSION}-macos-${ARCH_LABEL}.dmg"
 ENTITLEMENTS="$ROOT/packaging/entitlements.plist"
 ICON_SRC="$ROOT/features/ui/static/logo-512.png"
@@ -102,6 +103,8 @@ fi
 echo "==> Building REALM Engine.app (${VERSION}, ${ARCH_LABEL} / ${RAW_ARCH}) with PyInstaller"
 uv run --group desktop pyinstaller "${PYI_FLAGS[@]}" "$ROOT/packaging/realm-engine.spec"
 rm -rf "$ROOT/dist/REALM Engine"
+uv run --frozen python packaging/stage_browser_runtime.py "$BROWSER_RUNTIME"
+codesign --force --deep --sign - "$BROWSER_RUNTIME"
 
 run_smoke_test() {
   local smoke_dir
@@ -129,7 +132,7 @@ run_smoke_test
 echo "    Smoke test passed (server, /healthz, /, /static/ui.css, WebView backend, starter vault)"
 
 if [[ "$AUTO_SIGN" -eq 1 && -z "$SIGN_IDENTITY" ]]; then
-  SIGN_IDENTITY="$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application: [^"]*\)".*/\1/p' | head -n 1 || true)"
+  SIGN_IDENTITY="$(security find-identity -v -p codesigning | sed -nE 's/^[[:space:]]*[0-9]+\)[[:space:]]+([0-9A-Fa-f]{40})[[:space:]]+"Developer ID Application: [^"]+".*/\1/p' | head -n 1 || true)"
   if [[ -z "$SIGN_IDENTITY" ]]; then
     if [[ "$REQUIRE_SIGNED" -eq 1 ]]; then
       echo "Error: --require-signed was specified, but no 'Developer ID Application' certificate was found in Keychain." >&2
@@ -144,10 +147,22 @@ if [[ "$REQUIRE_SIGNED" -eq 1 && -z "$SIGN_IDENTITY" ]]; then
   exit 1
 fi
 
+NOTARY_ARGS=()
+if [[ -n "$NOTARIZE_PROFILE" ]]; then
+  NOTARY_ARGS=(--keychain-profile "$NOTARIZE_PROFILE")
+elif [[ -n "$NOTARY_KEY" || -n "$NOTARY_KEY_ID" || -n "$NOTARY_ISSUER" ]]; then
+  if [[ -z "$NOTARY_KEY" || -z "$NOTARY_KEY_ID" || -z "$NOTARY_ISSUER" ]]; then
+    echo "Error: --notary-key, --notary-key-id, and --notary-issuer must all be set together." >&2
+    exit 1
+  fi
+  NOTARY_ARGS=(--key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
+fi
+
 if [[ -n "$SIGN_IDENTITY" ]]; then
   echo "==> Code-signing bundle with: $SIGN_IDENTITY"
+  "$ROOT/packaging/sign_browser_runtime.sh" "$BROWSER_RUNTIME" "$SIGN_IDENTITY" "$ROOT/packaging/browser_runtime_entitlements.plist"
   # Sign nested Mach-O binaries bottom-up for Apple Notary compliance (avoiding deprecated --deep)
-  find "$APP_BUNDLE/Contents" -type f \( -name "*.dylib" -o -name "*.so" -o -perm +111 \) ! -path "$APP_BUNDLE/Contents/MacOS/REALM Engine" -print0 \
+  find "$APP_BUNDLE/Contents" -path "$BROWSER_RUNTIME" -prune -o -type f \( -name "*.dylib" -o -name "*.so" -o -perm +111 \) ! -path "$APP_BUNDLE/Contents/MacOS/REALM Engine" -print0 \
     | while IFS= read -r -d '' bin; do
         if file "$bin" | grep -q "Mach-O"; then
           codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$bin"
@@ -161,6 +176,21 @@ if [[ -n "$SIGN_IDENTITY" ]]; then
   echo "    Post-sign Hardened Runtime smoke test passed"
 fi
 
+if [[ ${#NOTARY_ARGS[@]} -gt 0 ]]; then
+  if [[ -z "$SIGN_IDENTITY" ]]; then
+    echo "Error: Notarization requires --sign or --auto-sign with a Developer ID Application certificate." >&2
+    exit 1
+  fi
+  APP_NOTARY_DIR="$(mktemp -d "${TMPDIR:-/tmp}/realm-app-notary.XXXXXX")"
+  APP_NOTARY_ZIP="$APP_NOTARY_DIR/REALM-Engine.zip"
+  trap 'rm -f -- "$APP_NOTARY_ZIP"; rmdir -- "$APP_NOTARY_DIR"' EXIT
+  echo "==> Notarizing & stapling inner .app bundle for offline Gatekeeper verification"
+  ditto -c -k --keepParent "$APP_BUNDLE" "$APP_NOTARY_ZIP"
+  xcrun notarytool submit "$APP_NOTARY_ZIP" "${NOTARY_ARGS[@]}" --wait
+  xcrun stapler staple "$APP_BUNDLE"
+  xcrun stapler validate "$APP_BUNDLE"
+fi
+
 if [[ "$SKIP_DMG" -eq 1 ]]; then
   find "$ROOT/dist" -maxdepth 1 -name "REALM-Engine-*-macos-*.dmg" -delete 2>/dev/null || true
 else
@@ -170,7 +200,8 @@ else
   uv run --group desktop python "$ROOT/packaging/make_dmg_background.py" "$BG_PNG"
 
   if [[ -d "/Volumes/$VOL_NAME" ]]; then
-    hdiutil detach "/Volumes/$VOL_NAME" -force >/dev/null 2>&1 || true
+    echo "Error: Eject the mounted '$VOL_NAME' disk image before preparing a new one." >&2
+    exit 1
   fi
 
   rm -f "$DMG_PATH"
@@ -183,22 +214,7 @@ else
     codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG_PATH"
   fi
 
-  NOTARY_ARGS=()
-  if [[ -n "$NOTARIZE_PROFILE" ]]; then
-    NOTARY_ARGS=(--keychain-profile "$NOTARIZE_PROFILE")
-  elif [[ -n "$NOTARY_KEY" || -n "$NOTARY_KEY_ID" || -n "$NOTARY_ISSUER" ]]; then
-    if [[ -z "$NOTARY_KEY" || -z "$NOTARY_KEY_ID" || -z "$NOTARY_ISSUER" ]]; then
-      echo "Error: --notary-key, --notary-key-id, and --notary-issuer must all be set together." >&2
-      exit 1
-    fi
-    NOTARY_ARGS=(--key "$NOTARY_KEY" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
-  fi
-
   if [[ ${#NOTARY_ARGS[@]} -gt 0 ]]; then
-    if [[ -z "$SIGN_IDENTITY" ]]; then
-      echo "Error: Notarization requires --sign or --auto-sign with a Developer ID Application certificate." >&2
-      exit 1
-    fi
     echo "==> Submitting DMG to Apple Notary Service"
     xcrun notarytool submit "$DMG_PATH" "${NOTARY_ARGS[@]}" --wait
     echo "==> Stapling & validating notarization ticket on DMG"

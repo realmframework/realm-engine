@@ -10,8 +10,9 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
 from core import context_meter, contracts, model_routing
-from core.agent_personas import active_persona_prompt
+from core.agent_personas import active_persona_prompt, get_agent
 from core.agent_presets import AgentPersona
+from core.ai_stream import is_local_model_call
 from core.cancellation import begin_request, check_cancelled, end_request
 from core.output_formats import build_format_instruction, get_format
 from features.ui import chat_store, route_helpers, selection, workspace
@@ -64,9 +65,10 @@ def build_router(config: Callable[[], contracts.WorkspaceConfig], stream_message
                     raise HTTPException(status_code=404, detail="Chat session not found")
                 if not session.turns and not session.attached_notes:
                     raise HTTPException(status_code=400, detail="Have at least one message or attached note before synthesizing a format.")
-                agent, persona_instr = active_persona_prompt(workspace.REPO_ROOT, str(body.get("agent_id") or "") or active.active_agent, active.agent_name)
-                eff_prov, eff_model, eff_key, _, _ = model_routing.resolve_agent_model(agent, active, provider, model, api_key or None)
+                base_ag = get_agent(workspace.REPO_ROOT, str(body.get("agent_id") or "") or active.active_agent, saga_name_override=active.agent_name)
+                eff_prov, eff_model, eff_key, _, _ = model_routing.resolve_agent_model(base_ag, active, provider, model, api_key or None)
                 require_local(active, eff_prov, eff_model)
+                agent, persona_instr = active_persona_prompt(workspace.REPO_ROOT, base_ag.id, active.agent_name, area="" if free_chat else area, is_local_model=is_local_model_call(active, eff_prov, eff_model))
                 t_cfg = workspace.build_tutor_config(eff_prov, eff_model or None, eff_key, 0.2).model_copy(update={"daily_cloud_request_limit": active.daily_cloud_request_limit, "daily_budget_usd_limit": active.daily_budget_usd_limit, "response_language": active.language})
                 cited = list(dict.fromkeys(c for t in session.turns if t.tutor for c in t.tutor.cited_titles))[:8]
                 return active, area, dirs, path, session, t_cfg, cited, agent, persona_instr, eff_prov, eff_model or ""

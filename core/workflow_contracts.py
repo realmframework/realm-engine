@@ -2,9 +2,12 @@
 
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from core.contracts import ProviderName, StrictModel
+from core.routine_contracts import ScheduleKind
+
+_TIME_RE = r"^(?:[01]\d|2[0-3]):[0-5]\d$"
 
 TriggerKind = Literal["manual", "schedule", "file_imported", "task_done"]
 NodeKind = Literal[
@@ -16,10 +19,14 @@ NodeKind = Literal[
     "generate_slides",
     "save_guide",
     "log_impact",
+    "web_pilot_read",
+    "social_atomize",
+    "mcp_tool",
+    "decision",
 ]
 EdgeBranch = Literal["default", "true", "false"]
-StepStatus = Literal["completed", "skipped", "failed", "cancelled"]
-RunStatus = Literal["running", "completed", "cancelled", "failed"]
+StepStatus = Literal["completed", "skipped", "failed", "cancelled", "needs_approval"]
+RunStatus = Literal["running", "completed", "cancelled", "failed", "needs_approval"]
 
 _ID_RE = r"^[a-zA-Z0-9_-]{1,64}$"
 
@@ -47,11 +54,20 @@ class WorkflowDefinition(StrictModel):
     enabled: bool = True
     trigger_kind: TriggerKind = "manual"
     schedule_minutes: int = Field(default=0, ge=0, le=10080)
+    schedule_kind: ScheduleKind = "interval"
+    schedule_time: str = Field(default="07:00", pattern=_TIME_RE)
+    schedule_days: list[int] = Field(default_factory=lambda: [1], max_length=31)
+    catch_up_missed: bool = True
+    last_slot_key: str = Field(default="", max_length=32)
     nodes: list[WorkflowNode] = Field(default_factory=list, max_length=40)
     edges: list[WorkflowEdge] = Field(default_factory=list, max_length=80)
     created_at: str = Field(..., min_length=1, max_length=64)
     updated_at: str = Field(..., min_length=1, max_length=64)
 
+    @field_validator("trigger_kind")
+    @classmethod
+    def supported_trigger_kind(cls, value: TriggerKind) -> TriggerKind:
+        return "manual" if value in {"file_imported", "task_done"} else value
 
 class WorkflowStepResult(StrictModel):
     node_id: str = Field(..., min_length=1, max_length=64)
@@ -80,12 +96,20 @@ class WorkflowState(StrictModel):
     runs: list[WorkflowRun] = Field(default_factory=list, max_length=60)
 
 
+def inactive_import(workflow: WorkflowDefinition) -> WorkflowDefinition:
+    return workflow.model_copy(update={"enabled": False, "catch_up_missed": False, "last_slot_key": ""})
+
+
 class WorkflowCreateBody(StrictModel):
     name: str = Field(..., min_length=1, max_length=140)
     description: str = Field(default="", max_length=600)
     enabled: bool = True
     trigger_kind: TriggerKind = "manual"
     schedule_minutes: int = Field(default=0, ge=0, le=10080)
+    schedule_kind: ScheduleKind = "interval"
+    schedule_time: str = Field(default="07:00", pattern=_TIME_RE)
+    schedule_days: list[int] = Field(default_factory=lambda: [1], max_length=31)
+    catch_up_missed: bool = True
     nodes: list[WorkflowNode] = Field(default_factory=list, max_length=40)
     edges: list[WorkflowEdge] = Field(default_factory=list, max_length=80)
 
@@ -96,6 +120,10 @@ class WorkflowPatchBody(StrictModel):
     enabled: bool | None = None
     trigger_kind: TriggerKind | None = None
     schedule_minutes: int | None = Field(default=None, ge=0, le=10080)
+    schedule_kind: ScheduleKind | None = None
+    schedule_time: str | None = Field(default=None, pattern=_TIME_RE)
+    schedule_days: list[int] | None = Field(default=None, max_length=31)
+    catch_up_missed: bool | None = None
     nodes: list[WorkflowNode] | None = Field(default=None, max_length=40)
     edges: list[WorkflowEdge] | None = Field(default=None, max_length=80)
 
@@ -105,3 +133,18 @@ class WorkflowRunBody(StrictModel):
     provider: ProviderName = "ollama"
     model: str = Field(default="", max_length=120)
     trigger_source: str = Field(default="manual", max_length=40)
+    approved: bool = False
+    interactive_approval: bool = False
+
+
+class WorkflowApproval(StrictModel):
+    token: str = Field(..., min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
+    node_id: str
+    server_id: str
+    tool_name: str
+    arguments: dict[str, object]
+    destination: dict[str, object]
+
+
+class WorkflowApprovalBody(StrictModel):
+    token: str = Field(..., min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")

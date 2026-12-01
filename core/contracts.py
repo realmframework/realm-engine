@@ -3,11 +3,26 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-ProviderName = Literal["builtin", "ollama", "openai", "kimi", "deepseek", "gemini", "anthropic", "xai", "mistral"]
+from core.prefs_contracts import AppearancePrefs, BudgetLimits, ReasoningEffort
+from core.public_contracts import PublicAskRequest, PublicHistoryTurn  # noqa: F401
+from core.visual_identity import AuraEffect, TouchEffect
+
+ProviderName = Literal["builtin", "ollama", "custom", "openai", "kimi", "deepseek", "gemini", "anthropic", "xai", "mistral"]
 RetrievalMode = Literal["hybrid", "lexical", "vector"]
-ReasoningEffort = Literal["low", "medium", "high", "max"]
 class StrictModel(BaseModel):
     model_config = ConfigDict(strict=True)
+class AgentSpeechProfile(StrictModel, extra="forbid"):
+    model: str = Field(min_length=1, max_length=120, pattern=r"^[A-Za-z0-9][A-Za-z0-9._:/-]*$")
+    voice: str = Field(min_length=1, max_length=120, pattern=r"^[^\x00-\x1f\x7f]+$")
+class ThemeColors(StrictModel, extra="forbid"):
+    name: str = Field(min_length=1, max_length=48, pattern=r"^[^\x00-\x1f\x7f]+$")
+    accent: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
+    glow: str = Field(pattern=r"^#[0-9A-Fa-f]{6}$")
+    atmosphere_effect: AuraEffect = "supernova"
+    surface_effect: TouchEffect = "stitch_dots"
+class SavedTheme(ThemeColors):
+    id: str = Field(pattern=r"^[a-z0-9][a-z0-9_]{0,31}$")
+    is_built_in: Literal[False] = False
 class KnowledgeChunk(StrictModel):
     id: str
     title: str
@@ -36,37 +51,34 @@ class TutorResponse(StrictModel):
     cited_titles: list[str]
     knowledge_gap_detected: bool
     recommended_topics: list[str]
-class BudgetLimits(StrictModel):
-    daily_cloud_request_limit: int = Field(default=50, ge=0, le=100_000)
-    daily_budget_usd_limit: float = Field(default=1.0, ge=0, allow_inf_nan=False)
 class TutorConfig(BudgetLimits):
     provider: ProviderName = "ollama"
     model: str = ""
     api_key: str | None = None
+    base_url: str = ""
     temperature: float = Field(default=0.2, ge=0.0, le=1.0)
     reasoning_effort: ReasoningEffort | None = None
     response_language: Literal["en", "de", "es"] = "en"
-class AppearanceUpdate(StrictModel):
-    theme_mode: Literal["system", "dark", "light"] = "system"
-    theme_accent: str = Field(default="#4BB8E8", pattern=r"^#[0-9A-Fa-f]{6}$")
-    theme_glow: str = Field(default="#6366F1", pattern=r"^#[0-9A-Fa-f]{6}$")
-    ambient_effects: bool = True
+class AppearanceUpdate(AppearancePrefs):
     agent_name: str = Field(default="Saga", min_length=1, max_length=40)
     active_agent: str = Field(default="saga", min_length=1, max_length=64)
-    sync_agent_palette: bool = True
-    sync_terminal_theme: bool = True
     language: Literal["en", "de", "es"] = "en"
     web_search_enabled: bool = False
     web_search_provider: Literal["duckduckgo", "ollama", "searxng"] = "duckduckgo"
     searxng_url: str = Field(default="", max_length=255)
-    reading_font: Literal["default", "legible", "dyslexic"] = "default"
-    reading_scale: Literal["sm", "md", "lg", "xl"] = "md"
-    reading_width: Literal["narrow", "standard", "wide"] = "standard"
-    high_contrast_focus: bool = False
-    reduce_motion: bool = False
     eco_mode: bool = False
     enable_local_api: bool = False
+    minimize_to_tray: bool = False
+    launch_at_login: bool = False
+    mobile_companion_enabled: bool = False
+    custom_base_url: str = Field(default="", max_length=255)
+    custom_model: str = Field(default="", max_length=120)
+    utility_provider: str = Field(default="", max_length=32)
+    utility_model: str = Field(default="", max_length=120)
+    shortcuts_enabled: bool = True
+    trusted_rule_areas: list[str] = Field(default_factory=list, max_length=64)
 class WorkspaceConfig(BudgetLimits, AppearanceUpdate):
+    custom_themes: list[SavedTheme] = Field(default_factory=list, max_length=64)
     app_title: str = "My Knowledge Base"
     hero_greeting: str = "Where should we start?"
     search_placeholder: str = "Ask or search guides..."
@@ -136,15 +148,3 @@ class KnowledgeArea(StrictModel):
     linked: bool = False
     linked_path: str = ""
     display_name: str = ""
-class PublicHistoryTurn(StrictModel):
-    query: str = Field(..., min_length=1, max_length=500)
-    answer: str = Field(default="", max_length=1500)
-class PublicAskRequest(StrictModel):
-    query: str = Field(..., min_length=1, max_length=500)
-    area: str | None = None
-    areas: list[str] | None = None
-    tag: str | None = None
-    doc_id: str | None = None
-    subfolder: str | None = None
-    top_k: int = Field(default=5, ge=1, le=8)
-    history: list[PublicHistoryTurn] = Field(default_factory=list, max_length=3)

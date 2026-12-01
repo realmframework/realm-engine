@@ -13,6 +13,7 @@ from features.tutor_agent import (
     prompt_builder,
     providers,
     streaming,
+    tool_calling,
 )
 
 
@@ -28,7 +29,7 @@ def test_reasoning_effort_and_temperature_allowlists() -> None:
 
 def test_provider_null_models_thinking_blocks_and_json_fences(monkeypatch: pytest.MonkeyPatch) -> None:
     class _NullModels:
-        status_code = 200
+        status_code, headers, is_stream_consumed = 200, {}, False
         def json(self) -> dict[str, object]:
             return {"models": None}
 
@@ -45,14 +46,14 @@ def test_provider_null_models_thinking_blocks_and_json_fences(monkeypatch: pytes
 def test_stream_messages_emits_structured_error_on_http_401_and_inband_error(monkeypatch: pytest.MonkeyPatch) -> None:
     class _FakeResp:
         def __init__(self, code: int, lines: list[str]) -> None:
-            self.status_code, self._lines = code, lines
+            self.status_code, self._lines, self.headers, self.is_stream_consumed = code, lines, {}, False
         async def __aenter__(self) -> Self:
             return self
         async def __aexit__(self, *_a: object) -> None:
             return None
-        async def aiter_lines(self) -> Any:
+        async def aiter_raw(self) -> Any:
             for line in self._lines:
-                yield line
+                yield (line + "\n").encode()
 
     class _FakeClient:
         def __init__(self, resp: _FakeResp) -> None:
@@ -85,16 +86,16 @@ def test_builtin_provider_streams_reasoning_tokens_with_zero_cloud_budget(monkey
     captured: dict[str, Any] = {}
 
     class _FakeResp:
-        status_code = 200
+        status_code, headers, is_stream_consumed = 200, {}, False
         async def __aenter__(self) -> Self:
             return self
         async def __aexit__(self, *_a: object) -> None:
             return None
-        async def aiter_lines(self) -> Any:
-            yield 'data: {"choices":[{"delta":{"reasoning_content":"step 1"}}]}'
-            yield 'data: {"choices":[{"delta":{"content":"Hello offline!"}}]}'
-            yield 'data: {"usage":{"prompt_tokens":12,"completion_tokens":5},"choices":[]}'
-            yield "data: [DONE]"
+        async def aiter_raw(self) -> Any:
+            yield ('data: {"choices":[{"delta":{"reasoning_content":"step 1"}}]}' + "\n").encode()
+            yield ('data: {"choices":[{"delta":{"content":"Hello offline!"}}]}' + "\n").encode()
+            yield ('data: {"usage":{"prompt_tokens":12,"completion_tokens":5},"choices":[]}' + "\n").encode()
+            yield ("data: [DONE]" + "\n").encode()
 
     class _FakeClient:
         async def __aenter__(self) -> Self:
@@ -119,3 +120,10 @@ def test_builtin_provider_streams_reasoning_tokens_with_zero_cloud_budget(monkey
 
 async def _run_collect(cfg: TutorConfig) -> list[dict[str, object]]:
     return [ev async for ev in streaming.stream_messages_events([{"role": "user", "content": "hi"}], cfg)]
+
+
+def test_tool_calling_fallback_parser_and_anthropic_format() -> None:
+    cleaned, calls = tool_calling.parse_fallback_tool_calls('Checking <tool_call>{"name":"read_file","arguments":{"path":"a.py"}}</tool_call>')
+    assert cleaned == "Checking" and len(calls) == 1 and calls[0]["name"] == "read_file"
+    ant_tools = tool_calling._to_anthropic_tools([{"type": "function", "function": {"name": "read_file", "description": "Read", "parameters": {"type": "object"}}}])
+    assert ant_tools[0]["cache_control"] == {"type": "ephemeral"}

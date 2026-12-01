@@ -1,55 +1,46 @@
-"""Cross-platform desktop diagnostics, native error alerts, WebView2 checks, and browser fallback."""
+"""Cross-platform desktop diagnostics, native error alerts, shutdown hooks, and browser fallback."""
 
+import logging
 import os
+import signal
 import subprocess
 import sys
+import threading
+import time
 import webbrowser
 from contextlib import suppress
 from pathlib import Path
 
-from core.logging_config import configure_logging, log_file_path
-from core.runtime import is_frozen
+from core import desktop_win32
+from core.desktop_activity import stop_profile
+from core.logging_config import configure_logging, log_file_path, make_stdio_log_stream
+from core.runtime import data_root, is_frozen
 
 ACTIVE_URL_FILE = ".realm-active-url"
+ensure_safe_stdio, has_windows_webview2 = desktop_win32.ensure_safe_stdio, desktop_win32.has_windows_webview2
+__all__ = ["ACTIVE_URL_FILE", "clear_active_url", "configure_desktop_logging", "ensure_safe_stdio", "focus_existing_instance", "has_windows_webview2", "record_active_url", "run_browser_fallback", "show_native_error", "trigger_async_cleanup"]
 
 
 def _is_devnull_stream(stream: object) -> bool:
     if stream is None:
         return True
     try:
-        fileno = getattr(stream, "fileno", None)
-        if callable(fileno):
-            fd = int(str(fileno()))
-            return os.path.samefile(f"/dev/fd/{fd}", os.devnull) if sys.platform == "darwin" else False
+        if callable(fileno := getattr(stream, "fileno", None)) and sys.platform != "win32":
+            return os.path.samefile(f"/dev/fd/{int(str(fileno()))}", os.devnull)
     except (OSError, ValueError):
         return False
     return False
-
-
 def configure_desktop_logging(data_dir: Path) -> Path:
-    """Configure rotating 0600 logs and redirect missing/devnull frozen stdio handles."""
+    """Configure rotating 0600 logs and route missing/devnull frozen stdio via the single log handler."""
     configure_logging(data_dir)
     target = log_file_path(data_dir)
     if not is_frozen():
         return target
-    if not _is_devnull_stream(sys.stdout) and not _is_devnull_stream(sys.stderr):
-        return target
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if target.is_symlink() or target.parent.is_symlink():
-        return target
-    try:
-        flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
-        fd = os.open(target, flags, 0o600)
-        handle = os.fdopen(fd, "a", encoding="utf-8", buffering=1)
-        if _is_devnull_stream(sys.stdout):
-            sys.stdout = handle
-        if _is_devnull_stream(sys.stderr):
-            sys.stderr = handle
-    except OSError:
-        pass
+    if _is_devnull_stream(sys.stdout):
+        sys.stdout = make_stdio_log_stream(logging.INFO)  # type: ignore[assignment]
+    if _is_devnull_stream(sys.stderr):
+        sys.stderr = make_stdio_log_stream(logging.ERROR)  # type: ignore[assignment]
     return target
-
-
 def show_native_error(title: str, message: str) -> None:
     """Display a native OS alert when a windowed desktop build hits a fatal startup error."""
     safe_title, safe_msg = title.replace("\x00", "").strip()[:120] or "REALM Engine", message.replace("\x00", "").strip()[:900]
@@ -71,35 +62,9 @@ def show_native_error(title: str, message: str) -> None:
                 continue
     except (OSError, subprocess.SubprocessError):
         pass
-    sys.stderr.write(f"{safe_title}: {safe_msg}\n")
-
-
-def has_windows_webview2() -> bool:
-    """Check whether Microsoft Edge WebView2 Runtime is installed on Windows."""
-    if sys.platform != "win32":
-        return True
-    try:
-        import winreg
-
-        guid = "{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
-        roots = [
-            (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{guid}"),
-            (winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\Microsoft\EdgeUpdate\Clients\{guid}"),
-            (winreg.HKEY_CURRENT_USER, rf"Software\Microsoft\EdgeUpdate\Clients\{guid}"),
-        ]
-        for hive, subkey in roots:
-            try:
-                with winreg.OpenKey(hive, subkey) as key:
-                    val, _ = winreg.QueryValueEx(key, "pv")
-                    if str(val).strip() and str(val).strip() != "0.0.0.0":
-                        return True
-            except OSError:
-                continue
-    except ImportError:
-        return True
-    return False
-
-
+    if sys.stderr is not None:
+        with suppress(OSError):
+            sys.stderr.write(f"{safe_title}: {safe_msg}\n")
 def record_active_url(data_dir: Path, url: str) -> None:
     path = data_dir / ACTIVE_URL_FILE
     if not path.is_symlink():
@@ -107,16 +72,37 @@ def record_active_url(data_dir: Path, url: str) -> None:
             path.write_text(url.strip() + "\n", encoding="utf-8")
             if os.name != "nt":
                 os.chmod(path, 0o600)
-
-def clear_active_url(data_dir: Path) -> None:
+def clear_active_url(data_dir: Path, *, non_blocking: bool = False) -> None:
     from core.local_ai_sidecar import shutdown_sidecar
-
+    stop_profile(data_dir)
     with suppress(Exception):
-        shutdown_sidecar()
-    path = data_dir / ACTIVE_URL_FILE
-    if not path.is_symlink():
+        shutdown_sidecar(non_blocking=non_blocking)
+    if not (path := data_dir / ACTIVE_URL_FILE).is_symlink():
         with suppress(OSError):
             path.unlink(missing_ok=True)
+
+
+def trigger_async_cleanup(data_dir: Path, *, wait_timeout: float = 0.0) -> None:
+    """Kick off teardown for sidecar, terminals, browser pilot & worktrees (optionally bounded sync)."""
+    clear_active_url(data_dir, non_blocking=(wait_timeout <= 0.0))
+    threads: list[threading.Thread] = []
+    for mod_name, fn_name, threaded in (
+        ("features.terminal.service", "close_all_sessions_async", False),
+        ("features.browser_pilot.session", "close_session", True),
+        ("features.agent_harness.worktrees", "cleanup_all_worktrees", True),
+    ):
+        if (mod := sys.modules.get(mod_name)) is not None and callable(fn := getattr(mod, fn_name, None)):
+            if threaded:
+                th = threading.Thread(target=fn, daemon=True)
+                th.start()
+                threads.append(th)
+            else:
+                fn()
+    if wait_timeout > 0.0:
+        deadline = time.monotonic() + wait_timeout
+        for th in threads:
+            if (rem := deadline - time.monotonic()) > 0.0:
+                th.join(timeout=rem)
 
 def focus_existing_instance(data_dir: Path) -> bool:
     """Bring an already-running desktop app to front or open its active local URL."""
@@ -129,22 +115,34 @@ def focus_existing_instance(data_dir: Path) -> bool:
                 url = cand
     if sys.platform == "darwin" and is_frozen():
         with suppress(OSError, subprocess.SubprocessError):
-            subprocess.run(["osascript", "-e", 'tell application "REALM Engine" to activate'], capture_output=True, timeout=3, check=False)
-            return True
+            if subprocess.run(["osascript", "-e", 'tell application "REALM Engine" to activate'], capture_output=True, timeout=3, check=False).returncode == 0:
+                return True
+    if sys.platform == "win32" and desktop_win32.focus_windows_window():
+        return True
     if url:
         with suppress(Exception):
             webbrowser.open(url, new=1)
             return True
     return False
-
-
 def run_browser_fallback(url: str) -> None:
-    """Open local URL in browser app mode and block cleanly until interrupted."""
-    import time
-
+    """Open local URL in an isolated app-mode browser profile and exit cleanly on close or SIGTERM."""
     import main as launcher
-
-    launcher.open_desktop_window(url)
+    stop = threading.Event()
+    if threading.current_thread() is threading.main_thread() and hasattr(signal, "SIGTERM"):
+        with suppress(OSError, ValueError):
+            signal.signal(signal.SIGTERM, lambda *_a: stop.set())
+    proc: subprocess.Popen[bytes] | None = None
+    if browser := launcher.find_app_browser():
+        profile = data_root() / ".browser_app_profile"
+        if not profile.is_symlink():
+            with suppress(OSError):
+                profile.mkdir(parents=True, exist_ok=True, mode=0o700)
+                proc = subprocess.Popen([browser, f"--user-data-dir={profile.resolve()}", f"--app={url}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if proc is None:
+        webbrowser.open(url, new=1)
+        if sys.platform == "win32" and is_frozen():
+            show_native_error("REALM Engine (Browser Mode)", "WebView2 was unavailable, so REALM Engine opened in your browser.\n\nClick OK when finished to stop the local server.")
+            return
     with suppress(KeyboardInterrupt):
-        while True:
+        while not stop.is_set() and (proc is None or proc.poll() is None):
             time.sleep(0.5)

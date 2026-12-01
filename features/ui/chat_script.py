@@ -11,7 +11,6 @@ const SOURCES_SVG = "<svg aria-hidden='true' class='w-3.5 h-3.5 shrink-0' fill='
 const VOICE_LABELS = { Zoey: "Zoey (US Female)", Easton: "Easton (US Male)", Freya: "Freya (UK Female)", Hugh: "Hugh (UK Male)", Hadley: "Hadley (US Female)", Anton: "Anton (DE Male)", Henrik: "Henrik (DE Male)", Lotte: "Lotte (DE Female)", Maja: "Maja (DE Female)", Emil: "Emil (DE Male)", Greta: "Greta (DE Female)", alloy: "Alloy (OpenAI)", nova: "Nova (OpenAI)", echo: "Echo (OpenAI)" };
 const EXCLUDED_RPG_RE = /grub the ogre|vyrmathrax|thing under the stairs|fairy godmother|snow queen|fennick|captain silas|sir bramwell|master aldric|morwenna|old mortlake/i;
 function getTtsApiKey(mVal) { const kEl = document.getElementById("tts-api-key"), direct = kEl ? kEl.value.trim() : ""; return direct || (mVal.startsWith("openai") ? getApiKey() : ""); }
-function isVoiceEnabled() { const mSel = document.getElementById("tts-model"), mVal = (mSel && mSel.value) || "phonon:latest", prov = mVal.startsWith("elevenlabs") ? "elevenlabs" : "openai"; return (!localOnly() || !cloudSpeech(mVal)) && mVal !== "disabled" && ((mVal.startsWith("openai") || mVal.startsWith("elevenlabs")) ? Boolean(getTtsApiKey(mVal) || hasSavedKey(prov)) : phononAvailable); }
 function formatTtsModelLabel(m) { return m === "openai:tts-1" ? "OpenAI TTS (tts-1 — Alloy / Nova / Echo)" : (m === "elevenlabs:tts" ? "ElevenLabs TTS" : (m === "disabled" ? "Disabled (Hide Voice Controls)" : (m.includes("-de") ? m + " (Local Phonon DE)" : m + " (Local Phonon)"))); }
 function newChatId() { return "chat-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7); }
 function formatRagLabel(turn) { const mode = (turn && turn.retrieval_mode) || ragConfig.retrieval_mode || "hybrid", topK = (turn && turn.top_k) || ragConfig.top_k || 5, temp = Number(turn && turn.temperature !== undefined ? turn.temperature : ragConfig.temperature).toFixed(1); return "mode: " + mode + " · top-k: " + topK + " · temp: " + temp; }
@@ -19,6 +18,7 @@ function syncProviderPrivacyUI(prov, noticeId, groupId) {
   const notice = document.getElementById(noticeId), group = document.getElementById(groupId); if (!notice || !group) { return; }
   if (prov === "builtin") { group.classList.add("hidden"); group.classList.remove("flex"); notice.textContent = t("lai_exec_notice"); notice.className = "text-xs text-[#38D399]"; return; }
   if (prov === "ollama") { group.classList.add("hidden"); group.classList.remove("flex"); notice.textContent = t("local_exec_notice"); notice.className = "text-xs text-[#738196]"; return; }
+  if (prov === "custom") { group.classList.remove("hidden"); group.classList.add("flex"); notice.textContent = t("ce_hint"); notice.className = "text-xs " + (isLocalProvider("custom") ? "text-[#38D399]" : "text-amber-300"); return; }
   group.classList.remove("hidden"); group.classList.add("flex"); const region = (prov === "kimi" || prov === "deepseek") ? t("region_asia") : (prov === "mistral" ? t("region_eu") : t("region_us"));
   notice.textContent = t("cloud_privacy_notice", { region: region }); notice.className = "text-xs text-amber-300";
 }
@@ -38,10 +38,12 @@ function syncTtsVoices() {
   const mSel = document.getElementById("tts-model"), vSel = document.getElementById("tts-voice"), kGrp = document.getElementById("tts-api-key-group"); if (!mSel || !vSel) { return; }
   const isCloud = mSel.value.startsWith("openai") || mSel.value.startsWith("elevenlabs");
   if (kGrp) { kGrp.classList.toggle("hidden", !isCloud); kGrp.classList.toggle("flex", isCloud); }
-  const entry = ttsCatalog.find(function (item) { return item.model === mSel.value; }) || ttsCatalog[0] || { voices: ["default", "Zoey (US Female)", "Easton (US Male)", "Freya (UK Female)", "Hugh (UK Male)", "Hadley (US Female)", "Alfie", "Bryony", "Delia", "Edwin", "Elodie-Rose", "Everly", "Harper", "Imogen", "Juniper", "Lottie", "Maeve", "Micah", "Miles", "Pippa", "Preston", "Russell", "Spencer", "Teddy", "Toby", "Trevor"] };
-  const curated = (entry.voices || ["default"]).filter(function (v) { return !EXCLUDED_RPG_RE.test(v); });
-  vSel.innerHTML = (curated.length ? curated : ["default"]).map(function (v) { return "<option value='" + escapeHtml(v) + "'>" + escapeHtml(VOICE_LABELS[v] || v) + "</option>"; }).join("");
+  setSpeechVoiceOptions(vSel, mSel.value);
+  const wsVoice = (typeof workspaceConfig !== "undefined" && workspaceConfig && (!workspaceConfig.preferred_tts_model || workspaceConfig.preferred_tts_model === mSel.value)) ? (workspaceConfig.preferred_tts_voice || "") : "";
+  const savedVoice = wsVoice || safeStorageGet("preferred_tts_voice:" + mSel.value, "") || safeStorageGet("preferred_tts_voice", "");
+  if (savedVoice && Array.from(vSel.options).some(function (o) { return o.value === savedVoice; })) { vSel.value = savedVoice; }
   if (typeof syncTtsKeyUI === "function") { syncTtsKeyUI(); }
+  renderAgentEditorVoice();
   if (currentTurns.length) { renderChatStream(); }
 }
 async function loadSystemStatus() {
@@ -59,7 +61,16 @@ async function loadSystemStatus() {
     const audRes = await areaFetch("/api/audio/status"), aud = audRes.ok ? await safeJson(audRes) : {}, mSel = document.getElementById("tts-model");
     phononAvailable = aud.phonon_available !== false;
     ttsCatalog = Array.isArray(aud.tts_models) && aud.tts_models.length ? aud.tts_models : [{ model: "phonon:latest", voices: ["default", "Zoey", "Easton", "Freya", "Hugh", "Hadley"] }, { model: "openai:tts-1", voices: ["alloy", "nova", "echo"] }, { model: "elevenlabs:tts", voices: ["Rachel", "Adam", "Josh", "Bella"] }, { model: "disabled", voices: ["none"] }];
-    if (mSel) { mSel.innerHTML = ttsCatalog.map(function (item) { return "<option value='" + escapeHtml(item.model) + "'>" + escapeHtml(formatTtsModelLabel(item.model)) + "</option>"; }).join(""); if (appliedRunMode === "search" || !phononAvailable && !getTtsApiKey("openai")) { mSel.value = "disabled"; } applyLocalPolicy(); syncTtsVoices(); }
+    if (mSel) {
+      const savedTts = (typeof workspaceConfig !== "undefined" && workspaceConfig && workspaceConfig.preferred_tts_model) || safeStorageGet("preferred_tts_model", "");
+      mSel.innerHTML = ttsCatalog.map(function (item) { return "<option value='" + escapeHtml(item.model) + "'>" + escapeHtml(formatTtsModelLabel(item.model)) + "</option>"; }).join("");
+      const canRestore = savedTts && Array.from(mSel.options).some(function (o) { return o.value === savedTts; });
+      if (canRestore) { mSel.value = savedTts; }
+      else if (appliedRunMode === "search" || (!phononAvailable && !getTtsApiKey("openai"))) { mSel.value = "disabled"; }
+      applyLocalPolicy();
+      if (canRestore && !Array.from(mSel.options).find(function (o) { return o.value === savedTts; }).disabled) { mSel.value = savedTts; }
+      syncTtsVoices();
+    }
   } catch (_e) {}
 }
 async function completeOnboarding(openUploader) {
@@ -74,26 +85,29 @@ async function completeOnboarding(openUploader) {
   document.getElementById("onboarding-modal").close(); if (openUploader) { openUploadDialog(); }
 }
 function stopActiveAudio() { ++speechOp; if (typeof disconnectAmbientAudio === "function") { disconnectAmbientAudio(); } if (activeAudio) { activeAudio.pause(); activeAudio = null; } if (activeAudioUrl) { URL.revokeObjectURL(activeAudioUrl); activeAudioUrl = null; } activeSpeechTurn = null; }
-async function previewVoice() {
-  stopActiveAudio(); const op = ++speechOp, mSel = document.getElementById("tts-model"), vSel = document.getElementById("tts-voice"), mVal = (mSel && mSel.value) || "phonon:latest"; if (mVal === "disabled" || localOnly() && cloudSpeech(mVal)) { return; }
+async function previewVoice(profile = globalSpeechProfile()) {
+  if (profile.model === "disabled" || (localOnly() && cloudSpeech(profile.model))) { return false; }
+  stopActiveAudio(); if (typeof unlockAmbientAudio === "function") { unlockAmbientAudio(); } const op = ++speechOp;
   try {
-    const res = await areaFetch("/api/audio/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: mVal.includes("-de") ? "Sprachausgabe bereit." : "Voice check ready.", model: mVal, voice: (vSel && vSel.value) || "default", api_key: getTtsApiKey(mVal) || null }) });
-    if (op !== speechOp || !res.ok) { return; }
-    const blob = await res.blob(); if (op !== speechOp) { return; }
+    const res = await requestSpeech(profile, profile.model.includes("-de") ? "Sprachausgabe bereit." : "Voice check ready.");
+    if (op !== speechOp || !res.ok) { return false; }
+    const blob = await res.blob(); if (op !== speechOp || !blob.size) { return false; }
     activeAudioUrl = URL.createObjectURL(blob); activeAudio = new Audio(activeAudioUrl); activeAudio.onended = activeAudio.onerror = stopActiveAudio; if (typeof connectAmbientAudio === "function") { connectAmbientAudio(activeAudio); } await activeAudio.play();
+    return op === speechOp;
   } catch (_e) { if (op === speechOp) { stopActiveAudio(); } }
+  return false;
 }
 async function toggleSpeakTurn(tIdx) {
-  if (!isVoiceEnabled()) { return; }
+  const turn = currentTurns[tIdx], profile = speechProfileFor(turn?.agent_id);
   const speechVersion = areaVersion;
   if (activeSpeechTurn === tIdx) { stopActiveAudio(); renderChatStream(); return; }
-  stopActiveAudio(); const op = ++speechOp, turn = currentTurns[tIdx]; if (!turn || !turn.tutor || !turn.tutor.answer) { return; }
+  if (!turn?.tutor?.answer || !isVoiceEnabled(profile)) { return; }
+  stopActiveAudio(); if (typeof unlockAmbientAudio === "function") { unlockAmbientAudio(); } const op = ++speechOp;
   activeSpeechTurn = tIdx; renderChatStream();
   try {
-    const mSel = document.getElementById("tts-model"), vSel = document.getElementById("tts-voice"), mVal = (mSel && mSel.value) || "phonon:latest";
-    const res = await areaFetch("/api/audio/speak", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text: turn.tutor.answer, model: mVal, voice: (vSel && vSel.value) || "default", api_key: getTtsApiKey(mVal) || null }) });
+    const res = await requestSpeech(profile, turn.tutor.answer);
     if (op !== speechOp || speechVersion !== areaVersion) { return; }
-    if (!res.ok || activeSpeechTurn !== tIdx) { stopActiveAudio(); renderChatStream(); return; }
+    if (!res.ok || activeSpeechTurn !== tIdx) { stopActiveAudio(); renderChatStream(); if (profile.exact) { showToast(t("agent_voice_play_error")); } return; }
     const blob = await res.blob(); if (op !== speechOp || speechVersion !== areaVersion) { return; }
     activeAudioUrl = URL.createObjectURL(blob); activeAudio = new Audio(activeAudioUrl);
     activeAudio.onended = function () { if (op === speechOp && speechVersion === areaVersion) { stopActiveAudio(); renderChatStream(); if (typeof handleVoiceLoopAfterSpeechEnd === "function") { handleVoiceLoopAfterSpeechEnd(); } } };
@@ -107,14 +121,7 @@ async function copyTurnAnswer(tIdx, btn) {
   if (!turn || !turn.tutor || !turn.tutor.answer) { return; }
   const cited = Array.from(new Set(turn.tutor.cited_titles || []));
   const text = turn.tutor.answer + (cited.length ? ("\n\nSources:\n" + cited.map(function (c, i) { return (i + 1) + ". " + c; }).join("\n")) : "");
-  let ok = false;
-  try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); ok = true; } } catch (_e) {}
-  if (!ok) {
-    try {
-      const ta = document.createElement("textarea"); ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
-      document.body.appendChild(ta); ta.select(); ok = document.execCommand("copy"); ta.remove();
-    } catch (_e) {}
-  }
+  const ok = await copyTextSafe(text);
   if (ok && btn) {
     btn.innerHTML = CHECK_SVG;
     btn.setAttribute("aria-label", t("copied_btn")); btn.title = t("copied_btn"); btn.style.color = "var(--status-ok)";
@@ -185,13 +192,14 @@ async function openSavedChat(chatId) {
 function renderTurnTutorHtml(turn, tIdx) {
   const authorHex = typeof turnAuthorColor === "function" ? turnAuthorColor(turn) : "";
   const turnStyle = authorHex ? " style='--turn-seed:" + escapeHtml(authorHex) + "'" : "";
+  const authorClassPill = typeof turnAuthorClassBadgeHtml === "function" ? turnAuthorClassBadgeHtml(turn) : "";
   if (turn.loadingTutor) {
     const activeModel = modelEl.value.trim() || "AI";
     const stopPill = "<button type='button' data-stop-query class='ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0B1020] border border-[rgba(238,242,248,0.14)] hover:border-[#4BB8E8] text-xs text-[#A0B0C8] hover:text-[#EEF2F8] transition'>" + STOP_SVG + "<span>" + escapeHtml(t("stop_btn")) + "</span></button>";
     if (turn.streamingText) {
       const shownLen = typeof turn.displayedChars === "number" && turn.displayedChars > 0 ? Math.min(turn.displayedChars, turn.streamingText.length) : turn.streamingText.length;
       const visibleMd = turn.streamingText.slice(0, shownLen);
-      return "<section aria-busy='true' class='turn-themed w-full flex flex-col gap-3'" + turnStyle + "><div class='turn-author-heading flex items-center gap-2.5 text-lg font-medium select-none'>" + SPARKLE_SVG + "<span>" + escapeHtml(turn.format_name || turnAuthorName(turn)) + "</span>" + stopPill + "</div><div id='turn-" + tIdx + "-stream-body' class='md-body is-streaming text-[#EEF2F8] text-base leading-relaxed flex flex-col gap-3 font-normal'>" + formatMarkdown(visibleMd, true, 3) + "</div></section>";
+      return "<section aria-busy='true' class='turn-themed w-full flex flex-col gap-3'" + turnStyle + "><div class='turn-author-heading flex items-center gap-2.5 text-lg font-medium select-none flex-wrap'>" + SPARKLE_SVG + "<span>" + escapeHtml(turn.format_name || turnAuthorName(turn)) + "</span>" + authorClassPill + stopPill + "</div><div id='turn-" + tIdx + "-stream-body' class='md-body is-streaming text-[#EEF2F8] text-base leading-relaxed flex flex-col gap-3 font-normal'>" + formatMarkdown(visibleMd, true, 3) + "</div></section>";
     }
     const wakingBuiltin = providerEl.value === "builtin" && typeof localAiStatus !== "undefined" && localAiStatus && localAiStatus.state === "sleeping";
     const loadCopyHtml = turn.streamingThinking ? escapeHtml(t("chat_thinking")) : (wakingBuiltin ? escapeHtml(t("lai_st_waking")) : modeCopy(t("chat_preparing"), "Synthesizing answer with " + activeModel + "..."));
@@ -206,22 +214,22 @@ function renderTurnTutorHtml(turn, tIdx) {
   const isGap = !isErr && Boolean(tutor.knowledge_gap_detected) && srcCount === 0 && !freeChatMode;
   const copyBtn = "<button type='button' data-copy-turn='" + tIdx + "' class='turn-icon-btn' title='" + escapeHtml(t("copy_btn")) + "' aria-label='" + escapeHtml(t("copy_btn")) + "'>" + COPY_SVG + "</button>";
   const speakLbl = speaking ? t("stop_btn") : t("chat_listen");
-  const speakBtn = isVoiceEnabled() ? "<button type='button' data-speak-turn='" + tIdx + "' aria-pressed='" + String(speaking) + "' class='turn-icon-btn' title='" + escapeHtml(speakLbl) + "' aria-label='" + escapeHtml(speakLbl) + "'>" + (speaking ? STOP_SVG : SPEAKER_SVG) + "</button>" : "";
+  const speakBtn = isVoiceEnabled(speechProfileFor(turn.agent_id)) ? "<button type='button' data-speak-turn='" + tIdx + "' aria-pressed='" + String(speaking) + "' class='turn-icon-btn' title='" + escapeHtml(speakLbl) + "' aria-label='" + escapeHtml(speakLbl) + "'>" + (speaking ? STOP_SVG : SPEAKER_SVG) + "</button>" : "";
   const exportMenu = typeof exportMenuHtml === "function" ? exportMenuHtml("turn", tIdx, false, true) : "";
   const moreItems = "<button type='button' data-review-turn='" + tIdx + "' class='turn-popover-item'>" + escapeHtml(t("chat_cross_examine")) + "…</button>"
-    + "<button type='button' data-extract-turn='" + tIdx + "' class='turn-popover-item'>" + escapeHtml(t("wb_extract_to_board")) + "</button>"
+    + "<button type='button' data-extract-turn='" + tIdx + "' data-mod-gate='work_os' class='turn-popover-item'" + (typeof isModuleEnabled === "function" && !isModuleEnabled("work_os") ? " hidden" : "") + ">" + escapeHtml(t("wb_extract_to_board")) + "</button>"
     + "<button type='button' data-format-turn='" + tIdx + "' class='turn-popover-item'>" + escapeHtml(t("chat_format_btn")) + "</button>"
     + (knowledgeAreas.length ? "<button type='button' data-save-turn='" + tIdx + "' class='turn-popover-item'>" + escapeHtml(t("chat_save_guide")) + "</button>" : "")
     + (currentChatId ? "<button type='button' data-fork-turn='" + tIdx + "' class='turn-popover-item'>" + escapeHtml(t("chat_fork")) + "</button>" : "");
   const moreMenu = "<details class='turn-more-menu relative inline-block'><summary class='turn-icon-btn list-none' title='" + escapeHtml(t("chat_more_actions")) + "' aria-label='" + escapeHtml(t("chat_more_actions")) + "'>" + MORE_SVG + "</summary><div class='turn-popover-panel'>" + moreItems + "</div></details>";
-  const sourcesChip = srcCount > 0 ? "<button type='button' data-turn-toggle='" + tIdx + "' aria-expanded='" + String(!isCollapsed) + "' class='turn-sources-chip'>" + SOURCES_SVG + "<span>" + escapeHtml(t("chat_sources_btn", { n: srcCount })) + "</span><span aria-hidden='true'>" + (isCollapsed ? "⌄" : "⌃") + "</span></button>" : "";
+  const sourcesChip = srcCount > 0 ? "<button type='button' data-turn-toggle='" + tIdx + "' aria-expanded='" + String(!isCollapsed) + "' class='turn-sources-chip'>" + SOURCES_SVG + "<span>" + escapeHtml(t("chat_sources_btn", { n: srcCount })) + "</span>" + (isCollapsed ? CHEV_DN_SVG : CHEV_UP_SVG) + "</button>" : "";
   const fmtPill = turn.format_name ? "<span class='px-2.5 py-0.5 rounded-full bg-[#4BB8E8]/15 text-[#4BB8E8] border border-[#4BB8E8]/35 text-xs font-mono'>" + escapeHtml(turn.format_name) + "</span>" : "";
   const pinnedModelTag = (turn.telemetry && turn.telemetry.pinned_agent_model && turn.telemetry.model) ? "<span class='text-xs font-mono text-[#738196] font-normal'>· " + escapeHtml(turn.telemetry.model) + "</span>" : "";
   const errPill = "<span role='status' class='px-2.5 py-0.5 rounded-full text-xs font-medium' style='background:color-mix(in oklab,var(--status-danger) 12%,transparent);color:var(--status-danger);border:1px solid color-mix(in oklab,var(--status-danger) 35%,transparent)'>" + escapeHtml(t("chat_err_badge")) + "</span>";
   const badge = turn.stopped ? "<span class='px-2.5 py-0.5 rounded-full bg-white/10 text-[#A0B0C8] text-xs font-medium'>" + escapeHtml(t("stopped_msg")) + "</span>" : (isErr ? errPill : (isGap ? "<span class='px-2.5 py-0.5 rounded-full bg-amber-400/10 text-amber-300 shadow-[inset_0_0_0_1px_rgba(252,211,77,0.25)] text-xs font-medium'>" + modeCopy(t("chat_no_source"), t("chat_gap_spec")) + "</span>" : (freeChatMode ? "<span class='px-2.5 py-0.5 rounded-full bg-white/5 text-[#A0B0C8] text-xs'>" + escapeHtml(t("free_chat_short")) + "</span>" : "<span data-specialist-only class='px-2.5 py-0.5 rounded-full bg-[#4BB8E8]/10 text-[#4BB8E8] shadow-[inset_0_0_0_1px_rgba(75,184,232,0.25)] text-xs font-medium'>" + escapeHtml(t("chat_grounded")) + "</span>")));
   const footerBar = "<div role='toolbar' class='turn-action-row' aria-label='Response actions'>" + copyBtn + speakBtn + exportMenu + moreMenu + sourcesChip + "</div>";
   const topics = (tutor.recommended_topics || []).map(function (topic) { return "<button type='button' data-topic='" + escapeHtml(topic) + "' class='flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#4BB8E8]/10 hover:bg-[#4BB8E8]/20 text-[#4BB8E8] text-xs font-medium transition-colors'>" + SPARKLE_SVG + "<span>" + escapeHtml(topic) + "</span></button>"; }).join("");
-  return "<section class='turn-themed w-full flex flex-col'" + turnStyle + "><div class='flex items-center justify-between gap-2 mb-3 flex-wrap'><div class='turn-author-heading flex items-center gap-2 text-lg font-medium select-none flex-wrap'>" + SPARKLE_SVG + "<span>" + escapeHtml(turnAuthorName(turn)) + "</span>" + pinnedModelTag + fmtPill + "</div>" + badge + "</div><div class='md-body text-[#EEF2F8] text-base leading-relaxed flex flex-col gap-3 font-normal'>" + formatMarkdown(tutor.answer, true, 3) + "</div>" + footerBar + (topics ? "<div class='flex flex-wrap items-center gap-2 mt-3'>" + topics + "</div>" : "") + "</section>";
+  return "<section class='turn-themed w-full flex flex-col'" + turnStyle + "><div class='flex items-center justify-between gap-2 mb-3 flex-wrap'><div class='turn-author-heading flex items-center gap-2 text-lg font-medium select-none flex-wrap'>" + SPARKLE_SVG + "<span>" + escapeHtml(turnAuthorName(turn)) + "</span>" + authorClassPill + pinnedModelTag + fmtPill + "</div>" + badge + "</div><div class='md-body text-[#EEF2F8] text-base leading-relaxed flex flex-col gap-3 font-normal'>" + formatMarkdown(tutor.answer, true, 3) + "</div>" + footerBar + (topics ? "<div class='flex flex-wrap items-center gap-2 mt-3'>" + topics + "</div>" : "") + "</section>";
 }
 function renderChatStream() {
   const streamEl = document.getElementById("chat-stream"); if (!streamEl) { return; }
@@ -244,7 +252,8 @@ function renderChatStream() {
       return "<article id='turn-" + tIdx + "-chunk-" + idx + "' data-chunk-title='" + escapeHtml(item.chunk.title || "") + "' tabindex='-1' class='group w-full p-5 rounded-xl bg-[#0B1020] shadow-[inset_0_0_0_1px_rgba(238,242,248,0.08)] hover:shadow-[inset_0_0_0_1px_rgba(238,242,248,0.16)] transition-all duration-300 flex flex-col gap-3 outline-none'><div class='flex items-baseline justify-between gap-3'><div class='flex items-center gap-2.5 min-w-0'>" + badgeChip + "<h2 class='text-base font-medium text-[#EEF2F8] truncate'>" + titleLink + "</h2></div><span data-specialist-only class='text-[#738196] font-mono text-xs shrink-0'>score: " + Number(item.score).toFixed(2) + "</span></div>" + (tagLabel ? "<div class='text-xs font-mono text-[#4BB8E8]/80 tracking-wide'>// " + tagLabel + "</div>" : "") + "<div class='md-prose text-[#C8D4E6] text-base leading-relaxed flex flex-col gap-2.5'>" + formatMarkdown(item.chunk.content) + "</div>" + footerLink + "</article>";
     }).join("");
     const drawerContent = (turn.ask_tutor ? (ragBadge + citeStrip) : "") + cardsHtml;
-    return "<article id='turn-" + tIdx + "' tabindex='-1' class='flex flex-col gap-5 w-full outline-none border-b border-[rgba(238,242,248,0.06)] pb-8 last:border-b-0'><div class='chat-user-msg self-end max-w-[85%] rounded-2xl bg-[#0B1020] border border-[rgba(238,242,248,0.12)] px-5 py-3 text-[#EEF2F8] text-base leading-relaxed'>" + escapeHtml(turn.query) + "</div>" + (turn.ask_tutor ? renderTurnTutorHtml(turn, tIdx) : "") + rawHeader + (count > 0 ? "<div id='turn-" + tIdx + "-results' class='" + (isCollapsed ? "hidden " : "flex ") + "flex-col gap-3 pt-1'>" + drawerContent + "</div>" : "") + "</article>";
+    const userCopyBtn = "<button type='button' data-copy-user='" + tIdx + "' class='turn-icon-btn chat-user-copy' title='" + escapeHtml(t("copy_btn")) + "' aria-label='" + escapeHtml(t("copy_btn")) + "'>" + COPY_SVG + "</button>";
+    return "<article id='turn-" + tIdx + "' tabindex='-1' class='flex flex-col gap-5 w-full outline-none border-b border-[rgba(238,242,248,0.06)] pb-8 last:border-b-0'><div class='chat-user-row'>" + userCopyBtn + "<div class='chat-user-msg max-w-[85%] rounded-2xl bg-[#0B1020] border border-[rgba(238,242,248,0.12)] px-5 py-3 text-[#EEF2F8] text-base leading-relaxed'>" + escapeHtml(turn.query) + "</div></div>" + (turn.ask_tutor ? renderTurnTutorHtml(turn, tIdx) : "") + rawHeader + (count > 0 ? "<div id='turn-" + tIdx + "-results' class='" + (isCollapsed ? "hidden " : "flex ") + "flex-col gap-3 pt-1'>" + drawerContent + "</div>" : "") + "</article>";
   }).join("");
   bindChatActions(streamEl); bindMarkdownLinks(streamEl, "", selectedTag);
   if (typeof highlightSearchTerms === "function") {
@@ -257,6 +266,14 @@ function renderChatStream() {
   const closeMore = function (btn) { const d = btn.closest("details"); if (d) { d.open = false; } };
   streamEl.querySelectorAll("[data-stop-query]").forEach(function (btn) { btn.addEventListener("click", function () { stopActiveRequest(); }); });
   streamEl.querySelectorAll("[data-copy-turn]").forEach(function (btn) { btn.addEventListener("click", function () { copyTurnAnswer(Number(btn.getAttribute("data-copy-turn") || 0), btn); }); });
+  streamEl.querySelectorAll("[data-copy-user]").forEach(function (btn) {
+    btn.addEventListener("click", async function () {
+      const trn = currentTurns[Number(btn.getAttribute("data-copy-user") || 0)];
+      if (!trn || !trn.query) { return; }
+      const ok = await copyTextSafe(trn.query);
+      if (ok) { const orig = btn.innerHTML; btn.innerHTML = CHECK_SVG; btn.classList.add("is-copied"); setTimeout(function () { if (btn.isConnected) { btn.innerHTML = orig; btn.classList.remove("is-copied"); } }, 1500); }
+    });
+  });
   streamEl.querySelectorAll("[data-format-turn]").forEach(function (btn) { btn.addEventListener("click", function () { closeMore(btn); if (typeof openFormatStudio === "function") { openFormatStudio("browse"); } }); });
   streamEl.querySelectorAll("[data-review-turn]").forEach(function (btn) { btn.addEventListener("click", function () { closeMore(btn); if (typeof openCrossExamineModal === "function") { openCrossExamineModal(Number(btn.getAttribute("data-review-turn") || 0)); } }); });
   streamEl.querySelectorAll("[data-extract-turn]").forEach(function (btn) { btn.addEventListener("click", function () { closeMore(btn); const idx = Number(btn.getAttribute("data-extract-turn") || 0), trn = currentTurns[idx]; if (trn && trn.tutor && typeof extractTasksToBoard === "function") { extractTasksToBoard({ chat_id: currentChatId || "", turn_index: idx, text: trn.tutor.answer || "" }); } }); });

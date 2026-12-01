@@ -8,12 +8,14 @@ from fastapi import APIRouter, Header, HTTPException, Request
 
 from core.contracts import WorkspaceConfig
 from core.format_presets import BUILTIN_FORMATS
+from core.realm_classes import normalize_realm_class
+from core.theme_catalog import BUILTIN_THEME_MAP
 from core.work_contracts import AgentDraft
 from features.ui import route_helpers, workspace
 from features.ui.privacy import require_local
 
 StreamMessagesFn = Callable[..., AsyncIterator[dict[str, object]]]
-_VALID_PALETTES = ("realm", "lisbeth", "salander", "wasp", "plague", "blomkvist", "millennium", "erika", "harriet", "milton", "dragon", "hacker", "stieg", "annika", "palmgren")
+_VALID_PALETTES = tuple(BUILTIN_THEME_MAP)
 _VALID_FORMATS = {f.id for f in BUILTIN_FORMATS}
 _DRAFT_RE = re.compile(r"<agent_draft>\s*(\{[\s\S]*?\})\s*</agent_draft>", re.IGNORECASE)
 _LANG_MAP = {"de": "German", "es": "Spanish", "en": "English"}
@@ -37,7 +39,7 @@ def _architect_system(language: str, force_draft: bool) -> str:
         f"You are the REALM Agent Architect. Always respond in {lang_name} unless the user writes in another language. "
         f"{phase_rule}\n\n"
         "When outputting a draft, wrap valid JSON strictly inside <agent_draft>...</agent_draft> with exact keys:\n"
-        '{"name":"Short Name (max 30 chars)","role":"Clear Role","tagline":"1-sentence superpower",'
+        '{"name":"Short Name (max 30 chars)","role":"Clear Role","realm_class":"one of: warrior, mage, cleric, hunter, bard","tagline":"1-sentence superpower",'
         f'"palette":"one of: {palettes}","default_format":"empty string or one of: {formats}",'
         '"temperature":0.25,"instructions":"## Analytical Lens\\n...\\n\\n## Signature Moves\\n- ...\\n\\n## Communication Style\\n...\\n\\n## Boundaries\\nNever ..."}'
     )
@@ -59,6 +61,7 @@ def _extract_draft(raw: str) -> tuple[str, AgentDraft | None]:
         draft = AgentDraft(
             name=str(parsed.get("name") or "Custom Agent").strip()[:40] or "Custom Agent",
             role=str(parsed.get("role") or "Specialist").strip()[:64] or "Specialist",
+            realm_class=normalize_realm_class(str(parsed.get("realm_class") or "")),
             tagline=str(parsed.get("tagline") or "").strip()[:160],
             palette=palette if palette in _VALID_PALETTES else "realm",
             default_format=fmt if fmt in _VALID_FORMATS else "",
@@ -78,7 +81,7 @@ def _fallback_draft(user_texts: list[str]) -> AgentDraft:
         name=short_topic[:24] or "Work Partner",
         role="Personal Specialist",
         tagline=(combined[:140] if combined else "Focused personal work assistant."),
-        palette="harriet",
+        palette="realm",
         default_format="",
         temperature=0.25,
         instructions=(

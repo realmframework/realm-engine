@@ -6,9 +6,10 @@ from pathlib import Path
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 
+from core import policy
 from core.contracts import KnowledgeChunk, WorkspaceConfig
 from core.linked_vaults import is_linked_vault, link_folder, pick_native_folder
-from features.ui import areas, workflow_routes, workspace
+from features.ui import areas, session_routes, workflow_routes, workspace
 
 
 async def _json_dict(request: Request, *, required: bool = True) -> dict[str, object]:
@@ -21,8 +22,6 @@ async def _json_dict(request: Request, *, required: bool = True) -> dict[str, ob
     if not isinstance(body, dict):
         raise HTTPException(status_code=400, detail="Provide a JSON object")
     return body
-
-
 def build_router(config: Callable[[], WorkspaceConfig], activate: Callable[[WorkspaceConfig], dict[str, object]], chunks: Callable[[], list[KnowledgeChunk]], ingest: Callable[[Path], list[KnowledgeChunk]]) -> APIRouter:
     router = APIRouter()
 
@@ -36,29 +35,30 @@ def build_router(config: Callable[[], WorkspaceConfig], activate: Callable[[Work
     def update_workspace(payload: WorkspaceConfig, request: Request) -> dict[str, object]:
         with workspace.STATE_LOCK:
             workspace.require_area(request, config())
-            return activate(payload)
-
+            try:
+                safe_payload = policy.enforce_workspace_update(payload, workspace.REPO_ROOT)
+            except PermissionError as exc:
+                raise HTTPException(status_code=403, detail=str(exc)) from exc
+            return activate(safe_payload)
     @router.get("/api/guides")
     def api_guides(request: Request, tag: str | None = None) -> list[dict[str, object]]:
         with workspace.STATE_LOCK:
             workspace.require_area(request, config())
             return workspace.group_chunks_into_guides(chunks(), tag)
-
     @router.get("/api/graph")
-    def graph(request: Request, all_areas: bool = True) -> dict[str, object]:
+    def graph(request: Request, all_areas: bool = True, brain: bool = False) -> dict[str, object]:
         with workspace.STATE_LOCK:
             active = config()
             workspace.require_area(request, active)
             selected = areas.list_areas(workspace.REPO_ROOT, active.knowledge_dir)
-            if not all_areas:
-                selected = [a for a in selected if a.name in active.active_dirs]
-            return areas.graph_payload(selected, workspace.REPO_ROOT, ingest, excluded_map=active.excluded_subfolders)
+            return areas.graph_payload(selected if all_areas else [a for a in selected if a.name in active.active_dirs], workspace.REPO_ROOT, ingest, excluded_map=active.excluded_subfolders, brain=brain)
 
     @router.post("/api/workspace/link-folder")
     async def link_existing_folder(request: Request) -> dict[str, object]:
         body = await _json_dict(request, required=False)
-        raw_path, raw_label = str(body.get("path") or "").strip(), str(body.get("label") or "").strip()
-        picked = Path(raw_path).expanduser() if raw_path else await run_in_threadpool(pick_native_folder, "Choose a local folder to link in REALM")
+        raw_path, raw_label, mode = str(body.get("path") or "").strip(), str(body.get("label") or "").strip(), str(body.get("mode") or "open").strip().lower()
+        prompt = "Add a local folder to your REALM Workspace" if mode == "add" else "Open a local project folder in REALM"
+        picked = Path(raw_path).expanduser() if raw_path else await run_in_threadpool(pick_native_folder, prompt)
         if picked is None:
             return {"cancelled": True}
 
@@ -72,7 +72,9 @@ def build_router(config: Callable[[], WorkspaceConfig], activate: Callable[[Work
                     raise HTTPException(status_code=400, detail=str(exc)) from exc
                 except OSError as exc:
                     raise HTTPException(status_code=400, detail="Could not link the selected folder") from exc
-                return {**activate(active.model_copy(update={"knowledge_dir": slug, "active_dirs": [slug]})), "cancelled": False, "linked_area": slug, "linked_path": str(resolved)}
+                next_dirs = list(dict.fromkeys([*active.active_dirs, slug])) if (mode == "add" and active.active_dirs) else [slug]
+                primary = active.knowledge_dir if (mode == "add" and active.knowledge_dir in next_dirs) else slug
+                return {**activate(active.model_copy(update={"knowledge_dir": primary, "active_dirs": next_dirs})), "cancelled": False, "linked_area": slug, "linked_path": str(resolved), "mode": mode}
         return await run_in_threadpool(_apply)
     @router.delete("/api/workspace/{folder_name}")
     def delete(folder_name: str, request: Request) -> dict[str, object]:
@@ -143,4 +145,5 @@ def build_router(config: Callable[[], WorkspaceConfig], activate: Callable[[Work
         return await run_in_threadpool(_apply)
 
     router.include_router(workflow_routes.build_router(config, chunks))
+    router.include_router(session_routes.build_router())
     return router

@@ -7,7 +7,7 @@ import pytest
 from core.contracts import KnowledgeChunk, SearchQuery
 from core.db import load_chunks, save_chunks
 from features.search.router import route_query_intent
-from features.search.service import cosine_similarity, hybrid_search, keyword_score
+from features.search.service import cosine_similarity, hybrid_search
 
 
 def make_chunk(
@@ -48,9 +48,10 @@ def test_cosine_similarity() -> None:
     assert cosine_similarity([0.0, 0.0], [1.0, 2.0]) == 0.0
 
 
-def test_keyword_score_rewards_title_and_tag_matches() -> None:
-    chunk = make_chunk(title="Hybrid Search", tags=["hybrid", "retrieval"])
-    assert keyword_score("hybrid retrieval", chunk) > keyword_score("dense", chunk)
+def test_lexical_search_rewards_title_and_tag_matches() -> None:
+    strong = make_chunk(title="Hybrid Search", tags=["retrieval"], content="Notes")
+    weak = make_chunk(title="Notes", content="Hybrid retrieval").model_copy(update={"id": "weak"})
+    assert hybrid_search(SearchQuery(query="hybrid retrieval"), [weak, strong])[0].chunk.id == strong.id
 
 
 def test_hybrid_search_filters_by_tag() -> None:
@@ -101,9 +102,9 @@ def test_hybrid_search_keyword_only_ranks_by_score() -> None:
 
 def test_hybrid_search_combines_keyword_and_vector_scores() -> None:
     chunk = make_chunk(title="Hybrid Search", content="BM25 and dense retrieval", embedding=[0.8, 0.2])
-    results = hybrid_search(SearchQuery(query="hybrid search", top_k=5), [chunk], query_embedding=[0.9, 0.1])
-    assert len(results) == 1
-    assert results[0].score > keyword_score("hybrid search", chunk)
+    query = SearchQuery(query="hybrid search", top_k=5)
+    results = hybrid_search(query, [chunk], query_embedding=[0.9, 0.1])
+    assert len(results) == 1 and results[0].score > hybrid_search(query, [chunk])[0].score
 
 
 def test_retrieval_modes_with_empty_embeddings_and_custom_top_k() -> None:

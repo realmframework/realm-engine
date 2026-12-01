@@ -118,15 +118,14 @@ async function openFileInCenterTab(docId, opts) {
   const guide = (typeof allGuides !== "undefined" && Array.isArray(allGuides)) ? allGuides.find(function (g) { return g.doc_id === docId; }) : null;
   if (!guide) { return; }
   const filename = ftFileNameOf(guide), ext = ftExtOf(filename), codeLang = ftCodeLabelFor(filename);
-  const isCode = Boolean(codeLang);
+  const isCode = Boolean(codeLang) || ext === ".txt" || ext === ".html";
   const editable = ext === ".md" || isCode;
-  const areaObj = (typeof knowledgeAreas !== "undefined" ? knowledgeAreas : []).find(function (a) { return a.name === (guide.area || activeKnowledgeArea); });
   const reuse = !pin ? centerChatTabs.find(function (tb) { return tb.kind === "file" && tb.preview && !tb.dirty && !tb.pinned; }) : null;
   const tab = reuse || { id: "ft_" + (++wbTabSeq), kind: "file" };
   Object.assign(tab, {
     docId: docId, title: filename, filename: filename, breadcrumb: ftBuildBreadcrumb(guide, filename),
-    editable: editable, isCode: isCode, codeLang: codeLang,
-    readOnly: !editable || Boolean(areaObj && areaObj.linked),
+    editable: editable, isCode: isCode, codeLang: codeLang || (ext === ".html" ? "HTML" : (ext === ".txt" ? "TEXT" : "")),
+    readOnly: !editable,
     mdMode: isCode ? "raw" : "preview", rawContent: null, dirty: false, preview: !pin, loading: false, error: "",
   });
   if (typeof snapshotActiveCenterTab === "function") { snapshotActiveCenterTab(); }
@@ -175,9 +174,11 @@ async function saveCenterFileTab(tab) {
     if (ver !== areaVersion) { return; }
     if (!res.ok) { throw new Error((saved && saved.detail) || "Could not save file."); }
     tab.dirty = false;
+    if (typeof ugSyncDesktopConfirmClose === "function") { ugSyncDesktopConfirmClose(); }
     if (typeof applyWorkspacePayload === "function") { applyWorkspacePayload(saved); }
     if (typeof loadGuidesCatalog === "function") { await loadGuidesCatalog(null); }
     if (typeof showToast === "function") { showToast(t("ed_saved_toast"), 2800); }
+    if (typeof refreshGitSidebar === "function") { refreshGitSidebar(false); }
     if (typeof renderCenterChatTabs === "function") { renderCenterChatTabs(); }
     if (activeCenterTabId === tab.id) { renderCenterFileTab(tab); }
   } catch (err) {
@@ -225,8 +226,6 @@ function renderCenterFileTab(tab) {
   if (tab.editable && tab.rawContent === null && !tab.loading && !tab.error) { loadFileTabRaw(tab); return; }
   const isCode = Boolean(tab.isCode);
   const mode = isCode ? "raw" : (tab.editable ? (tab.mdMode || "preview") : "preview");
-  const langBadge = isCode && tab.codeLang ? "<span class='cf-lang-badge'>" + escapeHtml(tab.codeLang) + "</span>" : "";
-  const roBadge = tab.readOnly ? "<span class='wb-stat-pill'>" + escapeHtml(t("md_readonly_badge")) + "</span>" : "";
   const modeSeg = tab.editable && !isCode
     ? "<div class='cf-seg' role='group' aria-label='Markdown view mode'>"
       + "<button type='button' data-cf-mode='preview' aria-pressed='" + String(mode === "preview") + "'>" + escapeHtml(t("md_mode_preview")) + "</button>"
@@ -234,7 +233,7 @@ function renderCenterFileTab(tab) {
       + "<button type='button' data-cf-mode='split' aria-pressed='" + String(mode === "split") + "'>" + escapeHtml(t("md_mode_split")) + "</button></div>"
     : "";
   const saveBtn = tab.editable && !tab.readOnly
-    ? "<button id='cf-save-btn' type='button' class='wb-btn wb-btn-sm" + (tab.dirty ? " wb-btn-primary" : "") + "'" + (tab.dirty ? "" : " disabled") + ">" + escapeHtml(t("save")) + "</button>"
+    ? "<button id='cf-save-btn' type='button' class='wb-btn wb-btn-sm cf-save-pill" + (tab.dirty ? " wb-btn-primary" : "") + "'" + (tab.dirty ? "" : " hidden") + ">" + escapeHtml(t("save")) + "</button>"
     : "";
   let bodyHtml = "";
   if (tab.loading) {
@@ -242,7 +241,10 @@ function renderCenterFileTab(tab) {
   } else if (tab.error) {
     bodyHtml = "<div class='cf-preview-pane'><div class='cf-preview-inner'><div class='wb-empty'>" + escapeHtml(tab.error) + "</div></div></div>";
   } else if (isCode) {
-    bodyHtml = "<div class='cf-code-wrap'><pre id='cf-code-gutter' class='cf-code-gutter' aria-hidden='true'>1</pre><textarea id='cf-editor-ta' class='cf-editor' spellcheck='false' wrap='off' aria-label='" + escapeHtml(tab.filename) + "'" + (tab.readOnly ? " readonly" : "") + "></textarea></div>";
+    bodyHtml = "<div class='cf-code-wrap'><pre id='cf-code-gutter' class='cf-code-gutter' aria-hidden='true'>1</pre>"
+      + "<div class='cf-code-stage'><div id='cf-active-line' class='cf-active-line' aria-hidden='true'></div>"
+      + "<pre id='cf-code-hl' class='cf-code-hl' aria-hidden='true'><code id='cf-code-hl-inner'></code></pre>"
+      + "<textarea id='cf-editor-ta' class='cf-editor cf-editor-overlay' spellcheck='false' autocorrect='off' autocapitalize='off' wrap='off' aria-label='" + escapeHtml(tab.filename) + "'" + (tab.readOnly ? " readonly" : "") + "></textarea></div></div>";
   } else {
     const edPane = mode === "raw" || mode === "split"
       ? "<div class='cf-editor-pane'><textarea id='cf-editor-ta' class='cf-editor' spellcheck='false' aria-label='" + escapeHtml(tab.filename) + "'" + (tab.readOnly ? " readonly" : "") + "></textarea></div>" : "";
@@ -251,43 +253,61 @@ function renderCenterFileTab(tab) {
     bodyHtml = edPane + pvPane;
   }
   const sbHtml = !tab.loading && !tab.error
-    ? "<div class='cf-statusbar'><span class='cf-statusbar-grp'><span id='cf-sb-pos'></span><span id='cf-sb-lines'></span></span><span class='cf-statusbar-grp'><span id='cf-sb-state'></span><span>UTF-8</span><span>" + escapeHtml(isCode ? tab.codeLang : "Markdown") + "</span></span></div>"
+    ? "<div class='cf-statusbar'><span class='cf-statusbar-grp'><span id='cf-sb-pos'></span><span id='cf-sb-lines'></span></span><span class='cf-statusbar-grp'><span id='cf-sb-state'></span><span>UTF-8</span><span class='cf-sb-lang'>" + escapeHtml(isCode ? tab.codeLang : "Markdown") + "</span></span></div>"
     : "";
-  box.innerHTML = "<div class='cf-bar'><div class='cf-crumb' title='" + escapeHtml(tab.breadcrumb) + "'>" + FT_FILE_SVG + "<span>" + escapeHtml(tab.breadcrumb) + "</span>" + langBadge + roBadge + "</div>"
-    + "<div class='cf-controls'><span id='cf-status' class='cf-status'></span>" + modeSeg + saveBtn
-    + "<button id='cf-copilot-btn' type='button' class='wb-btn wb-btn-sm'>✦ " + escapeHtml(t("md_copilot_btn")) + "</button></div></div>"
+  box.innerHTML = "<div class='cf-bar'><div class='cf-crumb' title='" + escapeHtml(tab.breadcrumb) + "'>" + FT_FILE_SVG + "<span>" + escapeHtml(tab.breadcrumb) + "</span></div>"
+    + "<div class='cf-controls'><span id='cf-status' class='cf-status'></span>" + modeSeg + saveBtn + "</div></div>"
     + "<div class='cf-body" + (mode === "split" ? " is-split" : "") + "'>" + bodyHtml + "</div>" + sbHtml;
   box.querySelectorAll("[data-cf-mode]").forEach(function (b) {
     b.addEventListener("click", function () { tab.mdMode = b.getAttribute("data-cf-mode") || "preview"; renderCenterFileTab(tab); });
   });
   const ta = document.getElementById("cf-editor-ta"), gutter = document.getElementById("cf-code-gutter");
+  const hlPre = document.getElementById("cf-code-hl"), hlCode = document.getElementById("cf-code-hl-inner"), actLine = document.getElementById("cf-active-line");
   if (ta) {
     ta.value = tab.rawContent || "";
-    if (gutter) { ftSyncGutter(gutter, ta.value); ta.addEventListener("scroll", function () { gutter.scrollTop = ta.scrollTop; }); }
-    const syncCursor = function () { ftUpdateStatusBar(tab, ta); };
-    ta.addEventListener("click", syncCursor); ta.addEventListener("keyup", syncCursor); ta.addEventListener("select", syncCursor);
+    const syncCode = function () {
+      if (isCode && typeof ftSyncCodeVisuals === "function") { ftSyncCodeVisuals(ta, hlCode, hlPre, gutter, actLine, tab.codeLang); }
+      else if (gutter) { ftSyncGutter(gutter, ta.value); }
+      ftUpdateStatusBar(tab, ta);
+    };
+    syncCode();
+    ta.addEventListener("scroll", function () {
+      if (gutter) { gutter.scrollTop = ta.scrollTop; }
+      if (hlPre) { hlPre.scrollTop = ta.scrollTop; hlPre.scrollLeft = ta.scrollLeft; }
+      if (isCode && typeof ftSyncCodeVisuals === "function") { ftSyncCodeVisuals(ta, null, hlPre, gutter, actLine, tab.codeLang); }
+    });
+    ta.addEventListener("click", syncCode); ta.addEventListener("keyup", syncCode); ta.addEventListener("select", syncCode);
     ta.addEventListener("input", function () {
       tab.rawContent = ta.value;
-      if (gutter) { ftSyncGutter(gutter, ta.value); }
-      if (!tab.dirty && !tab.readOnly) { tab.dirty = true; tab.preview = false; const sb = document.getElementById("cf-save-btn"); if (sb) { sb.disabled = false; sb.classList.add("wb-btn-primary"); } if (typeof renderCenterChatTabs === "function") { renderCenterChatTabs(); } renderWorkspaceFilesTree(); }
-      ftUpdateStatusBar(tab, ta);
+      if (!tab.dirty && !tab.readOnly) { tab.dirty = true; tab.preview = false; const sb = document.getElementById("cf-save-btn"); if (sb) { sb.hidden = false; sb.disabled = false; sb.classList.add("wb-btn-primary"); } if (typeof renderCenterChatTabs === "function") { renderCenterChatTabs(); } renderWorkspaceFilesTree(); }
+      syncCode();
       const pv = document.getElementById("cf-preview-inner");
-      if (pv) { pv.innerHTML = formatMarkdown(ftStripFrontmatter(tab.rawContent)); }
+      if (pv) { pv.innerHTML = formatMarkdown(ftStripFrontmatter(tab.rawContent)); if (typeof bindMarkdownLinks === "function") { bindMarkdownLinks(pv, tab.docId, null); } }
     });
     ta.addEventListener("keydown", function (e) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveCenterFileTab(tab); }
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "s") { e.preventDefault(); saveCenterFileTab(tab); }
       else if (e.key === "Tab" && !tab.readOnly) {
         e.preventDefault();
         const s = ta.selectionStart, end = ta.selectionEnd;
         ta.value = ta.value.slice(0, s) + "  " + ta.value.slice(end);
         ta.selectionStart = ta.selectionEnd = s + 2;
         ta.dispatchEvent(new Event("input"));
+      } else if (e.key === "Enter" && isCode && !tab.readOnly && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        const s = ta.selectionStart, end = ta.selectionEnd;
+        const lineStart = ta.value.lastIndexOf("\n", s - 1) + 1, curLine = ta.value.slice(lineStart, s);
+        const baseIndent = (curLine.match(/^\s*/) || [""])[0], extra = /[{:(\[]\s*$/.test(curLine) ? "  " : "";
+        const ins = "\n" + baseIndent + extra;
+        ta.value = ta.value.slice(0, s) + ins + ta.value.slice(end);
+        ta.selectionStart = ta.selectionEnd = s + ins.length;
+        ta.dispatchEvent(new Event("input"));
       }
     });
   }
-  const sBtn = document.getElementById("cf-save-btn"), cBtn = document.getElementById("cf-copilot-btn");
+  const initPv = document.getElementById("cf-preview-inner");
+  if (initPv && typeof bindMarkdownLinks === "function") { bindMarkdownLinks(initPv, tab.docId, null); }
+  const sBtn = document.getElementById("cf-save-btn");
   if (sBtn) { sBtn.addEventListener("click", function () { saveCenterFileTab(tab); }); }
-  if (cBtn) { cBtn.addEventListener("click", function () { if (typeof openCopilotForCurrentContext === "function") { openCopilotForCurrentContext(); } }); }
   ftUpdateStatusBar(tab, ta);
   renderWorkspaceFilesTree();
   if (typeof syncCopilotContextUI === "function") { syncCopilotContextUI(); }
@@ -297,7 +317,7 @@ function bindFileTabUX() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
   const nBtn = document.getElementById("tree-new-note-btn"), rBtn = document.getElementById("tree-refresh-btn"), cBtn = document.getElementById("tree-collapse-btn");
   if (nBtn) { nBtn.addEventListener("click", function () { if (typeof openNewNoteModal === "function") { openNewNoteModal(); } }); }
-  if (rBtn) { rBtn.addEventListener("click", async function () { const p = document.getElementById("ft-options-menu"); if (p && p.hidePopover) { try { p.hidePopover(); } catch (_e) {} } if (typeof loadGuidesCatalog === "function") { await loadGuidesCatalog(null); } renderWorkspaceFilesTree(); }); }
+  if (rBtn) { rBtn.addEventListener("click", async function () { const p = document.getElementById("ft-options-menu"); if (p && typeof safeHidePopover === "function") { safeHidePopover(p); } if (typeof loadGuidesCatalog === "function") { await loadGuidesCatalog(null); } renderWorkspaceFilesTree(); }); }
   if (cBtn) { cBtn.addEventListener("click", function () { ftExpanded.clear(); renderWorkspaceFilesTree(); }); }
   renderWorkspaceFilesTree();
 }

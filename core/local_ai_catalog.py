@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import platform
+import subprocess
 import sys
 from urllib.parse import urlparse
 
@@ -64,6 +65,15 @@ MODEL_PRESETS: tuple[LocalAiModelPreset, ...] = (
 )
 
 MODEL_BY_ID: dict[str, LocalAiModelPreset] = {p.id: p for p in MODEL_PRESETS}
+_PRESET_DISPLAY: dict[str, tuple[str, str, str]] = {
+    "ultra-qwen35-2b": ("Qwen3.5 2B", "unsloth/Qwen3.5-2B-GGUF", "Q4_K_M"),
+    "compact-qwen35-4b": ("Qwen3.5 4B", "unsloth/Qwen3.5-4B-GGUF", "Q4_K_M"),
+    "balanced-qwen35-9b": ("Qwen3.5 9B", "unsloth/Qwen3.5-9B-GGUF", "Q4_K_M"),
+    "advanced-ministral3-14b": ("Ministral 3 14B Instruct (2512)", "unsloth/Ministral-3-14B-Instruct-2512-GGUF", "Q4_K_M"),
+    "flagship-muse-glimmer-30b": ("Muse Glimmer 30B", "meta-models/Muse-Glimmer-30B-GGUF", "Q4_K_M"),
+}
+def preset_meta(preset: LocalAiModelPreset) -> tuple[str, str, str]:
+    return _PRESET_DISPLAY.get(preset.id, (preset.filename.removesuffix(".gguf"), "", "GGUF"))
 
 
 def is_allowed_download_url(raw_url: str) -> bool:
@@ -74,12 +84,22 @@ def is_allowed_download_url(raw_url: str) -> bool:
     return host in ALLOWED_DOWNLOAD_HOSTS or host.endswith((".hf.co", ".githubusercontent.com"))
 
 
+def _is_macos_rosetta() -> bool:
+    try:
+        proc = subprocess.run(["/usr/sbin/sysctl", "-n", "sysctl.proc_translated"], capture_output=True, text=True, timeout=2, check=False)
+        return proc.returncode == 0 and proc.stdout.strip() == "1"
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def detect_platform_key(plat: str | None = None, arch: str | None = None) -> LocalAiPlatformKey | None:
     os_name = (plat or sys.platform).lower()
     machine = (arch or platform.machine()).lower()
     is_arm, is_x64 = machine in {"arm64", "aarch64"}, machine in {"x86_64", "amd64"}
     if os_name == "darwin":
-        return "macos-arm64" if is_arm else ("macos-x64" if is_x64 else None)
+        if is_arm or (is_x64 and plat is None and arch is None and _is_macos_rosetta()):
+            return "macos-arm64"
+        return "macos-x64" if is_x64 else None
     if os_name == "win32":
         return "win-vulkan-arm64" if is_arm else ("win-vulkan-x64" if is_x64 else None)
     if os_name.startswith("linux"):
@@ -114,16 +134,16 @@ def compute_runtime_limits(ram_gb: int, profile: LocalAiProfile, preset: LocalAi
     return threads, preset.default_ctx_eco, 5
 
 
-def build_llama_server_args(binary: str, model: str, port: int, token: str, ctx: int, threads: int, reasoning: bool, use_cpu: bool) -> list[str]:
+def build_llama_server_args(binary: str, model: str, port: int, key_file: str, ctx: int, threads: int, reasoning: bool, use_cpu: bool) -> list[str]:
     """Build hardened, loopback-only llama-server launch arguments."""
     args = [
-        binary, "--model", model, "--host", "127.0.0.1", "--port", str(port), "--api-key", token,
+        binary, "--model", model, "--host", "127.0.0.1", "--port", str(port), "--api-key-file", key_file,
         "--ctx-size", str(ctx), "--threads", str(threads), "--threads-batch", str(threads),
         "--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "--jinja", "--no-webui", "--parallel", "1",
         "--n-gpu-layers", "0" if use_cpu else "99",
     ]
     if reasoning:
-        args.extend(["--reasoning-format", "auto"])
+        args.extend(["--reasoning-format", "auto", "--reasoning-budget", "384", "--reasoning-budget-message", "Now give a clear, direct answer."])
     if use_cpu:
         args.extend(["--device", "none"])
     return args

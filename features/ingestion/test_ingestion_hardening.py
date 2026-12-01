@@ -87,3 +87,25 @@ def test_embedder_cooldown_status_check_and_index_sorting(monkeypatch: pytest.Mo
     assert vecs == [[1.0, 0.0], [0.0, 1.0]]
     c = KnowledgeChunk(id="c1", title="T", content="Body", tags=[], file_path="a.md")
     assert embedder.hydrate_embeddings([c], [], embed_missing=False)[0].id == "c1"
+
+
+def test_ingest_directory_prunes_ignored_dirs_without_descending(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    (tmp_path / "readme.md").write_text("# Hello\nWorld\n", encoding="utf-8")
+    nm = tmp_path / "node_modules" / "deep_pkg"
+    nm.mkdir(parents=True)
+    (nm / "ignored.md").write_text("# Should Never Be Visited\n", encoding="utf-8")
+    git_dir = tmp_path / ".git" / "objects"
+    git_dir.mkdir(parents=True)
+    (git_dir / "obj.txt").write_text("git", encoding="utf-8")
+    visited: list[str] = []
+    orig_walk = service.os.walk
+
+    def _spy_walk(top: Path, **kw: object) -> object:
+        for r, d, f in orig_walk(top, **kw):  # type: ignore[arg-type]
+            visited.append(Path(r).name)
+            yield r, d, f
+
+    monkeypatch.setattr(service.os, "walk", _spy_walk)
+    chunks = service.ingest_directory(tmp_path, read_only=True)
+    assert len(chunks) == 1 and chunks[0].doc_id == "readme"
+    assert "node_modules" not in visited and "deep_pkg" not in visited and ".git" not in visited

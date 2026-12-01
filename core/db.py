@@ -2,7 +2,8 @@
 
 import json
 import os
-import shutil
+import stat
+import time
 from contextlib import suppress
 from datetime import UTC, datetime
 from pathlib import Path
@@ -13,6 +14,18 @@ from core.logging_config import get_logger
 
 CHUNK_SCHEMA_VERSION = 1
 _LOG = get_logger("db")
+
+
+def replace_with_retry(src: Path, dst: Path, retries: int = 5) -> None:
+    """Atomically replace ``dst`` with ``src``, retrying transient Windows AV/indexer locks."""
+    for attempt in range(retries):
+        try:
+            src.replace(dst)
+            return
+        except PermissionError:
+            if os.name != "nt" or attempt + 1 >= retries:
+                raise
+            time.sleep(0.03 * (attempt + 1))
 
 
 def atomic_write_bytes(path: Path, data: bytes, *, mode: int | None = None) -> None:
@@ -34,7 +47,7 @@ def atomic_write_bytes(path: Path, data: bytes, *, mode: int | None = None) -> N
                 os.fsync(handle.fileno())
         if mode is not None and os.name != "nt":
             os.chmod(tmp_path, mode)
-        tmp_path.replace(path)
+        replace_with_retry(tmp_path, path)
     except Exception:
         if tmp_path is not None:
             with suppress(OSError):
@@ -61,10 +74,9 @@ def backup_corrupt_file(path: Path, *, mode: int | None = None) -> Path | None:
             backup = path.with_name(f"{path.name}.corrupt.{stamp}.{os.getpid()}")
     if backup.is_symlink():
         return None
-    with suppress(OSError):
-        shutil.copy2(path, backup)
-        if mode is not None and os.name != "nt":
-            os.chmod(backup, mode)
+    with suppress(OSError, ValueError):
+        eff_mode = mode if mode is not None else (stat.S_IMODE(path.stat().st_mode) if os.name != "nt" else None)
+        atomic_write_bytes(backup, path.read_bytes(), mode=eff_mode)
         _LOG.warning("Backed up corrupted store %s to %s", path.name, backup.name)
         return backup
     return None
@@ -89,14 +101,19 @@ def save_chunks(
     atomic_write_text(db_path, json.dumps(payload))
 
 
-def load_chunks_meta(db_path: Path) -> tuple[list[KnowledgeChunk], dict[str, object]]:
+def load_chunks_meta(db_path: Path, *, repair: bool = True) -> tuple[list[KnowledgeChunk], dict[str, object]]:
     """Load chunks plus cache metadata, backing up corrupt cache files cleanly."""
-    if not db_path.is_file() or db_path.is_symlink():
+    if repair and (not db_path.is_file() or db_path.is_symlink()):
         return [], {}
     try:
-        payload = json.loads(db_path.read_text(encoding="utf-8"))
+        if repair:
+            payload = json.loads(db_path.read_text(encoding="utf-8"))
+        else:
+            from core.contained_io import read_contained_file
+            payload = json.loads(read_contained_file(db_path.parent.absolute(), Path(db_path.name), 64 * 1024 * 1024))
         if not isinstance(payload, dict) or not isinstance(payload.get("chunks"), list):
-            backup_corrupt_file(db_path)
+            if repair:
+                backup_corrupt_file(db_path)
             return [], {}
         meta: dict[str, object] = {
             "schema_version": int(payload.get("schema_version") or 1),
@@ -105,8 +122,9 @@ def load_chunks_meta(db_path: Path) -> tuple[list[KnowledgeChunk], dict[str, obj
             "embedding_dim": int(payload.get("embedding_dim") or 0),
         }
         return [KnowledgeChunk.model_validate(chunk) for chunk in payload["chunks"]], meta
-    except (ValueError, TypeError):
-        backup_corrupt_file(db_path)
+    except (ValueError, TypeError, OverflowError, RecursionError):
+        if repair:
+            backup_corrupt_file(db_path)
         return [], {}
     except OSError:
         return [], {}

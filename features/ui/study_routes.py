@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 
-from core import study_ai, study_cards
+from core import policy, study_ai, study_cards
 from core.contracts import KnowledgeChunk, TutorConfig, WorkspaceConfig
 from core.linked_vaults import cache_study_path
 from core.scope import matches_scope
@@ -17,7 +17,7 @@ StreamMessagesFn = Callable[..., AsyncIterator[dict[str, object]]]
 def _study_paths(area_name: str) -> tuple[Path, Path]:
     return cache_study_path(area_name, study_ai.DECK_FILENAME, workspace.REPO_ROOT), cache_study_path(area_name, study_cards.PROGRESS_FILENAME, workspace.REPO_ROOT)
 def build_router(config: Callable[[], WorkspaceConfig], chunks: Callable[[], list[KnowledgeChunk]], stream_messages: StreamMessagesFn | None = None) -> APIRouter:
-    router = APIRouter()
+    router = APIRouter(dependencies=[policy.module_access("learning_craft", lambda: workspace.REPO_ROOT)])
     @router.get("/api/study/deck")
     def get_study_deck(request: Request, doc_id: str | None = None, subfolder: str | None = None, limit: int = 24) -> dict[str, object]:
         with workspace.STATE_LOCK:

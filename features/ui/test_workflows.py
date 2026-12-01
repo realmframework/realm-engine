@@ -1,9 +1,35 @@
 """Tests for Phase 3: Chat Branching (Fork), Cross-Examine markup, and Contradiction / Gap Scan."""
 
+from collections.abc import AsyncIterator
+
+import pytest
 from fastapi.testclient import TestClient
 
-from core.contracts import KnowledgeChunk
+from core.contracts import KnowledgeChunk, TutorConfig
 from core.vault_analysis import analyze_workspace_gaps
+from features.ui import app as ui_app
+
+
+@pytest.mark.parametrize("failed", [False, True])
+def test_internal_agent_handoff_uses_desktop_stream_contract(area_client: TestClient, monkeypatch: pytest.MonkeyPatch, failed: bool) -> None:
+    async def stream(messages: list[dict[str, str]], config: TutorConfig, *, max_tokens: int) -> AsyncIterator[dict[str, object]]:
+        assert isinstance(config, TutorConfig) and max_tokens > 0
+        assert messages[0]["role"] == "system" and "Check this draft" in messages[1]["content"]
+        yield {"type": "token", "delta": "The source supports "}
+        if failed:
+            yield {"type": "error", "detail": "Synthetic provider error."}
+        else:
+            yield {"type": "token", "delta": "the conclusion."}
+
+    monkeypatch.setattr(ui_app, "stream_messages_events", stream)
+    with TestClient(ui_app._build_local_app()) as client:
+        response = client.post("/api/a2a/delegate", json={"from_agent": "saga", "to_agent": "wasp", "task": "Check this draft", "mode": "auto"})
+    assert response.status_code == 200, response.text
+    handoff = response.json()["handoff"]
+    if failed:
+        assert handoff["status"] == "dry_run" and "Synthetic provider error." in handoff["output"]
+    else:
+        assert handoff["status"] == "completed" and handoff["output"] == "The source supports the conclusion."
 
 
 def test_vault_gap_analyzer_detects_conflicts_duplicates_and_orphans() -> None:
@@ -49,22 +75,22 @@ def test_chat_fork_and_gap_scan_endpoints(area_client: TestClient) -> None:
 
 
 def test_cross_examine_agent_override_and_instruction_prefix(area_client: TestClient) -> None:
-    assert area_client.post("/api/agents/select", json={"agent_id": "plague"}).status_code == 200
+    assert area_client.post("/api/agents/select", json={"agent_id": "salander"}).status_code == 200
     t1 = area_client.post("/api/chats/cx/turn", json={"query": "First question", "ask_tutor": False})
-    assert t1.status_code == 200 and t1.json()["turns"][0]["agent_id"] == "plague"
-    assert t1.json()["turns"][0]["agent_name"] == "Plague"
+    assert t1.status_code == 200 and t1.json()["turns"][0]["agent_id"] == "salander"
+    assert t1.json()["turns"][0]["agent_name"] == "Salander"
     t2 = area_client.post(
         "/api/chats/cx/turn",
         json={
-            "query": "Second opinion from Annika — First question",
-            "agent_id": "annika",
-            "instruction_prefix": "Critically verify Plague's previous answer.",
+            "query": "Second opinion from Erika — First question",
+            "agent_id": "erika",
+            "instruction_prefix": "Critically verify Salander's previous answer.",
             "ask_tutor": False,
         },
     )
     assert t2.status_code == 200
     turns = t2.json()["turns"]
-    assert turns[0]["agent_name"] == "Plague"
-    assert turns[1]["agent_id"] == "annika" and turns[1]["agent_name"] == "Annika"
-    assert turns[1]["query"] == "Second opinion from Annika — First question"
+    assert turns[0]["agent_name"] == "Salander"
+    assert turns[1]["agent_id"] == "erika" and turns[1]["agent_name"] == "Erika"
+    assert turns[1]["query"] == "Second opinion from Erika — First question"
     assert "Critically verify" not in turns[1]["query"]

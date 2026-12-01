@@ -1,5 +1,6 @@
 """Workspace-scoped callbacks bridging Workflow Engine nodes to Library, Slides, Board & Impact."""
 
+import asyncio
 import re
 import uuid
 from collections.abc import Callable, Sequence
@@ -7,7 +8,14 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
-from core.ai_stream import require_local_policy
+from core import model_routing
+from core.agent_presets import AgentPersona
+from core.ai_stream import (
+    StreamMessagesFn,
+    collect_stream_text,
+    require_local_policy,
+    resolve_background_provider,
+)
 from core.contracts import KnowledgeChunk, SearchQuery, WorkspaceConfig
 from core.db import atomic_write_bytes, atomic_write_text
 from core.linked_vaults import is_linked_vault
@@ -33,9 +41,11 @@ def build_workflow_callbacks(
     export_deck_bytes: Callable[..., tuple[bytes, str, str, object]],
     add_tasks_from_text: Callable[[str, str, str, Path | None], int],
     log_workflow_impact: Callable[[str, Path | None, str, str, str], str],
+    social_atomize: Callable[[str, str, str], str] | None = None,
+    mcp_reviewed_tool: Callable[[str, str, dict[str, object], dict[str, object]], str] | None = None,
+    mcp_target: Callable[[str], dict[str, object]] | None = None,
 ) -> dict[str, object]:
     area = cfg.knowledge_dir
-    _ = cloud_guard
 
     def _vault_search(query: str, top_k: int) -> str:
         chunks = get_index()
@@ -86,8 +96,27 @@ def build_workflow_callbacks(
         "vault_search": _vault_search,
         "stream_messages": stream_messages,
         "cloud_guard": _guard,
+        "decision_guard": cloud_guard,
         "extract_tasks": lambda txt, pid: add_tasks_from_text(area, txt, pid, workspace.REPO_ROOT),
         "generate_slides": _generate_slides,
         "save_guide": _save_guide,
         "log_impact": lambda what, eff, tag: log_workflow_impact(area, workspace.REPO_ROOT, what, eff, tag),
+        **({"social_atomize": social_atomize} if social_atomize is not None else {}),
+        **({"mcp_reviewed_tool": mcp_reviewed_tool, "mcp_target": mcp_target} if mcp_reviewed_tool is not None else {}),
     }
+
+
+def build_a2a_llm_runner(
+    get_config: Callable[[], WorkspaceConfig],
+    stream_messages: StreamMessagesFn,
+) -> Callable[[AgentPersona, str, str], str]:
+    """Run a single grounded A2A specialist handoff through the configured local/cloud model."""
+    def _run(agent: AgentPersona, system_prompt: str, user_brief: str) -> str:
+        cfg = get_config()
+        local_provider, local_model = resolve_background_provider(cfg)
+        prov, model, key, _, _ = model_routing.resolve_agent_model(agent, cfg, local_provider, local_model, None)
+        require_local_policy(cfg, prov, model)
+        tcfg = workspace.build_tutor_config(prov, model, key, agent.temperature)
+        messages = [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_brief}]
+        return asyncio.run(collect_stream_text(stream_messages, messages, tcfg, require_answer=True)).strip()
+    return _run

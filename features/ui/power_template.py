@@ -17,7 +17,7 @@ POWER_MODAL_HTML: str = r"""<dialog id="briefing-modal" closedby="any" aria-labe
   </div>
   <div class="comfort-two-col bg-[#04060F] p-1 rounded-xl border border-white/10 shrink-0" role="group" aria-label="Briefing style">
     <button id="br-mode-solo" type="button" aria-pressed="true" data-br-mode="solo" data-i18n="br_mode_solo" class="py-1.5 px-3 rounded-lg text-xs font-medium bg-[#4BB8E8] text-[#04060F] transition">Solo (Active Agent)</button>
-    <button id="br-mode-duo" type="button" aria-pressed="false" data-br-mode="duo" data-i18n="br_mode_duo" class="py-1.5 px-3 rounded-lg text-xs font-medium text-[#A0B0C8] hover:text-[#EEF2F8] transition">Two-Voice Duo (Blomkvist &amp; Lisbeth)</button>
+    <button id="br-mode-duo" type="button" aria-pressed="false" data-br-mode="duo" data-i18n="br_mode_duo" class="py-1.5 px-3 rounded-lg text-xs font-medium text-[#A0B0C8] hover:text-[#EEF2F8] transition">Two-Voice Duo (Mikael &amp; Lisbeth)</button>
   </div>
   <div class="flex items-center justify-between gap-2 flex-wrap shrink-0">
     <p id="br-status" role="status" class="text-xs text-[#A0B0C8]"></p>

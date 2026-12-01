@@ -4,9 +4,9 @@ SHELL_SCRIPT: str = r"""
 let activeRailSection = "chat";
 
 function closeShellPopovers() {
-  ["rail-status-popover", "wb-more-menu", "bottom-panel-more-menu"].forEach(function (id) {
+  ["rail-status-popover", "wb-more-menu", "bottom-panel-more-menu", "cp-options-popover", "bp-bm-popover", "bp-vault-popover", "term-snippets-popover"].forEach(function (id) {
     const el = document.getElementById(id);
-    if (el && el.matches && el.matches(":popover-open") && el.hidePopover) { try { el.hidePopover(); } catch (_e) {} }
+    if (el && typeof safeHidePopover === "function") { safeHidePopover(el); }
   });
 }
 
@@ -17,8 +17,9 @@ function updateTopbarContext() {
   if (agEl) { agEl.textContent = typeof activeAgentName === "function" ? activeAgentName() : "Saga"; }
   const activeTimer = typeof impState !== "undefined" && impState && impState.active_timer;
   const hms = typeof fmtHMS === "function" && typeof impTimerClientSecs !== "undefined" ? fmtHMS(impTimerClientSecs) : "00:00:00";
+  const workOn = typeof isModuleEnabled !== "function" || isModuleEnabled("work_os");
   if (tmEl) { tmEl.textContent = activeTimer ? hms : "00:00"; }
-  if (topTm) { topTm.hidden = !activeTimer; topTm.textContent = hms; }
+  if (topTm) { topTm.hidden = !(activeTimer && workOn); topTm.textContent = hms; }
   if (typeof syncGlobalControlsWidth === "function") { syncGlobalControlsWidth(); }
   const dot = document.getElementById("rail-work-dot");
   if (dot) {
@@ -46,8 +47,8 @@ function renderDrawerDynamicLists() {
   if (agList && typeof agentTeam !== "undefined" && Array.isArray(agentTeam)) {
     agList.innerHTML = agentTeam.map(function (ag) {
       const act = typeof activeAgentId !== "undefined" && activeAgentId === ag.id;
-      const col = typeof paletteColorsFor === "function" ? paletteColorsFor(ag.palette).accent : "#4BB8E8";
-      return "<button type='button' data-drawer-agent='" + escapeHtml(ag.id) + "' class='drawer-item" + (act ? " is-active" : "") + "'><span class='drawer-item-lead'><span class='w-2 h-2 rounded-full shrink-0' style='background:" + escapeHtml(col) + "'></span><span>" + escapeHtml(ag.name) + "</span></span><span class='drawer-badge'>" + escapeHtml((ag.role || "").split(" ")[0]) + "</span></button>";
+      const col = typeof paletteColorsFor === "function" ? agentPaletteColors(ag).accent : "#4BB8E8";
+      return "<button type='button' data-drawer-agent='" + escapeHtml(ag.id) + "' class='drawer-item" + (act ? " is-active" : "") + "' title='" + escapeHtml(ag.tagline || ag.role || ag.name) + "'><span class='drawer-item-lead'><span class='w-2 h-2 rounded-full shrink-0' style='background:" + escapeHtml(col) + "'></span><span>" + escapeHtml(ag.name) + "</span></span></button>";
     }).join("");
     agList.querySelectorAll("[data-drawer-agent]").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -59,7 +60,8 @@ function renderDrawerDynamicLists() {
 }
 
 function setActiveRailSection(section, navigate) {
-  const safe = ["chat", "files", "library", "graph", "work", "workflows", "studio"].includes(section) ? section : "chat";
+  let safe = ["chat", "files", "git", "library", "graph", "work", "workflows", "studio"].includes(section) ? section : "chat";
+  if (typeof isModuleEnabled === "function" && ((safe === "work" && !isModuleEnabled("work_os")) || (safe === "workflows" && !isModuleEnabled("workflows")))) { safe = "chat"; }
   const isDirect = safe === "library" || safe === "graph";
   activeRailSection = safe;
   document.querySelectorAll("[data-rail-section]").forEach(function (btn) {
@@ -67,11 +69,12 @@ function setActiveRailSection(section, navigate) {
     if (active) { btn.setAttribute("aria-current", "page"); } else { btn.removeAttribute("aria-current"); }
   });
   const drawerTarget = isDirect ? "files" : safe;
-  ["chat", "files", "work", "workflows", "studio"].forEach(function (name) {
+  ["chat", "files", "git", "work", "workflows", "studio"].forEach(function (name) {
     const p = document.getElementById("drawer-panel-" + name);
     if (p) { p.hidden = name !== drawerTarget; }
   });
   if (drawerTarget === "files" && typeof renderWorkspaceFilesTree === "function") { renderWorkspaceFilesTree(); }
+  if (drawerTarget === "git" && typeof refreshGitSidebar === "function") { refreshGitSidebar(true); }
   if (navigate) {
     const narrow = typeof sidebarNarrowMq !== "undefined" && sidebarNarrowMq.matches;
     if (isDirect) {
@@ -122,6 +125,18 @@ function handleShellAction(act) {
   else if (act === "briefing" && typeof openBriefingModal === "function") { openBriefingModal({}); }
   else if (act === "link-folder" && typeof linkExistingFolder === "function") { linkExistingFolder(); }
   else if (act === "settings" && typeof openSettings === "function") { openSettings("workspace"); }
+  else if (act === "check-updates" && typeof openSettings === "function") { openSettings("updates"); checkForAppUpdates(); }
+  else if (act === "modules" && typeof openModulesHub === "function") { openModulesHub(); }
+  else if (act === "memory" && typeof openMemoryHub === "function") { openMemoryHub("briefings"); }
+  else if (act === "forge" && typeof openForgeHub === "function") { openForgeHub("skills"); }
+  else if (act === "health" && typeof openHealthHub === "function") { openHealthHub("today"); }
+  else if (act === "requirements" && typeof openRequirementsHub === "function") { openRequirementsHub("catalog"); }
+  else if (act === "seo" && typeof openSeoHub === "function") { openSeoHub("audit"); }
+  else if (act === "programming" && typeof openProgrammingHub === "function") { openProgrammingHub("git"); }
+  else if (act === "browser" && typeof openBrowserHub === "function") { openBrowserHub(""); }
+  else if (act === "channels" && typeof openChannelsHub === "function") { openChannelsHub("inbox"); }
+  else if (act === "social" && typeof openSocialStudio === "function") { openSocialStudio("atomize"); }
+  else if (act === "finance" && typeof openFinanceStudio === "function") { openFinanceStudio("expenses"); }
   else if (act === "guide" && typeof openGuideModal === "function") { openGuideModal(); }
   else if (act === "new-note" && typeof openNewNoteModal === "function") { openNewNoteModal(); }
   else if (act === "upload" && typeof openUploadDialog === "function") { openUploadDialog(); }
@@ -135,6 +150,29 @@ function handleShellAction(act) {
   }
 }
 
+window.realmDesktopMenu = async function (act, arg) {
+  closeShellPopovers();
+  if (act === "open-folder" && typeof linkExistingFolder === "function") { linkExistingFolder("open"); }
+  else if (act === "add-folder" && typeof linkExistingFolder === "function") { linkExistingFolder("add"); }
+  else if (act === "new-workspace" && typeof openNewAreaDialog === "function") { openNewAreaDialog(); }
+  else if (act === "open-area" && arg && typeof switchKnowledgeArea === "function") { if (typeof closeAllCanvasSurfaces === "function" && !await closeAllCanvasSurfaces()) { return; } switchKnowledgeArea(arg); }
+  else if (act === "close-workspace" && typeof setFreeChatMode === "function") { setFreeChatMode(true, false); }
+  else if (act === "save-file" && typeof saveCenterFileTab === "function" && typeof centerChatTabs !== "undefined") {
+    const cur = centerChatTabs.find(function (tb) { return tb.id === activeCenterTabId; });
+    if (cur && cur.kind === "file") { saveCenterFileTab(cur); }
+  } else if (act === "close-tab" && typeof closeCenterChatTab === "function" && typeof activeCenterTabId !== "undefined") { closeCenterChatTab(activeCenterTabId); }
+  else if (act === "section" && arg) { if (typeof closeAllCanvasSurfaces === "function" && !await closeAllCanvasSurfaces()) { return; } setActiveRailSection(arg, true); }
+  else if (act === "split-chat" && typeof openSplitChat === "function") { if (typeof closeAllCanvasSurfaces === "function" && !await closeAllCanvasSurfaces()) { return; } openSplitChat({}); }
+  else if (act === "toggle-left" && typeof toggleContextDrawer === "function") { toggleContextDrawer(); }
+  else if (act === "toggle-right" && typeof setRightSidebarOpen === "function" && typeof wbLayout !== "undefined") { setRightSidebarOpen(!wbLayout.rightOpen); }
+  else if (act === "toggle-bottom" && typeof toggleBottomPanel === "function") { toggleBottomPanel(); }
+  else if (act === "terminal" && typeof toggleBottomPanel === "function") { toggleBottomPanel("terminal"); }
+  else if (act === "new-terminal") { if (typeof openBottomPanel === "function") { openBottomPanel("terminal"); } if (typeof createTerminalSession === "function") { createTerminalSession(); } }
+  else if (act === "quick-search" && typeof openCommandPalette === "function") { openCommandPalette(); }
+  else if (act === "reveal-file" && typeof ftRevealActiveFile === "function") { ftRevealActiveFile(); }
+  else { handleShellAction(act); }
+};
+
 function bindSpatialShellUX() {
   const railTog = document.getElementById("rail-drawer-toggle");
   if (railTog) { railTog.addEventListener("click", function () { toggleContextDrawer(); }); }
@@ -143,7 +181,9 @@ function bindSpatialShellUX() {
       const sec = btn.getAttribute("data-rail-section") || "chat";
       const inMobileStrip = Boolean(btn.closest("#mobile-rail-strip"));
       const isDirect = sec === "library" || sec === "graph";
-      if (!inMobileStrip && !isDirect && sec === activeRailSection && sec !== "chat" && sec !== "work" && !desktopDrawerCollapsed) { toggleContextDrawer(false); return; }
+      const closedPage = Boolean(window._realmClosedCanvasOnRail);
+      window._realmClosedCanvasOnRail = false;
+      if (!closedPage && !inMobileStrip && !isDirect && sec === activeRailSection && sec !== "chat" && sec !== "work" && !desktopDrawerCollapsed) { toggleContextDrawer(false); return; }
       setActiveRailSection(sec, !inMobileStrip || isDirect);
     });
   });
@@ -156,6 +196,7 @@ function bindSpatialShellUX() {
     bindAnchoredPopover("rail-status-popover", "rail-status-btn", { side: "right", align: "bottom" });
     bindAnchoredPopover("wb-more-menu", "wb-more-btn", { align: "right" });
     bindAnchoredPopover("bottom-panel-more-menu", "bottom-panel-more-btn", { align: "right" });
+    bindAnchoredPopover("cp-options-popover", "cp-options-btn", { align: "right", containerId: "inspector-sidebar" });
   }
   const stPop = document.getElementById("rail-status-popover");
   if (stPop) { stPop.addEventListener("toggle", function () { updateTopbarContext(); }); }

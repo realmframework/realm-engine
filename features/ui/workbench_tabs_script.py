@@ -42,7 +42,7 @@ function populateAgentSelect(sel, selectedId) {
   if (!sel) { return ""; }
   const list = typeof agentTeam !== "undefined" && Array.isArray(agentTeam) && agentTeam.length
     ? agentTeam
-    : [{ id: "saga", name: "Saga" }, { id: "lisbeth", name: "Lisbeth" }, { id: "plague", name: "Plague" }];
+    : [{ id: "saga", name: "Saga" }, { id: "lisbeth", name: "Lisbeth" }, { id: "salander", name: "Salander" }];
   const chosen = list.some(function (a) { return a.id === selectedId; }) ? selectedId : list[0].id;
   sel.innerHTML = list.map(function (a) {
     return "<option value='" + escapeHtml(a.id) + "'" + (a.id === chosen ? " selected" : "") + ">" + escapeHtml(a.name) + "</option>";
@@ -56,17 +56,16 @@ function renderChatTabStrip(listId, tabs, activeId, attrPrefix, onActivate, onCl
   const selId = tabs.some(function (tb) { return tb.id === activeId; }) ? activeId : (tabs[0] ? tabs[0].id : "");
   const fallbackLabel = defaultChatTabLabel();
   list.innerHTML = tabs.map(function (tb) {
-    const sel = tb.id === selId;
-    const isFile = tb.kind === "file";
+    const sel = tb.id === selId, isFile = tb.kind === "file", isDiff = tb.kind === "diff", isDoc = isFile || isDiff;
     const label = tb.title || fallbackLabel;
-    const working = !isFile && tb.chatId && wbWorkingChats.has(tb.chatId);
-    const unread = !isFile && tb.chatId && !working && wbUnreadChats.has(tb.chatId);
+    const working = !isDoc && tb.chatId && wbWorkingChats.has(tb.chatId);
+    const unread = !isDoc && tb.chatId && !working && wbUnreadChats.has(tb.chatId);
     const pinHtml = tb.pinned ? WB_PIN_SVG : "";
     const statusLead = working ? ("<span title='" + escapeHtml(t("st_chat_working")) + "' aria-label='" + escapeHtml(t("st_chat_working")) + "' class='inline-flex items-center'>" + WB_SPIN_SVG + "</span>")
       : (unread ? ("<span class='wb-tab-unread' title='" + escapeHtml(t("st_chat_unread")) + "' aria-label='" + escapeHtml(t("st_chat_unread")) + "'></span>") : "");
-    const iconHtml = !statusLead && !tb.pinned && isFile && typeof FT_FILE_SVG !== "undefined" ? FT_FILE_SVG : "";
+    const iconHtml = !statusLead && !tb.pinned ? (isDiff && typeof GD_DIFF_SVG !== "undefined" ? GD_DIFF_SVG : (isFile && typeof FT_FILE_SVG !== "undefined" ? FT_FILE_SVG : "")) : "";
     const dirtyHtml = isFile && tb.dirty ? "<span class='wb-tab-dirty-dot' title='" + escapeHtml(t("st_file_modified")) + "' aria-label='" + escapeHtml(t("st_file_modified")) + "'></span>" : "";
-    const closeAria = isFile ? "Close file tab" : "Close chat tab";
+    const closeAria = isDiff ? "Close diff tab" : (isFile ? "Close file tab" : "Close chat tab");
     const closeX = tabs.length > 1 && !tb.pinned
       ? "<span class='wb-tab-x' data-" + attrPrefix + "-close='" + escapeHtml(tb.id) + "' role='button' aria-label='" + closeAria + "'>✕</span>"
       : "";
@@ -75,6 +74,7 @@ function renderChatTabStrip(listId, tabs, activeId, attrPrefix, onActivate, onCl
   }).join("");
   list.querySelectorAll("[data-" + attrPrefix + "-tab]").forEach(function (btn) {
     btn.addEventListener("click", function (e) {
+      if (typeof wbTabJustDraggedAt !== "undefined" && Date.now() - wbTabJustDraggedAt < 250) { return; }
       const x = e.target.closest("[data-" + attrPrefix + "-close]");
       if (x) { e.stopPropagation(); onClose(x.getAttribute("data-" + attrPrefix + "-close")); return; }
       onActivate(btn.getAttribute("data-" + attrPrefix + "-tab"));
@@ -94,6 +94,9 @@ function renderChatTabStrip(listId, tabs, activeId, attrPrefix, onActivate, onCl
   if (typeof bindRovingTablist === "function") {
     bindRovingTablist("#" + listId + " [role='tab']", function (btn) { onActivate(btn.getAttribute("data-" + attrPrefix + "-tab")); });
   }
+  if (typeof bindTabStripReorder === "function") {
+    bindTabStripReorder(list, tabs, attrPrefix, function () { renderChatTabStrip(listId, tabs, selId, attrPrefix, onActivate, onClose); });
+  }
   const activeEl = list.querySelector("[aria-selected='true']");
   if (activeEl && activeEl.scrollIntoView) { activeEl.scrollIntoView({ block: "nearest", inline: "nearest" }); }
   return selId;
@@ -103,7 +106,7 @@ function syncGlobalControlsWidth() {
   const ctrls = document.getElementById("wb-center-controls"), shell = document.getElementById("main-shell");
   if (!ctrls || !shell) { return; }
   const w = ctrls.offsetWidth;
-  if (w > 0) { shell.style.setProperty("--center-ctrl-w", w + "px"); }
+  shell.style.setProperty("--center-ctrl-w", w + "px");
 }
 
 function syncCenterTabbarVisibility(isChatView) {
@@ -111,7 +114,7 @@ function syncCenterTabbarVisibility(isChatView) {
   wbCenterIsChat = Boolean(isChatView);
   const grp = document.getElementById("center-chat-tabs-group"), acts = document.getElementById("center-chat-actions");
   const curTab = centerChatTabs.find(function (tb) { return tb.id === activeCenterTabId; });
-  const isFileTab = Boolean(curTab && curTab.kind === "file");
+  const isFileTab = Boolean(curTab && (curTab.kind === "file" || curTab.kind === "diff"));
   const agSel = document.getElementById("center-agent-select");
   if (grp) { grp.hidden = !wbCenterIsChat; }
   if (acts) { acts.hidden = !wbCenterIsChat; }
@@ -136,7 +139,9 @@ function setRightSidebarTab(tab) {
   }
   if (safe === "copilot") {
     if (typeof syncCopilotContextUI === "function") { syncCopilotContextUI(); }
+    if (typeof syncCopilotPaneAccent === "function") { syncCopilotPaneAccent(); }
   } else {
+    if (typeof syncCopilotPaneAccent === "function") { syncCopilotPaneAccent(); }
     if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); }
     if (typeof refreshContextUsage === "function") { refreshContextUsage(); }
   }
@@ -153,7 +158,7 @@ function setRightSidebarOpen(open, tab) {
 
 function snapshotActiveCenterTab() {
   const cur = centerChatTabs.find(function (tb) { return tb.id === activeCenterTabId; });
-  if (!cur || cur.kind === "file") { return; }
+  if (!cur || cur.kind === "file" || cur.kind === "diff") { return; }
   if (typeof queryEl !== "undefined" && queryEl) { cur.draft = queryEl.value || ""; }
   if (typeof activeAgentId !== "undefined" && activeAgentId) { cur.agentId = activeAgentId; }
 }
@@ -161,7 +166,7 @@ function snapshotActiveCenterTab() {
 function renderCenterChatTabs() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
   if (!centerChatTabs.length) { centerChatTabs = [{ id: "ct_" + (++wbTabSeq), kind: "chat", chatId: "", title: "", agentId: "", draft: "" }]; }
-  activeCenterTabId = renderChatTabStrip("center-tablist", centerChatTabs, activeCenterTabId, "ct", activateCenterChatTab, closeCenterChatTab);
+  activeCenterTabId = renderChatTabStrip("center-tablist", centerChatTabs, activeCenterTabId, "ct", activateCenterChatTab, closeCenterChatTab); if (typeof scheduleWorkspaceSessionSave === "function") { scheduleWorkspaceSessionSave(); }
 }
 
 function syncCenterChatTab(chatId, title) {
@@ -213,7 +218,8 @@ function activateCenterChatTab(tabId) {
   if (tabId !== activeCenterTabId) { snapshotActiveCenterTab(); }
   activeCenterTabId = tb.id;
   const fv = document.getElementById("center-file-view");
-  if (tb.kind === "file") {
+  if (tb.kind === "file" || tb.kind === "diff") {
+    ++openChatOp;
     if (typeof stopActiveAudio === "function") { stopActiveAudio(); }
     if (typeof stopGraphSimulation === "function") { stopGraphSimulation(); }
     if (typeof closeWorkBoardView === "function") { closeWorkBoardView(); }
@@ -225,19 +231,21 @@ function activateCenterChatTab(tabId) {
     if (gv) { gv.classList.add("hidden"); }
     if (fv) { fv.hidden = false; }
     if (typeof setAmbientDimmed === "function") { setAmbientDimmed(true); }
-    if (typeof setActiveRailSection === "function") { setActiveRailSection("files", false); }
+    if (tb.kind === "file" && typeof setActiveRailSection === "function") { setActiveRailSection("files", false); }
     syncCenterTabbarVisibility(true);
-    if (typeof renderCenterFileTab === "function") { renderCenterFileTab(tb); }
+    if (tb.kind === "diff" && typeof renderCenterDiffTab === "function") { renderCenterDiffTab(tb); }
+    else if (typeof renderCenterFileTab === "function") { renderCenterFileTab(tb); }
     renderCenterChatTabs();
-    if (typeof ftPrefs !== "undefined" && ftPrefs.autoReveal && typeof ftRevealDocInTree === "function") { ftRevealDocInTree(tb.docId, true); }
+    if (tb.kind === "file" && typeof ftPrefs !== "undefined" && ftPrefs.autoReveal && typeof ftRevealDocInTree === "function") { ftRevealDocInTree(tb.docId, true); }
     if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); }
     return;
   }
   if (fv) { fv.hidden = true; }
   if (tb.chatId) { wbUnreadChats.delete(tb.chatId); }
   if (typeof setActiveRailSection === "function") { setActiveRailSection("chat", false); }
+  let openedChat;
   if (tb.chatId) {
-    if (tb.chatId !== currentChatId && typeof openSavedChat === "function") { openSavedChat(tb.chatId); }
+    if (tb.chatId !== currentChatId && typeof openSavedChat === "function") { openedChat = openSavedChat(tb.chatId); }
     else if (typeof setViewMode === "function") { setViewMode(Boolean(currentTurns && currentTurns.length)); if (typeof renderRecentChats === "function") { renderRecentChats(); } }
   } else if (typeof resetHome === "function") {
     resetHome();
@@ -245,14 +253,12 @@ function activateCenterChatTab(tabId) {
       queryEl.value = tb.draft;
       if (typeof autoResizeQuery === "function") { autoResizeQuery(); }
     }
-    if (tb.agentId && typeof activeAgentId !== "undefined" && tb.agentId !== activeAgentId && typeof selectAgentUI === "function") {
-      selectAgentUI(tb.agentId);
-    }
   }
   syncCenterTabbarVisibility(true);
   renderCenterChatTabs();
   if (typeof renderWorkspaceFilesTree === "function") { renderWorkspaceFilesTree(); }
   if (typeof syncCopilotContextUI === "function") { syncCopilotContextUI(); }
+  return openedChat;
 }
 
 async function closeCenterChatTab(tabId, force) {
@@ -273,7 +279,33 @@ async function closeCenterChatTab(tabId, force) {
   }
   if (wasActive) { activateCenterChatTab(centerChatTabs[centerChatTabs.length - 1].id); }
   else { renderCenterChatTabs(); if (typeof renderWorkspaceFilesTree === "function") { renderWorkspaceFilesTree(); } }
+  if (typeof ugSyncDesktopConfirmClose === "function") { ugSyncDesktopConfirmClose(); }
   return true;
+}
+
+async function closePrimarySplitPane() {
+  if (typeof wbLayout === "undefined" || !wbLayout.splitOpen) { return; }
+  for (const tb of centerChatTabs) {
+    if (tb.kind === "file" && tb.dirty && typeof confirmUnsavedChanges === "function") {
+      const ch = await confirmUnsavedChanges({ name: tb.filename || tb.title, canSave: !tb.readOnly });
+      if (ch === "cancel") { return; }
+      if (ch === "save" && typeof saveCenterFileTab === "function") { await saveCenterFileTab(tb); if (tb.dirty) { return; } }
+    }
+  }
+  if (wbLayout.splitMode === "browser") { wbLayout.splitSolo = true; applyWorkbenchGrid(); return; }
+  const promoted = (wbLayout.splitTabs || []).map(function (st) {
+    return { id: "ct_" + (++wbTabSeq), kind: "chat", chatId: st.chatId || "", title: st.title || "", agentId: wbLayout.splitAgentId || "", draft: "" };
+  });
+  const activeIdx = Math.max(0, (wbLayout.splitTabs || []).findIndex(function (st) { return st.id === wbLayout.activeSplitTabId; }));
+  centerChatTabs = promoted.length ? promoted : [{ id: "ct_" + (++wbTabSeq), kind: "chat", chatId: "", title: "", agentId: wbLayout.splitAgentId || "", draft: "" }];
+  activeCenterTabId = centerChatTabs[activeIdx] ? centerChatTabs[activeIdx].id : centerChatTabs[0].id;
+  wbLayout.splitTabs = [{ id: "sp_" + (++wbTabSeq), chatId: "", title: "" }];
+  wbLayout.activeSplitTabId = wbLayout.splitTabs[0].id;
+  wbLayout.splitOpen = false; wbLayout.splitSolo = false;
+  if (wbLayout.splitAgentId && typeof selectAgentUI === "function") { await selectAgentUI(wbLayout.splitAgentId); }
+  activateCenterChatTab(activeCenterTabId);
+  if (typeof renderSplitChatTabs === "function") { renderSplitChatTabs(); }
+  if (typeof applyWorkbenchGrid === "function") { applyWorkbenchGrid(); }
 }
 
 function resetCenterChatTabsOnAreaChange() {
@@ -283,6 +315,7 @@ function resetCenterChatTabsOnAreaChange() {
   if (fv) { fv.hidden = true; }
   renderCenterChatTabs();
   if (typeof renderWorkspaceFilesTree === "function") { renderWorkspaceFilesTree(); }
+  if (typeof ugSyncDesktopConfirmClose === "function") { ugSyncDesktopConfirmClose(); }
 }
 
 function bindWorkbenchTabsUX() {
@@ -309,6 +342,8 @@ function bindWorkbenchTabsUX() {
       if (typeof selectAgentUI === "function" && cAgSel.value) { selectAgentUI(cAgSel.value); }
     });
   }
+  const cCloseLeft = document.getElementById("center-primary-close-btn");
+  if (cCloseLeft) { cCloseLeft.addEventListener("click", closePrimarySplitPane); }
   renderCenterChatTabs();
   syncGlobalControlsWidth();
 }

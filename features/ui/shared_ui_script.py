@@ -14,7 +14,23 @@ function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob), link = document.createElement("a");
   link.href = url; link.download = filename || "realm-export";
   document.body.appendChild(link); link.click(); link.remove();
-  setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+}
+
+async function copyTextSafe(text) {
+  const s = String(text == null ? "" : text);
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try { await navigator.clipboard.writeText(s); return true; } catch (_e) {}
+  }
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = s; ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;left:-9999px;top:-9999px;opacity:0";
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return Boolean(ok);
+  } catch (_e) { return false; }
 }
 
 async function readSseStream(res, onEvent, isStale) {
@@ -72,15 +88,71 @@ function positionPopoverNearTrigger(pop, trigger, opts) {
   const tr = trigger.getBoundingClientRect();
   const pr = pop.getBoundingClientRect();
   const pw = pr.width || 220, ph = pr.height || 160;
-  let left = opt.align === "right" ? (tr.right - pw) : (opt.side === "right" ? (tr.right + gap) : tr.left);
+  const box = opt.containerId ? document.getElementById(opt.containerId) : null;
+  const br = box ? box.getBoundingClientRect() : { left: 0, right: window.innerWidth };
+  let left = opt.align === "right" ? (box ? (br.right - pw - pad) : (tr.right - pw)) : (opt.side === "right" ? (tr.right + gap) : tr.left);
   let top = opt.side === "right" ? tr.top : (tr.bottom + gap);
   if (opt.side === "right" && opt.align === "bottom") { top = tr.bottom - ph; }
-  if (top + ph > window.innerHeight - pad) { top = opt.side === "right" ? (window.innerHeight - ph - pad) : (tr.top - ph - gap); }
-  if (left + pw > window.innerWidth - pad) { left = window.innerWidth - pw - pad; }
-  pop.style.left = Math.max(pad, Math.round(left)) + "px";
+  if (opt.preferAbove && tr.top - ph - gap >= pad) { top = tr.top - ph - gap; }
+  else if (top + ph > window.innerHeight - pad) { top = opt.side === "right" ? (window.innerHeight - ph - pad) : (tr.top - ph - gap); }
+  if (left + pw > br.right - pad) { left = br.right - pw - pad; }
+  pop.style.left = Math.max(br.left + pad, Math.round(left)) + "px";
   pop.style.top = Math.max(pad, Math.round(top)) + "px";
   pop.style.right = "auto";
   pop.style.bottom = "auto";
+}
+
+const HAS_NATIVE_POPOVER = typeof HTMLElement !== "undefined" && typeof HTMLElement.prototype.showPopover === "function";
+
+function _dispatchPopEvent(el, name, state) {
+  try { const ev = new Event(name); ev.newState = state; el.dispatchEvent(ev); } catch (_e) {}
+}
+
+function isPopoverOpen(el) {
+  if (!el) { return false; }
+  if (HAS_NATIVE_POPOVER) { try { return Boolean(el.matches && el.matches(":popover-open")); } catch (_e) {} }
+  return el.classList.contains("is-popover-open");
+}
+
+function safeShowPopover(el) {
+  if (!el) { return false; }
+  if (HAS_NATIVE_POPOVER && typeof el.showPopover === "function") {
+    try { el.showPopover(); return true; } catch (_e) { return false; }
+  }
+  document.querySelectorAll('[popover="auto"].is-popover-open').forEach(function (other) {
+    if (other !== el) { safeHidePopover(other); }
+  });
+  _dispatchPopEvent(el, "beforetoggle", "open");
+  el.classList.add("is-popover-open");
+  _dispatchPopEvent(el, "toggle", "open");
+  return true;
+}
+
+function safeHidePopover(el) {
+  if (!el) { return; }
+  if (HAS_NATIVE_POPOVER && typeof el.hidePopover === "function") {
+    try { if (isPopoverOpen(el)) { el.hidePopover(); } } catch (_e) {}
+    return;
+  }
+  if (el.classList.contains("is-popover-open")) {
+    el.classList.remove("is-popover-open");
+    _dispatchPopEvent(el, "toggle", "closed");
+  }
+}
+
+if (!HAS_NATIVE_POPOVER) {
+  document.addEventListener("click", function (e) {
+    const t = e.target;
+    if (t && t.closest && t.closest("[popovertarget]")) { return; }
+    document.querySelectorAll('[popover="auto"].is-popover-open').forEach(function (pop) {
+      if (!pop.contains(t)) { safeHidePopover(pop); }
+    });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      document.querySelectorAll('[popover="auto"].is-popover-open').forEach(safeHidePopover);
+    }
+  });
 }
 
 function bindAnchoredPopover(popId, triggerId, opts) {
@@ -91,6 +163,12 @@ function bindAnchoredPopover(popId, triggerId, opts) {
     trig.setAttribute("aria-expanded", String(open));
     if (open) { positionPopoverNearTrigger(pop, trig, opts); }
   });
+  if (!HAS_NATIVE_POPOVER) {
+    trig.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (isPopoverOpen(pop)) { safeHidePopover(pop); } else { safeShowPopover(pop); }
+    });
+  }
 }
 
 function bindDialogCloseAttr() {
@@ -170,7 +248,7 @@ function bindEmbedMessageBridge() {
         if (msg.mode && typeof workspaceConfig === "object" && workspaceConfig) { workspaceConfig.theme_mode = msg.mode; }
         if (msg.mode && typeof applyThemeTokens === "function") {
           const ownAg = EMBED_ROLE === "split-chat" && typeof syncAgentPalette !== "undefined" && syncAgentPalette && typeof activeAgentObj === "function" ? activeAgentObj() : null;
-          const ownPal = ownAg && typeof paletteColorsFor === "function" ? paletteColorsFor(ownAg.palette) : null;
+          const ownPal = ownAg && typeof paletteColorsFor === "function" ? agentPaletteColors(ownAg) : null;
           applyThemeTokens(msg.mode, ownPal ? ownPal.accent : msg.accent, ownPal ? ownPal.glow : msg.glow, false);
         }
         if (msg.lang && typeof applyLanguage === "function") { applyLanguage(msg.lang, false); }

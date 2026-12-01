@@ -48,7 +48,7 @@ def build_router(config: Callable[[], WorkspaceConfig], chunks: Callable[[], lis
     async def generate_audio_briefing(request: Request) -> dict[str, object]:
         body = await route_helpers.read_json_dict(request, required=False, non_dict_status=422)
         mode = "duo" if str(body.get("mode") or "solo") == "duo" else "solo"
-        host_a, host_b = str(body.get("host_a") or "Saga")[:40], str(body.get("host_b") or "Blomkvist")[:40]
+        host_a, host_b = str(body.get("host_a") or "Saga")[:40], str(body.get("host_b") or "Mikael")[:40]
         voice_a, voice_b, tts_model = str(body.get("voice_a") or "default"), str(body.get("voice_b") or "Easton"), str(body.get("model") or "phonon:latest")
         raw_ids = body.get("doc_ids")
         doc_ids = [str(d) for d in raw_ids] if isinstance(raw_ids, list) and raw_ids else None

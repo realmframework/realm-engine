@@ -23,7 +23,7 @@ def document_id(config: WorkspaceConfig, area: str, doc_id: str) -> str:
 
 
 def _norm_sub(value: str) -> str:
-    return unicodedata.normalize("NFC", value.strip().strip("/")).casefold()
+    return unicodedata.normalize("NFC", value.replace("\\", "/").strip().strip("/")).casefold()
 
 
 def is_excluded(subfolder: str, excluded: list[str]) -> bool:
@@ -32,7 +32,8 @@ def is_excluded(subfolder: str, excluded: list[str]) -> bool:
 
 
 def assert_guide_not_excluded(config: WorkspaceConfig, area: str, local_id: str) -> None:
-    sub = local_id.rsplit("/", 1)[0] if "/" in local_id else ""
+    clean_id = local_id.replace("\\", "/")
+    sub = clean_id.rsplit("/", 1)[0] if "/" in clean_id else ""
     if is_excluded(sub, config.excluded_subfolders.get(area, [])):
         raise HTTPException(status_code=404, detail="Guide is inside an unloaded folder")
 

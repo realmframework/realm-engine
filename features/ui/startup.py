@@ -7,6 +7,8 @@ from pathlib import Path
 
 from fastapi import FastAPI
 
+from core import secrets
+from core.contracts import WorkspaceConfig
 from core.file_watcher import join_vault_watcher, start_vault_watcher
 from core.local_ai_os import reap_stale_sidecar
 from core.local_ai_sidecar import shutdown_sidecar
@@ -14,12 +16,23 @@ from core.logging_config import configure_logging
 from features.ui import areas, workspace
 
 
+def load_local_config() -> WorkspaceConfig:
+    secrets.load_dotenv_files()
+    config = workspace.load_workspace_config()
+    # Profiles saved before agent themes used one global accent and glow.
+    colors = (config.theme_accent.upper(), config.theme_glow.upper())
+    if "sync_agent_palette" not in config.model_fields_set and colors != ("#4BB8E8", "#6366F1"):
+        config.sync_agent_palette = False
+    return config
+
+
 def area_lifespan(
     repair: Callable[[Path], None],
     on_disk_change: Callable[[dict[str, list[str]]], None] | None = None,
     get_config: Callable[[], object] | None = None,
     workflow_tick: Callable[[], Awaitable[object]] | None = None,
-    on_shutdown: Callable[[], None] | None = None,
+    shutdown_callbacks: tuple[Callable[[], None], ...] = (),
+    maintenance_tick: Callable[[], Awaitable[object]] | None = None,
 ) -> Callable[[FastAPI], AbstractAsyncContextManager[None]]:
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
@@ -47,28 +60,28 @@ def area_lifespan(
                 return resolved
 
         stop_event = start_vault_watcher(_active_dirs, on_disk_change or (lambda _c: None))
-        sched_task: asyncio.Task[None] | None = None
-        if workflow_tick is not None:
-            tick_fn = workflow_tick
+        async def _sched_loop(tick: Callable[[], Awaitable[object]], delay: int) -> None:
+            await asyncio.sleep(delay)
+            while True:
+                with suppress(Exception):
+                    await tick()
+                await asyncio.sleep(60)
 
-            async def _sched_loop() -> None:
-                while True:
-                    await asyncio.sleep(60)
-                    with suppress(Exception):
-                        await tick_fn()
-            sched_task = asyncio.create_task(_sched_loop())
+        tasks = [
+            asyncio.create_task(_sched_loop(tick, delay))
+            for tick, delay in ((workflow_tick, 60), (maintenance_tick, 2)) if tick is not None
+        ]
         try:
             yield
         finally:
-            if sched_task is not None:
-                sched_task.cancel()
-                with suppress(asyncio.CancelledError):
-                    await sched_task
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
             join_vault_watcher(stop_event, timeout=2.0)
             with suppress(Exception):
                 shutdown_sidecar()
-            if on_shutdown is not None:
+            for callback in shutdown_callbacks:
                 with suppress(Exception):
-                    on_shutdown()
+                    callback()
 
     return lifespan

@@ -32,12 +32,12 @@ def estimate_tokens_cost(input_tokens: int, output_tokens: int, provider: str = 
     return round((max(0, input_tokens) * in_rate + max(0, output_tokens) * out_rate) / 1_000_000, 8)
 
 
-def estimate_usage(text: str, output_tokens: int = MAX_OUTPUT_TOKENS, kind: str = "chat", provider: str = "") -> tuple[int, float]:
+def estimate_usage(text: str, output_tokens: int = 512, kind: str = "chat", provider: str = "", *, output_cap: int = 512) -> tuple[int, float]:
     """Estimate realistic input + bounded output tokens and provider-aware USD reservation."""
     in_tokens = max(1, (len(text.encode("utf-8")) + 3) // 4)
     if kind.endswith("_speech"):
         return in_tokens, round(len(text) * (0.000015 if kind == "openai_speech" else 0.0003), 8)
-    reserved_out = min(max(0, output_tokens), 512)
+    reserved_out = min(max(0, output_tokens), output_cap)
     return in_tokens + reserved_out, estimate_tokens_cost(in_tokens, reserved_out, provider)
 
 

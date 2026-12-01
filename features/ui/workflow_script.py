@@ -16,7 +16,7 @@ function openCrossExamineModal(tIdx) {
     : [{ id: "lisbeth", name: "Lisbeth", role: "Investigator", tagline: "Verify facts & expose weak assumptions", palette: "lisbeth" }];
   const ordered = agents.toSorted((a, b) => (a.id === origId ? 1 : 0) - (b.id === origId ? 1 : 0));
   listEl.innerHTML = ordered.map(function (ag) {
-    const col = typeof paletteColorsFor === "function" ? paletteColorsFor(ag.palette).accent : "#4BB8E8";
+    const col = typeof paletteColorsFor === "function" ? agentPaletteColors(ag).accent : "#4BB8E8";
     const same = ag.id === origId || ag.name === origAuthor;
     return "<button type='button' data-cx-agent='" + escapeHtml(ag.id) + "' class='w-full text-left p-3 rounded-xl bg-[#04060F] border border-white/10 hover:border-[#4BB8E8] transition flex items-start gap-3'>"
       + "<span aria-hidden='true' class='w-2.5 h-2.5 rounded-full mt-1.5 shrink-0' style='background:" + col + "'></span>"
@@ -155,5 +155,27 @@ function bindWorkflowUX() {
   if (cxClose) { cxClose.addEventListener("click", () => cxModal && cxModal.close()); }
   const gapModal = document.getElementById("gap-analysis-modal"), gapClose = document.getElementById("close-gap-modal");
   if (gapClose) { gapClose.addEventListener("click", () => gapModal && gapModal.close()); }
+}
+async function approveWorkflowStep(button) {
+  if (!wfPendingStepApproval) { return; }
+  const pending = wfPendingStepApproval;
+  button.disabled = true;
+  try {
+    const reply = await areaFetch("/api/workflows/runs/" + encodeURIComponent(pending.runId) + "/approve", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: pending.token })
+    });
+    if (!reply.ok) {
+      const data = await safeJson(reply);
+      throw new Error(data.detail || "Workflow approval failed.");
+    }
+  } catch (err) {
+    button.disabled = false;
+    showToast(err.message || "Workflow approval failed.", 4000);
+  }
+}
+function renderWorkflowApprovalPreview(container, approval) {
+  const preview = container.querySelector("[data-wf-approval-preview]");
+  if (!preview || !approval) { return; }
+  preview.textContent = approval.preview;
 }
 """

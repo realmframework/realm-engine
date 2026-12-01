@@ -1,32 +1,36 @@
 """Model capability classification and filtering for local Ollama and cloud providers."""
 
+from core.model_catalog_metadata import special_model_kind
+from core.provider_adapters import extract_anthropic_text as extract_anthropic_text
+
 EMBEDDING_PREFIXES = (
     "nomic-embed", "mxbai-embed", "bge-", "all-minilm",
     "text-embedding", "mistral-embed", "gemini-embedding",
 )
-AUDIO_PREFIXES = ("whisper", "phonon", "kokoro", "piper", "tts-")
+AUDIO_PREFIXES = ("whisper", "phonon", "kokoro", "piper", "tts-", "voxtral", "lyria")
 NON_CHAT_TOKENS = (
-    "dall-e", "gpt-image", "imagen", "veo-", "sora", "moderation",
-    "transcribe", "realtime", "-tts", "turbo-instruct", "babbage", "davinci",
+    "dall-e", "gpt-image", "chatgpt-image", "imagen", "nano-banana", "grok-imagine",
+    "veo-", "sora", "genie", "moderation", "transcribe", "realtime", "-tts",
+    "turbo-instruct", "babbage", "davinci", "mistral-ocr",
 )
 
 
 def is_embedding_model(model_name: str) -> bool:
     """Return True if ``model_name`` is an embedding model rather than a chat LLM."""
     lower = model_name.strip().lower()
-    return any(lower.startswith(prefix) for prefix in EMBEDDING_PREFIXES) or "embed" in lower
+    return special_model_kind(lower) == "embedding" or any(lower.startswith(prefix) for prefix in EMBEDDING_PREFIXES) or "embed" in lower
 
 
 def is_audio_model(model_name: str) -> bool:
     """Return True if ``model_name`` is an STT or TTS audio model."""
     lower = model_name.strip().lower()
-    return any(lower.startswith(prefix) for prefix in AUDIO_PREFIXES)
+    return special_model_kind(lower) == "audio" or any(lower.startswith(prefix) for prefix in AUDIO_PREFIXES)
 
 
 def is_non_chat_model(model_name: str) -> bool:
     """Return True if ``model_name`` is an image, video, moderation, audio, or legacy completion model."""
     lower = model_name.strip().lower()
-    return any(tok in lower for tok in NON_CHAT_TOKENS)
+    return special_model_kind(lower) in {"image", "video", "audio", "other"} or any(tok in lower for tok in NON_CHAT_TOKENS)
 
 
 def discover_models(model_names: list[str]) -> dict[str, list[str]]:
@@ -47,3 +51,23 @@ def discover_models(model_names: list[str]) -> dict[str, list[str]]:
 def filter_chat_models(model_names: list[str]) -> list[str]:
     """Return only valid chat LLMs in the live order returned by the provider."""
     return discover_models(model_names)["chat_models"]
+
+
+def extract_openai_chat_models(raw: object) -> list[str]:
+    """Extract and filter chat model IDs from an OpenAI-compatible /models response."""
+    data_list = raw.get("data") if isinstance(raw, dict) else None
+    return filter_chat_models([str(m.get("id", "")).removeprefix("models/") for m in (data_list or []) if isinstance(m, dict)])
+
+
+def discover_custom_models(
+    base_url: str, fallback_model: str, api_key: str | None, fetch_json: object
+) -> list[str]:
+    """Discover chat models from a Custom OpenAI-compatible /models endpoint with fallback."""
+    fb = [fallback_model] if fallback_model else []
+    if not base_url or not callable(fetch_json):
+        return fb
+    try:
+        raw = fetch_json(base_url, api_key)
+        return extract_openai_chat_models(raw) or fb
+    except Exception:
+        return fb

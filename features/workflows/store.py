@@ -24,7 +24,7 @@ MAX_RUN_HISTORY = 40
 
 __all__ = [
     "MAX_RUN_HISTORY", "add_workflow", "delete_workflow", "install_template",
-    "load_workflows", "new_id", "record_run", "save_workflows", "store_lock",
+    "load_workflows", "new_id", "record_run", "save_run", "save_workflows", "store_lock",
     "topological_order", "update_workflow", "utc_now", "workflows_path",
 ]
 
@@ -78,6 +78,11 @@ def add_workflow(
     nodes: list[WorkflowNode],
     edges: list[WorkflowEdge],
     enabled: bool = True,
+    *,
+    schedule_kind: str = "interval",
+    schedule_time: str = "07:00",
+    schedule_days: list[int] | None = None,
+    catch_up_missed: bool = True,
 ) -> tuple[WorkflowState, WorkflowDefinition]:
     clean_nodes = nodes or [WorkflowNode(id="n1", kind="trigger", label="Manual Trigger", x=40, y=100, config={"trigger_kind": trigger_kind})]
     topological_order(clean_nodes, edges)
@@ -89,6 +94,10 @@ def add_workflow(
         "enabled": enabled,
         "trigger_kind": trigger_kind,
         "schedule_minutes": schedule_minutes,
+        "schedule_kind": schedule_kind,
+        "schedule_time": schedule_time,
+        "schedule_days": schedule_days if schedule_days is not None else [1],
+        "catch_up_missed": catch_up_missed,
         "nodes": [n.model_dump() for n in clean_nodes],
         "edges": [e.model_dump() for e in edges],
         "created_at": now,
@@ -126,6 +135,12 @@ def install_template(state: WorkflowState, template_id: str) -> tuple[WorkflowSt
     return state.model_copy(update={"workflows": [installed, *state.workflows]}), installed
 
 
-def record_run(state: WorkflowState, run: WorkflowRun) -> WorkflowState:
+def record_run(state: WorkflowState, run: WorkflowRun, slot_key: str = "") -> WorkflowState:
     runs = [run, *[r for r in state.runs if r.run_id != run.run_id]][:MAX_RUN_HISTORY]
-    return state.model_copy(update={"runs": runs})
+    wfs = [w.model_copy(update={"last_slot_key": slot_key}) if w.id == run.workflow_id else w for w in state.workflows] if slot_key else state.workflows
+    return state.model_copy(update={"workflows": wfs, "runs": runs})
+
+
+def save_run(path: Path, run: WorkflowRun, slot_key: str = "") -> None:
+    with store_lock(path):
+        save_workflows(record_run(load_workflows(path), run, slot_key), path)

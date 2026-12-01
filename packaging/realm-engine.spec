@@ -1,6 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 """PyInstaller build specification for the REALM Engine desktop application."""
 
+import importlib.util
 import sys
 import tomllib
 from pathlib import Path
@@ -83,7 +84,7 @@ hiddenimports = [
     "python_multipart",
     "webview",
     *(
-        ["webview.platforms.cocoa"]
+        ["webview.platforms.cocoa", "Quartz", *(["Vision"] if importlib.util.find_spec("Vision") else [])]
         if sys.platform == "darwin"
         else ["webview.platforms.winforms", "webview.platforms.edgechromium"]
         if sys.platform == "win32"
@@ -94,6 +95,7 @@ assert "features.ui.app" in hiddenimports, "PyInstaller failed to discover featu
 
 datas = [
     (str(ROOT / "features" / "ui" / "static"), "features/ui/static"),
+    (str(ROOT / "features" / "browser_pilot" / "runtime_manifest.json"), "features/browser_pilot"),
     (str(ROOT / "examples" / "starter_vault"), "examples/starter_vault"),
     *collect_data_files("pptx"),
     *_platform_webview_datas(),
@@ -165,7 +167,9 @@ if sys.platform == "darwin":
             "NSHighResolutionCapable": True,
             "LSMinimumSystemVersion": "13.0",
             "NSAppTransportSecurity": {"NSAllowsLocalNetworking": True},
+            "NSLocalNetworkUsageDescription": "REALM Engine uses your local network only when you connect to a local Ollama server or opt-in Phone Companion on your Wi-Fi.",
             "NSMicrophoneUsageDescription": "REALM Engine uses the microphone only when you click voice dictation.",
+            "NSSpeechRecognitionUsageDescription": "REALM Engine uses speech recognition only when you click voice dictation.",
             "NSAppleEventsUsageDescription": "REALM Engine uses Apple Events only to display the native folder picker when you link or import a folder.",
         },
     )

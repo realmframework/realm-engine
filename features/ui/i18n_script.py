@@ -1,15 +1,29 @@
 """Client-side multi-language dictionary and live UI translator (English, Deutsch, Español)."""
 
+from features.ui.i18n_autonomy_pack_script import I18N_AUTONOMY_PACK_SCRIPT
+from features.ui.i18n_browser_script import I18N_BROWSER_SCRIPT
+from features.ui.i18n_channels_script import I18N_CHANNELS_SCRIPT
+from features.ui.i18n_everyday_script import I18N_EVERYDAY_SCRIPT
 from features.ui.i18n_extra_script import I18N_EXTRA_SCRIPT
 from features.ui.i18n_feedback_script import I18N_FEEDBACK_SCRIPT
+from features.ui.i18n_finance_script import I18N_FINANCE_SCRIPT
+from features.ui.i18n_forge_script import I18N_FORGE_SCRIPT
 from features.ui.i18n_guide_script import I18N_GUIDE_SCRIPT
+from features.ui.i18n_harness_script import I18N_HARNESS_SCRIPT
+from features.ui.i18n_health_script import I18N_HEALTH_SCRIPT
 from features.ui.i18n_ide_script import I18N_IDE_SCRIPT
 from features.ui.i18n_local_ai_script import I18N_LOCAL_AI_SCRIPT
 from features.ui.i18n_m4_script import I18N_M4_SCRIPT
 from features.ui.i18n_m5_script import I18N_M5_SCRIPT
+from features.ui.i18n_memory_script import I18N_MEMORY_SCRIPT
+from features.ui.i18n_prog_script import I18N_PROG_SCRIPT
+from features.ui.i18n_req_script import I18N_REQ_SCRIPT
+from features.ui.i18n_seo_script import I18N_SEO_SCRIPT
 from features.ui.i18n_settings_script import I18N_SETTINGS_SCRIPT
 from features.ui.i18n_shell_script import I18N_SHELL_SCRIPT
+from features.ui.i18n_social_pilot_script import I18N_SOCIAL_PILOT_SCRIPT
 from features.ui.i18n_split_script import I18N_SPLIT_SCRIPT
+from features.ui.i18n_trust_script import I18N_TRUST_SCRIPT
 from features.ui.i18n_views_script import I18N_VIEWS_SCRIPT
 from features.ui.i18n_work_script import I18N_WORK_SCRIPT
 
@@ -28,24 +42,24 @@ const I18N = {
     appearance_logo_title: "Workspace Logo", appearance_logo_sub: "Personalize Your Icon", change_logo: "Change Logo", reset_logo: "Reset Logo",
     appearance_theme_title: "Theme & Colors", reset_colors: "Reset Colors", theme_mode: "Theme Mode",
     theme_dark: "Dark", theme_light: "Light (Clear)", starter_palettes: "Color Palettes",
-    primary_accent: "Primary Accent", ambient_glow: "Ambient Glow", ambient_toggle: "Ambient Background",
-    ambient_desc: "Subtle animated light gradient and interactive dot grid.",
+    primary_accent: "Primary Accent", ambient_glow: "Ambient Glow", ambient_toggle: "Ambient Backdrop Effects",
+    ambient_desc: "Soft light and interactive particles that follow your theme.",
     reset_appearance: "Reset All Appearance", reset_defaults_title: "Reset All Settings to REALM Defaults", reset_defaults_btn: "Reset Defaults",
     allow_cloud: "Allow Cloud APIs", lock_local: "Lock to Local Only", save_key: "Save Key", active_model: "Active Model (switch between local & saved cloud models anytime)",
     ob_title: "Welcome to REALM Engine", ob_skip: "Skip for now", ob_back: "← Back", ob_next: "Next →",
     ob_s1_head: "Your Private, Local-First Knowledge Engine", ob_s1_sub: "Choose your language and see what REALM Engine can do for you.",
-    ob_f1_t: "Private Document Vault", ob_f1_d: "Drop PDFs, Word files, Markdown, or notes — everything stays cleanly on your computer.",
-    ob_f2_t: "Local or Cloud AI", ob_f2_d: "Ask grounded questions with citations using free offline Ollama or your own paid API keys.",
-    ob_f3_t: "2D Graph & Privacy Shield", ob_f3_d: "Explore connections visually and detect or redact personal data (GDPR) before sharing.",
+    ob_f1_t: "Private Vault, Code & OCR", ob_f1_d: "Drop 45+ formats — PDFs (even scanned), Word, Excel, code, receipt photos, or audio memos — or link folders in place.",
+    ob_f2_t: "Built-In Local AI, Voice & Cloud", ob_f2_d: "Run 100% offline with Built-in Private AI, Ollama & local Whisper voice — or unlock custom/cloud APIs anytime.",
+    ob_f3_t: "Modular Studios & Privacy Shield", ob_f3_d: "Start lean, enable up to 12 optional studios (Work OS, Social, Finance, Health, Web Pilot), Person Card & GDPR redaction.",
     ob_s2_head: "Make This Workspace Yours", ob_s2_sub: "Name your workspace, upload your own logo, and preview a color theme live behind this window.",
-    ob_s3_head: "Choose How AI Runs", ob_s3_sub: "Run 100% offline with Ollama, combine Ollama with paid cloud API keys, or start with instant search only.",
+    ob_s3_head: "Choose How AI Runs", ob_s3_sub: "Run 100% offline with Built-in Private AI or Ollama, connect custom/cloud APIs, or start with instant search only.",
     ob_s4_head: "You're All Set!", ob_s4_sub: "You can customize anything anytime in Settings. Ready to explore your workspace?",
-    ob_upload_btn: "Upload First PDF / Word / MD Files", ob_start_btn: "Start Exploring →",
+    ob_upload_btn: "Upload First Docs, Photos or Audio", ob_start_btn: "Start Exploring →",
     sum_lang: "Language", sum_workspace: "Workspace", sum_theme: "Theme", sum_ai: "AI Mode",
     submit_query: "Submit query", stop_generating: "Stop generating", stop_btn: "Stop", stopped_msg: "Generation stopped.",
     copy_btn: "Copy", copied_btn: "Copied", drop_overlay_title: "Drop files or whole folders to add to your Library",
-    drop_overlay_sub: "PDF, Word, Excel, PowerPoint, CSV, Markdown, or nested folders · Private & local",
-    browse_files: "Browse Files", import_folder: "Import Folder (with Subfolders)", open_vault: "Link Local Folder…",
+    drop_overlay_sub: "PDF (incl. scanned), Word, Excel, PowerPoint, code, images (OCR), audio notes, or nested folders · Private & local",
+    browse_files: "Browse Files", import_folder: "Import Folder (with Subfolders)", open_vault: "Open Folder…", add_folder_ws: "Add Folder to Workspace…",
     reveal_finder: "Show in Finder", reveal_explorer: "Open in Explorer", reveal_folder: "Open Folder", sync_folder: "↻ Sync Folder",
     web_search_title: "Opt-In Web Search", web_search_enable: "Allow Web Search Toggle in Chat",
     web_search_note: "Shows the Globe toggle in the prompt bar so you can include live web results per message. Blocked while Local-Only Lock is ON.",
@@ -66,23 +80,23 @@ const I18N = {
     appearance_theme_title: "Design & Farben", reset_colors: "Farben zurücksetzen", theme_mode: "Farbmodus",
     theme_dark: "Dunkel", theme_light: "Hell (Klar)", starter_palettes: "Farbpaletten",
     primary_accent: "Hauptakzent", ambient_glow: "Umgebungsleuchten", ambient_toggle: "Hintergrund-Effekte",
-    ambient_desc: "Dezenter animierter Lichtverlauf und interaktives Punkteraster.",
+    ambient_desc: "Sanftes Licht und interaktive Partikel passend zum gewählten Design.",
     reset_appearance: "Design zurücksetzen", reset_defaults_title: "Alle Einstellungen auf REALM-Standard zurücksetzen", reset_defaults_btn: "Standard wiederherstellen",
     allow_cloud: "Cloud-APIs erlauben", lock_local: "Nur lokal sperren", save_key: "Schlüssel speichern", active_model: "Aktives Modell (jederzeit zwischen lokal & Cloud wechseln)",
     ob_title: "Willkommen bei REALM Engine", ob_skip: "Überspringen", ob_back: "← Zurück", ob_next: "Weiter →",
     ob_s1_head: "Deine private, lokale Wissens-Engine", ob_s1_sub: "Wähle deine Sprache und entdecke, was du mit REALM Engine machen kannst.",
-    ob_f1_t: "Privater Dokumenten-Tresor", ob_f1_d: "PDFs, Word-Dateien, Markdown oder Notizen ablegen — alles bleibt sicher auf deinem Computer.",
-    ob_f2_t: "Lokale oder Cloud-KI", ob_f2_d: "Stelle Fragen mit Quellenangaben — kostenlos offline mit Ollama oder mit deinen eigenen API-Schlüsseln.",
-    ob_f3_t: "2D-Graph & Datenschutz", ob_f3_d: "Verbindungen visuell erkunden und persönliche Daten (DSGVO) automatisch erkennen oder schwärzen.",
+    ob_f1_t: "Privater Tresor, Code & OCR", ob_f1_d: "45+ Formate ablegen — PDFs (auch Scans), Word, Excel, Code, Belegfotos oder Sprachnotizen — oder Ordner direkt verknüpfen.",
+    ob_f2_t: "Integrierte lokale KI, Stimme & Cloud", ob_f2_d: "100 % offline mit integrierter privater KI, Ollama & lokalem Whisper — oder jederzeit eigene/Cloud-APIs freischalten.",
+    ob_f3_t: "Modulare Studios & Datenschutz", ob_f3_d: "Starte schlank, schalte bis zu 12 Studios zu (Work OS, Social, Finanzen, Gesundheit, Web-Pilot), Personen-Karte & DSGVO-Schutz.",
     ob_s2_head: "Gestalte deinen Arbeitsbereich", ob_s2_sub: "Vergib einen Namen, lade dein eigenes Logo hoch und teste ein Farbthema live im Hintergrund.",
-    ob_s3_head: "Wähle deine KI-Option", ob_s3_sub: "100 % offline mit Ollama, lokal + Cloud-API-Schlüssel kombiniert oder direkt mit reiner Suche starten.",
+    ob_s3_head: "Wähle deine KI-Option", ob_s3_sub: "100 % offline mit integrierter privater KI oder Ollama, eigene/Cloud-APIs verbinden oder direkt mit reiner Suche starten.",
     ob_s4_head: "Alles bereit!", ob_s4_sub: "Du kannst alles jederzeit in den Einstellungen anpassen. Bereit loszulegen?",
-    ob_upload_btn: "Erste PDF / Word / MD Dateien hochladen", ob_start_btn: "Jetzt starten →",
+    ob_upload_btn: "Erste Dokumente, Fotos oder Audio hochladen", ob_start_btn: "Jetzt starten →",
     sum_lang: "Sprache", sum_workspace: "Arbeitsbereich", sum_theme: "Design", sum_ai: "KI-Modus",
     submit_query: "Frage senden", stop_generating: "Erzeugung stoppen", stop_btn: "Stopp", stopped_msg: "Erzeugung gestoppt.",
     copy_btn: "Kopieren", copied_btn: "Kopiert", drop_overlay_title: "Dateien oder ganze Ordner hier ablegen",
-    drop_overlay_sub: "PDF, Word, Excel, PowerPoint, CSV, Markdown oder Unterordner · Privat & lokal",
-    browse_files: "Dateien wählen", import_folder: "Ordner importieren (mit Unterordnern)", open_vault: "Lokalen Ordner verknüpfen…",
+    drop_overlay_sub: "PDF (auch Scans), Word, Excel, PowerPoint, Code, Bilder (OCR), Audio oder Unterordner · Privat & lokal",
+    browse_files: "Dateien wählen", import_folder: "Ordner importieren (mit Unterordnern)", open_vault: "Ordner öffnen…", add_folder_ws: "Ordner zum Arbeitsbereich hinzufügen…",
     reveal_finder: "Im Finder zeigen", reveal_explorer: "Im Explorer öffnen", reveal_folder: "Ordner öffnen", sync_folder: "↻ Ordner synchronisieren",
     web_search_title: "Optionale Websuche", web_search_enable: "Websuche-Schalter im Chat erlauben",
     web_search_note: "Zeigt das Globus-Symbol im Eingabefeld, um pro Nachricht Web-Ergebnisse einzubeziehen. Im lokalen Modus gesperrt.",
@@ -103,23 +117,23 @@ const I18N = {
     appearance_theme_title: "Tema y Colores", reset_colors: "Restaurar colores", theme_mode: "Modo de tema",
     theme_dark: "Oscuro", theme_light: "Claro", starter_palettes: "Paletas de color",
     primary_accent: "Color principal", ambient_glow: "Resplandor ambiental", ambient_toggle: "Fondo ambiental",
-    ambient_desc: "Degradado de luz sutil y cuadrícula interactiva de puntos.",
+    ambient_desc: "Luz suave y partículas interactivas que siguen el tema.",
     reset_appearance: "Restaurar apariencia", reset_defaults_title: "Restaurar todos los ajustes de REALM", reset_defaults_btn: "Restaurar ajustes",
     allow_cloud: "Permitir APIs en la nube", lock_local: "Bloquear a solo local", save_key: "Guardar clave", active_model: "Modelo activo (cambia entre local y nube en cualquier momento)",
     ob_title: "Bienvenido a REALM Engine", ob_skip: "Omitir por ahora", ob_back: "← Atrás", ob_next: "Siguiente →",
     ob_s1_head: "Tu motor de conocimiento privado y local", ob_s1_sub: "Elige tu idioma y descubre todo lo que puedes personalizar en REALM Engine.",
-    ob_f1_t: "Bóveda privada de documentos", ob_f1_d: "Arrastra PDFs, Word, Markdown o notas — todo se guarda de forma segura en tu computadora.",
-    ob_f2_t: "IA local o en la nube", ob_f2_d: "Haz preguntas con citas usando Ollama gratis sin internet o tus propias claves API.",
-    ob_f3_t: "Grafo 2D y escudo de privacidad", ob_f3_d: "Explora conexiones visualmente y detecta o anonimiza datos personales automáticamente.",
+    ob_f1_t: "Bóveda privada, código y OCR", ob_f1_d: "Arrastra 45+ formatos — PDFs (incluso escaneados), Word, Excel, código, fotos de recibos o notas de audio — o vincula carpetas.",
+    ob_f2_t: "IA local integrada, voz y nube", ob_f2_d: "100 % offline con IA privada integrada, Ollama y voz Whisper local — o desbloquea APIs propias/nube cuando quieras.",
+    ob_f3_t: "Estudios modulares y escudo RGPD", ob_f3_d: "Empieza ligero, activa hasta 12 estudios opcionales (Work OS, Social, Finanzas, Salud, Piloto Web), Tarjeta Personal y RGPD.",
     ob_s2_head: "Hazlo tuyo", ob_s2_sub: "Ponle nombre a tu espacio, sube tu propio logo y prueba un tema de color en vivo detrás de esta ventana.",
-    ob_s3_head: "Elige cómo usar la IA", ob_s3_sub: "100 % offline con Ollama, combina Ollama con APIs en la nube o empieza solo con búsqueda rápida.",
+    ob_s3_head: "Elige cómo usar la IA", ob_s3_sub: "100 % offline con IA privada integrada u Ollama, conecta APIs personalizadas/nube o empieza solo con búsqueda rápida.",
     ob_s4_head: "¡Todo listo!", ob_s4_sub: "Siempre puedes cambiar cualquier detalle en Ajustes. ¿Listo para explorar?",
-    ob_upload_btn: "Subir primeros archivos PDF / Word / MD", ob_start_btn: "Empezar a explorar →",
+    ob_upload_btn: "Subir primeros documentos, fotos o audio", ob_start_btn: "Empezar a explorar →",
     sum_lang: "Idioma", sum_workspace: "Espacio", sum_theme: "Tema", sum_ai: "Modo de IA",
     submit_query: "Enviar pregunta", stop_generating: "Detener generación", stop_btn: "Detener", stopped_msg: "Generación detenida.",
     copy_btn: "Copiar", copied_btn: "Copiado", drop_overlay_title: "Suelta archivos o carpetas enteras para tu Biblioteca",
-    drop_overlay_sub: "PDF, Word, Excel, PowerPoint, CSV, Markdown o subcarpetas · Privado y local",
-    browse_files: "Elegir archivos", import_folder: "Importar carpeta (con subcarpetas)", open_vault: "Vincular carpeta local…",
+    drop_overlay_sub: "PDF (incl. escaneados), Word, Excel, PowerPoint, código, imágenes (OCR), audio o subcarpetas · Privado y local",
+    browse_files: "Elegir archivos", import_folder: "Importar carpeta (con subcarpetas)", open_vault: "Abrir carpeta…", add_folder_ws: "Añadir carpeta al espacio…",
     reveal_finder: "Mostrar en Finder", reveal_explorer: "Abrir en Explorador", reveal_folder: "Abrir carpeta", sync_folder: "↻ Sincronizar carpeta",
     web_search_title: "Búsqueda Web Opcional", web_search_enable: "Permitir botón de búsqueda web en el chat",
     web_search_note: "Muestra el ícono de globo en la barra de chat para activar resultados web en mensajes puntuales. Bloqueada en modo local.",
@@ -142,20 +156,38 @@ const I18N = {
     + I18N_SHELL_SCRIPT
     + I18N_IDE_SCRIPT
     + I18N_LOCAL_AI_SCRIPT
+    + I18N_MEMORY_SCRIPT
+    + I18N_FORGE_SCRIPT
+    + I18N_HEALTH_SCRIPT
+    + I18N_REQ_SCRIPT
+    + I18N_SEO_SCRIPT
+    + I18N_PROG_SCRIPT
+    + I18N_BROWSER_SCRIPT
+    + I18N_CHANNELS_SCRIPT
+    + I18N_TRUST_SCRIPT
+    + I18N_AUTONOMY_PACK_SCRIPT
+    + I18N_SOCIAL_PILOT_SCRIPT
+    + I18N_EVERYDAY_SCRIPT
+    + I18N_FINANCE_SCRIPT
+    + I18N_HARNESS_SCRIPT
     + r"""
 
 const STARTER_TERMS = {
   de: {
     "Welcome to REALM Knowledge Engine": "Willkommen bei REALM Engine",
-    "How Knowledge Areas Work": "Wie Wissensbereiche funktionieren",
-    "Hybrid Retrieval & Privacy": "Hybride Suche & Datenschutz",
-    "Publishing a Read-Only Public API": "Eine schreibgeschützte öffentliche API bereitstellen"
+    "How Knowledge Areas & 45+ Formats Work": "Wie Wissensbereiche & 45+ Formate funktionieren",
+    "12 Optional Studios & Starter Packs": "12 optionale Studios & Starter-Pakete",
+    "Agents, Person Card & Scheduled Routines": "Agenten, Personen-Karte & geplante Routinen",
+    "Hybrid Retrieval, Offline Voice & Privacy": "Hybride Suche, Offline-Stimme & Datenschutz",
+    "CLI, MCP, Mobile Companion & Public API": "CLI, MCP, Mobil-Begleiter & Öffentliche API"
   },
   es: {
     "Welcome to REALM Knowledge Engine": "Bienvenido a REALM Engine",
-    "How Knowledge Areas Work": "Cómo funcionan los espacios de conocimiento",
-    "Hybrid Retrieval & Privacy": "Búsqueda híbrida y privacidad",
-    "Publishing a Read-Only Public API": "Publicar una API pública de solo lectura"
+    "How Knowledge Areas & 45+ Formats Work": "Cómo funcionan los espacios y 45+ formatos",
+    "12 Optional Studios & Starter Packs": "12 estudios opcionales y paquetes iniciales",
+    "Agents, Person Card & Scheduled Routines": "Agentes, Tarjeta Personal y rutinas programadas",
+    "Hybrid Retrieval, Offline Voice & Privacy": "Búsqueda híbrida, voz offline y privacidad",
+    "CLI, MCP, Mobile Companion & Public API": "CLI, MCP, Compañero Móvil y API pública"
   }
 };
 function localizeStarterTerm(text) {
@@ -262,10 +294,24 @@ function applyLanguage(lang, persistLocal) {
   if (typeof renderCenterChatTabs === "function") { renderCenterChatTabs(); }
   if (typeof renderSplitChatTabs === "function") { renderSplitChatTabs(); }
   if (typeof renderLocalAiPanels === "function") { renderLocalAiPanels(); }
+  if (typeof renderMemoryHub === "function" && typeof memoryOverview !== "undefined" && memoryOverview) { renderMemoryHub(memoryOverview); }
+  if (typeof renderPersonCardUI === "function" && typeof personCardState !== "undefined" && personCardState) { renderPersonCardUI(); syncAgentEditorPersonRow(); }
+  if (typeof renderRoutinesUI === "function" && typeof routinesState !== "undefined") { renderRoutinesUI(); }
+  if (typeof renderForgeSkills === "function" && typeof forgeSkillsData !== "undefined" && forgeSkillsData) { renderForgeSkills(forgeSkillsData); renderForgeMcp(forgeMcpData); renderForgeA2A(forgeA2AData); }
+  if (typeof renderHealthHub === "function" && typeof healthOverview !== "undefined" && healthOverview) { renderHealthHub(healthOverview); }
+  if (typeof renderReqHub === "function" && typeof reqOverview !== "undefined" && reqOverview) { renderReqHub(reqOverview); }
+  if (typeof renderSeoHub === "function" && typeof seoOverview !== "undefined" && seoOverview) { renderSeoHub(seoOverview); }
+  if (typeof renderProgrammingHub === "function" && typeof progOverview !== "undefined" && progOverview) { renderProgrammingHub(progOverview); }
+  if (typeof renderBrowserHub === "function" && typeof browserOverview !== "undefined" && browserOverview) { renderBrowserHub(browserOverview); }
+  if (typeof renderChannelsHub === "function" && typeof channelsOverview !== "undefined" && channelsOverview) { renderChannelsHub(channelsOverview); }
+  if (typeof renderSocialStudio === "function" && typeof socialOverview !== "undefined" && socialOverview) { renderSocialStudio(socialOverview); }
+  if (typeof renderFinanceStudio === "function" && typeof financeOverview !== "undefined" && financeOverview) { renderFinanceStudio(financeOverview); }
+  if (typeof syncTrustPackUI === "function") { syncTrustPackUI(); }
   if (typeof broadcastToEmbedFrames === "function") { broadcastToEmbedFrames({ type: "realm:sync-theme", lang: safe }); }
   if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); }
   if (typeof renderWorkspaceFilesTree === "function") { renderWorkspaceFilesTree(); }
   if (typeof syncCopilotContextUI === "function") { syncCopilotContextUI(true); }
+  if (typeof renderHarnessRuns === "function") { if (typeof cpHarnessMode !== "undefined" && cpHarnessMode === "agent") { renderHarnessRuns(); const cpi = document.getElementById("cp-input"); if (cpi) { cpi.placeholder = t("hr_agent_ph"); } } if (typeof harnessStatus !== "undefined" && harnessStatus && harnessStatus.hooks) { renderHarnessHooks(harnessStatus.hooks); } }
   if (typeof centerChatTabs !== "undefined" && typeof renderCenterFileTab === "function") {
     const curFile = centerChatTabs.find(function (tb) { return tb.id === activeCenterTabId && tb.kind === "file"; });
     if (curFile) { renderCenterFileTab(curFile); }

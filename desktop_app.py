@@ -1,53 +1,34 @@
 """Native desktop window launcher for packaged macOS, Windows, and Linux REALM Engine apps."""
-
 import argparse
 import importlib
 import os
-import socket
 import sys
 import threading
-import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
-from urllib.error import URLError
+from urllib.request import Request
 
 import uvicorn
 
-from core import desktop_support, logging_config, runtime, secrets
+import core.desktop_access as desktop_access
+import core.desktop_activity as desktop_activity
+from core import companion, desktop_support, desktop_tray, runtime, secrets
+from core.desktop_listener import reserve_listener, wait_for_owned_server
+from core.desktop_menu import build_app_menus, schedule_macos_menu_order
+from core.logging_config import get_logger, log_file_path
+from core.subprocess_utils import hydrate_macos_path
 from core.version import APP_VERSION
 
 DEFAULT_HOST, DEFAULT_PORT, WINDOW_BG = "127.0.0.1", 8000, "#04060F"
-_ACTIVE_CLOSING: Callable[[], None] | None = None
+_ACTIVE_CLOSING: Callable[..., None] | None = None
 def find_available_port(preferred: int = DEFAULT_PORT, host: str = DEFAULT_HOST) -> int:
-    for candidate in (preferred, 0):
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-            try:
-                sock.bind((host, candidate))
-                return int(sock.getsockname()[1])
-            except OSError:
-                if candidate == 0:
-                    raise
-    return preferred
-def configure_frozen_stdio(log_dir: Path) -> None:
-    desktop_support.configure_desktop_logging(log_dir)
-def wait_for_health(url: str, worker: threading.Thread, timeout: float = 30.0) -> None:
-    deadline, health_url = time.monotonic() + timeout, f"{url.rstrip('/')}/healthz"
-    while time.monotonic() < deadline:
-        if not worker.is_alive():
-            raise RuntimeError("Embedded REALM Engine server exited before becoming ready")
-        try:
-            with runtime.urlopen_loopback(health_url, timeout=0.5) as response:
-                if response.status == 200:
-                    return
-        except (OSError, URLError):
-            pass
-        time.sleep(0.1)
-    raise RuntimeError(f"Timed out waiting for local server at {health_url}")
-def smoke_check(url: str) -> None:
+    with reserve_listener(preferred, host) as listener:
+        return int(listener.getsockname()[1])
+def smoke_check(url: str, cookie: str) -> None:
     base = url.rstrip("/")
     for suffix, marker in (("/healthz", b"ok"), ("/", b"<html"), ("/static/ui.css", b"{")):
-        with runtime.urlopen_loopback(f"{base}{suffix}", timeout=5.0) as response:
+        with runtime.urlopen_loopback(Request(f"{base}{suffix}", headers={"Cookie": cookie}), timeout=5.0) as response:
             body = response.read(8192)
             if response.status != 200 or marker not in body.lower():
                 raise RuntimeError(f"Smoke check failed for {suffix}: status={response.status}")
@@ -55,82 +36,102 @@ def smoke_check(url: str) -> None:
         importlib.import_module("webview")
         if sys.platform in {"darwin", "win32"}:
             importlib.import_module("webview.platforms.cocoa" if sys.platform == "darwin" else "webview.platforms.edgechromium")
-def _guard_window_close(win: Any) -> bool | None:
-    try:
-        if hasattr(win, "evaluate_js") and win.evaluate_js("typeof ugHasAnyUnsavedWork === 'function' && ugHasAnyUnsavedWork()") and hasattr(win, "create_confirmation_dialog") and not win.create_confirmation_dialog("Unsaved changes", "You have unsaved edits. Close REALM Engine without saving?"):
-            return False
-    except Exception:
-        pass
-    if _ACTIVE_CLOSING is not None:
-        _ACTIVE_CLOSING()
-    return None
 def open_native_window(url: str, title: str = "REALM Engine") -> None:
-    if sys.platform == "win32" and not desktop_support.has_windows_webview2():
-        logging_config.get_logger("desktop").warning("WebView2 runtime missing; launching browser fallback")
-        desktop_support.run_browser_fallback(url)
-        return
+    external_url, handoff = desktop_access.prepare_browser_handoff(url)
+    stop_observing = None
     try:
+        if sys.platform == "win32" and not desktop_support.has_windows_webview2():
+            return desktop_support.run_browser_fallback(external_url)
         webview: Any = importlib.import_module("webview")
         webview.settings["ALLOW_DOWNLOADS"], webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True, True
-        storage = runtime.data_root() / ".webview"
+        storage, win_holder = runtime.data_root() / ".webview", []
         storage.mkdir(parents=True, exist_ok=True)
-        win = webview.create_window(title, url, width=1360, height=880, min_size=(960, 640), background_color=WINDOW_BG, text_select=True, zoomable=True)
-        if _ACTIVE_CLOSING is not None and hasattr(win, "events") and hasattr(win.events, "closing"):
-            win.events.closing += lambda: _guard_window_close(win)
-        webview.start(private_mode=False, storage_path=str(storage), gui="edgechromium" if sys.platform == "win32" else None)
+        win = webview.create_window(title, url, width=1360, height=880, min_size=(960, 640), background_color=WINDOW_BG, text_select=True, zoomable=True, js_api=desktop_tray.build_window_js_api(win_holder))
+        win_holder.append(win)
+        desktop_tray.bind_window_lifecycle(win, runtime.data_root(), _ACTIVE_CLOSING, url=external_url)
+        def _on_gui_ready() -> None:
+            schedule_macos_menu_order(win)
+            if _ACTIVE_CLOSING is not None and desktop_tray.is_minimize_to_tray_enabled(runtime.data_root()):
+                desktop_tray.start_macos_menu_bar(win, _ACTIVE_CLOSING, external_url)
+        if handoff is not None:
+            stop_observing = desktop_access.observe_macos_quit(handoff.cleanup, (lambda fn=_ACTIVE_CLOSING: fn(True)) if _ACTIVE_CLOSING is not None else None)
+        desktop_activity.start_profile(storage.parent, desktop_tray.is_minimize_to_tray_enabled)
+        webview.start(_on_gui_ready, private_mode=False, storage_path=str(storage), menu=build_app_menus(win_holder, runtime.data_root()), gui="edgechromium" if sys.platform == "win32" else None)
     except Exception as exc:
         if sys.platform in {"linux", "win32"}:
-            logging_config.get_logger("desktop").warning("Native WebView unavailable (%s); falling back to browser", type(exc).__name__)
-            desktop_support.run_browser_fallback(url)
+            get_logger("desktop").warning("Native WebView unavailable (%s); falling back to browser", type(exc).__name__)
+            desktop_support.run_browser_fallback(external_url)
             return
         raise
-
+    finally:
+        for clean in (stop_observing, handoff.cleanup if handoff is not None else None):
+            if clean is not None:
+                clean()
 def load_asgi_app() -> Any:
     return importlib.import_module("features.ui.app").app
 def run_native_desktop(port: int = DEFAULT_PORT, title: str = "REALM Engine", smoke_only: bool = False, window_runner: Callable[[str, str], None] = open_native_window) -> int:
     global _ACTIVE_CLOSING
-    bound_port = find_available_port(port, DEFAULT_HOST)
+    asgi_app, listener = load_asgi_app(), reserve_listener(port)
+    bound_port = int(listener.getsockname()[1])
     url = f"http://{DEFAULT_HOST}:{bound_port}"
-    server = uvicorn.Server(uvicorn.Config(load_asgi_app(), host=DEFAULT_HOST, port=bound_port, log_config=None, timeout_graceful_shutdown=3))
-    worker = threading.Thread(target=server.run, name="realm-desktop-server", daemon=True)
-    worker.start()
-    def _on_closing() -> None:
+    protected, owner_url, cookie = desktop_access.protect_desktop(asgi_app, bound_port)
+    server = uvicorn.Server(uvicorn.Config(protected, host=DEFAULT_HOST, port=bound_port, log_config=None, timeout_graceful_shutdown=3, proxy_headers=False, access_log=False))
+    worker = threading.Thread(target=server.run, kwargs={"sockets": [listener.dup()]}, name="realm-desktop-server", daemon=True)
+    cmp_pair, started = None, False
+    def _on_closing(sync: bool = False) -> None:
         server.should_exit = True
-        desktop_support.clear_active_url(runtime.data_root())
+        companion.stop_companion_listener(cmp_pair, join=sync)
+        desktop_support.trigger_async_cleanup(runtime.data_root(), wait_timeout=1.8 if sync else 0.0)
+        if sync and started:
+            worker.join(timeout=1.5)
     _ACTIVE_CLOSING = _on_closing
     try:
-        wait_for_health(url, worker)
+        worker.start()
+        started = True
+        wait_for_owned_server(server, worker)
+        if not smoke_only:
+            cmp_pair = companion.start_companion_tls_listener(asgi_app, bound_port, find_available_port, enabled=companion.is_companion_enabled(runtime.data_root()))
         desktop_support.record_active_url(runtime.data_root(), url)
-        smoke_check(url) if smoke_only else window_runner(url, title)
+        if smoke_only:
+            smoke_check(url, cookie)
+            if runtime.is_frozen():
+                browser = importlib.import_module("features.browser_pilot.launcher")
+                process, *_ = browser.launch_isolated_browser(runtime.data_root())
+                browser.terminate_browser(process)
+        else:
+            window_runner(owner_url, title)
     finally:
-        _ACTIVE_CLOSING = None
+        _ACTIVE_CLOSING, server.should_exit = None, True
         desktop_support.clear_active_url(runtime.data_root())
-        server.should_exit = True
-        worker.join(timeout=5)
+        companion.stop_companion_listener(cmp_pair, join=True)
+        if started:
+            worker.join(timeout=5)
+        listener.close()
     return bound_port
 def main(argv: list[str] | None = None) -> None:
+    desktop_support.ensure_safe_stdio()
+    hydrate_macos_path()
     cleaned = [arg for arg in (sys.argv[1:] if argv is None else argv) if not arg.startswith("-psn_")]
     if cleaned and cleaned[0] in {"ask", "mcp"}:
         secrets.load_dotenv_files()
-        from core.cli_commands import dispatch_cli_subcommand
-        dispatch_cli_subcommand(cleaned, runtime.data_root)
+        importlib.import_module("core.cli_commands").dispatch_cli_subcommand(cleaned, runtime.data_root)
         return
-    parser = argparse.ArgumentParser(description="REALM Engine Desktop App")
-    parser.add_argument("--version", action="version", version=f"REALM Engine {APP_VERSION}")
-    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
-    parser.add_argument("--data-dir", type=Path, help="Override the local vault and settings folder")
-    parser.add_argument("--title", default="REALM Engine")
-    parser.add_argument("--smoke-test", action="store_true", help="Verify startup and static assets without opening a window")
-    args = parser.parse_args(cleaned)
+    p = argparse.ArgumentParser(description="REALM Engine Desktop App")
+    p.add_argument("--version", action="version", version=f"REALM Engine {APP_VERSION}")
+    p.add_argument("--port", type=int, default=DEFAULT_PORT)
+    p.add_argument("--data-dir", type=Path, help="Override the local vault and settings folder")
+    p.add_argument("--title", default="REALM Engine")
+    p.add_argument("--smoke-test", action="store_true", help="Verify startup and static assets without opening a window")
+    args = p.parse_args(cleaned)
     if not 1 <= args.port <= 65535:
-        parser.error("Port must be between 1 and 65535")
+        p.error("Port must be between 1 and 65535")
     os.environ["REALM_MODE"] = "local"
     if args.data_dir:
         os.environ["REALM_DATA_DIR"] = str(args.data_dir.expanduser().resolve())
     secrets.load_dotenv_files()
     directory = runtime.data_root()
     directory.mkdir(parents=True, exist_ok=True)
-    configure_frozen_stdio(directory)
+    desktop_support.configure_desktop_logging(directory)
     try:
         with runtime.instance_lock(directory) as acquired:
             if not acquired:
@@ -141,9 +142,9 @@ def main(argv: list[str] | None = None) -> None:
             runtime.seed_starter_vault(directory)
             run_native_desktop(port=args.port, title=args.title, smoke_only=args.smoke_test)
     except Exception as exc:
-        logging_config.get_logger("desktop").exception("Fatal desktop startup error")
+        get_logger("desktop").exception("Fatal desktop startup error")
         if runtime.is_frozen() and not args.smoke_test:
-            desktop_support.show_native_error("REALM Engine could not start", f"{exc}\n\nDiagnostic log:\n{logging_config.log_file_path(directory)}")
+            desktop_support.show_native_error("REALM Engine could not start", f"{exc}\n\nDiagnostic log:\n{log_file_path(directory)}")
         raise
 if __name__ == "__main__":
     main()

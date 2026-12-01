@@ -67,6 +67,30 @@ def get_format(root: Path, format_id: str | None) -> OutputFormat | None:
     return next((f for f in list_formats(root) if f.id == format_id), None) if format_id else None
 
 
+def resolve_answer_format(root: Path, override: str | None, agent_default: str, workspace_default: str) -> OutputFormat | None:
+    if override == "" or not (override or agent_default or workspace_default):
+        return None
+    formats = {fmt.id: fmt for fmt in list_formats(root)}
+    return next((formats[key] for key in (override, agent_default, workspace_default) if key in formats), None)
+
+
+_DELIVERABLE_REQUEST = re.compile(
+    r"^(?:(?:(?:can|could|would|will) you|kannst du|könntest du|puedes|podrías) )?(?:please |bitte |por favor )?"
+    r"(?:draft|write|create|prepare|produce|generate|compile|build|make|erstell\w*|schreib\w*|redacta\w*|crea\w*|prepara\w*)"
+    r"(?:[ \t]+[\w-]+){0,5}[ \t]+"
+    r"(?:report|dossier|brief|memo|plan|proposal|outline|checklist|timeline|spec(?:ification)?|postmortem|decision record|user stories|"
+    r"bericht|entscheidungsprotokoll|zeitplan|anforderungen|informe|propuesta|cronograma|resumen ejecutivo)\b",
+    re.IGNORECASE,
+)
+
+
+def resolve_chat_answer_format(root: Path, override: str | None, agent_default: str, workspace_default: str, query: str) -> OutputFormat | None:
+    """Apply inherited templates when the turn requests a structured deliverable."""
+    if override is None and not _DELIVERABLE_REQUEST.match(" ".join(query.split())):
+        return None
+    return resolve_answer_format(root, override, agent_default, workspace_default)
+
+
 def save_custom_format(
     root: Path,
     name: str,

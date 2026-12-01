@@ -11,8 +11,11 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from pypdf.errors import PdfReadError
 
+from core.contained_io import read_contained_file
+from core.contained_walk import walk_folders
 from core.contracts import AnonymizationReport, KnowledgeChunk, WorkspaceConfig
 from core.db import atomic_write_text
+from core.file_types import is_ignored_relpath
 from core.linked_vaults import (
     is_linked_vault,
     pick_native_folder,
@@ -41,21 +44,21 @@ _SKIP_IMPORT_DIRS = frozenset({"__MACOSX", "node_modules", ".git", ".venv", "__p
 def walk_import_files(resolved: Path, limit: int) -> tuple[list[Path], int]:
     """Yield up to ``limit`` real non-hidden files via pruned os.walk plus skipped hidden/dir count."""
     found, pruned = [], 0
-    for cur_root, dirnames, filenames in os.walk(resolved, followlinks=False):
+    for cur_root, dirnames, filenames in walk_folders(resolved):
         root_p = Path(cur_root)
         kept_dirs = []
         for d in sorted(dirnames):
-            if d.startswith(".") or d in _SKIP_IMPORT_DIRS or (root_p / d).is_symlink():
+            if d in _SKIP_IMPORT_DIRS or is_ignored_relpath((root_p / d).relative_to(resolved)) or (os.name != "nt" and (root_p / d).is_symlink()):
                 pruned += 1
             else:
                 kept_dirs.append(d)
         dirnames[:] = kept_dirs
         for fname in sorted(filenames):
-            if fname.startswith("."):
+            item = root_p / fname
+            if is_ignored_relpath(item.relative_to(resolved)):
                 pruned += 1
                 continue
-            item = root_p / fname
-            if item.is_symlink() or not item.is_file():
+            if os.name != "nt" and (item.is_symlink() or not item.is_file()):
                 continue
             found.append(item)
             if len(found) >= limit:
@@ -71,13 +74,11 @@ def _import_folder_sync(resolved: Path, destination: Path, do_anon: bool, conver
             break
         rel = item.relative_to(resolved)
         try:
-            if item.stat().st_size > upload_guard.MAX_UPLOAD_BYTES:
-                skipped += 1
-                continue
             stem, _ = workspace.validate_upload_filename(item.name)
+            raw = read_contained_file(resolved, rel, upload_guard.MAX_UPLOAD_BYTES)
             rel_sub = _safe_folder_segments((resolved.name, *rel.parts[:-1]))
             item_dest = folders.resolve_subfolder(destination, rel_sub, create=True) if rel_sub else destination
-            raw, final_stem = item.read_bytes(), (slug(item.name, stem) if do_anon else stem)
+            final_stem = slug(item.name, stem) if do_anon else stem
             text = convert(item.name, raw, workspace.auto_tags_for_filename(item.name))
             report = AnonymizationReport.model_validate(inspect(text, item.name)) if do_anon else None
             out_path = guide_edit_routes._unique_md_path(item_dest, final_stem) if (do_anon and final_stem != stem) else (item_dest / f"{final_stem}.md")

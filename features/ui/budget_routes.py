@@ -81,8 +81,7 @@ def build_router(
         provider = str(payload.get("provider") or "").strip().lower()
         if provider != "ollama" and provider not in secrets.ENV_VARS:
             raise HTTPException(status_code=400, detail=f"Unsupported provider: {provider}")
-        if provider != "ollama":
-            require_local(active, provider)
+        require_local(active, provider)
         if verify_key is None:
             raise HTTPException(status_code=503, detail="Key verification unavailable")
         raw_key = str(payload.get("api_key") or "").strip() or None

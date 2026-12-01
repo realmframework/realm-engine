@@ -46,6 +46,8 @@ async function runStreamingTurn(chatId, bodyObj, headers, signal, pendingTurn, t
       pendingTurn.results = payload.results || [];
       pendingTurn.router_label = (payload.rag_config && payload.rag_config.router_label) || (payload.router_decision && payload.router_decision.label) || "";
       renderChatStream();
+    } else if (evName === "browser_sync" && typeof syncAgentBrowserPane === "function") {
+      syncAgentBrowserPane(payload);
     } else if (evName === "thinking") {
       const had = Boolean(pendingTurn.streamingThinking);
       pendingTurn.streamingThinking = (pendingTurn.streamingThinking || "") + String(payload.delta || "");
@@ -54,6 +56,7 @@ async function runStreamingTurn(chatId, bodyObj, headers, signal, pendingTurn, t
       else if (!had || (typeof inspectorOpen !== "undefined" && inspectorOpen)) { scheduleStreamRender(); }
     } else if (evName === "token") {
       pendingTurn.streamingText = (pendingTurn.streamingText || "") + String(payload.delta || "");
+      if (typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && liveVoiceTarget === "main" && typeof setLiveVoiceStreamPreview === "function") { setLiveVoiceStreamPreview(pendingTurn.streamingText); }
       scheduleStreamRender();
     } else if (evName === "telemetry" && payload.context_usage) {
       lastContextUsage = payload.context_usage;

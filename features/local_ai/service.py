@@ -39,10 +39,10 @@ def get_status(root: Path | None = None) -> LocalAiStatusResponse:
     offline_ready = rt_bin is not None and bool(installed)
     run_state: LocalAiRunState = "downloading" if SETUP_LOCK.locked() else ("not_installed" if not offline_ready else _SNAP_STATE.get(str(snap["status"]), "sleeping"))
     used_mb, free_gb = _paths.disk_usage_summary(base)
-    presets = [
-        LocalAiPresetView(id=p.id, tier=p.tier, label_key=p.label_key, size_gb=round(p.size_bytes / 1024**3, 1), min_ram_gb=p.min_ram_gb, installed=p.id in installed, recommended=p.id == rec.id)
-        for p in _cat.MODEL_PRESETS
-    ]
+    presets = []
+    for p in _cat.MODEL_PRESETS:
+        m_name, m_repo, m_quant = _cat.preset_meta(p)
+        presets.append(LocalAiPresetView(id=p.id, tier=p.tier, label_key=p.label_key, model_name=m_name, repo=m_repo, quant=m_quant, supports_reasoning=p.supports_reasoning, ctx_perf=p.default_ctx_perf, size_gb=round(p.size_bytes / 1024**3, 1), min_ram_gb=p.min_ram_gb, installed=p.id in installed, recommended=p.id == rec.id))
     return LocalAiStatusResponse(
         supported=pkey is not None, platform_key=pkey or "", ram_gb=ram, low_ram_warning=0 < ram < 6,
         runtime_installed=rt_bin is not None, installed_models=installed, active_model_id=active_id,
@@ -85,9 +85,13 @@ def stream_setup_events(req: LocalAiSetupRequest, root: Path | None = None, *, c
                 dl_archive = _paths.runtime_root(base) / "downloads" / asset.archive_name
                 _inst.download_verified_file(asset.url, dl_archive, asset.sha256, asset.size_bytes, "runtime", on_progress=_emit, cancel_event=_CANCEL_EVENT, client=client)
                 _emit("extract", 100, round(asset.size_bytes / 1048576, 1), round(asset.size_bytes / 1048576, 1))
-                _inst.safe_extract_archive(dl_archive, _paths.bin_dir(base, asset.release_tag), asset.binary_name)
-                dl_archive.unlink(missing_ok=True)
+                try:
+                    _inst.safe_extract_archive(dl_archive, _paths.bin_dir(base, asset.release_tag), asset.binary_name)
+                finally:
+                    dl_archive.unlink(missing_ok=True)
             if need_model:
+                if need_rt:
+                    _paths.check_disk_space(preset.size_bytes, m_path.parent)
                 _inst.download_verified_file(preset.url, m_path, preset.sha256, preset.size_bytes, "model", on_progress=_emit, cancel_event=_CANCEL_EVENT, client=client)
             cur = _paths.load_local_ai_state(base)
             prof = req.profile or cur.profile
@@ -128,8 +132,12 @@ def update_config(upd: LocalAiConfigUpdate, root: Path | None = None) -> LocalAi
 
 
 def uninstall_runtime(root: Path | None = None) -> dict[str, object]:
-    if SETUP_LOCK.locked():
-        raise HTTPException(status_code=409, detail="Cancel the active download before removing Built-in Private AI.")
     base = root or data_root()
-    shutdown_sidecar()
-    return {"freed_mb": _paths.remove_local_ai_files(base), "status": get_status(base).model_dump(mode="json")}
+    if not SETUP_LOCK.acquire(blocking=False):
+        raise HTTPException(status_code=409, detail="Cancel the active download before removing Built-in Private AI.")
+    try:
+        shutdown_sidecar()
+        freed_mb = _paths.remove_local_ai_files(base)
+    finally:
+        SETUP_LOCK.release()
+    return {"freed_mb": freed_mb, "status": get_status(base).model_dump(mode="json")}

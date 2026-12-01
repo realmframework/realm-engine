@@ -43,7 +43,8 @@ def test_get_root_returns_search_ui() -> None:
     assert 'id="toggle-cloud-access-btn"' in response.text
     assert 'id="saved-keys-bar"' in response.text
     assert "Local + Cloud AI (Ollama &amp; API Keys)" in response.text
-    assert "block-size: min(44rem, 85dvh)" in response.text
+    assert "#settings-modal.is-canvas-page[open]" in response.text
+    assert "block-size: 100dvh !important;" in response.text
     assert "flex: 1 1 auto;" in response.text
     assert 'value="My Knowledge Base"' in response.text
     assert "Where should we start?" in response.text

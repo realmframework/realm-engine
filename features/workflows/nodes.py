@@ -5,15 +5,18 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from core.agent_personas import list_agents
+from core import autonomy_rules
+from core.agent_personas import active_persona_prompt
 from core.ai_stream import (
     StreamMessagesFn,
     collect_stream_text,
+    is_local_model_call,
     is_local_policy_satisfied,
 )
 from core.contracts import TutorConfig, WorkspaceConfig
 from core.runtime import data_root
 from core.workflow_contracts import WorkflowNode
+from features.workflows import extra_nodes
 
 CloudGuardFn = Callable[[str, str, str], None]
 
@@ -22,19 +25,9 @@ def render_template(raw: str, user_input: str, prev_output: str) -> str:
     return raw.replace("{{input}}", user_input).replace("{{prev}}", prev_output)
 
 
-def _agent_system_prompt(agent_id: str, root: Path | None) -> tuple[str, str]:
-    agents = list_agents(root or data_root())
-    found = next((a for a in agents if a.id == agent_id), None) or (agents[0] if agents else None)
-    if found is None:
-        return "Saga", "You are Saga, a precise local knowledge assistant."
-    return found.name, f"You are {found.name} ({found.role}). {found.instructions}"
-
-
-def _fallback_agent_text(agent_name: str, prompt: str, prev_output: str) -> str:
-    base = (prev_output or prompt).strip()
-    lines = [ln.strip() for ln in base.splitlines() if ln.strip()][:8]
-    summary = "\n".join(f"- {ln[:180]}" for ln in lines) or "- Ready for review."
-    return f"## {agent_name} Summary (Offline Draft)\n\n{summary}"
+def _agent_system_prompt(agent_id: str, cfg: WorkspaceConfig, query: str, is_local: bool, root: Path | None) -> tuple[str, str]:
+    agent, prompt = active_persona_prompt(root or data_root(), agent_id, cfg.agent_name, area=cfg.knowledge_dir, query=query, is_local_model=is_local)
+    return agent.name, prompt
 
 
 async def _run_agent_node(
@@ -52,23 +45,28 @@ async def _run_agent_node(
     if not is_local_policy_satisfied(cfg, tutor_cfg.provider, tutor_cfg.model):
         raise ValueError(f"Local-Only Privacy Lock blocks '{tutor_cfg.provider}/{tutor_cfg.model}'.")
     agent_id = str(node.config.get("agent_id") or "saga")
-    agent_name, sys_prompt = _agent_system_prompt(agent_id, root)
     tmpl = str(node.config.get("prompt") or "Summarize and highlight key next steps:\n\n{{prev}}")
     user_msg = render_template(tmpl, user_input, prev_output or user_input).strip()
+    agent_name, sys_prompt = _agent_system_prompt(agent_id, cfg, user_msg, is_local_model_call(cfg, tutor_cfg.provider, tutor_cfg.model), root)
     if cloud_guard is not None:
         cloud_guard(tutor_cfg.provider, tutor_cfg.model, sys_prompt + "\n" + user_msg)
     if stream_messages is None:
-        return _fallback_agent_text(agent_name, user_msg, prev_output), f"Agent: {agent_name} (offline)"
+        raise RuntimeError("A model must be configured to run this workflow step.")
     eff_cfg = tutor_cfg.model_copy(update={"api_key": api_key}) if api_key and not tutor_cfg.api_key else tutor_cfg
     messages = [{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_msg}]
-    try:
-        raw = await collect_stream_text(stream_messages, messages, eff_cfg, cancel_check=cancel_ev.is_set)
-    except asyncio.CancelledError:
-        raise
-    except Exception:
-        return _fallback_agent_text(agent_name, user_msg, prev_output), f"Agent: {agent_name} (offline fallback)"
-    text = raw.strip() or _fallback_agent_text(agent_name, user_msg, prev_output)
-    return text, f"Agent: {agent_name} ({eff_cfg.model})"
+    raw = await collect_stream_text(stream_messages, messages, eff_cfg, cancel_check=cancel_ev.is_set, require_answer=True)
+    return raw.strip(), f"Agent: {agent_name} ({eff_cfg.model})"
+
+
+def check_node_autonomy(node: WorkflowNode, root: Path | None, approved: bool = False) -> dict[str, object] | None:
+    """Return an autonomy gate dict when a workflow node requires Player approval, else None."""
+    tier = autonomy_rules.workflow_node_tier(node.kind)
+    if tier is None:
+        return None
+    gate = autonomy_rules.check_action_gate(root or data_root(), tier, agent_id=str(node.config.get("agent_id") or ""), approved=approved)
+    if node.kind == "mcp_tool" and not approved:
+        gate.update(allowed=False, needs_approval=True, reason="An MCP workflow action requires explicit approval.")
+    return gate if gate.get("needs_approval") else None
 
 
 def evaluate_condition(node: WorkflowNode, text: str) -> bool:
@@ -97,7 +95,8 @@ async def execute_node(
     kind = node.kind
     if kind == "trigger":
         seed = user_input.strip() or str(node.config.get("default_input") or "Workspace overview")
-        return seed, f"Trigger: {node.config.get('trigger_kind', 'manual')}", None
+        trigger = "schedule" if node.config.get("trigger_kind") == "schedule" else "manual"
+        return seed, f"Trigger: {trigger}", None
     if kind == "vault_search":
         q = render_template(str(node.config.get("query") or "{{input}}"), user_input, prev_output).strip() or "overview"
         top_k = max(1, min(12, int(node.config.get("top_k") or 5)))
@@ -130,6 +129,8 @@ async def execute_node(
         sub = str(node.config.get("subfolder") or "workflows").strip()
         saved = str(await asyncio.to_thread(fn, title, prev_output or user_input, sub)) if callable(fn) else f"{title}.md"
         return prev_output or user_input, f"Saved document: {saved}", None
+    if kind in {"web_pilot_read", "social_atomize", "mcp_tool", "decision"}:
+        return await extra_nodes.execute_extra_node(node, user_input, prev_output, cfg, callbacks, root)
     fn = callbacks.get("log_impact")
     tag = str(node.config.get("outcome_tag") or "milestone")
     what = render_template(str(node.config.get("what_done") or "{{input}}"), user_input, prev_output).strip() or node.label

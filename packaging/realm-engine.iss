@@ -1,6 +1,6 @@
 ; Inno Setup installer script for REALM Engine (Windows 10/11 64-bit, per-user install — no Admin required)
 #ifndef AppVersion
-  #define AppVersion "0.10.0"
+  #define AppVersion "0.11.0"
 #endif
 
 [Setup]
@@ -22,6 +22,11 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir=..\dist
 OutputBaseFilename=REALM-Engine-{#AppVersion}-windows-x64-setup
+#ifdef ReleaseSigning
+SignTool=RealmRelease
+SignedUninstaller=yes
+SignedUninstallerDir=..\build
+#endif
 #if FileExists("..\packaging\icons\realm-engine.ico")
 SetupIconFile=..\packaging\icons\realm-engine.ico
 #else
@@ -47,6 +52,9 @@ Source: "..\dist\REALM Engine\*"; DestDir: "{app}"; Flags: ignoreversion recurse
 [Icons]
 Name: "{autoprograms}\REALM Engine"; Filename: "{app}\REALM Engine.exe"
 Name: "{autodesktop}\REALM Engine"; Filename: "{app}\REALM Engine.exe"; Tasks: desktopicon
+
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "REALMEngine"; Flags: uninsdeletevalue
 
 [Run]
 Filename: "{app}\REALM Engine.exe"; Description: "{cm:LaunchProgram,REALM Engine}"; Flags: nowait postinstall skipifsilent

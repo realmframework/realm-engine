@@ -3,17 +3,20 @@
 CHAT_ACTIONS_SCRIPT: str = r"""
 const chatActionsInFlight = new Set();
 const EXPORT_SVG = "<svg aria-hidden='true' class='w-3.5 h-3.5 shrink-0' fill='none' stroke='currentColor' stroke-width='1.5' viewBox='0 0 24 24'><path stroke-linecap='round' stroke-linejoin='round' d='M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2'/></svg>";
+const CHEV_DN_SVG = "<svg aria-hidden='true' class='btn-chev w-3 h-3 shrink-0' fill='none' stroke='currentColor' stroke-width='2' viewBox='0 0 24 24'><path stroke-linecap='round' stroke-linejoin='round' d='m6 9 6 6 6-6'/></svg>";
+const CHEV_UP_SVG = "<svg aria-hidden='true' class='btn-chev w-3 h-3 shrink-0' fill='none' stroke='currentColor' stroke-width='2' viewBox='0 0 24 24'><path stroke-linecap='round' stroke-linejoin='round' d='m18 15-6-6-6 6'/></svg>";
 function exportMenuHtml(kind, idx, disabled, iconOnly) {
   const sumCls = iconOnly
     ? "turn-icon-btn list-none select-none"
     : "list-none cursor-pointer px-2.5 py-1.5 rounded-lg text-xs text-[#A0B0C8] hover:text-[#EEF2F8] hover:bg-white/5 inline-flex items-center gap-1.5 transition select-none";
+  const lbl = escapeHtml(t("chat_export").replace(/\s*⌄$/, ""));
   if (disabled) {
-    return "<span class='" + sumCls + " opacity-40 pointer-events-none'>" + EXPORT_SVG + (iconOnly ? "" : "<span>" + escapeHtml(t("chat_export")) + "</span>") + "</span>";
+    return "<span class='" + sumCls + " opacity-40 pointer-events-none'>" + EXPORT_SVG + (iconOnly ? "" : "<span>" + lbl + "</span>" + CHEV_DN_SVG) + "</span>";
   }
   const attr = kind === "turn" ? ("data-export-turn='" + idx + "'") : "data-export-chat='1'";
   const posStyle = kind === "turn" ? "" : " style='top:calc(100% + 0.35rem);bottom:auto;left:auto;right:0'";
-  const labelAttr = iconOnly ? (" title='" + escapeHtml(t("chat_export").replace(" ⌄", "")) + "' aria-label='" + escapeHtml(t("chat_export").replace(" ⌄", "")) + "'") : "";
-  return "<details class='export-menu relative inline-block'><summary class='" + sumCls + "'" + labelAttr + ">" + EXPORT_SVG + (iconOnly ? "" : "<span>" + escapeHtml(t("chat_export")) + "</span>") + "</summary>"
+  const labelAttr = iconOnly ? (" title='" + lbl + "' aria-label='" + lbl + "'") : "";
+  return "<details class='export-menu relative inline-block'><summary class='" + sumCls + "'" + labelAttr + ">" + EXPORT_SVG + (iconOnly ? "" : "<span>" + lbl + "</span>" + CHEV_DN_SVG) + "</summary>"
     + "<div class='turn-popover-panel'" + posStyle + ">"
     + "<button type='button' " + attr + " data-export-fmt='pptx' class='turn-popover-item'>" + escapeHtml(t("chat_exp_pptx")) + "</button>"
     + "<button type='button' " + attr + " data-export-fmt='slides_pdf' class='turn-popover-item'>" + escapeHtml(t("chat_exp_slides_pdf")) + "</button>"

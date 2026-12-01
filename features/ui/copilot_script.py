@@ -12,7 +12,6 @@ function cpActiveFileTab() {
   const tb = centerChatTabs.find(function (item) { return item.id === activeCenterTabId; });
   return tb && tb.kind === "file" ? tb : null;
 }
-
 function cpCurrentViewKind() {
   if (cpActiveFileTab()) { return "file"; }
   if (typeof wbViewOpen !== "undefined" && wbViewOpen) { return "work"; }
@@ -46,7 +45,6 @@ function cpGetThread() {
   if (!cpThreads.has(key)) { cpThreads.set(key, []); }
   return cpThreads.get(key);
 }
-
 function cpContextLabel() {
   const f = cpActiveFileTab();
   if (f) { return f.filename || f.title || "Document"; }
@@ -73,16 +71,17 @@ function cpCollectContext() {
     }
   }
   let workSummary = "";
-  if (typeof wbState !== "undefined" && wbState) {
+  if ((typeof isModuleEnabled !== "function" || isModuleEnabled("work_os")) && typeof wbState !== "undefined" && wbState) {
     const cols = (wbState.columns || []).map(function (c) { return c.id + ":" + c.title; }).join(", ");
     const projs = (wbState.projects || []).slice(0, 12).map(function (p) { return p.id + ":" + p.title; }).join(", ");
     const tasks = (wbState.tasks || []).slice(0, 25).map(function (tk) { return "- [" + tk.id + "] " + tk.title + " (col=" + tk.column_id + ", prio=" + tk.priority + (tk.due_date ? ", due=" + tk.due_date : "") + ")"; }).join("\n");
     if (cols || tasks) { workSummary = "Columns: " + cols + (projs ? "\nProjects: " + projs : "") + (tasks ? "\nTasks:\n" + tasks : ""); }
   }
-  const activeWf = cpActiveWf();
+  const activeWf = (typeof isModuleEnabled !== "function" || isModuleEnabled("workflows")) ? cpActiveWf() : null;
   const workflowSummary = activeWf ? JSON.stringify({ id: activeWf.id, name: activeWf.name, trigger_kind: activeWf.trigger_kind, nodes: activeWf.nodes, edges: activeWf.edges }).slice(0, 4400) : "";
-  const agentsSummary = typeof agentTeam !== "undefined" && Array.isArray(agentTeam) && agentTeam.length ? agentTeam.map(function (a) { return a.id + " (" + a.name + " · " + a.role + " · palette=" + a.palette + ")"; }).join("\n").slice(0, 3800) : "";
-  return { view: view, doc_id: ft ? String(ft.docId || "") : "", filename: ft ? String(ft.filename || "") : "", doc_content: String(docContent || "").slice(0, 23000), doc_readonly: ft ? Boolean(ft.readOnly) : false, work_summary: workSummary.slice(0, 5800), workflow_summary: workflowSummary, agents_summary: agentsSummary };
+  const agentsSummary = typeof agentTeam !== "undefined" && Array.isArray(agentTeam) && agentTeam.length ? agentTeam.map(function (a) { return a.id + " (" + a.name + (a.realm_class ? " · class=" + a.realm_class : "") + " · " + a.role + " · palette=" + a.palette + ")"; }).join("\n").slice(0, 3800) : "";
+  const bpOpen = Boolean(typeof wbLayout !== "undefined" && wbLayout.splitOpen && wbLayout.splitMode === "browser");
+  return { view: view, doc_id: ft ? String(ft.docId || "") : "", filename: ft ? String(ft.filename || "") : "", doc_content: String(docContent || "").slice(0, 23000), doc_readonly: ft ? Boolean(ft.readOnly) : false, work_summary: workSummary.slice(0, 5800), workflow_summary: workflowSummary, agents_summary: agentsSummary, browser_pane_open: bpOpen };
 }
 
 function cpStartersForView() {
@@ -127,8 +126,9 @@ function cpRenderActionCard(act, mIdx, aIdx) {
       + (act.error ? ("<span class='text-xs text-[#FCA5A5]'>" + escapeHtml(act.error) + "</span>") : "")
       + "</div>";
   }
+  const tierTag = act.action_tier ? ("<span class='pr-tier is-" + escapeHtml(act.needs_approval ? "tier_3" : act.action_tier) + "' title='" + escapeHtml(act.autonomy_reason || "") + "'>" + escapeHtml(act.action_tier === "tier_2" ? t("aut_tier_2_short") : t("aut_tier_1_short")) + (act.needs_approval ? (" · " + escapeHtml(t("aut_needs_appr"))) : "") + "</span>") : "";
   return "<div class='cp-action-card" + (st === "applied" ? " is-applied" : (st === "dismissed" ? " is-dismissed" : "")) + "'>"
-    + "<div class='cp-act-head'><span class='cp-act-badge'>" + escapeHtml(badge) + "</span></div>"
+    + "<div class='cp-act-head flex items-center justify-between gap-1.5 flex-wrap'><span class='cp-act-badge'>" + escapeHtml(badge) + "</span>" + tierTag + "</div>"
     + "<div class='cp-act-title'>" + escapeHtml(act.title || badge) + "</div>"
     + (act.summary ? ("<div class='cp-act-sum'>" + escapeHtml(act.summary) + "</div>") : "")
     + cpPreviewDetailsHtml(act) + footer + "</div>";
@@ -149,15 +149,22 @@ function renderCopilotThread() {
     return;
   }
   box.innerHTML = msgs.map(function (m, mIdx) {
-    if (m.role === "user") { return "<div class='cp-msg-user'>" + escapeHtml(m.content) + "</div>"; }
+    if (m.role === "user") {
+      const uCopy = typeof cpCopyBtnHtml === "function" ? cpCopyBtnHtml("u:" + mIdx, "cp-user-copy") : "";
+      return "<div class='cp-msg-user-wrap'>" + uCopy + "<div class='cp-msg-user'>" + escapeHtml(m.content) + "</div></div>";
+    }
     const body = m.streaming && !m.content
-      ? "<span class='text-xs font-mono text-[#738196]'>" + escapeHtml(t("cp_thinking")) + "</span>"
+      ? "<span class='text-xs font-mono text-[#738196]'>" + escapeHtml(m.statusNote || t("cp_thinking")) + "</span>"
       : (m.content ? ("<div class='md-body" + (m.streaming ? " is-streaming" : "") + " flex flex-col gap-2'>" + formatMarkdown(m.content, Boolean(m.streaming), 4) + "</div>") : "");
     const cards = Array.isArray(m.actions) && m.actions.length
       ? m.actions.map(function (a, aIdx) { return cpRenderActionCard(a, mIdx, aIdx); }).join("") : "";
     const metaHtml = typeof cpMsgMetaHtml === "function" ? cpMsgMetaHtml(m.meta) : "";
-    return "<div class='cp-msg-ai'>" + metaHtml + body + (m.error ? ("<div class='text-xs text-[#FCA5A5]'>" + escapeHtml(m.error) + "</div>") : "") + cards + "</div>";
+    const aiCopy = (!m.streaming && m.content && typeof cpCopyBtnHtml === "function") ? ("<div class='cp-msg-actions'>" + cpCopyBtnHtml("a:" + mIdx, "") + "</div>") : "";
+    return "<div class='cp-msg-ai'>" + metaHtml + body + (m.error ? ("<div class='text-xs text-[#FCA5A5]'>" + escapeHtml(m.error) + "</div>") : "") + cards + aiCopy + "</div>";
   }).join("");
+  if (typeof cpBindCopyButtons === "function") {
+    cpBindCopyButtons(box, function (key) { const idx = Number(key.split(":")[1]); return (msgs[idx] && msgs[idx].content) || ""; });
+  }
   box.querySelectorAll("[data-cp-apply]").forEach(function (b) {
     b.addEventListener("click", function () { const [mi, ai] = (b.getAttribute("data-cp-apply") || "").split(":").map(Number); cpApplyAction(mi, ai); });
   });
@@ -170,6 +177,7 @@ function renderCopilotThread() {
   box.querySelectorAll("[data-cp-open-doc]").forEach(function (b) {
     b.addEventListener("click", function () { if (typeof openFileInCenterTab === "function") { openFileInCenterTab(b.getAttribute("data-cp-open-doc") || ""); } });
   });
+  if (typeof bindMarkdownLinks === "function") { const ft = cpActiveFileTab(); bindMarkdownLinks(box, ft ? ft.docId : "", null); }
   box.scrollTop = box.scrollHeight;
 }
 
@@ -186,28 +194,7 @@ function cpSetBusy(busy) {
   btn.classList.toggle("is-stop", cpStreaming);
   btn.textContent = cpStreaming ? "■" : "↑";
   btn.setAttribute("aria-label", cpStreaming ? t("stop_generating") : t("submit_query"));
-}
-
-async function cpJsonReq(url, method, body, useArea) {
-  const fn = useArea ? areaFetch : fetch;
-  const res = await fn(url, { method: method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-  const data = await safeJson(res);
-  if (!res.ok) { throw new Error((data && data.detail) || "Action failed."); }
-  return data;
-}
-
-async function cpSyncDocUi(docId, nextText, data) {
-  const tab = typeof centerChatTabs !== "undefined" ? centerChatTabs.find(function (tb) { return tb.kind === "file" && tb.docId === docId; }) : null;
-  if (tab) { tab.rawContent = nextText; tab.dirty = false; if (activeCenterTabId === tab.id && typeof renderCenterFileTab === "function") { renderCenterFileTab(tab); } }
-  if (typeof applyWorkspacePayload === "function") { applyWorkspacePayload(data); }
-  if (typeof loadGuidesCatalog === "function") { await loadGuidesCatalog(null); }
-  if (typeof renderCenterChatTabs === "function") { renderCenterChatTabs(); }
-}
-
-async function cpSyncWorkUi() {
-  if (typeof loadWorkBoardSummary === "function") { await loadWorkBoardSummary(true); }
-  if (typeof wbViewOpen !== "undefined" && wbViewOpen && typeof renderWorkBoardAll === "function") { renderWorkBoardAll(); }
-  if (typeof broadcastToEmbedFrames === "function") { broadcastToEmbedFrames({ type: "realm:sync-area" }); }
+  if (!cpStreaming && typeof syncVoiceWaveButtons === "function") { syncVoiceWaveButtons(); }
 }
 
 async function cpApplyAction(mIdx, aIdx) {
@@ -273,19 +260,23 @@ async function cpApplyAction(mIdx, aIdx) {
 async function cpSendPrompt(rawText) {
   const text = String(rawText || "").trim();
   if (!text || cpStreaming) { return; }
+  const cfg = cpResolveRequestConfig();
+  if (!cfg.model) { showToast("Choose an enabled model in Settings → AI & Voice.", 3500); return; }
+  if (typeof consumeVoicePromptFlag === "function") { consumeVoicePromptFlag("copilot"); }
+  if (typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && liveVoiceTarget === "copilot" && typeof setLiveVoiceState === "function") { setLiveVoiceState("thinking", text); }
   const inp = document.getElementById("cp-input");
   if (inp) { inp.value = ""; inp.style.height = "auto"; }
   if (typeof cpCloseFileMenu === "function") { cpCloseFileMenu(); }
   const thread = cpGetThread();
   thread.push({ role: "user", content: text });
-  const cfg = typeof cpResolveRequestConfig === "function" ? cpResolveRequestConfig() : { agentId: "saga", agentName: "Saga", provider: "ollama", model: null, formatId: null, formatName: "" };
-  const aiMsg = { role: "assistant", content: "", streaming: true, actions: [], error: "", meta: { agent_name: cfg.agentName, model: cfg.model || "", format_name: cfg.formatName || "" } };
+  const aiMsg = { role: "assistant", content: "", thinking: "", tools: [], telemetry: null, streaming: true, actions: [], error: "", meta: { agent_name: cfg.agentName, agent_class: cfg.agentClass || "", model: cfg.model || "", format_name: cfg.formatName || "" } };
   thread.push(aiMsg);
   renderCopilotThread(); cpSetBusy(true);
+  if (typeof inspMarkActivity === "function") { inspMarkActivity("copilot"); }
   const ctrl = new AbortController(); cpController = ctrl;
   const payloadMsgs = thread.slice(0, -1).filter(function (m) { return m.content && (m.role === "user" || m.role === "assistant"); }).slice(-16).map(function (m) { return { role: m.role, content: m.content }; });
   try {
-    const apiKey = typeof getApiKey === "function" ? getApiKey() : "";
+    const apiKey = explicitKeyFor(cfg.provider);
     const headers = Object.assign({ "Content-Type": "application/json" }, apiKey ? { "x-api-key": apiKey } : {});
     const sendCtx = typeof cpBuildSendContext === "function" ? await cpBuildSendContext() : cpCollectContext();
     const res = await areaFetch("/api/copilot/chat/stream", {
@@ -294,10 +285,13 @@ async function cpSendPrompt(rawText) {
     });
     if (!res.ok) { const e = await safeJson(res); throw new Error((e && e.detail) || "Copilot unavailable."); }
     await readSseStream(res, function (ev, d) {
-      if (ev === "meta" && d) { aiMsg.meta = d; renderCopilotThread(); }
+      if (ev === "meta" && d) { aiMsg.meta = d; renderCopilotThread(); if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); } }
+      else if (ev === "browser_sync" && d) { aiMsg.tools.push((d.action || "browser") + (d.url ? (" · " + d.url) : "")); aiMsg.statusNote = ((d.action === "navigate" ? "Opened " : "Reading ") + String(d.title || d.url || "page")).slice(0, 56); renderCopilotThread(); if (typeof syncAgentBrowserPane === "function") { syncAgentBrowserPane(d); } if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); } }
+      else if (ev === "thinking" && d && d.delta) { aiMsg.thinking += String(d.delta); aiMsg.statusNote = String(d.delta).trim().split("\n").pop() || t("cp_thinking"); renderCopilotThread(); if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); } }
       else if (ev === "token" && d && d.delta) { aiMsg.content += String(d.delta); renderCopilotThread(); }
       else if (ev === "done" && d) {
         if (d.meta) { aiMsg.meta = d.meta; }
+        if (d.telemetry) { aiMsg.telemetry = d.telemetry; }
         if (typeof d.reply === "string") { aiMsg.content = d.reply; }
         aiMsg.actions = Array.isArray(d.actions) ? d.actions.map(function (a) { return Object.assign({}, a, { status: "pending" }); }) : [];
       } else if (ev === "error") { throw new Error((d && d.detail) || "Copilot error."); }
@@ -309,6 +303,15 @@ async function cpSendPrompt(rawText) {
     if (cpController === ctrl) { cpController = null; }
     if (typeof cpSavePersistedThreads === "function") { cpSavePersistedThreads(); }
     cpSetBusy(false); renderCopilotThread();
+    if (typeof syncInspectorSidebar === "function") { syncInspectorSidebar(); }
+    const mIdx = thread.indexOf(aiMsg);
+    if (mIdx >= 0 && Array.isArray(aiMsg.actions)) {
+      for (let aIdx = 0; aIdx < aiMsg.actions.length; aIdx++) {
+        const act = aiMsg.actions[aIdx];
+        if (act && act.status === "pending" && act.needs_approval === false) { await cpApplyAction(mIdx, aIdx); }
+      }
+    }
+    if (!aiMsg.error && aiMsg.content && typeof handleCopilotVoiceLoopAfterAnswer === "function") { handleCopilotVoiceLoopAfterAnswer(aiMsg.content, cfg.agentId); }
   }
 }
 
@@ -333,7 +336,7 @@ function bindCopilotUX() {
     });
   }
   document.addEventListener("keydown", function (e) {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j" && !document.querySelector("dialog[open]")) {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "j" && !document.querySelector("dialog[open]") && !(e.target && e.target.closest && e.target.closest(".xterm"))) {
       e.preventDefault();
       const already = typeof wbLayout !== "undefined" && wbLayout.rightOpen && wbLayout.rightTab === "copilot";
       if (already) { setRightSidebarOpen(false); } else { openCopilotForCurrentContext(); }

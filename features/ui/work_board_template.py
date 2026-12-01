@@ -80,6 +80,15 @@ WORK_BOARD_HTML: str = r"""<section id="work-board-view" class="wb-view hidden" 
         <input id="wb-cal-import-ics-file" type="file" accept=".ics,text/calendar" hidden tabindex="-1" aria-hidden="true" />
       </div>
     </div>
+    <details id="wb-feeds-details" class="mb-2.5 rounded-xl border border-white/10 bg-[#04060F]/60 px-3 py-2 text-xs">
+      <summary data-i18n="cal_feeds_head" class="cursor-pointer font-medium text-[#A0B0C8] hover:text-[#EEF2F8]">Read-Only Calendar Subscriptions (.ics / webcal://)</summary>
+      <form id="wb-feed-form" class="flex items-center gap-2 flex-wrap pt-2">
+        <input id="wb-feed-name" type="text" maxlength="100" aria-label="Feed name" data-i18n-placeholder="cal_feed_name_ph" placeholder="Feed name (e.g. Work Calendar)" class="wb-input" style="max-width:13rem"/>
+        <input id="wb-feed-url" type="text" maxlength="1000" aria-label="Read-only .ics URL" data-i18n-placeholder="cal_feed_url_ph" placeholder="https://... or webcal://... (.ics)" class="wb-input flex-1" style="min-width:14rem"/>
+        <button id="wb-feed-add-btn" type="submit" data-i18n="cal_feed_add" class="wb-btn wb-btn-sm wb-btn-primary">+ Subscribe</button>
+      </form>
+      <div id="wb-feeds-list" class="flex flex-col gap-1.5 pt-2"></div>
+    </details>
     <div id="wb-cal-canvas"></div>
   </div>
 

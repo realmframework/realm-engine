@@ -1,23 +1,44 @@
 """HTML template for the AI Engineering Knowledge Engine search UI (Google Stitch design)."""
 
+from features.ui.ai_cards_styles import AI_CARDS_STYLES_CSS
+from features.ui.browser_styles import BROWSER_STYLES_CSS
+from features.ui.channels_template import CHANNELS_MODAL_HTML
 from features.ui.command_template import (
     COMMAND_PALETTE_HTML,
     COMMAND_STYLES_CSS,
     SLASH_MENU_HTML,
 )
+from features.ui.diff_styles import DIFF_STYLES_CSS
 from features.ui.editor_template import EDITOR_MODALS_HTML, EDITOR_STYLES_CSS
 from features.ui.experience_template import AREA_TEMPLATE_SELECT
+from features.ui.finance_template import FINANCE_MODAL_HTML
 from features.ui.focus_template import FOCUS_MODALS_HTML, FOCUS_VIEW_HTML
+from features.ui.forge_styles import FORGE_STYLES_CSS
+from features.ui.forge_template import FORGE_MODAL_HTML
 from features.ui.form_styles import FORM_STYLES_CSS
 from features.ui.guide_template import GUIDE_MODAL_HTML, GUIDE_STYLES_CSS
-from features.ui.icons import ICON_GLOBE, ICON_MIC
+from features.ui.health_styles import HEALTH_STYLES_CSS
+from features.ui.health_template import HEALTH_MODAL_HTML
+from features.ui.icons import ICON_GLOBE, ICON_MIC, ICON_WAVEFORM
 from features.ui.ide_menus_template import IDE_MENUS_HTML
 from features.ui.ide_styles import IDE_STYLES_CSS
 from features.ui.impact_focus_styles import IMPACT_FOCUS_STYLES_CSS
 from features.ui.impact_template import IMPACT_MODALS_HTML, IMPACT_VIEW_HTML
+from features.ui.live_voice_stage_template import MAIN_LIVE_VOICE_STAGE_HTML
+from features.ui.memory_styles import MEMORY_STYLES_CSS
+from features.ui.memory_template import MEMORY_MODAL_HTML
 from features.ui.modals import MODALS_HTML
+from features.ui.modules_styles import MODULES_STYLES_CSS
+from features.ui.modules_template import MODULES_MODAL_HTML
 from features.ui.power_template import POWER_MODAL_HTML, POWER_STYLES_CSS
+from features.ui.prog_styles import PROG_STYLES_CSS
+from features.ui.prog_template import PROG_MODAL_HTML
+from features.ui.realm_classes_styles import REALM_CLASSES_STYLES_CSS
+from features.ui.req_styles import REQ_STYLES_CSS
+from features.ui.req_template import REQ_MODAL_HTML
 from features.ui.script import CLIENT_SCRIPT
+from features.ui.seo_styles import SEO_STYLES_CSS
+from features.ui.seo_template import SEO_MODAL_HTML
 from features.ui.shell_styles import SHELL_STYLES_CSS
 from features.ui.sidebar_template import (
     ACTIVITY_RAIL_HTML,
@@ -25,6 +46,8 @@ from features.ui.sidebar_template import (
     RIGHT_LAYOUT_TOGGLE_HTML,
     SIDEBAR_HTML,
 )
+from features.ui.social_styles import SOCIAL_STYLES_CSS
+from features.ui.social_template import SOCIAL_MODAL_HTML
 from features.ui.split_styles import SPLIT_STYLES_CSS
 from features.ui.split_template import (
     BOTTOM_PANEL_HTML,
@@ -46,16 +69,17 @@ from features.ui.workflow_studio_template import (
     WORKFLOWS_VIEW_HTML,
 )
 from features.ui.workflow_template import WORKFLOW_MODALS_HTML, WORKFLOW_STYLES_CSS
+from features.ui.workspace_surface_styles import WORKSPACE_SURFACE_STYLES_CSS
 
 HTML_PAGE: str = (
     """<!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="is-restoring-workspace">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <meta name="text-scale" content="scale" />
 <meta name="color-scheme" content="light dark" />
-<script>try{var r=document.documentElement,qp=new URLSearchParams(location.search);if(qp.get("embed")==="1"){r.classList.add("is-embed");if(qp.get("role")==="split-chat"){r.classList.add("is-split-chat");}}var m=localStorage.getItem("color-scheme");if(m==="dark"||m==="light"){document.querySelector('meta[name="color-scheme"]').content=m;}var a=localStorage.getItem("realm_theme_accent"),g=localStorage.getItem("realm_theme_glow");if(a&&/^#[0-9a-f]{6}$/i.test(a)){r.style.setProperty("--accent-seed",a);}if(g&&/^#[0-9a-f]{6}$/i.test(g)){r.style.setProperty("--accent-glow",g);}var rf=localStorage.getItem("realm_reading_font"),rs=localStorage.getItem("realm_reading_size"),rw=localStorage.getItem("realm_reading_width");if(rf==="legible")r.classList.add("realm-legible");if(rf==="dyslexic")r.classList.add("realm-dyslexic");var sc=rs==="sm"?"0.9375":rs==="lg"?"1.125":rs==="xl"?"1.25":"1";r.style.setProperty("--ui-scale",sc);r.style.setProperty("--reading-size","calc(1rem * "+sc+")");if(rw==="narrow")r.style.setProperty("--reading-width","40rem");else if(rw==="wide")r.style.setProperty("--reading-width","62rem");if(localStorage.getItem("realm_hc_focus")==="1")r.classList.add("realm-hc-focus");if(localStorage.getItem("realm_reduce_motion")==="1")r.classList.add("realm-reduce-motion");}catch(e){}</script>
+<script>try{var r=document.documentElement,qp=new URLSearchParams(location.search);if(!("showPopover" in HTMLElement.prototype))r.classList.add("no-popover-api");if(qp.get("embed")==="1"){r.classList.add("is-embed");if(qp.get("role")==="split-chat"){r.classList.add("is-split-chat");}}var m=localStorage.getItem("color-scheme");if(m==="dark"||m==="light"){document.querySelector('meta[name="color-scheme"]').content=m;r.dataset.theme=m;}var a=localStorage.getItem("realm_theme_accent"),g=localStorage.getItem("realm_theme_glow");if(a&&/^#[0-9a-f]{6}$/i.test(a)){r.style.setProperty("--accent-seed",a);}if(g&&/^#[0-9a-f]{6}$/i.test(g)){r.style.setProperty("--accent-glow",g);}var rf=localStorage.getItem("realm_reading_font"),rs=localStorage.getItem("realm_reading_size"),rw=localStorage.getItem("realm_reading_width");if(rf==="legible")r.classList.add("realm-legible");if(rf==="dyslexic")r.classList.add("realm-dyslexic");var sc=rs==="sm"?"0.9375":rs==="lg"?"1.125":rs==="xl"?"1.25":"1";r.style.setProperty("--ui-scale",sc);r.style.setProperty("--reading-size","calc(1rem * "+sc+")");if(rw==="narrow")r.style.setProperty("--reading-width","40rem");else if(rw==="wide")r.style.setProperty("--reading-width","62rem");if(localStorage.getItem("realm_hc_focus")==="1")r.classList.add("realm-hc-focus");if(localStorage.getItem("realm_reduce_motion")==="1")r.classList.add("realm-reduce-motion");}catch(e){}(function(){var f=window.fetch;if(typeof f!=="function")return;window.fetch=function(u,o){try{var t=sessionStorage.getItem("realm_desktop_token")||(window.parent&&window.parent!==window?window.parent.sessionStorage.getItem("realm_desktop_token"):"");if(t){var url=typeof u==="string"?new URL(u,location.href):(u&&u.url?new URL(u.url,location.href):null);if(url&&url.origin===location.origin){var init=Object.assign({},o||{}),h=new Headers((o&&o.headers)||(typeof Request!=="undefined"&&u instanceof Request?u.headers:undefined));if(!h.has("X-Realm-Desktop-Token"))h.set("X-Realm-Desktop-Token",t);init.headers=h;return f.call(this,u,init);}}}catch(_e){}return f.call(this,u,o);};})();</script>
 <meta name="shell-type" content="web_dashboard" />
 <title>REALM Engine</title>
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32.png"><link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16.png"><link rel="apple-touch-icon" sizes="192x192" href="/static/logo-192.png">
@@ -81,7 +105,7 @@ HTML_PAGE: str = (
 #scope-chip[hidden] { display: none !important; }
 #scope-chip-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #scope-reset-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-#model { max-inline-size: 10.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#model { field-sizing: content; width: auto; min-inline-size: 4.5rem; max-inline-size: 14.5rem; padding-inline: 0.55rem 1.55rem !important; background-position: right 0.45rem center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 dialog:modal { overscroll-behavior: contain; }
 dialog::backdrop { overflow: hidden; overscroll-behavior: contain; background: rgba(4, 6, 15, 0.8); backdrop-filter: blur(4px); }
 select { appearance: none; -webkit-appearance: none; padding-right: 2.25rem !important; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.75rem center; background-size: 0.75rem; }
@@ -113,20 +137,15 @@ select { appearance: none; -webkit-appearance: none; padding-right: 2.25rem !imp
 [data-specialist-only] { display: none !important; }
 #settings-modal [data-everyday-only] { display: none !important; }
 #settings-modal [data-specialist-only] { display: revert !important; }
-#settings-modal[open] { display: flex; flex-direction: column; block-size: min(44rem, 85vh); block-size: min(44rem, 85dvh); }
-.settings-body { --scrollbar-thumb: #738196; --scrollbar-track: #0B1020; overflow-y: auto; flex: 1 1 auto; min-block-size: 0; padding-inline-end: 0.875rem; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
+.settings-body { --scrollbar-thumb: #738196; --scrollbar-track: transparent; overflow-y: auto; flex: 1 1 auto; min-block-size: 0; overscroll-behavior: contain; scrollbar-gutter: stable; scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track); }
 .settings-body::-webkit-scrollbar { display: block; width: 6px; }
 .settings-body::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 999px; }
 .settings-body::-webkit-scrollbar-track { background: transparent; }
 .settings-panel[hidden], [role="tabpanel"][hidden] { display: none !important; }
-.settings-tabs { display: flex; flex: none; gap: 1.25rem; overflow-x: auto; border-block-end: 1px solid var(--border-subtle); scrollbar-width: thin; }
-.settings-tabs button { position: relative; flex: none; white-space: nowrap; padding: .75rem .125rem; color: var(--text-muted); font-size: calc(.9375rem * var(--ui-scale, 1)); }
-.settings-tabs button[aria-selected="true"] { color: var(--accent); }
-.settings-tabs button[aria-selected="true"]::after { content: ""; position: absolute; inset: auto 0 0; border-block-end: 2px solid currentColor; }
-.settings-tabs button:focus-visible, .workspace-menu button:focus-visible, #workspace-switcher-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.workspace-menu button:focus-visible, #workspace-switcher-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .workspace-menu nav { max-block-size: min(55vh, 24rem); overflow-y: auto; }
 .workspace-menu { position: fixed; inset: auto; margin: 0; inline-size: min(22rem, calc(100vw - 2rem)); max-block-size: var(--workspace-menu-height, 70vh); overflow-y: auto; }
-.library-topics { display: flex; gap: .5rem; overflow-x: auto; padding-block: .25rem .75rem; margin-block-end: 1rem; scrollbar-width: thin; }
+.library-topics { display: flex; flex-wrap: wrap; gap: .45rem; padding-block: .25rem .75rem; margin-block-end: 1rem; }
 .library-topics button { flex: none; border-radius: 999px; padding: .4rem .85rem; border: 1px solid var(--border); color: var(--text-muted); font-size: calc(.875rem * var(--ui-scale, 1)); white-space: nowrap; }
 .library-topics button[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: rgba(75,184,232,.12); }
 .library-topics button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
@@ -172,6 +191,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
 @media (prefers-reduced-motion: reduce) { ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; } }
 </style>
 <link rel="stylesheet" href="/static/ui.css" />
+<link rel="stylesheet" href="/static/xterm.css" />
 """
     + THEME_BRIDGE_CSS
     + FORM_STYLES_CSS
@@ -184,11 +204,24 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + WORK_BOARD_STYLES_CSS
     + SPLIT_STYLES_CSS
     + IDE_STYLES_CSS
+    + DIFF_STYLES_CSS
+    + AI_CARDS_STYLES_CSS
     + TERMINAL_STYLES_CSS
+    + MODULES_STYLES_CSS
+    + MEMORY_STYLES_CSS
+    + FORGE_STYLES_CSS
+    + HEALTH_STYLES_CSS
+    + REQ_STYLES_CSS
+    + SEO_STYLES_CSS
+    + PROG_STYLES_CSS
+    + SOCIAL_STYLES_CSS
+    + BROWSER_STYLES_CSS
+    + REALM_CLASSES_STYLES_CSS
     + IMPACT_FOCUS_STYLES_CSS
     + WORKFLOW_STUDIO_STYLES_CSS
     + SHELL_STYLES_CSS
     + SURFACE_STYLES_CSS
+    + WORKSPACE_SURFACE_STYLES_CSS
     + """
 </head>
 <body class="bg-[#04060F] font-sans text-base text-[#EEF2F8] antialiased">
@@ -249,9 +282,8 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + ICON_GLOBE
     + """</button>
                 <div class="relative flex items-center"><select id="model" aria-label="Model" data-i18n-aria-label="aria_model" class="appearance-none bg-transparent text-[#A0B0C8] hover:text-[#EEF2F8] text-sm font-medium pl-2.5 pr-6 py-1.5 rounded-full hover:bg-white/[0.04] outline-none transition-colors cursor-pointer"></select></div>
-                <button id="mic-btn" type="button" aria-pressed="false" aria-label="Voice dictation" title="Voice dictation" data-i18n-aria-label="aria_voice_dictation" data-i18n-title="aria_voice_dictation" class="w-9 h-9 rounded-full text-[#A0B0C8] hover:text-[#EEF2F8] hover:bg-[#EEF2F8]/10 flex items-center justify-center shrink-0 transition">"""
-    + ICON_MIC
-    + """</button>
+                <button id="mic-btn" type="button" aria-pressed="false" aria-label="Voice dictation" title="Voice dictation" data-i18n-aria-label="aria_voice_dictation" data-i18n-title="aria_voice_dictation" class="w-9 h-9 rounded-full text-[#A0B0C8] hover:text-[#EEF2F8] hover:bg-[#EEF2F8]/10 flex items-center justify-center shrink-0 transition">""" + ICON_MIC + """</button>
+                <button id="live-voice-btn" type="button" aria-pressed="false" aria-label="Start Live Voice Conversation" title="Live Voice Conversation" class="live-voice-btn w-9 h-9 rounded-full text-[#A0B0C8] hover:text-[#EEF2F8] hover:bg-[#EEF2F8]/10 flex items-center justify-center shrink-0 transition">""" + ICON_WAVEFORM + """</button>
                 <button id="prompt-submit-btn" type="submit" aria-label="Submit query" title="Submit query" data-i18n-aria-label="submit_query" data-i18n-title="submit_query" class="w-9 h-9 rounded-full bg-[#4BB8E8] text-[#04060F] hover:brightness-110 active:scale-95 flex items-center justify-center text-base font-semibold shrink-0 transition">↑</button>
               </div>
             </div>
@@ -272,7 +304,7 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
           </div>
         </div>
       </div>
-    </div>
+    </div>""" + MAIN_LIVE_VOICE_STAGE_HTML + """
   </main>
 </div>
 """
@@ -301,8 +333,18 @@ input[type="range"].rag-slider:focus-visible { outline: 2px solid var(--slider-f
     + FOCUS_MODALS_HTML
     + IMPACT_MODALS_HTML
     + WORKFLOWS_MODALS_HTML
+    + MODULES_MODAL_HTML
+    + MEMORY_MODAL_HTML
+    + FORGE_MODAL_HTML
+    + HEALTH_MODAL_HTML
+    + REQ_MODAL_HTML
+    + SEO_MODAL_HTML
+    + PROG_MODAL_HTML
+    + CHANNELS_MODAL_HTML
+    + SOCIAL_MODAL_HTML
+    + FINANCE_MODAL_HTML
     + IDE_MENUS_HTML
-    + "\n"
+    + '\n<script src="/static/xterm.js"></script><script src="/static/xterm-addon-fit.js"></script>\n'
     + CLIENT_SCRIPT
     + "\n</body>\n</html>\n"
 )

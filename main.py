@@ -1,6 +1,7 @@
 """Local web server and optional Chromium desktop app window launcher."""
 
 import argparse
+import importlib
 import os
 import shutil
 import subprocess
@@ -9,12 +10,13 @@ import threading
 import time
 import webbrowser
 from pathlib import Path
-from urllib.error import URLError
 
 import uvicorn
 
 from core import secrets
-from core.runtime import data_root, seed_starter_vault, urlopen_loopback
+from core.desktop_access import prepare_browser_handoff, protect_desktop
+from core.desktop_listener import reserve_listener, wait_for_owned_server
+from core.runtime import data_root, instance_lock, seed_starter_vault
 from core.version import APP_VERSION
 
 
@@ -22,64 +24,63 @@ def find_app_browser() -> str | None:
     """Find Chrome, Brave or Edge without requiring a desktop wrapper dependency."""
     candidates: list[Path] = []
     if sys.platform == "darwin":
-        for directory in (Path("/Applications"), Path.home() / "Applications"):
-            for app, binary in (("Google Chrome", "Google Chrome"), ("Brave Browser", "Brave Browser"), ("Microsoft Edge", "Microsoft Edge")):
-                candidates.append(directory / f"{app}.app/Contents/MacOS/{binary}")
+        candidates.extend(d / f"{a}.app/Contents/MacOS/{b}" for d in (Path("/Applications"), Path.home() / "Applications") for a, b in (("Google Chrome", "Google Chrome"), ("Brave Browser", "Brave Browser"), ("Microsoft Edge", "Microsoft Edge")))
     elif sys.platform == "win32":
-        for variable in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
-            if directory := os.environ.get(variable):
-                candidates.extend(Path(directory) / path for path in (
-                    "Google/Chrome/Application/chrome.exe", "BraveSoftware/Brave-Browser/Application/brave.exe",
-                    "Microsoft/Edge/Application/msedge.exe",
-                ))
-    for name in ("google-chrome", "chromium", "chromium-browser", "brave-browser", "microsoft-edge", "chrome", "msedge", "brave"):
-        if executable := shutil.which(name):
-            candidates.append(Path(executable))
+        for var in ("PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"):
+            if d := os.environ.get(var):
+                candidates.extend(Path(d) / p for p in ("Google/Chrome/Application/chrome.exe", "BraveSoftware/Brave-Browser/Application/brave.exe", "Microsoft/Edge/Application/msedge.exe"))
+    candidates.extend(Path(exe) for name in ("google-chrome", "chromium", "chromium-browser", "brave-browser", "microsoft-edge", "chrome", "msedge", "brave") if (exe := shutil.which(name)))
     return next((str(path) for path in candidates if path.is_file()), None)
 
 
 def open_desktop_window(url: str) -> bool:
     if browser := find_app_browser():
-        try:
-            subprocess.Popen([browser, f"--app={url}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            return True
-        except OSError:
-            pass
+        profile = data_root() / ".browser_app_profile"
+        if not profile.is_symlink():
+            try:
+                profile.mkdir(parents=True, exist_ok=True, mode=0o700)
+                subprocess.Popen([browser, f"--user-data-dir={profile.resolve()}", f"--app={url}"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                return True
+            except OSError:
+                pass
     return webbrowser.open(url, new=1)
 
 
-def server_ready(url: str) -> bool:
-    try:
-        with urlopen_loopback(url, timeout=0.5) as response:
-            return response.status == 200 and b"REALM Engine" in response.read(4096)
-    except (OSError, URLError):
-        return False
-
-
-def run_desktop(host: str, port: int, reuse: bool = True) -> None:
-    url = f"http://{host if host in {'127.0.0.1', 'localhost'} else '127.0.0.1'}:{port}"
-    if reuse and server_ready(url):
-        open_desktop_window(url)
-        print(f"Opened existing local server at {url}")
+def run_local_server(host: str, port: int) -> None:
+    """Serve local admin mode behind per-launch owner authentication unless explicitly opted out."""
+    if os.environ.get("REALM_ALLOW_UNAUTHENTICATED_LOCAL", "").strip() == "1":
+        uvicorn.run("features.ui.app:app", host=host, port=port, proxy_headers=False)
         return
-    server = uvicorn.Server(uvicorn.Config("features.ui.app:app", host=host, port=port, timeout_graceful_shutdown=3))
-    worker = threading.Thread(target=server.run, name="realm-web-server", daemon=True)
-    worker.start()
-    try:
-        deadline = time.monotonic() + 30
-        while not server_ready(url):
-            if not worker.is_alive() or time.monotonic() >= deadline:
-                raise RuntimeError("The local server could not start; check the port and server output")
-            time.sleep(0.1)
-        open_desktop_window(url)
-        print(f"Desktop UI: {url}. Press Ctrl+C here to stop the server.")
-        while worker.is_alive():
-            time.sleep(0.2)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        server.should_exit = True
-        worker.join(timeout=5)
+    with reserve_listener(port, host) as listener:
+        bound_port = int(listener.getsockname()[1])
+        protected, owner_url, _ = protect_desktop(importlib.import_module("features.ui.app").app, bound_port)
+        print(f"REALM Engine local server listening. Open via owner link: {owner_url}")
+        uvicorn.Server(uvicorn.Config(protected, host=host, port=bound_port, timeout_graceful_shutdown=3, proxy_headers=False, access_log=False)).run(sockets=[listener.dup()])
+
+
+def run_desktop(host: str, port: int) -> None:
+    with instance_lock(data_root()) as owned, reserve_listener(port) as listener:
+        if not owned:
+            raise RuntimeError("REALM Engine is already running for this data folder.")
+        bound_port = listener.getsockname()[1]
+        app, owner_url, _ = protect_desktop(importlib.import_module("features.ui.app").app, bound_port)
+        url, handoff = prepare_browser_handoff(owner_url)
+        server = uvicorn.Server(uvicorn.Config(app, host=host, port=bound_port, timeout_graceful_shutdown=3, proxy_headers=False, access_log=False))
+        worker = threading.Thread(target=server.run, kwargs={"sockets": [listener.dup()]}, name="realm-web-server", daemon=True)
+        worker.start()
+        try:
+            wait_for_owned_server(server, worker)
+            open_desktop_window(url)
+            print("REALM Engine started. Press Ctrl+C here to stop the server.")
+            while worker.is_alive():
+                time.sleep(0.2)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            server.should_exit = True
+            worker.join(timeout=5)
+            if handoff is not None:
+                handoff.cleanup()
 
 
 def build_indexes(root: Path, area_names: list[str], embed_provider: str = "none") -> int:
@@ -111,17 +112,16 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--desktop", action="store_true", help="Open a tabless Chrome/Brave/Edge app window, with browser fallback")
     parser.add_argument("--public", action="store_true", help="Serve the stateless read-only public API mode (REALM_MODE=public)")
     parser.add_argument("--build-index", action="store_true", help="Pre-build index.json for vaults and exit")
-    parser.add_argument("--embed-provider", default="none", choices=("none", "ollama", "openai", "mistral", "gemini"), help="Embedding provider for --build-index")
+    parser.add_argument("--embed-provider", default="none", choices=("none", "ollama", "openai", "mistral", "gemini"))
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
-    parser.add_argument("--data-dir", type=Path, help="Directory containing knowledge areas, workspace settings and chats")
+    parser.add_argument("--data-dir", type=Path)
     args = parser.parse_args(argv)
     if not 1 <= args.port <= 65535:
         parser.error("Port must be between 1 and 65535")
-    if args.desktop and args.public:
-        parser.error("Cannot combine --desktop and --public modes")
-    if args.desktop and args.host not in {"127.0.0.1", "localhost"}:
-        parser.error("Desktop mode uses the local loopback interface")
+    public_mode = args.public or os.environ.get("REALM_MODE", "").strip().lower() == "public"
+    if args.desktop and (public_mode or args.host not in {"127.0.0.1", "localhost"}):
+        parser.error("Desktop mode uses the local loopback interface and cannot combine with --public")
     if args.public:
         os.environ["REALM_MODE"] = "public"
     if args.data_dir:
@@ -134,14 +134,16 @@ def main(argv: list[str] | None = None) -> None:
         count = build_indexes(directory, raw, embed_provider=args.embed_provider)
         print(f"Indexed {count} chunks under {directory}")
         return
-    if not args.public:
+    if not public_mode:
         seed_starter_vault(directory)
         if args.host not in {"127.0.0.1", "localhost", "::1"} and os.environ.get("REALM_ALLOW_NON_LOOPBACK", "").strip() != "1":
-            sys.stderr.write("Warning: binding local admin mode to a non-loopback address; prefer 127.0.0.1 or --public.\n")
+            parser.error("Refusing non-loopback local admin bind without REALM_ALLOW_NON_LOOPBACK=1; use 127.0.0.1 or --public.")
     if args.desktop:
-        run_desktop(args.host, args.port, reuse=args.data_dir is None)
+        run_desktop(args.host, args.port)
+    elif public_mode:
+        uvicorn.run("features.ui.app:app", host=args.host, port=args.port, proxy_headers=False)
     else:
-        uvicorn.run("features.ui.app:app", host=args.host, port=args.port)
+        run_local_server(args.host, args.port)
 
 
 if __name__ == "__main__":

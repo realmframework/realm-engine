@@ -7,6 +7,15 @@ let readingComfort = { reading_font: "default", reading_scale: "md", reading_wid
 let activeSlashRecipe = null;
 const SUPPORTS_FIELD_SIZING = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("field-sizing", "content");
 
+function syncModelSelectWidth(sel) {
+  if (!sel || SUPPORTS_FIELD_SIZING) { return; }
+  const opt = sel.options && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+  const txt = (opt && opt.textContent ? opt.textContent : "").trim();
+  if (!txt) { sel.style.width = ""; return; }
+  const c = syncModelSelectWidth._c || (syncModelSelectWidth._c = document.createElement("canvas")), ctx = c.getContext && c.getContext("2d");
+  if (ctx) { const cs = getComputedStyle(sel); ctx.font = (cs.fontWeight || "500") + " " + (cs.fontSize || "14px") + " " + (cs.fontFamily || "system-ui,sans-serif"); sel.style.width = Math.min(232, Math.max(72, Math.ceil(ctx.measureText(txt).width + 36))) + "px"; }
+}
+
 function hasSlashContext() {
   const hasTurns = typeof currentTurns !== "undefined" && Array.isArray(currentTurns) && currentTurns.length > 0;
   const hasNotes = typeof activeAttachedNotes !== "undefined" && Array.isArray(activeAttachedNotes) && activeAttachedNotes.length > 0;
@@ -139,6 +148,7 @@ function applyReadingComfort(cfg, persistLocal) {
   else if (typeof setAmbientEffects === "function") {
     setAmbientEffects(!rm && (workspaceConfig.ambient_effects !== false), false);
   }
+  if (typeof startLiveVoiceCanvas === "function") { startLiveVoiceCanvas(); }
   if (typeof window.syncGraphMotion === "function") { window.syncGraphMotion(); }
   if (typeof broadcastToEmbedFrames === "function") { broadcastToEmbedFrames({ type: "realm:sync-theme", comfort: readingComfort }); }
 }

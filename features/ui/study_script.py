@@ -125,7 +125,10 @@ async function deleteStudyCardById(cardId) {
 
 function exportStudyAnkiTsv() {
   if (!studyDeck.length || typeof downloadBlobText !== "function") { return; }
-  const clean = s => String(s || "").replace(/[\t\r\n]+/g, " ").trim();
+  const clean = s => {
+    const cell = String(s || "").replace(/[\t\r\n]+/g, " ").trim();
+    return /^[=+@-]/.test(cell) ? "'" + cell : cell;
+  };
   const rows = studyDeck.map(c => clean(c.front) + "\t" + clean(c.back) + "\t" + clean((c.tags || []).join(" ")));
   downloadBlobText(rows.join("\n") + "\n", "realm-flashcards-anki.tsv", "text/tab-separated-values;charset=utf-8");
   if (typeof showToast === "function") { showToast(t("study_anki_exported", { n: studyDeck.length }), 3200); }

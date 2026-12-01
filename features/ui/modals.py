@@ -6,6 +6,7 @@ from features.ui.local_ai_template import BUILTIN_AI_ONBOARDING_PANEL
 from features.ui.settings_template import SETTINGS_HTML
 from features.ui.setup_template import mode_cards
 from features.ui.studio_modals import STUDIO_MODAL_HTML
+from features.ui.theme_library_template import THEME_LIBRARY_DIALOG
 
 MODALS_HTML: str = f"""<dialog id="upload-modal" closedby="any" aria-labelledby="upload-modal-title" class="m-auto w-full max-w-2xl max-h-[85vh] overflow-hidden flex-col gap-4 rounded-2xl bg-[#0B1020] text-[#EEF2F8] border border-[rgba(238,242,248,0.16)] p-6 shadow-2xl">
   <div class="shrink-0 flex flex-col gap-3 text-left">
@@ -15,9 +16,9 @@ MODALS_HTML: str = f"""<dialog id="upload-modal" closedby="any" aria-labelledby=
       <button id="upload-mode-chat-btn" type="button" aria-pressed="false" data-i18n="up_tab_chat" class="py-1.5 px-3 rounded-lg text-xs font-medium text-[#A0B0C8] hover:text-[#EEF2F8] transition">Attach to Current Chat</button>
     </div>
     <div id="upload-dropzone" class="bg-[#04060F] border border-dashed border-[rgba(238,242,248,0.16)] hover:border-[#4BB8E8] rounded-2xl p-4 text-center transition flex flex-col items-center justify-center gap-2">
-      <input id="upload-file-input" type="file" accept=".md,.pdf,.docx,.txt,.html,.csv,.tsv,.xlsx,.pptx" multiple class="visually-hidden" />
+      <input id="upload-file-input" type="file" accept=".md,.pdf,.docx,.txt,.html,.csv,.tsv,.xlsx,.pptx,.png,.jpg,.jpeg,.webp,.mp3,.wav,.m4a,.ogg" multiple class="visually-hidden" />
       <input id="upload-folder-input" type="file" webkitdirectory directory multiple hidden tabindex="-1" aria-hidden="true" />
-      <span data-i18n="up_drop_hint" class="text-sm font-medium text-[#EEF2F8]">Drop files or whole folders here (PDF, Word, Excel, PowerPoint, CSV, MD)</span>
+      <span data-i18n="up_drop_hint" class="text-sm font-medium text-[#EEF2F8]">Drop files, photos/receipts, voice memos, or folders (PDF, Office, PNG/JPG, MP3/WAV, MD)</span>
       <div class="flex flex-wrap items-center justify-center gap-2.5 pt-1">
         <label for="upload-file-input" data-i18n="browse_files" class="cursor-pointer px-3.5 py-2 rounded-xl bg-[#0B1020] border border-[rgba(238,242,248,0.14)] hover:border-[#4BB8E8] text-xs font-medium text-[#EEF2F8] transition">Browse Files</label>
         <button id="import-native-folder-btn" type="button" data-i18n="import_folder" class="cursor-pointer px-3.5 py-2 rounded-xl bg-[#4BB8E8]/15 border border-[#4BB8E8]/40 hover:bg-[#4BB8E8]/25 text-xs font-medium text-[#4BB8E8] transition">Import Folder (with Subfolders)</button>
@@ -81,6 +82,7 @@ MODALS_HTML: str = f"""<dialog id="upload-modal" closedby="any" aria-labelledby=
 {SETTINGS_HTML}
 {STUDIO_MODAL_HTML}
 {AGENT_MODAL_HTML}
+{THEME_LIBRARY_DIALOG}
 <dialog id="onboarding-modal" closedby="any" aria-labelledby="onboarding-modal-title" class="m-auto w-full max-w-2xl max-h-[85vh] overflow-y-auto rounded-2xl bg-[#0B1020] text-[#EEF2F8] border border-[rgba(238,242,248,0.16)] p-6 shadow-2xl">
   <div class="flex flex-col gap-4 text-left">
     <div class="flex items-center justify-between gap-2 border-b border-[rgba(238,242,248,0.08)] pb-3">
@@ -99,9 +101,9 @@ MODALS_HTML: str = f"""<dialog id="upload-modal" closedby="any" aria-labelledby=
         </div>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        <div class="rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] p-3.5 flex flex-col gap-2"><svg aria-hidden="true" class="w-5 h-5 text-[#4BB8E8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 0 1 2-2h5l2 2h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6Z"/></svg><div data-i18n="ob_f1_t" class="text-sm font-medium text-[#EEF2F8]">Private Document Vault</div><p data-i18n="ob_f1_d" class="text-xs text-[#A0B0C8] leading-relaxed">Drop PDFs, Word files, Markdown, or notes — everything stays cleanly on your computer.</p></div>
-        <div class="rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] p-3.5 flex flex-col gap-2"><svg aria-hidden="true" class="w-5 h-5 text-[#4BB8E8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.3-4.3M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/></svg><div data-i18n="ob_f2_t" class="text-sm font-medium text-[#EEF2F8]">Local or Cloud AI</div><p data-i18n="ob_f2_d" class="text-xs text-[#A0B0C8] leading-relaxed">Ask grounded questions with citations using free offline Ollama or your own paid API keys.</p></div>
-        <div class="rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] p-3.5 flex flex-col gap-2"><svg aria-hidden="true" class="w-5 h-5 text-[#4BB8E8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V7l7-4Z"/></svg><div data-i18n="ob_f3_t" class="text-sm font-medium text-[#EEF2F8]">2D Graph &amp; Privacy Shield</div><p data-i18n="ob_f3_d" class="text-xs text-[#A0B0C8] leading-relaxed">Explore connections visually and detect or redact personal data (GDPR) before sharing.</p></div>
+        <div class="rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] p-3.5 flex flex-col gap-2"><svg aria-hidden="true" class="w-5 h-5 text-[#4BB8E8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 0 1 2-2h5l2 2h5a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6Z"/></svg><div data-i18n="ob_f1_t" class="text-sm font-medium text-[#EEF2F8]">Private Vault, Code &amp; OCR</div><p data-i18n="ob_f1_d" class="text-xs text-[#A0B0C8] leading-relaxed">Drop 45+ formats — PDFs (even scanned), Word, Excel, code, receipt photos, or audio memos — or link folders in place.</p></div>
+        <div class="rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] p-3.5 flex flex-col gap-2"><svg aria-hidden="true" class="w-5 h-5 text-[#4BB8E8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.3-4.3M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/></svg><div data-i18n="ob_f2_t" class="text-sm font-medium text-[#EEF2F8]">Built-In Local AI, Voice &amp; Cloud</div><p data-i18n="ob_f2_d" class="text-xs text-[#A0B0C8] leading-relaxed">Run 100% offline with Built-in Private AI, Ollama &amp; local Whisper voice — or unlock custom/cloud APIs anytime.</p></div>
+        <div class="rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] p-3.5 flex flex-col gap-2"><svg aria-hidden="true" class="w-5 h-5 text-[#4BB8E8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3l7 4v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V7l7-4Z"/></svg><div data-i18n="ob_f3_t" class="text-sm font-medium text-[#EEF2F8]">Modular Studios &amp; Privacy Shield</div><p data-i18n="ob_f3_d" class="text-xs text-[#A0B0C8] leading-relaxed">Start lean, enable up to 13 optional studios (Work OS, Social, Finance, Health, Web Pilot), Person Card &amp; GDPR redaction.</p></div>
       </div>
     </section>
 
@@ -129,14 +131,14 @@ MODALS_HTML: str = f"""<dialog id="upload-modal" closedby="any" aria-labelledby=
     </section>
 
     <section id="onboarding-step-3" hidden class="flex flex-col gap-3.5 text-sm">
-      <div><h3 data-i18n="ob_s3_head" class="text-lg font-medium text-[#EEF2F8]">Choose How AI Runs</h3><p data-i18n="ob_s3_sub" class="text-xs text-[#A0B0C8] mt-1">Run 100% offline with Ollama, combine Ollama with paid cloud API keys, or start with instant search only.</p></div>
+      <div><h3 data-i18n="ob_s3_head" class="text-lg font-medium text-[#EEF2F8]">Choose How AI Runs</h3><p data-i18n="ob_s3_sub" class="text-xs text-[#A0B0C8] mt-1">Run 100% offline with Built-in Private AI or Ollama, connect custom/cloud APIs, or start with instant search only.</p></div>
       {mode_cards("onboarding")}
       {BUILTIN_AI_ONBOARDING_PANEL}
       {INSTALLER_PANEL}
       <div class="flex flex-col gap-2 text-sm">
         <div id="onboarding-status-text" role="status" class="bg-[#04060F] border border-[rgba(238,242,248,0.08)] rounded-xl px-3.5 py-2 text-xs font-mono text-[#4BB8E8]">● Checking local Ollama &amp; retrieval engine...</div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <label class="flex flex-col gap-1"><span data-i18n="ob_def_provider" class="text-xs text-[#A0B0C8]">Default Provider</span><select id="onboarding-provider" class="bg-[#04060F] border border-[rgba(238,242,248,0.12)] focus:border-[#4BB8E8] rounded-lg px-3 py-1.5 text-sm text-[#EEF2F8] outline-none cursor-pointer"><option value="builtin">Built-in Private AI</option><option value="ollama" selected>Ollama Local</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option><option value="kimi">Kimi</option><option value="deepseek">DeepSeek</option><option value="anthropic">Anthropic</option><option value="xai">xAI</option><option value="mistral">Mistral</option></select></label>
+          <label class="flex flex-col gap-1"><span data-i18n="ob_def_provider" class="text-xs text-[#A0B0C8]">Default Provider</span><select id="onboarding-provider" class="bg-[#04060F] border border-[rgba(238,242,248,0.12)] focus:border-[#4BB8E8] rounded-lg px-3 py-1.5 text-sm text-[#EEF2F8] outline-none cursor-pointer"><option value="builtin">Built-in Private AI</option><option value="ollama" selected>Ollama Local</option><option value="custom">Custom / Gateway</option><option value="openai">OpenAI</option><option value="gemini">Gemini</option><option value="kimi">Kimi</option><option value="deepseek">DeepSeek</option><option value="anthropic">Anthropic</option><option value="xai">xAI</option><option value="mistral">Mistral</option></select></label>
           <label class="flex flex-col gap-1"><span data-i18n="ob_model_lbl" class="text-xs text-[#A0B0C8]">Model</span><select id="onboarding-model" aria-label="Setup AI Model" class="bg-[#04060F] border border-[rgba(238,242,248,0.12)] focus:border-[#4BB8E8] rounded-lg px-3 py-1.5 text-sm text-[#EEF2F8] outline-none cursor-pointer"></select></label>
         </div>
         <div id="onboarding-privacy-notice" role="status" data-i18n="local_exec_notice" class="text-xs text-[#738196]">Local execution — data stays on this device</div>
@@ -159,6 +161,17 @@ MODALS_HTML: str = f"""<dialog id="upload-modal" closedby="any" aria-labelledby=
     <section id="onboarding-step-4" hidden class="flex flex-col gap-4">
       <div><h3 data-i18n="ob_s4_head" class="text-lg font-medium text-[#EEF2F8]">You're All Set!</h3><p data-i18n="ob_s4_sub" class="text-xs text-[#A0B0C8] mt-1">You can customize anything anytime in Settings. Ready to explore your workspace?</p></div>
       <div id="onboarding-summary" class="rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] px-4 py-2"></div>
+      <div id="onboarding-modules-box" class="flex flex-col gap-2.5 rounded-xl bg-[#04060F] border border-[rgba(238,242,248,0.10)] p-3.5">
+        <div><div data-i18n="ob_mod_head" class="text-xs uppercase tracking-wider text-[#738196] font-mono">Optional Modules &amp; Starter Packs (Enable Anytime)</div><p data-i18n="ob_mod_sub" class="text-xs text-[#A0B0C8] mt-0.5">Pick a 1-click Starter Pack or enable any of the 13 optional studios below. You can change these anytime in Modules Hub.</p></div>
+        <div id="onboarding-packs-bar" class="flex items-center gap-1.5 flex-wrap" role="group" aria-label="Starter packs">
+          <button type="button" data-ob-pack="core" data-i18n="ob_pack_none" class="rt-tpl-pill">Essentials Only</button>
+          <button type="button" data-ob-pack="everyday" data-i18n="mod_pack_everyday" class="rt-tpl-pill">Everyday &amp; Study</button>
+          <button type="button" data-ob-pack="creator" data-i18n="mod_pack_creator" class="rt-tpl-pill">Solo Creator</button>
+          <button type="button" data-ob-pack="builder" data-i18n="mod_pack_builder" class="rt-tpl-pill">Builder &amp; Dev</button>
+        </div>
+        <div id="onboarding-modules-list" class="ob-mod-list"></div>
+        <p data-i18n="ob_next_tips" class="text-2xs text-[#738196] m-0 pt-1 border-t border-[rgba(238,242,248,0.08)]">Tip: Press ? anytime for the 4-tab Quick Guide, set your Person Card &amp; Scheduled Routines in Living Memory, or enable Menu Bar &amp; Mobile Companion in Settings.</p>
+      </div>
     </section>
 
     <div class="flex items-center justify-between gap-3 pt-3 border-t border-[rgba(238,242,248,0.08)]">
@@ -176,6 +189,30 @@ MODALS_HTML: str = f"""<dialog id="upload-modal" closedby="any" aria-labelledby=
           <button id="onboarding-start-btn" type="button" data-i18n="ob_start_btn" class="px-4 py-2 rounded-xl bg-[#4BB8E8] text-[#04060F] font-semibold text-xs hover:brightness-110 transition">Start Exploring →</button>
         </div>
       </div>
+    </div>
+  </div>
+</dialog>
+<dialog id="live-voice-modal" closedby="any" aria-labelledby="lv-agent-name">
+  <div class="lv-shell">
+    <div class="flex items-center justify-between w-full gap-2">
+      <span id="lv-agent-name" class="text-sm font-semibold text-[#EEF2F8]">Saga · Live Voice</span>
+      <span id="lv-status" role="status" class="ch-badge ch-badge-ok">Listening…</span>
+    </div>
+    <div class="lv-orb-wrap">
+      <span id="lv-orb-ring" class="lv-orb-ring" aria-hidden="true"></span>
+      <div id="lv-orb" class="lv-orb" aria-hidden="true">
+        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>
+      </div>
+    </div>
+    <p id="lv-transcript" class="lv-transcript m-0">Speak naturally — I will listen, reply aloud, and stay ready.</p>
+    <div class="lv-controls">
+      <button id="lv-mute-btn" type="button" aria-pressed="false" aria-label="Mute microphone" title="Mute microphone" class="lv-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v3"/></svg>
+      </button>
+      <button id="lv-interrupt-btn" type="button" aria-label="Interrupt and speak now" title="Interrupt and speak now" class="lv-btn">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 7v10M20 10v4"/></svg>
+      </button>
+      <button id="lv-end-btn" type="button" aria-label="End Live Voice session" title="End Live Voice session" class="lv-btn is-end">✕</button>
     </div>
   </div>
 </dialog>"""

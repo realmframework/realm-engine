@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
+from core import policy
 from features.slides.service import export_deck_bytes
 
 _SLUG_RE = re.compile(r"[^a-z0-9]+")
@@ -16,8 +17,8 @@ _SLUG_RE = re.compile(r"[^a-z0-9]+")
 SourceResolver = Callable[[Request, dict[str, object]], tuple[str, str, str, list[str], Path | None, str, str]]
 
 
-def build_router(resolve_source: SourceResolver) -> APIRouter:
-    router = APIRouter()
+def build_router(resolve_source: SourceResolver, get_root: Callable[[], Path] | None = None) -> APIRouter:
+    router = APIRouter(dependencies=[policy.module_access("learning_craft", get_root)])
 
     @router.post("/api/export/slides")
     async def export_slides(request: Request) -> Response:

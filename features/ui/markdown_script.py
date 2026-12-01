@@ -3,13 +3,16 @@
 MARKDOWN_SCRIPT: str = r"""
 function safeMarkdownHref(raw) {
   const url = String(raw || "").trim();
-  if (!url || /[\u0000-\u001f"'<>`]/.test(url) || /^javascript:|^data:|^vbscript:/i.test(url)) { return null; }
+  if (!url || /[\u0000-\u001f"'<>`]/.test(url) || /^(?:javascript|data|vbscript|file|mailto|tel):/i.test(url)) { return null; }
   if (/^https?:\/\//i.test(url)) { return { kind: "external", href: url }; }
-  if (/\.md(?:#[^#]*)?$/i.test(url) && !url.startsWith("/") && !url.startsWith("//")) { return { kind: "guide", href: url }; }
+  if (url.startsWith("#") || url.startsWith("//") || /^[a-z][a-z0-9+.-]*:/i.test(url)) { return null; }
+  if (/^[./A-Za-z0-9_%@+-](?:[./A-Za-z0-9_%@+ -]*[A-Za-z0-9_+-])?(?:#[^#]*)?$/.test(url)) { return { kind: "guide", href: url }; }
   return null;
 }
 function resolveRelativeGuideId(currentDocId, relativeHref) {
-  const cleanHref = String(relativeHref || "").split("#")[0].replace(/\.md$/i, "");
+  let cleanHref = String(relativeHref || "").split("#")[0].trim();
+  try { cleanHref = decodeURIComponent(cleanHref); } catch (_e) {}
+  cleanHref = cleanHref.replace(/^\/+/, "").replace(/\.md$/i, "");
   const parts = String(currentDocId || "").split("::").pop().split("/");
   parts.pop();
   for (const seg of cleanHref.split("/")) {
@@ -19,6 +22,39 @@ function resolveRelativeGuideId(currentDocId, relativeHref) {
   const areaPrefix = String(currentDocId || "").includes("::") ? String(currentDocId).split("::")[0] + "::" : "";
   return areaPrefix + parts.join("/");
 }
+function resolveRelativeWorkspacePath(currentDocId, relativeHref) {
+  let cleanHref = String(relativeHref || "").split("#")[0].trim();
+  try { cleanHref = decodeURIComponent(cleanHref); } catch (_e) {}
+  const hadLeadingSlash = cleanHref.startsWith("/");
+  cleanHref = cleanHref.replace(/^\/+/, "");
+  const parts = hadLeadingSlash ? [] : String(currentDocId || "").split("::").pop().split("/");
+  if (!hadLeadingSlash) { parts.pop(); }
+  for (const seg of cleanHref.split("/")) {
+    if (!seg || seg === ".") { continue; }
+    if (seg === "..") { parts.pop(); } else { parts.push(seg); }
+  }
+  return parts.join("/");
+}
+function findGuideForMarkdownLink(list, currentDocId, rawHref) {
+  if (!Array.isArray(list) || !list.length) { return null; }
+  const targetId = resolveRelativeGuideId(currentDocId, rawHref);
+  const relPath = resolveRelativeWorkspacePath(currentDocId, rawHref);
+  const lowId = targetId.toLowerCase(), lowRel = relPath.toLowerCase();
+  const stemRel = lowRel.replace(/\.[^./]+$/, "");
+  const baseName = lowRel.split("/").pop() || "";
+  const curArea = String(currentDocId || "").includes("::") ? String(currentDocId).split("::")[0] : "";
+  const guideRel = function (g) {
+    const fn = typeof ftFileNameOf === "function" ? ftFileNameOf(g) : (g.file_path ? String(g.file_path).split("/").pop() : (g.doc_id || ""));
+    return (g.subfolder ? (g.subfolder + "/" + fn) : fn).toLowerCase();
+  };
+  return list.find(function (g) { return g.doc_id === targetId; })
+    || list.find(function (g) { return (!curArea || g.area === curArea) && guideRel(g) === lowRel; })
+    || list.find(function (g) { return guideRel(g) === lowRel; })
+    || list.find(function (g) { return String(g.doc_id || "").toLowerCase() === lowId || String(g.doc_id || "").toLowerCase().endsWith("/" + stemRel); })
+    || list.find(function (g) { return baseName && guideRel(g).endsWith("/" + baseName); })
+    || list.find(function (g) { return baseName && guideRel(g) === baseName; })
+    || null;
+}
 function formatInline(rawText) {
   const codeSpans = [];
   let text = String(rawText || "").replace(/\u0000/g, "").replace(/`([^`\n]+)`/g, function (_m, code) {
@@ -26,8 +62,14 @@ function formatInline(rawText) {
     return "\u0000C" + idx + "\u0000";
   });
   const linkSpans = [];
-  text = text.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, function (_m, label, href) {
-    const safe = safeMarkdownHref(href);
+  text = text.replace(/\[\[([^\]|]+?)(?:\|([^\]]+))?\]\]/g, function (_m, target, alias) {
+    const safe = safeMarkdownHref(target.trim());
+    if (!safe || safe.kind !== "guide") { return alias || target; }
+    const html = "<button type='button' data-md-doc='" + escapeHtml(safe.href) + "' class='md-link'>" + escapeHtml((alias || target).trim()) + "</button>";
+    return "\u0000L" + (linkSpans.push(html) - 1) + "\u0000";
+  });
+  text = text.replace(/\[([^\]]+)\]\(([^)\n]+)\)/g, function (_m, label, href) {
+    const safe = safeMarkdownHref(href.trim().split(/\s+"/)[0]);
     if (!safe) { return label; }
     const renderedLabel = escapeHtml(label);
     const html = safe.kind === "external"
@@ -138,20 +180,138 @@ function formatMarkdown(raw, stripFooter, baseHeading) {
   }
   return out.join("");
 }
-function bindMarkdownLinks(root, currentDocId, previousTag) {
-  root.querySelectorAll("[data-md-doc]").forEach(function (button) {
-    button.addEventListener("click", async function (event) {
+let mdLinkMenuTarget = null, mdLinkMenuOpenedAt = 0;
+function showMdLinkHover(urlText, hintText) {
+  const bar = document.getElementById("md-link-hover-bar"), uEl = document.getElementById("md-link-hover-url"), hEl = document.getElementById("md-link-hover-hint");
+  if (!bar || !uEl) { return; }
+  uEl.textContent = String(urlText || "");
+  if (hEl) { hEl.textContent = hintText ? ("· " + hintText) : ""; }
+  bar.hidden = !urlText;
+}
+function hideMdLinkHover() {
+  const bar = document.getElementById("md-link-hover-bar");
+  if (bar) { bar.hidden = true; }
+}
+function openExternalBrowserUrl(url) {
+  const clean = String(url || "").trim();
+  if (!/^https?:\/\//i.test(clean)) { return; }
+  if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.open_external_url === "function") {
+    try { window.pywebview.api.open_external_url(clean); return; } catch (_e) {}
+  }
+  window.open(clean, "_blank", "noopener,noreferrer");
+}
+function openLinkInBuiltInBrowser(url) {
+  const clean = String(url || "").trim();
+  if (!/^https?:\/\//i.test(clean)) { return; }
+  const canBuiltin = typeof openBrowserHub === "function" && (typeof IS_EMBED === "undefined" || !IS_EMBED) && (typeof isModuleEnabled !== "function" || isModuleEnabled("browser_pilot"));
+  if (!canBuiltin) { openExternalBrowserUrl(clean); return; }
+  const isLoopback = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?(\/|$)/i.test(clean);
+  if (!isLoopback && typeof localOnly === "function" && localOnly()) {
+    if (typeof showToast === "function") { showToast("Local-Only Lock is ON — use ⌘+Click or right-click to open in External Browser.", 3800); }
+    return;
+  }
+  openBrowserHub(clean, { newTab: true, allowLoopback: isLoopback });
+}
+function openMdLinkContextMenu(info, point) {
+  const pop = document.getElementById("md-link-context-menu");
+  if (!pop || !info) { return; }
+  if (Date.now() - mdLinkMenuOpenedAt < 120) { return; }
+  mdLinkMenuOpenedAt = Date.now();
+  mdLinkMenuTarget = info;
+  const isExt = info.kind === "external";
+  const bIn = document.getElementById("mlm-open-builtin"), bPriv = document.getElementById("mlm-open-private"), bExt = document.getElementById("mlm-open-external"), bTab = document.getElementById("mlm-open-tab");
+  if (bIn) { bIn.hidden = !isExt; }
+  if (bPriv) { bPriv.hidden = !isExt; }
+  if (bExt) { bExt.hidden = !isExt; }
+  if (bTab) { bTab.hidden = isExt; }
+  hideMdLinkHover();
+  if (typeof idePositionPopoverAt === "function") { idePositionPopoverAt(pop, null, point); }
+  const firstBtn = pop.querySelector("button:not([hidden]):not([disabled])");
+  if (firstBtn && firstBtn.focus) { try { firstBtn.focus({ preventScroll: true }); } catch (_e) {} }
+}
+function bindMdLinkMenuTrigger(el, info) {
+  el.addEventListener("contextmenu", function (event) {
+    event.preventDefault(); event.stopPropagation();
+    const pt = (event.clientX || event.clientY) ? { x: event.clientX, y: event.clientY } : (function () { const r = el.getBoundingClientRect(); return { x: Math.round(r.left), y: Math.round(r.bottom + 4) }; })();
+    setTimeout(function () { openMdLinkContextMenu(info, pt); }, 0);
+  });
+  el.addEventListener("pointerup", function (event) {
+    if (event.button === 2) {
       event.preventDefault(); event.stopPropagation();
-      const version = areaVersion;
-      const targetId = resolveRelativeGuideId(currentDocId, button.getAttribute("data-md-doc") || "");
-      try {
-        const list = allGuides.length ? allGuides : await loadGuidesCatalog(null);
-        if (version !== areaVersion) { return; }
-        const target = list.find(function (g) { return g.doc_id === targetId || g.doc_id.endsWith("/" + targetId); });
-        if (target) { await renderGuideReader(target, previousTag); }
-        else { showToast(t("toast_doc_not_found", { id: targetId })); }
-      } catch (_e) { showToast(t("toast_doc_open_err")); }
+      openMdLinkContextMenu(info, { x: event.clientX, y: event.clientY });
+    }
+  });
+}
+function bindMdLinkContextMenu() {
+  const pop = document.getElementById("md-link-context-menu");
+  if (!pop || pop.dataset.mdMenuBound) { return; }
+  pop.dataset.mdMenuBound = "1";
+  pop.querySelectorAll("[data-mlm-act]").forEach(function (btn) {
+    btn.addEventListener("click", async function () {
+      const act = btn.getAttribute("data-mlm-act") || "", info = mdLinkMenuTarget;
+      if (typeof safeHidePopover === "function") { safeHidePopover(pop); }
+      if (!info) { return; }
+      if (act === "builtin" && info.url) { openLinkInBuiltInBrowser(info.url); }
+      else if (act === "private" && info.url && typeof openBrowserHub === "function") { openBrowserHub(info.url, { newTab: true, private: true, allowLoopback: true }); }
+      else if (act === "external" && info.url) { openExternalBrowserUrl(info.url); }
+      else if (act === "tab" && info.openInternal) { info.openInternal(); }
+      else if (act === "copy") {
+        const txt = info.url || info.display || "";
+        const ok = typeof copyTextSafe === "function" ? await copyTextSafe(txt) : false;
+        if (ok && typeof showToast === "function") { showToast("Copied: " + txt, 2200); }
+      }
     });
+  });
+}
+function bindMarkdownLinks(root, currentDocId, previousTag) {
+  if (!root) { return; }
+  const openInternalHref = async function (rawHref) {
+    const version = areaVersion;
+    try {
+      const list = allGuides.length ? allGuides : await loadGuidesCatalog(null);
+      if (version !== areaVersion) { return; }
+      const target = findGuideForMarkdownLink(list, currentDocId, rawHref);
+      if (target) {
+        if (typeof openFileInCenterTab === "function" && (typeof IS_EMBED === "undefined" || !IS_EMBED)) {
+          if (typeof closeAllCanvasSurfaces === "function" && !await closeAllCanvasSurfaces()) { return; }
+          await openFileInCenterTab(target.doc_id, { pin: true });
+        } else {
+          await renderGuideReader(target, previousTag);
+        }
+      } else { showToast(t("toast_doc_not_found", { id: rawHref })); }
+    } catch (_e) { showToast(t("toast_doc_open_err")); }
+  };
+  root.querySelectorAll("[data-md-doc]").forEach(function (button) {
+    if (button.dataset.mdBound) { return; }
+    button.dataset.mdBound = "1";
+    const rawHref = button.getAttribute("data-md-doc") || "";
+    const resolved = resolveRelativeWorkspacePath(currentDocId, rawHref) || rawHref;
+    const onShow = function () { showMdLinkHover(resolved, "Open in tab"); };
+    button.addEventListener("mouseenter", onShow);
+    button.addEventListener("focus", onShow);
+    button.addEventListener("mouseleave", hideMdLinkHover);
+    button.addEventListener("blur", hideMdLinkHover);
+    button.addEventListener("click", function (event) { event.preventDefault(); event.stopPropagation(); hideMdLinkHover(); openInternalHref(rawHref); });
+    bindMdLinkMenuTrigger(button, { kind: "guide", display: resolved, openInternal: function () { openInternalHref(rawHref); } });
+  });
+  root.querySelectorAll("a.md-link[href]").forEach(function (anchor) {
+    if (anchor.dataset.mdBound) { return; }
+    anchor.dataset.mdBound = "1";
+    const href = anchor.getAttribute("href") || "";
+    if (!/^https?:\/\//i.test(href)) { return; }
+    const isMac = /mac/i.test(navigator.platform || navigator.userAgent || "");
+    const modHint = (isMac ? "⌘" : "Ctrl") + "+Click external";
+    const onShow = function () { showMdLinkHover(href, "Built-in Browser · " + modHint); };
+    anchor.addEventListener("mouseenter", onShow);
+    anchor.addEventListener("focus", onShow);
+    anchor.addEventListener("mouseleave", hideMdLinkHover);
+    anchor.addEventListener("blur", hideMdLinkHover);
+    anchor.addEventListener("click", function (event) {
+      event.preventDefault(); event.stopPropagation(); hideMdLinkHover();
+      if (event.metaKey || event.ctrlKey) { openExternalBrowserUrl(href); }
+      else { openLinkInBuiltInBrowser(href); }
+    });
+    bindMdLinkMenuTrigger(anchor, { kind: "external", url: href, display: href });
   });
 }
 """

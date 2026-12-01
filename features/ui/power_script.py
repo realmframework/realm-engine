@@ -12,6 +12,10 @@ function resetXrayOverrides() {
 function setVoiceLoopEnabled(on) {
   voiceLoopEnabled = Boolean(on);
   clearTimeout(voiceLoopRestartTimer);
+  if (!voiceLoopEnabled) {
+    if (typeof stopVoiceCapture === "function") { stopVoiceCapture(true); }
+    if (typeof stopActiveAudio === "function") { stopActiveAudio(); }
+  }
   const toggle = document.getElementById("voice-loop-toggle"), badge = document.getElementById("voice-loop-badge");
   if (toggle) { toggle.checked = voiceLoopEnabled; }
   if (badge) {
@@ -23,21 +27,19 @@ function setVoiceLoopEnabled(on) {
 }
 
 function handleVoiceLoopAfterAnswer() {
-  if (!voiceLoopEnabled || !isVoiceEnabled() || !currentTurns.length) { return; }
-  const idx = currentTurns.length - 1;
-  const turn = currentTurns[idx];
-  if (!turn || !turn.tutor || !turn.tutor.answer || turn.stopped) { return; }
-  toggleSpeakTurn(idx);
+  const liveOn = typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && liveVoiceTarget === "main";
+  const spokenLoop = Boolean(voiceLoopEnabled && typeof lastMainPromptWasVoice !== "undefined" && lastMainPromptWasVoice);
+  if (typeof lastMainPromptWasVoice !== "undefined") { lastMainPromptWasVoice = false; }
+  if ((!liveOn && !spokenLoop) || !currentTurns.length) { return; }
+  const turn = currentTurns.at(-1);
+  if (!turn?.tutor?.answer || turn.stopped) { return; }
+  speakVoiceReply(turn.tutor.answer, function () { scheduleVoiceLoopResume("main"); }, turn.agent_id);
 }
 
 function handleVoiceLoopAfterSpeechEnd() {
-  if (!voiceLoopEnabled || document.querySelector("dialog[open]") || activeController) { return; }
-  clearTimeout(voiceLoopRestartTimer);
-  voiceLoopRestartTimer = setTimeout(function () {
-    if (voiceLoopEnabled && !activeRecognition && !activeController && typeof toggleDictation === "function") {
-      toggleDictation();
-    }
-  }, 550);
+  const liveOn = typeof liveVoiceOpen !== "undefined" && liveVoiceOpen && liveVoiceTarget === "main";
+  if (!liveOn) { return; }
+  if (typeof scheduleVoiceLoopResume === "function") { scheduleVoiceLoopResume("main"); }
 }
 
 function openBriefingModal(scopeOpts) {
@@ -78,7 +80,7 @@ async function generateAudioBriefingUI() {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         mode: briefingMode,
-        host_a: briefingMode === "duo" ? "Blomkvist" : activeAgentName(),
+        host_a: briefingMode === "duo" ? "Mikael" : activeAgentName(),
         host_b: "Lisbeth",
         voice_a: voiceA,
         voice_b: "Zoey",

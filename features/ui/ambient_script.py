@@ -1,15 +1,20 @@
-"""Living Northern Lights aurora ribbons + silky Stitch-style 3D depth dot-matrix."""
+"""Scheduling, shared pointer input and media state for ambient canvases."""
 
-AMBIENT_SCRIPT: str = r"""
+AMBIENT_SCRIPT = r"""
 let ambientEnabled = true, ambientPausedByGraph = false, ambientHiddenByBrowser = false, ambientDimmed = false;
-let ambientRaf = null, ambientDots = [], ambientW = 0, ambientH = 0, ambientDpr = 1;
-let ambientLastTs = 0, ambientClock = 4.2;
-const ambientRaw = { x: -9999, y: -9999, active: false };
-const ambientSmooth = { x: -9999, y: -9999, strength: 0 };
+let ambientScene = null, ambientPreview = null, ambientRaf = null, ambientLastTs = 0;
+const ambientFrameMs = 1000 / 24;
 const reducedMotionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-let ambientPaletteCache = null;
 let ambientAudioCtx = null, ambientAudioSrc = null, ambientAnalyser = null, ambientAudioData = null, ambientVoiceLevel = 0, ambientVoiceActive = false;
 
+function unlockAmbientAudio() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { return; }
+    if (!ambientAudioCtx) { ambientAudioCtx = new AC(); }
+    if (ambientAudioCtx.state === "suspended") { ambientAudioCtx.resume().catch(function () {}); }
+  } catch (_e) {}
+}
 function connectAmbientAudio(audioEl) {
   disconnectAmbientAudio();
   const stage = ambientStageEl();
@@ -21,6 +26,7 @@ function connectAmbientAudio(audioEl) {
     if (!AC) { return; }
     if (!ambientAudioCtx) { ambientAudioCtx = new AC(); }
     if (ambientAudioCtx.state === "suspended") { ambientAudioCtx.resume().catch(function () {}); }
+    if (ambientAudioCtx.state !== "running") { return; }
     const src = ambientAudioCtx.createMediaElementSource(audioEl);
     const analyser = ambientAudioCtx.createAnalyser();
     analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.82;
@@ -54,271 +60,264 @@ function sampleVoiceEnergy(dt) {
   return ambientVoiceLevel;
 }
 
-function ambientStageEl() { return document.getElementById("ambient-stage"); }
-function ambientAuroraEl() { return document.getElementById("ambient-aurora-canvas"); }
-function ambientCanvasEl() { return document.getElementById("ambient-dots-canvas"); }
-function ambientShouldAnimate() {
-  const red = typeof prefersReducedMotion === "function" ? prefersReducedMotion() : reducedMotionQuery.matches;
-  return ambientEnabled && !ambientPausedByGraph && !ambientHiddenByBrowser && !document.hidden && !red && (!ambientDimmed || ambientVoiceActive);
-}
-function syncAmbientMotion() {
-  if (!ambientShouldAnimate()) { stopAmbientDots(); drawAmbientFrame(0, true); } else { startAmbientLoop(); }
-}
 function parseHexRgb(hex, fallback) {
   const clean = /^#[0-9a-f]{6}$/i.test(hex || "") ? hex : fallback;
   return [parseInt(clean.slice(1, 3), 16), parseInt(clean.slice(3, 5), 16), parseInt(clean.slice(5, 7), 16)];
 }
 function rgbaStr(rgb, a) {
-  return "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + "," + a.toFixed(3) + ")";
+  return "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + "," + Math.max(0, Math.min(1, a)).toFixed(3) + ")";
 }
 function mixRgb(a, b, t) {
   return [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
 }
-function computeAmbientPalette() {
+function computeAmbientPalette(colors) {
   const styles = getComputedStyle(document.documentElement);
-  const accent = parseHexRgb((styles.getPropertyValue("--accent-seed") || "#4BB8E8").trim(), "#4BB8E8");
-  const glow = parseHexRgb((styles.getPropertyValue("--accent-glow") || "#6366F1").trim(), "#6366F1");
+  const accent = parseHexRgb(colors?.accent || styles.getPropertyValue("--accent-seed").trim(), "#4BB8E8");
+  const glow = parseHexRgb(colors?.glow || styles.getPropertyValue("--accent-glow").trim(), "#6366F1");
   const meta = document.querySelector('meta[name="color-scheme"]');
   const mode = meta ? meta.content : "light dark";
   const isDark = mode === "dark" || (mode !== "light" && systemDarkQuery.matches);
   const core = mixRgb(accent, [255, 255, 255], isDark ? 0.42 : 0.25);
   return {
     accent: accent, glow: glow, core: core, isDark: isDark,
-    dotRgb: isDark ? "238,242,248" : "15,23,42",
-    baseAlpha: isDark ? 0.22 : 0.16
+    dotRgb: isDark ? "238,242,248" : "15,23,42"
   };
 }
-function refreshAmbientPalette() {
-  ambientPaletteCache = computeAmbientPalette();
-  if (ambientEnabled && !ambientPausedByGraph && !ambientRaf) { drawAmbientFrame(0, !ambientShouldAnimate()); }
-}
-function getAmbientPalette() {
-  if (!ambientPaletteCache) { ambientPaletteCache = computeAmbientPalette(); }
-  return ambientPaletteCache;
-}
-function rebuildAmbientGrid() {
-  const canvas = ambientCanvasEl(), aurora = ambientAuroraEl();
-  if (aurora) { aurora.width = 280; aurora.height = 170; }
-  if (!canvas) { return; }
-  const rect = canvas.getBoundingClientRect();
-  ambientW = Math.max(1, Math.round(rect.width || window.innerWidth));
-  ambientH = Math.max(1, Math.round(rect.height || window.innerHeight));
-  ambientDpr = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(ambientW * ambientDpr);
-  canvas.height = Math.round(ambientH * ambientDpr);
-  const gap = 22, offsetX = (ambientW % gap) / 2, offsetY = (ambientH % gap) / 2;
-  const dots = [];
-  for (let y = offsetY; y < ambientH; y += gap) {
-    for (let x = offsetX; x < ambientW; x += gap) {
-      dots.push({ ox: x, oy: y, x: x, y: y, z: 0 });
-    }
-  }
-  ambientDots = dots;
-}
-function strokeAuroraRibbon(ctx, w, h, t, cfg, pal, breeze, voice) {
-  const steps = 32, pts = [], vAmp = 1 + voice * 0.52;
-  const dx = (cfg.x1 - cfg.x0) * w, dy = (cfg.y1 - cfg.y0) * h;
-  const len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len;
-  for (let i = 0; i <= steps; i++) {
-    const u = i / steps;
-    const envelope = Math.sin(u * Math.PI);
-    const vocalRipple = voice > 0.01 ? Math.sin(u * 12.5 - t * 3.6 + cfg.phase) * voice * 4.6 : 0;
-    const wave = (
-      (Math.sin(u * cfg.freq1 - t * cfg.speed1 + cfg.phase + breeze) * cfg.amp1
-      + Math.sin(u * cfg.freq2 + t * cfg.speed2 + cfg.phase * 1.6) * cfg.amp2
-      + Math.cos(u * 2.1 - t * 0.26 + cfg.phase) * cfg.amp3) * vAmp
-      + vocalRipple
-    ) * (0.35 + 0.65 * envelope);
-    pts.push([cfg.x0 * w + dx * u + nx * wave, cfg.y0 * h + dy * u + ny * wave]);
-  }
-  const shift = 0.5 + 0.24 * Math.sin(t * 0.52 + cfg.phase);
-  const breath = Math.min(1.22, (0.84 + 0.16 * Math.sin(t * 0.64 + cfg.phase)) * (1 + voice * 0.34)) * (pal.isDark ? 1 : 0.44);
-  const grad = ctx.createLinearGradient(pts[0][0], pts[0][1], pts[steps][0], pts[steps][1]);
-  grad.addColorStop(0, rgbaStr(cfg.c0, 0));
-  grad.addColorStop(Math.max(0.08, shift - 0.34), rgbaStr(cfg.c0, 0.58 * breath));
-  grad.addColorStop(shift, rgbaStr(cfg.c1, 0.84 * breath));
-  grad.addColorStop(Math.min(0.92, shift + 0.32), rgbaStr(cfg.c2, 0.54 * breath));
-  grad.addColorStop(1, rgbaStr(cfg.c2, 0));
-
-  const trace = function (offset) {
-    ctx.beginPath();
-    for (let i = 0; i <= steps; i++) {
-      const px = pts[i][0] + nx * offset, py = pts[i][1] + ny * offset;
-      if (i === 0) { ctx.moveTo(px, py); } else { ctx.lineTo(px, py); }
-    }
+function ambientStageEl() { return document.getElementById("ambient-stage"); }
+function getAmbientPalette() { return ambientScene?.palette || computeAmbientPalette(); }
+function createAmbientScene(root, aura, surface, compact) {
+  const signal = {
+    pointer: { x: 0, y: 0 }, smoothPointer: { x: 0, y: 0 }, pointerStrength: 0,
+    pointerVx: 0, pointerVy: 0, targetVx: 0, targetVy: 0, tapOrigin: { x: 0, y: 0 },
+    tapAge: 3, active: false, lastMove: 0,
   };
-  ctx.lineCap = "round"; ctx.lineJoin = "round";
-  trace(0); ctx.strokeStyle = grad; ctx.lineWidth = cfg.width * (1 + voice * 0.14); ctx.stroke();
-  trace(Math.sin(t * 0.45 + cfg.phase) * 3.5); ctx.strokeStyle = grad; ctx.lineWidth = cfg.width * 0.46 * (1 + voice * 0.22); ctx.stroke();
-  const coreGrad = ctx.createLinearGradient(pts[0][0], pts[0][1], pts[steps][0], pts[steps][1]);
-  coreGrad.addColorStop(0, rgbaStr(pal.core, 0));
-  coreGrad.addColorStop(Math.max(0.14, shift - 0.18), rgbaStr(pal.core, Math.min(0.85, 0.34 * breath * (1 + voice * 0.35))));
-  coreGrad.addColorStop(Math.min(0.86, shift + 0.14), rgbaStr(pal.core, Math.min(0.95, 0.56 * breath * (1 + voice * 0.42))));
-  coreGrad.addColorStop(1, rgbaStr(pal.core, 0));
-  trace(Math.cos(t * 0.58 + cfg.phase) * 2.5); ctx.strokeStyle = coreGrad; ctx.lineWidth = cfg.width * 0.18 * (1 + voice * 0.35); ctx.stroke();
+  return { root, aura, surface, compact, signal, width: 0, height: 0, dpr: 1, points: [],
+    clock: 4.2, atmosphere: "none", touch: "none", palette: computeAmbientPalette(),
+    auraContext: aura.getContext("2d"), surfaceContext: surface.getContext("2d"), needsPaint: true };
 }
-function drawAurora(t, pal, dt, staticOnly) {
-  const aurora = ambientAuroraEl(); if (!aurora) { return; }
-  const ctx = aurora.getContext("2d"); if (!ctx) { return; }
-  const w = aurora.width, h = aurora.height;
-  const voice = staticOnly ? 0 : sampleVoiceEnergy(dt);
-  ctx.clearRect(0, 0, w, h);
-  ctx.globalCompositeOperation = pal.isDark ? "screen" : "source-over";
-  const breeze = ambientSmooth.strength > 0.01 ? ((ambientSmooth.x / Math.max(1, ambientW)) - 0.5) * 0.28 * ambientSmooth.strength : 0;
-  strokeAuroraRibbon(ctx, w, h, t, {
-    x0: -0.14, y0: 0.34, x1: 0.78, y1: 1.08, width: 38, phase: 0.4,
-    freq1: 4.1, speed1: 0.62, amp1: 14, freq2: 7.4, speed2: 0.38, amp2: 6, amp3: 7,
-    c0: pal.glow, c1: pal.accent, c2: pal.glow
-  }, pal, breeze, voice);
-  strokeAuroraRibbon(ctx, w, h, t, {
-    x0: 0.04, y0: 1.08, x1: 1.14, y1: 0.40, width: 34, phase: 2.3,
-    freq1: 3.7, speed1: -0.54, amp1: 13, freq2: 6.8, speed2: 0.42, amp2: 5.5, amp3: 6,
-    c0: pal.accent, c1: pal.glow, c2: pal.accent
-  }, pal, -breeze * 0.8, voice);
-  strokeAuroraRibbon(ctx, w, h, t, {
-    x0: -0.10, y0: 0.78, x1: 1.08, y1: 0.66, width: 24, phase: 4.4,
-    freq1: 5.0, speed1: 0.44, amp1: 10, freq2: 8.6, speed2: -0.32, amp2: 4.5, amp3: 5,
-    c0: pal.glow, c1: mixRgb(pal.accent, pal.glow, 0.5), c2: pal.accent
-  }, pal, breeze * 0.5, voice);
-  ctx.globalCompositeOperation = "source-over";
+function stopAmbientPointer(signal) {
+  signal.active = false;
+  signal.lastMove = 0;
 }
-function drawDotMatrix(dt, staticOnly, pal) {
-  const canvas = ambientCanvasEl(); if (!canvas) { return; }
-  const ctx = canvas.getContext("2d"); if (!ctx) { return; }
-  if (!ambientDots.length) { rebuildAmbientGrid(); }
-  ctx.setTransform(ambientDpr, 0, 0, ambientDpr, 0, 0);
-  ctx.clearRect(0, 0, ambientW, ambientH);
-  if (!staticOnly) {
-    const follow = 1 - Math.exp(-4.0 * dt);
-    const fade = 1 - Math.exp(-(ambientRaw.active ? 3.2 : 2.1) * dt);
-    if (ambientRaw.active) {
-      if (ambientSmooth.strength < 0.01) { ambientSmooth.x = ambientRaw.x; ambientSmooth.y = ambientRaw.y; }
-      else { ambientSmooth.x += (ambientRaw.x - ambientSmooth.x) * follow; ambientSmooth.y += (ambientRaw.y - ambientSmooth.y) * follow; }
+function bindAmbientPointer(scene, target, controller) {
+  const { signal, compact, root } = scene;
+  const options = { passive: true, signal: controller?.signal };
+  function move(event, tap) {
+    if (!compact && ambientPreview) { return; }
+    const rect = compact ? root.getBoundingClientRect() : { left: 0, top: 0 };
+    const x = event.clientX - rect.left, y = event.clientY - rect.top;
+    const now = performance.now(), elapsed = now - signal.lastMove;
+    if (!signal.active && signal.pointerStrength < 0.02) { signal.smoothPointer = { x, y }; }
+    if (signal.lastMove && elapsed < 150) {
+      const scale = 40 / Math.max(elapsed, 8);
+      signal.targetVx = Math.max(-90, Math.min(90, (x - signal.pointer.x) * scale));
+      signal.targetVy = Math.max(-90, Math.min(90, (y - signal.pointer.y) * scale));
     }
-    ambientSmooth.strength += ((ambientRaw.active ? 1 : 0) - ambientSmooth.strength) * fade;
-  } else {
-    ambientSmooth.strength = 0;
+    signal.pointer = { x, y };
+    signal.lastMove = now;
+    signal.active = true;
+    if (tap) { signal.tapOrigin = { x, y }; signal.tapAge = 0; }
   }
-  const sigma = 96, twoSigmaSq = 2 * sigma * sigma, cutoffSq = 285 * 285;
-  const dotEase = staticOnly ? 1 : (1 - Math.exp(-4.6 * dt));
-  const hasField = !staticOnly && ambientSmooth.strength > 0.004;
-  const mx = ambientSmooth.x, my = ambientSmooth.y, ms = ambientSmooth.strength;
-  const activeDots = [];
-  ctx.beginPath();
-  for (let i = 0; i < ambientDots.length; i++) {
-    const d = ambientDots[i];
-    let tx = d.ox, ty = d.oy, tz = 0;
-    if (hasField) {
-      const dx = d.ox - mx, dy = d.oy - my, distSq = dx * dx + dy * dy;
-      if (distSq < cutoffSq) {
-        const w = Math.exp(-distSq / twoSigmaSq) * ms;
-        tz = w;
-        if (distSq > 0.25) {
-          const dist = Math.sqrt(distSq);
-          const push = (dist / sigma) * w * 24;
-          tx = d.ox + (dx / dist) * push;
-          ty = d.oy + (dy / dist) * push;
-        }
-      }
-    }
-    if (staticOnly) {
-      d.x = d.ox; d.y = d.oy; d.z = 0;
-    } else {
-      d.x += (tx - d.x) * dotEase;
-      d.y += (ty - d.y) * dotEase;
-      d.z += (tz - d.z) * dotEase;
-      if (Math.abs(d.x - d.ox) < 0.03 && Math.abs(d.y - d.oy) < 0.03 && d.z < 0.003) {
-        d.x = d.ox; d.y = d.oy; d.z = 0;
-      }
-    }
-    if (d.z > 0.004) {
-      activeDots.push(d);
-    } else {
-      ctx.moveTo(d.x + 0.95, d.y);
-      ctx.arc(d.x, d.y, 0.95, 0, Math.PI * 2);
-    }
-  }
-  ctx.fillStyle = "rgba(" + pal.dotRgb + "," + pal.baseAlpha + ")";
-  ctx.fill();
-  for (let i = 0; i < activeDots.length; i++) {
-    const d = activeDots[i];
-    const alpha = pal.baseAlpha * Math.max(0.08, 1 - d.z * 0.88);
-    const r = Math.max(0.45, 0.95 * (1 - d.z * 0.44));
-    ctx.beginPath();
-    ctx.arc(d.x, d.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(" + pal.dotRgb + "," + alpha.toFixed(3) + ")";
-    ctx.fill();
-  }
+  const stop = () => stopAmbientPointer(signal);
+  target.addEventListener("pointermove", event => move(event, false), options);
+  target.addEventListener("pointerdown", event => move(event, true), options);
+  target.addEventListener("pointerup", event => { if (event.pointerType !== "mouse") { stop(); } }, options);
+  target.addEventListener("pointercancel", stop, options);
+  (compact ? root : document.documentElement).addEventListener("pointerleave", stop, options);
+  window.addEventListener("blur", stop, options);
 }
-function drawAmbientFrame(dt, staticOnly) {
-  const pal = getAmbientPalette();
-  if (!staticOnly) { ambientClock += dt * (1 + ambientVoiceLevel * 0.45); }
-  drawAurora(ambientClock, pal, dt, staticOnly);
-  drawDotMatrix(dt, staticOnly, pal);
+function updateAmbientSignal(signal, dt) {
+  const follow = 1 - Math.exp(-10 * dt), settle = Math.exp(-8 * dt);
+  signal.smoothPointer.x += (signal.pointer.x - signal.smoothPointer.x) * follow;
+  signal.smoothPointer.y += (signal.pointer.y - signal.smoothPointer.y) * follow;
+  signal.pointerStrength += ((signal.active ? 1 : 0) - signal.pointerStrength) * (1 - Math.exp(-4.3 * dt));
+  signal.pointerVx += (signal.targetVx - signal.pointerVx) * follow;
+  signal.pointerVy += (signal.targetVy - signal.pointerVy) * follow;
+  signal.targetVx *= settle;
+  signal.targetVy *= settle;
+  signal.tapAge = Math.min(3, signal.tapAge + dt);
+}
+function updateSolarPointer(signal, dt) {
+  const pointer = signal.solarPointer ??= { ...signal.smoothPointer, strength: 0 };
+  if (pointer.strength < 0.01) { Object.assign(pointer, signal.smoothPointer); }
+  const ease = 1 - Math.exp(-5.6 * dt);
+  pointer.x += (signal.smoothPointer.x - pointer.x) * ease;
+  pointer.y += (signal.smoothPointer.y - pointer.y) * ease;
+  pointer.strength += (signal.pointerStrength - pointer.strength) * ease;
+}
+function resizeAmbientScene(scene) {
+  const { root, aura, surface } = scene;
+  const w = root.clientWidth, h = root.clientHeight;
+  if (!w || !h) { return false; }
+  const changed = scene.width !== w || scene.height !== h;
+  scene.width = w;
+  scene.height = h;
+  if (scene.atmosphere !== "none") {
+    const scale = Math.min(420 / Math.max(w, h), 1);
+    sizeAmbientCanvas(aura, w * scale, h * scale);
+  }
+  if (scene.touch !== "none") {
+    scene.dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(4200000 / (w * h)));
+    sizeAmbientCanvas(surface, Math.ceil(w * scene.dpr), Math.ceil(h * scene.dpr));
+    if (changed || !scene.points.length) { scene.points = buildAmbientPoints(scene); }
+  }
+  return true;
+}
+function sizeAmbientCanvas(canvas, width, height) {
+  const w = Math.max(1, Math.round(width)), h = Math.max(1, Math.round(height));
+  if (canvas.width !== w) { canvas.width = w; }
+  if (canvas.height !== h) { canvas.height = h; }
+}
+function setAmbientSceneTheme(scene, theme, colors) {
+  if (!scene) { return; }
+  const atmosphere = theme.atmosphere_effect, touch = theme.surface_effect;
+  if (scene.touch !== touch) { scene.points = []; }
+  scene.atmosphere = atmosphere;
+  scene.touch = touch;
+  if (atmosphere !== "halo" && touch !== "ripples") { delete scene.signal.solarPointer; }
+  scene.aura.hidden = atmosphere === "none";
+  scene.surface.hidden = touch === "none";
+  if (scene.aura.hidden) { sizeAmbientCanvas(scene.aura, 1, 1); }
+  if (scene.surface.hidden) { sizeAmbientCanvas(scene.surface, 1, 1); }
+  scene.palette = computeAmbientPalette(colors);
+  scene.needsPaint = true;
+}
+function ambientSceneHasEffects(scene) {
+  return Boolean(scene && (scene.atmosphere !== "none" || scene.touch !== "none"));
+}
+function drawAmbientScene(scene, dt) {
+  if (!resizeAmbientScene(scene)) { return; }
+  const voice = !scene.compact && dt ? sampleVoiceEnergy(dt) : 0;
+  if (dt) {
+    updateAmbientSignal(scene.signal, dt);
+    if (scene.atmosphere === "halo" || scene.touch === "ripples") { updateSolarPointer(scene.signal, dt); }
+    scene.clock += dt * (1 + voice * 0.45);
+  }
+  if (scene.atmosphere !== "none" && scene.auraContext) { paintAmbientAura(scene, voice); }
+  if (scene.touch !== "none" && scene.surfaceContext) { paintAmbientTouch(scene, dt); }
+  scene.needsPaint = false;
+}
+function visibleAmbientScene() {
+  if (document.hidden) { return null; }
+  if (ambientPreview) { return ambientPreview.visible ? ambientPreview.scene : null; }
+  const classes = document.documentElement.classList;
+  if (classes.contains("is-restoring-workspace") || classes.contains("is-main-live-voice")) { return null; }
+  return ambientEnabled && !ambientPausedByGraph && !ambientHiddenByBrowser ? ambientScene : null;
+}
+function ambientShouldAnimate() {
+  const reduced = typeof prefersReducedMotion === "function" ? prefersReducedMotion() : reducedMotionQuery.matches;
+  const scene = visibleAmbientScene();
+  return !reduced && ambientSceneHasEffects(scene) && (scene.compact || !ambientDimmed);
 }
 function ambientLoop(ts) {
-  if (!ambientShouldAnimate()) { ambientRaf = null; ambientLastTs = 0; return; }
-  if (ambientLastTs && (ts - ambientLastTs) < 38) { ambientRaf = requestAnimationFrame(ambientLoop); return; }
-  const dt = ambientLastTs ? Math.min(0.06, Math.max(0.001, (ts - ambientLastTs) / 1000)) : 0.04;
-  ambientLastTs = ts;
-  drawAmbientFrame(dt, false);
+  if (!ambientShouldAnimate()) { stopAmbientDots(); return; }
+  if (!ambientLastTs) { ambientLastTs = ts - ambientFrameMs; }
+  const elapsed = ts - ambientLastTs;
+  if (elapsed >= ambientFrameMs - 1) {
+    const step = ambientFrameMs * Math.max(1, Math.floor((elapsed + 1) / ambientFrameMs));
+    ambientLastTs += step;
+    drawAmbientScene(visibleAmbientScene(), Math.min(0.085, step / 1000));
+  }
   ambientRaf = requestAnimationFrame(ambientLoop);
 }
-function startAmbientLoop() {
-  if (!ambientEnabled || ambientPausedByGraph) { return; }
-  if (!ambientShouldAnimate()) { stopAmbientDots(); drawAmbientFrame(0, true); return; }
-  if (!ambientRaf) { ambientLastTs = 0; ambientRaf = requestAnimationFrame(ambientLoop); }
-}
 function stopAmbientDots() {
-  if (ambientRaf) { cancelAnimationFrame(ambientRaf); ambientRaf = null; }
+  if (ambientRaf !== null) { cancelAnimationFrame(ambientRaf); ambientRaf = null; }
   ambientLastTs = 0;
+}
+function startAmbientLoop() {
+  if (ambientShouldAnimate() && ambientRaf === null) { ambientRaf = requestAnimationFrame(ambientLoop); }
+}
+function syncAmbientMotion() {
+  if (ambientShouldAnimate()) { startAmbientLoop(); return; }
+  stopAmbientDots();
+  const scene = visibleAmbientScene();
+  if (ambientSceneHasEffects(scene) && scene.needsPaint) { drawAmbientScene(scene, 0); }
+}
+function refreshAmbientPalette() {
+  const theme = activeAppearanceTheme(), prefs = workspaceConfig || {};
+  setAmbientSceneTheme(ambientScene, {
+    atmosphere_effect: prefs.atmosphere_override || theme.atmosphere_effect,
+    surface_effect: prefs.surface_override || theme.surface_effect,
+  });
+  syncAmbientLayerControls(theme);
+  syncAmbientMotion();
 }
 function setAmbientEffects(enabled, persistLocal) {
   ambientEnabled = enabled !== false;
-  const stage = ambientStageEl();
-  if (stage) { stage.classList.toggle("is-off", !ambientEnabled); }
+  ambientStageEl()?.classList.toggle("is-off", !ambientEnabled || ambientPausedByGraph);
   for (const id of ["theme-ambient-toggle", "onboarding-ambient-toggle"]) {
     const chk = document.getElementById(id); if (chk) { chk.checked = ambientEnabled; }
   }
   if (persistLocal !== false) { safeStorageSet("realm_ambient_effects", ambientEnabled ? "1" : "0"); }
-  if (ambientEnabled) { rebuildAmbientGrid(); startAmbientLoop(); }
-  else { stopAmbientDots(); }
+  syncAmbientLayerControls(activeAppearanceTheme());
+  syncAmbientMotion();
 }
 function setAmbientDimmed(dimmed) {
   ambientDimmed = Boolean(dimmed);
-  const stage = ambientStageEl(); if (stage) { stage.classList.toggle("is-dimmed", ambientDimmed); }
-  if (ambientDimmed && !ambientVoiceActive) { stopAmbientDots(); if (ambientEnabled && !ambientPausedByGraph) { drawAmbientFrame(0, true); } }
-  else if (ambientShouldAnimate()) { startAmbientLoop(); }
+  ambientStageEl()?.classList.toggle("is-dimmed", ambientDimmed);
+  syncAmbientMotion();
 }
 function setAmbientGraphPause(paused) {
   ambientPausedByGraph = Boolean(paused);
-  const stage = ambientStageEl(); if (stage) { stage.classList.toggle("is-off", !ambientEnabled || ambientPausedByGraph); }
-  if (ambientPausedByGraph) { stopAmbientDots(); } else if (ambientEnabled) { rebuildAmbientGrid(); startAmbientLoop(); }
+  ambientStageEl()?.classList.toggle("is-off", !ambientEnabled || ambientPausedByGraph);
+  syncAmbientMotion();
+}
+function showAmbientThemePreview(colors) {
+  const root = document.getElementById("theme-library-preview");
+  if (!ambientPreview) {
+    const scene = createAmbientScene(root, document.getElementById("theme-preview-aura"), document.getElementById("theme-preview-field"), true);
+    const controller = new AbortController();
+    const observer = new IntersectionObserver(([entry]) => {
+      if (ambientPreview?.scene !== scene) { return; }
+      ambientPreview.visible = entry.isIntersecting;
+      syncAmbientMotion();
+    });
+    const resize = new ResizeObserver(() => { scene.needsPaint = true; syncAmbientMotion(); });
+    ambientPreview = { scene, controller, observer, resize, visible: true };
+    observer.observe(root);
+    resize.observe(root);
+    bindAmbientPointer(scene, root, controller);
+    if (ambientScene) { stopAmbientPointer(ambientScene.signal); }
+    stopAmbientDots();
+  }
+  setAmbientSceneTheme(ambientPreview.scene, colors, colors);
+  syncAmbientMotion();
+}
+function closeAmbientThemePreview() {
+  if (!ambientPreview) { return; }
+  ambientPreview.controller.abort();
+  ambientPreview.observer.disconnect();
+  ambientPreview.resize.disconnect();
+  ambientPreview = null;
+  stopAmbientDots();
+  syncAmbientMotion();
 }
 function bindAmbientBackdrop() {
-  if (document.documentElement.classList.contains("is-embed")) { ambientEnabled = false; return; }
-  const stage = ambientStageEl(); if (!stage) { return; }
-  const saved = safeStorageGet("realm_ambient_effects") !== "0";
-  setAmbientEffects(saved, false);
-  window.addEventListener("pointermove", function (e) {
-    ambientRaw.x = e.clientX; ambientRaw.y = e.clientY; ambientRaw.active = true;
-    if (ambientShouldAnimate() && !ambientRaf) { startAmbientLoop(); }
-  }, { passive: true });
-  document.addEventListener("pointerleave", function () { ambientRaw.active = false; });
-  window.addEventListener("blur", function () { ambientRaw.active = false; });
-  window.addEventListener("resize", function () { if (ambientEnabled && !ambientPausedByGraph) { rebuildAmbientGrid(); if (!ambientRaf) { drawAmbientFrame(0, !ambientShouldAnimate()); } } });
-  document.addEventListener("visibilitychange", function () { if (document.hidden) { stopAmbientDots(); } else if (ambientEnabled) { startAmbientLoop(); } });
-  reducedMotionQuery.addEventListener("change", function () { if (reducedMotionQuery.matches) { stopAmbientDots(); drawAmbientFrame(0, true); } else { startAmbientLoop(); } });
+  const stage = ambientStageEl();
+  if (!stage || document.documentElement.classList.contains("is-embed")) { ambientEnabled = false; return; }
+  ambientScene = createAmbientScene(stage, document.getElementById("ambient-aurora-canvas"), document.getElementById("ambient-dots-canvas"), false);
+  bindAmbientPointer(ambientScene, window);
+  refreshAmbientPalette();
+  setAmbientEffects(safeStorageGet("realm_ambient_effects") !== "0", false);
+  const center = document.getElementById("workbench-center-col");
+  const resize = new ResizeObserver(() => {
+    const rect = center?.getBoundingClientRect(), width = stage.clientWidth;
+    ambientScene.solarCenter = rect?.width && width ? (rect.left + rect.width * 0.5) / width : undefined;
+    ambientScene.needsPaint = true;
+    syncAmbientMotion();
+  });
+  resize.observe(stage);
+  if (center) { resize.observe(center); }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) { stopAmbientPointer(ambientScene.signal); }
+    syncAmbientMotion();
+  });
+  reducedMotionQuery.addEventListener("change", syncAmbientMotion);
+  function setSkipped(skipped) { ambientHiddenByBrowser = skipped; syncAmbientMotion(); }
   if ("contentVisibility" in document.documentElement.style) {
-    stage.addEventListener("contentvisibilityautostatechange", function (event) {
-      ambientHiddenByBrowser = Boolean(event.skipped);
-      if (ambientHiddenByBrowser) { stopAmbientDots(); } else if (ambientEnabled) { startAmbientLoop(); }
-    });
-  } else if ("IntersectionObserver" in window) {
-    new IntersectionObserver(function (entries) {
-      ambientHiddenByBrowser = !entries[0].isIntersecting;
-      if (ambientHiddenByBrowser) { stopAmbientDots(); } else if (ambientEnabled) { startAmbientLoop(); }
-    }).observe(stage);
+    stage.addEventListener("contentvisibilityautostatechange", event => setSkipped(Boolean(event.skipped)));
+  } else {
+    new IntersectionObserver(([entry]) => setSkipped(!entry.isIntersecting)).observe(stage);
   }
 }
 """

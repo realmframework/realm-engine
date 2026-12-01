@@ -7,23 +7,28 @@ from collections.abc import Callable
 from pathlib import Path
 
 from core import linked_vaults
+from core.contained_io import approved_directory
 from core.contracts import KnowledgeArea, KnowledgeChunk
 from core.db import load_chunks
+from core.file_types import REALM_RESERVED_ROOT_DIRS
 from features.ui.graph_data import area_graph
 
 AREA_COLORS = ("#4BB8E8", "#38D399", "#F59E0B", "#A855F7", "#EC4899", "#3B82F6")
-RESERVED_DIRS = {"agents", "core", "features", "src", "docs", "tests", "node_modules", "__pycache__", "build", "dist", "wheels"}
+RESERVED_DIRS = REALM_RESERVED_ROOT_DIRS
 AREA_MARKER = ".knowledge-area.json"
 DOCUMENT_EXTENSIONS = {".md", ".txt", ".html", ".pdf", ".docx", ".csv", ".tsv", ".xlsx", ".pptx"}
 
-
-def validate_area_path(name: str, root: Path) -> Path:
+def validate_area_path(name: str, root: Path, *, read_only: bool = False) -> Path:
     """Allow top-level vaults or explicitly linked external folders; reject symlinks."""
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,63}", name) or name in RESERVED_DIRS:
         raise ValueError("Use a knowledge area name with lowercase letters, numbers, underscores or hyphens")
     linked = linked_vaults.resolve_linked_path(name, root)
     if linked is not None:
         return linked
+    if read_only:
+        if linked_vaults.is_linked_vault(name, root):
+            raise ValueError("Published linked directory is unavailable.")
+        return approved_directory(root / name)
     candidate = root.resolve() / name
     if candidate.is_symlink() or candidate.resolve().parent != root.resolve():
         raise ValueError("Knowledge areas cannot be symbolic links or leave the workspace")
@@ -31,12 +36,13 @@ def validate_area_path(name: str, root: Path) -> Path:
         raise ValueError("Knowledge area must be a directory")
     return candidate
 
-
-def area_path(name: str, root: Path, create: bool = False) -> Path:
+def area_path(name: str, root: Path, create: bool = False, *, read_only: bool = False) -> Path:
     linked = linked_vaults.resolve_linked_path(name, root)
     if linked is not None:
         return linked
-    candidate = validate_area_path(name, root)
+    candidate = validate_area_path(name, root, read_only=read_only)
+    if read_only:
+        return candidate
     if create:
         if not candidate.exists():
             candidate.mkdir()
@@ -117,13 +123,13 @@ def _cached_area_chunks(directory: Path, ingest: Callable[[Path], list[Knowledge
     return ingest(directory)
 
 
-def graph_payload(areas: list[KnowledgeArea], root: Path, ingest: Callable[[Path], list[KnowledgeChunk]], url_template: str = "", excluded_map: dict[str, list[str]] | None = None) -> dict[str, object]:
+def graph_payload(areas: list[KnowledgeArea], root: Path, ingest: Callable[[Path], list[KnowledgeChunk]], url_template: str = "", excluded_map: dict[str, list[str]] | None = None, *, brain: bool = False) -> dict[str, object]:
     nodes, links = [], []
     for area in areas:
         raw_chunks = _cached_area_chunks(area_path(area.name, root), ingest, root)
         excluded = (excluded_map or {}).get(area.name, [])
         chunks = [c for c in raw_chunks if not (c.subfolder and any(c.subfolder == ex or c.subfolder.startswith(ex + "/") for ex in excluded))] if excluded else raw_chunks
-        area_nodes, area_links = area_graph(area, chunks, url_template=url_template)
+        area_nodes, area_links = area_graph(area, chunks, url_template=url_template, brain=brain)
         nodes.extend(area_nodes)
         links.extend(area_links)
     return {"nodes": nodes, "links": links, "areas": [a.model_dump() for a in areas]}

@@ -9,7 +9,7 @@ const UG_DIALOGS = {
   "work-extract-modal": { form: "wb-extract-form" },
   "goal-season-modal": { form: "gs-form" },
   "impact-entry-modal": { form: "ie-form" },
-  "agent-studio-modal": { form: "agent-editor-form", requireVisible: true },
+  "agent-studio-modal": { form: "agent-editor-form", requireVisible: true, manualSnapshot: true },
   "format-studio-modal": { form: "custom-format-form", requireVisible: true },
   "area-modal": { form: "new-area-form" },
 };
@@ -42,7 +42,7 @@ function ugSerializeForm(form) {
   if (!form) { return ""; }
   const out = [];
   form.querySelectorAll("input, textarea, select").forEach(function (el) {
-    if (el.type === "hidden" || el.type === "file") { return; }
+    if (el.type === "file" || (el.type === "hidden" && !el.hasAttribute("data-track-unsaved"))) { return; }
     const key = el.id || el.name || "";
     const val = (el.type === "checkbox" || el.type === "radio") ? (el.checked ? "1" : "0") : String(el.value || "");
     out.push(key + "=" + val);
@@ -81,6 +81,7 @@ function ugIsDialogDirty(dlg) {
 
 async function requestSafeCloseDialog(dlg) {
   if (!dlg || !dlg.open) { return true; }
+  if (dlg.id === "agent-studio-modal") { return requestAgentEditorExit(() => dlg.close()); }
   if (!ugIsDialogDirty(dlg)) { dlg.close(); return true; }
   const form = ugDialogFormIfActive(dlg);
   const heading = dlg.querySelector("h2, h1");
@@ -113,6 +114,24 @@ function ugHasAnyUnsavedWork() {
   return false;
 }
 
+let ugLastDesktopDirty = null;
+
+function ugSyncDesktopConfirmClose() {
+  try {
+    const dirty = Boolean(ugHasAnyUnsavedWork());
+    if (dirty === ugLastDesktopDirty) { return; }
+    if (window.pywebview && window.pywebview.api && typeof window.pywebview.api.set_unsaved === "function") {
+      ugLastDesktopDirty = dirty;
+      window.pywebview.api.set_unsaved(dirty);
+    }
+  } catch (_e) {}
+}
+
+function ugScheduleDesktopSync() {
+  if (typeof queueMicrotask === "function") { queueMicrotask(ugSyncDesktopConfirmClose); }
+  else { setTimeout(ugSyncDesktopConfirmClose, 0); }
+}
+
 function bindUnsavedGuardUX() {
   if (typeof IS_EMBED !== "undefined" && IS_EMBED) { return; }
   Object.keys(UG_DIALOGS).forEach(function (id) {
@@ -122,10 +141,13 @@ function bindUnsavedGuardUX() {
     if (!dlg || !form) { return; }
     const obs = new MutationObserver(function () {
       if (dlg.open) {
-        dlg.dataset.ugDirty = "0";
-        requestAnimationFrame(function () { if (dlg.open) { ugSnapshotDialog(dlg); } });
+        if (!spec.manualSnapshot) {
+          dlg.dataset.ugDirty = "0";
+          requestAnimationFrame(function () { if (dlg.open) { ugSnapshotDialog(dlg); } });
+        }
       } else {
         dlg.dataset.ugDirty = "0";
+        ugScheduleDesktopSync();
       }
     });
     obs.observe(dlg, { attributes: true, attributeFilter: ["open"] });
@@ -133,12 +155,13 @@ function bindUnsavedGuardUX() {
       if (!dlg.open || (spec.requireVisible && form.hidden)) { return; }
       const cur = ugSerializeForm(form);
       dlg.dataset.ugDirty = (dlg.dataset.ugSnap !== undefined && cur === dlg.dataset.ugSnap) ? "0" : "1";
+      ugScheduleDesktopSync();
     };
     form.addEventListener("input", markEdited);
     form.addEventListener("change", markEdited);
-    dlg.addEventListener("close", function () { dlg.dataset.ugDirty = "0"; });
+    dlg.addEventListener("close", function () { dlg.dataset.ugDirty = "0"; ugScheduleDesktopSync(); });
     dlg.addEventListener("cancel", function (e) {
-      if (ugIsDialogDirty(dlg)) { e.preventDefault(); requestSafeCloseDialog(dlg); }
+      if (ugIsDialogDirty(dlg) || (spec.manualSnapshot && agentEditorSaving)) { e.preventDefault(); requestSafeCloseDialog(dlg); }
     });
     dlg.querySelectorAll("button[formmethod='dialog'][value='cancel']").forEach(function (btn) {
       btn.addEventListener("click", function (e) {
@@ -149,5 +172,8 @@ function bindUnsavedGuardUX() {
   window.addEventListener("beforeunload", function (e) {
     if (ugHasAnyUnsavedWork()) { e.preventDefault(); e.returnValue = ""; }
   });
+  document.addEventListener("input", ugScheduleDesktopSync);
+  document.addEventListener("change", ugScheduleDesktopSync);
+  window.addEventListener("pywebviewready", function () { ugLastDesktopDirty = null; ugSyncDesktopConfirmClose(); });
 }
 """

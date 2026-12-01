@@ -24,8 +24,10 @@ def runtime_root(root: Path | None = None) -> Path:
     return (root or data_root()) / "runtime" / "local_ai"
 
 
-def bin_dir(root: Path | None = None, tag: str = LLAMA_RELEASE_TAG) -> Path:
-    return runtime_root(root) / "bin" / tag
+def bin_dir(root: Path | None = None, tag: str = LLAMA_RELEASE_TAG, platform_key: str | None = None) -> Path:
+    pkey = platform_key if platform_key is not None else (detect_platform_key() or "")
+    folder = f"{tag}-{pkey}" if pkey else tag
+    return runtime_root(root) / "bin" / folder
 
 
 def models_dir(root: Path | None = None) -> Path:
@@ -59,6 +61,10 @@ def list_installed_builtin_models(root: Path | None = None) -> list[str]:
     if not mdir.is_dir():
         return []
     return [p.id for p in MODEL_PRESETS if (mdir / p.filename).is_file() and not (mdir / p.filename).is_symlink()]
+
+
+def select_builtin_model(requested: str, state: LocalAiState, installed: list[str]) -> str:
+    return next((model for model in (requested, state.active_model_id) if model in installed), installed[0] if installed else "")
 
 
 def runtime_binary_path(root: Path | None = None) -> Path | None:

@@ -71,7 +71,7 @@ def test_rename_duplicate_file_and_rename_subfolder(area_client: TestClient, tmp
     assert (kb / "handbook/beta.md").is_file() and not (kb / "docs").exists()
 
 
-def test_linked_vault_blocks_code_edit_rename_duplicate_and_folder_rename(area_client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_linked_vault_allows_vscode_inplace_code_edit_rename_and_duplicate(area_client: TestClient, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     from features.ui import area_routes
 
     ext_dir = tmp_path.parent / f"{tmp_path.name}_ext_repo"
@@ -81,10 +81,13 @@ def test_linked_vault_blocks_code_edit_rename_duplicate_and_folder_rename(area_c
     link = area_client.post("/api/workspace/link-folder", json={})
     assert link.status_code == 200
     assert area_client.get("/api/guides/src/main/raw").status_code == 200
-    assert area_client.put("/api/guides/src/main/raw", json={"content": "print('nope')\n"}).status_code == 403
-    assert area_client.post("/api/guides/src/main/rename", json={"new_name": "hacked.py"}).status_code == 403
-    assert area_client.post("/api/guides/src/main/duplicate").status_code == 403
-    assert area_client.post("/api/subfolders/rename", json={"path": "src", "new_name": "lib"}).status_code == 403
+    assert area_client.put("/api/guides/src/main/raw", json={"content": "print('edited_inplace')\n"}).status_code == 200
+    assert "edited_inplace" in (ext_dir / "src/main.py").read_text(encoding="utf-8")
+    assert area_client.post("/api/guides/src/main/duplicate").status_code == 200
+    assert area_client.post("/api/guides/src/main/rename", json={"new_name": "entry.py"}).status_code == 200
+    assert (ext_dir / "src/entry.py").is_file()
+    assert area_client.post("/api/subfolders/rename", json={"path": "src", "new_name": "lib"}).status_code == 200
+    assert (ext_dir / "lib/entry.py").is_file()
 
 
 def test_code_upload_backup_restore_and_file_watcher(area_client: TestClient, tmp_path: Path) -> None:
@@ -109,3 +112,25 @@ def test_public_mode_never_exposes_terminal_routes(tmp_path: Path) -> None:
     pub = TestClient(build_public_app(data_dir=tmp_path))
     assert pub.get("/api/terminal/sessions").status_code == 404
     assert pub.post("/api/terminal/sessions", json={}).status_code == 404
+    assert pub.get("/api/modules").status_code == 404
+    assert pub.patch("/api/modules/work_os", json={"enabled": True}).status_code == 404
+
+
+def test_modules_hub_ui_markup_and_gating_hooks(area_client: TestClient) -> None:
+    html = area_client.get("/").text
+    for marker in (
+        'id="rail-modules-btn"',
+        'id="modules-modal"',
+        'id="mod-ready-grid"',
+        'id="mod-planned-grid"',
+        'id="settings-open-modules-btn"',
+        'id="onboarding-modules-list"',
+        'data-mod-gate="work_os"',
+        'data-mod-gate="workflows"',
+        "rescueStrandedModuleView",
+        "syncBottomPanelModules",
+    ):
+        assert marker in html
+    for removed in ('id="mod-core-strip"', "data-mod-agent=", "Core Workspace (Always On)", ">Lean Core<"):
+        assert removed not in html
+    assert area_client.get("/api/modules").status_code == 200

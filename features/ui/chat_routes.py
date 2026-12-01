@@ -11,6 +11,7 @@ from fastapi.responses import Response
 from core import agent_personas
 from core.contracts import WorkspaceConfig
 from core.pdf_export import render_chat_pdf, render_markdown_pdf
+from core.pdf_fonts import find_workspace_logo
 from features.ui import (
     chat_store,
     context_routes,
@@ -23,7 +24,7 @@ from features.ui import (
 StreamMsgFn = Callable[..., AsyncIterator[dict[str, object]]]
 _SLUG_RE = re.compile(r"[^a-zA-Z0-9_-]+")
 def _logo_for_pdf() -> Path | None:
-    return next((c for ext in (".png", ".jpg", ".jpeg") if (c := workspace.REPO_ROOT / f"custom_logo{ext}").is_file() and not c.is_symlink()), None)
+    return find_workspace_logo(workspace.REPO_ROOT)
 
 def build_router(config: Callable[[], WorkspaceConfig], convert: Callable[[str, bytes, list[str] | None], str] | None = None, stream_messages: StreamMsgFn | None = None, inspect: Callable[[str, str], dict[str, object]] | None = None) -> APIRouter:
     router = APIRouter()

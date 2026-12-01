@@ -6,7 +6,7 @@ from pathlib import Path
 from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel
 
-from core import ai_stream, json_store
+from core import ai_stream, json_store, policy
 from core.contracts import WorkspaceConfig
 from core.impact_contracts import FocusState, PlannedFocusBlock
 from features.focus import payloads, service
@@ -28,7 +28,7 @@ def build_router(
     schedule_blocks: ScheduleBlocksFn | None = None,
     root_provider: Callable[[], Path] | None = None,
 ) -> APIRouter:
-    router = APIRouter()
+    router = APIRouter(dependencies=[policy.module_access("work_os", root_provider)])
 
     def _area_and_path(request: Request | None = None) -> tuple[WorkspaceConfig, Path]:
         cfg = get_config()

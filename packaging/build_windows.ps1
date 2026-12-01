@@ -1,12 +1,24 @@
 param(
     [switch]$RequireInstaller,
-    [switch]$SkipPackages
+    [switch]$SkipPackages,
+    [ValidatePattern('^[0-9a-fA-F]{40}$')]
+    [string]$SigningThumbprint,
+    [string]$SignToolPath
 )
 
 $ErrorActionPreference = "Stop"
 
 $Root = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location $Root
+
+$Signing = $PSBoundParameters.ContainsKey('SigningThumbprint') -or $PSBoundParameters.ContainsKey('SignToolPath')
+if ($Signing) {
+    if ($SkipPackages -or !$SigningThumbprint -or !$SignToolPath) {
+        throw 'Windows release signing requires both SigningThumbprint and SignToolPath and a complete package build.'
+    }
+    . (Join-Path $PSScriptRoot 'windows_signing.ps1')
+    $SignToolPath = Get-ReleaseSignTool -Path $SignToolPath -Thumbprint $SigningThumbprint
+}
 
 $Version = (uv run python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])").Trim()
 $DistAppDir = Join-Path $Root "dist\REALM Engine"
@@ -29,6 +41,15 @@ if ($LASTEXITCODE -ne 0) {
 }
 if (-not (Test-Path $ExePath)) {
     throw "Expected built executable not found: $ExePath"
+}
+uv run --frozen python "$Root\packaging\stage_browser_runtime.py" (Join-Path $DistAppDir "browser-runtime")
+if ($LASTEXITCODE -ne 0) {
+    throw "Staging the Browser Pilot runtime failed with exit code $LASTEXITCODE"
+}
+if ($Signing) {
+    foreach ($binary in @($ExePath, (Join-Path $DistAppDir 'browser-runtime\electron.exe'))) {
+        Invoke-ReleaseSignTool -Tool $SignToolPath -Thumbprint $SigningThumbprint -File $binary
+    }
 }
 
 Write-Host "==> Running headless smoke test on built Windows executable"
@@ -80,9 +101,15 @@ if ($IsccCmd) {
 if ($IsccPath) {
     Write-Host "==> Building Windows Setup Installer with Inno Setup: $SetupPath"
     if (Test-Path $SetupPath) { Remove-Item -Force $SetupPath }
-    & $IsccPath "/DAppVersion=$Version" "$Root\packaging\realm-engine.iss"
+    $CompilerArgs = @("/DAppVersion=$Version")
+    if ($Signing) {
+        $SignCommand = '$q{0}$q sign /sha1 {1} /fd SHA256 /tr https://timestamp.digicert.com /td SHA256 $f' -f $SignToolPath, $SigningThumbprint
+        $CompilerArgs += @('/DReleaseSigning', "/SRealmRelease=$SignCommand")
+    }
+    & $IsccPath @CompilerArgs "$Root\packaging\realm-engine.iss"
     if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
-} elseif ($RequireInstaller) {
+    if ($Signing) { Assert-ReleaseSignature -File $SetupPath -Thumbprint $SigningThumbprint }
+} elseif ($RequireInstaller -or $Signing) {
     throw "Inno Setup (iscc) was not found and -RequireInstaller was specified."
 } else {
     Write-Warning "Inno Setup (iscc) not found; skipped setup.exe build (portable ZIP was created)."

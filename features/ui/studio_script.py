@@ -13,6 +13,7 @@ async function setFreeChatMode(on, closeMenu) {
   const next = Boolean(on);
   if (!next && !knowledgeAreas.length) { freeChatMode = true; safeStorageSet("realm_free_chat", "1"); syncFreeChatUI(); if (closeMenu !== false) { closeWorkspaceMenu(); } showToast(t("free_chat_need_ws")); return; }
   if (next === freeChatMode) { if (closeMenu !== false) { closeWorkspaceMenu(); } return; }
+  if (typeof saveWorkspaceSessionNow === "function") { saveWorkspaceSessionNow(); }
   freeChatMode = next; safeStorageSet("realm_free_chat", freeChatMode ? "1" : "0");
   if (closeMenu !== false) { closeWorkspaceMenu(); }
   abortActiveRequest(); stopActiveAudio(); stopGraphSimulation(); resetHome();
@@ -20,6 +21,7 @@ async function setFreeChatMode(on, closeMenu) {
   syncFreeChatUI();
   if (freeChatMode) { showToast(t("toast_free_chat_on")); }
   await loadRecentChats();
+  if (typeof restoreWorkspaceSession === "function") { await restoreWorkspaceSession(undefined, true); }
 }
 function setUploadDestinationMode(mode) {
   const noWs = typeof knowledgeAreas !== "undefined" && !knowledgeAreas.length;
@@ -97,10 +99,10 @@ function setFormatStudioTab(tab) {
   if (isCustom && typeof ugSnapshotDialog === "function") { requestAnimationFrame(function () { ugSnapshotDialog(document.getElementById("format-studio-modal")); }); }
 }
 function renderFormatStudio() {
-  const grid = document.getElementById("format-cards-grid"), pinInd = document.getElementById("format-pinned-indicator"), sideBadge = document.getElementById("sidebar-format-badge");
+  const grid = document.getElementById("format-cards-grid"), pinInd = document.getElementById("format-pinned-indicator");
   const pinned = pinnedFormatObj(), canSynth = Boolean(currentChatId && (currentTurns.length || activeAttachedNotes.length));
   if (pinInd) { pinInd.textContent = pinned ? t("fmt_pinned", { name: pinned.name }) : t("fmt_none_pinned"); }
-  if (sideBadge) { sideBadge.textContent = pinned ? t("fmt_badge_pinned") : t("fmt_badge_studio"); sideBadge.className = "text-xs font-mono " + (pinned ? "text-[#4BB8E8]" : "text-[#738196]"); }
+  renderDefaultAnswerFormat();
   if (!grid) { return; }
   grid.innerHTML = availableFormats.map(function (f) {
     const isPin = f.id === pinnedFormatId;
@@ -265,8 +267,15 @@ function syncInspectorSidebar() {
   if (!aside || !body) { return; }
   if (typeof wbLayout === "undefined") { aside.hidden = !Boolean(hasChat && inspectorOpen); }
   if (!inspShown) { return; }
+  const cpSnap = typeof inspCopilotSnapshot === "function" ? inspCopilotSnapshot() : { hasAny: false };
+  const hasCopilot = Boolean(cpSnap && cpSnap.hasAny);
+  const useCopilot = hasCopilot && (!hasChat || (typeof inspSourcePref !== "undefined" && inspSourcePref === "copilot") || (typeof inspSourcePref !== "undefined" && inspSourcePref === "auto" && typeof inspLastActivity !== "undefined" && inspLastActivity === "copilot"));
+  if (useCopilot && typeof renderCopilotInspectorBody === "function") { renderCopilotInspectorBody(body, hasChat); return; }
   if (!hasChat) {
-    body.innerHTML = "<div class='wb-empty'>" + escapeHtml(t("insp_empty_hint")) + "</div>";
+    const swHtml = typeof inspSourceSwitcherHtml === "function" ? inspSourceSwitcherHtml("chat", false, hasCopilot) : "";
+    body.innerHTML = swHtml + "<div class='wb-empty'>" + escapeHtml(t("insp_empty_hint")) + "</div>";
+    if (typeof bindInspSourceSwitcher === "function") { bindInspSourceSwitcher(body); }
+    if (typeof appendHarnessInspectorCard === "function") { appendHarnessInspectorCard(body); }
     return;
   }
   const ctx = lastContextUsage || { used_tokens: 0, max_tokens: 32768, percent: 0, summary_tokens: 0, history_tokens: 0, notes_tokens: 0, rag_tokens: 0, is_compacted: false };
@@ -281,17 +290,19 @@ function syncInspectorSidebar() {
     const live = Boolean(t.loadingTutor && t.streamingThinking);
     return "<details" + (live || i === currentTurns.length - 1 ? " open" : "") + " class='rounded-xl bg-[#04060F] border border-white/10 p-2.5'><summary class='cursor-pointer font-mono text-xs text-[#A0B0C8] hover:text-[#EEF2F8] select-none'>Turn #" + (i + 1) + (live ? " · Thinking live…" : " · " + Math.max(1, Math.round(txt.length / 4)) + " tok") + "</summary><pre" + (live ? " id='inspector-live-thinking'" : "") + " class='mt-2 whitespace-pre-wrap font-mono text-xs text-[#A0B0C8] leading-relaxed max-h-52 overflow-y-auto'>" + escapeHtml(txt) + "</pre></details>";
   }).filter(Boolean).join("");
+  const safeNum = (v) => (v !== "" && v !== null && v !== undefined && Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : null);
   const logRows = currentTurns.map(function (turnItem, i) {
     const m = turnItem.telemetry || {};
-    if (turnItem.loadingTutor && !m.model) {
-      return "<tr class='border-t border-white/[0.06]'><td class='py-1.5 pr-2 font-mono text-[#738196]'>#" + (i + 1) + "</td><td colspan='3' class='py-1.5 font-mono text-[#4BB8E8]'>" + escapeHtml(t("insp_generating")) + "</td></tr>";
-    }
-    return "<tr class='border-t border-white/[0.06]'><td class='py-1.5 pr-2 font-mono text-[#738196]'>#" + (i + 1) + "</td><td class='py-1.5 pr-2 truncate max-w-[7rem]'>" + escapeHtml(m.model || "—") + "</td><td class='py-1.5 pr-2 font-mono'>" + (m.prompt_tokens || "—") + "→" + (m.completion_tokens || "—") + "</td><td class='py-1.5 font-mono text-[#738196]'>" + (m.tokens_per_sec ? m.tokens_per_sec + " t/s" : (m.duration_ms ? (m.duration_ms / 1000).toFixed(1) + "s" : "—")) + "</td></tr>";
+    if (turnItem.loadingTutor && !m.model) return "<tr class='border-t border-white/[0.06]'><td class='py-1.5 pr-2 font-mono text-[#738196]'>#" + (i + 1) + "</td><td colspan='3' class='py-1.5 font-mono text-[#4BB8E8]'>" + escapeHtml(t("insp_generating")) + "</td></tr>";
+    const pTok = safeNum(m.prompt_tokens), cTok = safeNum(m.completion_tokens), tps = safeNum(m.tokens_per_sec), dur = safeNum(m.duration_ms), cRead = safeNum(m.cache_read_tokens);
+    const cTag = cRead && cRead > 0 ? (" <span class='text-[#38D399]'>· " + escapeHtml(t("hr_cache_hit", { n: fmtTokens(cRead) })) + "</span>") : "";
+    const spd = tps ? (tps + " t/s") : (dur ? (dur / 1000).toFixed(1) + "s" : "—");
+    return "<tr class='border-t border-white/[0.06]'><td class='py-1.5 pr-2 font-mono text-[#738196]'>#" + (i + 1) + "</td><td class='py-1.5 pr-2 truncate max-w-[7rem]'>" + escapeHtml(String(m.model || "—")) + "</td><td class='py-1.5 pr-2 font-mono'>" + escapeHtml(pTok !== null ? String(Math.round(pTok)) : "—") + "→" + escapeHtml(cTok !== null ? String(Math.round(cTok)) : "—") + cTag + "</td><td class='py-1.5 font-mono text-[#738196]'>" + escapeHtml(spd) + "</td></tr>";
   }).join("");
-  const agObj = typeof activeAgentObj === "function" ? activeAgentObj() : null;
-  const agLabel = (agObj && agObj.name) || activeAgentName();
+  const agObj = typeof activeAgentObj === "function" ? activeAgentObj() : null, agLabel = (agObj && agObj.name) || activeAgentName();
   const ecoBadge = workspaceConfig && workspaceConfig.eco_mode ? " <span class='px-1.5 py-0.5 rounded bg-[#38D399]/15 text-[#38D399] font-mono text-2xs'>ECO</span>" : "";
-  body.innerHTML = "<div class='rounded-xl bg-[#04060F] border border-white/10 p-3 flex flex-col gap-2.5'>"
+  const swTop = typeof inspSourceSwitcherHtml === "function" ? inspSourceSwitcherHtml("chat", true, hasCopilot) : "";
+  body.innerHTML = swTop + "<div class='rounded-xl bg-[#04060F] border border-white/10 p-3 flex flex-col gap-2.5'>"
     + "<div class='flex items-center justify-between gap-2'><span class='font-mono uppercase tracking-wider text-xs text-[#738196]'>" + escapeHtml(t("insp_ctx")) + " · " + escapeHtml(agLabel) + ecoBadge + "</span><span class='font-mono text-[#EEF2F8]'>" + fmtTokens(ctx.used_tokens) + " / " + fmtTokens(ctx.max_tokens) + " (" + pctLabel + ")</span></div>"
     + "<div role='progressbar' aria-valuemin='0' aria-valuemax='100' aria-valuenow='" + Math.round(pct) + "' aria-label='" + escapeHtml(t("insp_ctx")) + "' class='w-full h-2 rounded-full bg-white/10 overflow-hidden'><div class='h-full rounded-full transition-all duration-300' style='width:" + Math.max(ctx.used_tokens ? 3 : 0, pct) + "%;background:" + barColor + "'></div></div>"
     + "<div class='font-mono text-xs text-[#738196] leading-relaxed'>" + escapeHtml(t("insp_sys")) + " " + fmtTokens(ctx.system_tokens ?? 260) + " · " + escapeHtml(t("insp_persona")) + " " + fmtTokens(ctx.persona_tokens ?? 0) + " · " + escapeHtml(t("insp_hist")) + " " + fmtTokens(ctx.history_tokens) + " · " + escapeHtml(t("insp_sum")) + " " + fmtTokens(ctx.summary_tokens) + " · " + escapeHtml(t("insp_notes")) + " " + fmtTokens(ctx.notes_tokens) + " · " + escapeHtml(t("insp_rag")) + " " + fmtTokens(ctx.rag_tokens) + "</div>"
@@ -306,10 +317,12 @@ function syncInspectorSidebar() {
   if (clrBtn) { clrBtn.addEventListener("click", runClearContext); }
   if (attVaultBtn) { attVaultBtn.addEventListener("click", () => { const sel = document.getElementById("inspector-vault-select"); attachVaultToActiveChat(sel ? sel.value : ""); }); }
   body.querySelectorAll("[data-detach-note]").forEach(b => b.addEventListener("click", () => detachChatNote(Number(b.dataset.detachNote))));
+  if (typeof bindInspSourceSwitcher === "function") { bindInspSourceSwitcher(body); }
   if (typeof refreshInspectorXray === "function") { refreshInspectorXray(); }
+  if (typeof appendHarnessInspectorCard === "function") { appendHarnessInspectorCard(body); }
 }
 function bindStudioControls() {
-  const sideFmtBtn = document.getElementById("sidebar-formats-btn");
+  const sideFmtBtn = document.getElementById("sidebar-formats-btn"); bindDefaultAnswerFormat();
   const closeFmt = document.getElementById("close-format-studio-modal"), tabB = document.getElementById("format-tab-browse"), tabC = document.getElementById("format-tab-custom");
   const customForm = document.getElementById("custom-format-form"), vBtn = document.getElementById("upload-mode-vault-btn"), cBtn = document.getElementById("upload-mode-chat-btn");
   const closeInsp = document.getElementById("close-inspector-btn");
@@ -321,7 +334,7 @@ function bindStudioControls() {
   if (vBtn) { vBtn.addEventListener("click", () => setUploadDestinationMode("vault")); } if (cBtn) { cBtn.addEventListener("click", () => setUploadDestinationMode("chat")); }
   if (closeInsp) { closeInsp.addEventListener("click", () => setInspectorOpen(false, true)); }
   document.addEventListener("keydown", function (e) {
-    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "i" && !document.querySelector("dialog[open]")) {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "i" && !document.querySelector("dialog[open]") && !(e.target && e.target.closest && e.target.closest(".xterm"))) {
       const tag = (document.activeElement && document.activeElement.tagName) || "";
       if (tag === "TEXTAREA" || tag === "INPUT") { return; }
       e.preventDefault();

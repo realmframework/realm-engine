@@ -8,9 +8,9 @@ from threading import RLock
 import httpx
 from fastapi import HTTPException, Request
 
-from core import contracts
+from core import ai_stream, contracts, file_types, policy
 from core.db import atomic_write_text, backup_corrupt_file
-from core.file_types import SUPPORTED_EXTENSIONS
+from core.desktop_activity import update_preference
 from core.runtime import data_root, is_loopback_url, ollama_base_url
 from features.ui import selection
 from features.ui.areas import area_path, list_areas
@@ -20,23 +20,23 @@ from features.ui.starter_prompts import build_starter_prompts
 REPO_ROOT = data_root()
 WORKSPACE_FILE = REPO_ROOT / "workspace.json"
 STATE_LOCK = RLock()
-ALLOWED_UPLOAD_EXTENSIONS = set(SUPPORTED_EXTENSIONS)
+ALLOWED_UPLOAD_EXTENSIONS = set(file_types.SUPPORTED_EXTENSIONS) | set(file_types.UPLOAD_MEDIA_EXTENSIONS)
 OLLAMA_TAGS_URL = f"{ollama_base_url()}/api/tags"
 _ORIG_HTTPX_GET = httpx.get
 
-
 def load_workspace_config(path: Path | None = None) -> contracts.WorkspaceConfig:
-    target = path or WORKSPACE_FILE
+    target, cfg = path or WORKSPACE_FILE, contracts.WorkspaceConfig()
     if target.is_file() and not target.is_symlink():
         try:
-            return contracts.WorkspaceConfig.model_validate_json(target.read_text(encoding="utf-8"))
+            cfg = contracts.WorkspaceConfig.model_validate_json(target.read_text(encoding="utf-8"))
         except ValueError:
             backup_corrupt_file(target)
         except OSError:
-            return contracts.WorkspaceConfig()
-    return contracts.WorkspaceConfig()
+            pass
+    return policy.apply_policy_to_workspace(cfg, target.parent if path else REPO_ROOT)
 def save_workspace_config(config: contracts.WorkspaceConfig, path: Path | None = None) -> None:
-    atomic_write_text(path or WORKSPACE_FILE, config.model_dump_json(indent=2))
+    atomic_write_text(target := path or WORKSPACE_FILE, config.model_dump_json(indent=2))
+    update_preference(target.parent, config.minimize_to_tray)
 def build_tutor_config(provider: str | None, model: str | None, api_key: str | None, temperature: float = 0.2) -> contracts.TutorConfig:
     clamped = max(0.0, min(1.0, float(temperature)))
     try:
@@ -60,14 +60,14 @@ def _get_ollama_tags() -> httpx.Response:
         return httpx.get(url, timeout=1.0)
     with httpx.Client(trust_env=not is_loopback_url(url), follow_redirects=False, timeout=1.0) as client:
         return client.get(url)
-
 def probe_system_status(chunks: list[contracts.KnowledgeChunk], workspace_file: Path | None = None) -> dict[str, object]:
     target_ws, ollama_online, ollama_models = workspace_file or WORKSPACE_FILE, False, []
     try:
+        ai_stream.require_local_policy(load_workspace_config(workspace_file), "ollama")
         res = _get_ollama_tags()
         if res.status_code == 200 and isinstance((raw := res.json()), dict):
             ollama_online, ollama_models = True, [str(m.get("name", "")) for m in (raw.get("models") or []) if isinstance(m, dict) and m.get("name")]
-    except (httpx.HTTPError, ValueError, KeyError, TypeError):
+    except (HTTPException, httpx.HTTPError, ValueError, KeyError, TypeError):
         ollama_online = False
     has_nomic = any(m.startswith("nomic-embed-text") for m in ollama_models)
     embedded = sum(1 for c in chunks if c.embedding)
@@ -77,7 +77,7 @@ def probe_system_status(chunks: list[contracts.KnowledgeChunk], workspace_file: 
 def validate_upload_filename(filename: str) -> tuple[str, str]:
     base = Path(filename.strip()).name
     ext = Path(base).suffix.lower()
-    if not base or base.startswith(".") or ext not in ALLOWED_UPLOAD_EXTENSIONS:
+    if not base or base.startswith(".") or file_types.is_secret_filename(base) or ext not in ALLOWED_UPLOAD_EXTENSIONS:
         raise ValueError(f"Unsupported or invalid filename: {filename}")
     safe_stem = re.sub(r"[^a-zA-Z0-9_-]+", "_", Path(base).stem).strip("_").lower()
     if not safe_stem:
@@ -136,7 +136,7 @@ def build_workspace_payload(config: contracts.WorkspaceConfig, chunks: list[cont
         subs = [] if not config.active_dirs else (selection.subfolders(config, REPO_ROOT) if len(config.active_dirs) > 1 else selection.filter_subfolders(list_subfolders(resolve_safe_knowledge_dir(config.knowledge_dir)), config.knowledge_dir, config))
     except (HTTPException, ValueError):
         subs = []
-    return {"config": config.model_dump(), "areas": areas, "subfolders": subs, "unloaded_subfolders": selection.unloaded_subfolders(config), "available_dirs": avail, "tags": sorted_tags, "starter_prompts": prompts, "doc_count": len(guides), "embeddings_active": any(bool(c.embedding) for c in chunks)}
+    return {"config": config.model_dump(), "policy": policy.public_policy_summary(REPO_ROOT), "areas": areas, "subfolders": subs, "unloaded_subfolders": selection.unloaded_subfolders(config), "available_dirs": avail, "tags": sorted_tags, "starter_prompts": prompts, "doc_count": len(guides), "embeddings_active": any(bool(c.embedding) for c in chunks)}
 
 
 def require_area(request: Request, config: contracts.WorkspaceConfig) -> None:

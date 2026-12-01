@@ -177,7 +177,7 @@ async function openGuideMarkdownEditor(guide, previousTag) {
     syncWords();
     ta.addEventListener("input", syncWords);
     ta.addEventListener("keydown", function (e) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "s") {
         e.preventDefault();
         const saveBtn = document.getElementById("ed-save-btn");
         if (!saveBtn || !saveBtn.disabled) { saveEditedGuide(); }
@@ -188,6 +188,7 @@ async function openGuideMarkdownEditor(guide, previousTag) {
       if (isPreview) {
         const bodyOnly = ta.value.replace(/^---\n[\s\S]*?\n---\n*/, "");
         pv.innerHTML = formatMarkdown(bodyOnly);
+        if (typeof bindMarkdownLinks === "function") { bindMarkdownLinks(pv, guide.doc_id, previousTag); }
       }
       document.getElementById("ed-tab-write").className = "px-3 py-1 rounded-lg text-xs font-medium " + (!isPreview ? "bg-[#4BB8E8] text-[#04060F]" : "text-[#A0B0C8] hover:text-[#EEF2F8]");
       document.getElementById("ed-tab-preview").className = "px-3 py-1 rounded-lg text-xs font-medium " + (isPreview ? "bg-[#4BB8E8] text-[#04060F]" : "text-[#A0B0C8] hover:text-[#EEF2F8]");
@@ -200,7 +201,7 @@ async function openGuideMarkdownEditor(guide, previousTag) {
         if (ch === "cancel") { return; }
         if (ch === "save") { await saveEditedGuide(); return; }
       }
-      readerEditMode = false; renderGuideReader(guide, previousTag);
+      readerEditMode = false; if (typeof ugSyncDesktopConfirmClose === "function") { ugSyncDesktopConfirmClose(); } renderGuideReader(guide, previousTag);
     });
     async function saveEditedGuide() {
       const saveBtn = document.getElementById("ed-save-btn"), saveVer = areaVersion;
@@ -216,6 +217,7 @@ async function openGuideMarkdownEditor(guide, previousTag) {
         if (saveVer !== areaVersion) { return; }
         if (!saveRes.ok) { throw new Error(saved.detail || "Could not save changes."); }
         readerEditMode = false;
+        if (typeof ugSyncDesktopConfirmClose === "function") { ugSyncDesktopConfirmClose(); }
         applyWorkspacePayload(saved);
         const refreshed = (await loadGuidesCatalog(null)).find(g => g.doc_id === guide.doc_id) || saved.guide || guide;
         if (saveVer !== areaVersion) { return; }

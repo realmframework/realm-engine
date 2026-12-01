@@ -1,12 +1,15 @@
 """Context-window sizing, live token breakdown, and lossless conversation compaction."""
 
+import os
 import re
 import time
 from threading import Lock
 
 import httpx
 
+from core import policy
 from core.contracts import ChatSession, ChatTurn
+from core.http_body import request_capped
 from core.local_ai_sidecar import active_sidecar_context_size
 from core.runtime import is_loopback_url, ollama_base_url
 
@@ -40,10 +43,7 @@ def _fallback_context_size(model: str) -> int:
     lower = model.lower()
     if _O_SERIES_RE.search(lower):
         return 128_000
-    for prefix, size in _KNOWN_CONTEXT:
-        if prefix in lower:
-            return size
-    return 32_768
+    return next((size for prefix, size in _KNOWN_CONTEXT if prefix in lower), 32_768)
 
 
 def model_context_window(provider: str, model: str) -> int:
@@ -56,10 +56,13 @@ def model_context_window(provider: str, model: str) -> int:
             return cached[0]
     if provider == "ollama" and model:
         url = OLLAMA_SHOW_URL if httpx.post is not _ORIG_POST else f"{ollama_base_url()}/api/show"
+        allow_remote = os.environ.get("REALM_ALLOW_REMOTE_OLLAMA", "").strip() == "1"
+        if not policy.is_provider_allowed("ollama") or (not is_loopback_url(url) and not allow_remote):
+            return _cache_put(key, _fallback_context_size(model), _NEGATIVE_TTL)
         try:
             if httpx.post is _ORIG_POST:
-                with httpx.Client(trust_env=not is_loopback_url(url), follow_redirects=False, timeout=1.2) as client:
-                    res = client.post(url, json={"model": model})
+                with httpx.Client(trust_env=False, follow_redirects=False, timeout=1.2) as client:
+                    res = request_capped(client, "POST", url, limit=512_000, json={"model": model})
             else:
                 res = httpx.post(url, json={"model": model}, timeout=1.2)
             if res.status_code == 200 and isinstance((payload := res.json()), dict) and isinstance((info := payload.get("model_info")), dict):

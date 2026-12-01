@@ -48,7 +48,7 @@ function syncFolderHelper(dirVal, helperId) {
 function applyWorkspacePayload(ws) {
   if (!ws) { return; }
   if (activeKnowledgeArea && ws.config && ws.config.knowledge_dir !== activeKnowledgeArea) { return; }
-  adoptWorkspace(ws); applySubfolders(ws); applyLocalPolicy(); applyScopeWorkspace(); syncRunMode(); syncThemeFromWorkspace(ws.config || {}); if (typeof applyReadingComfort === "function") { applyReadingComfort(ws.config || {}, true); } if (typeof syncEcoModeUI === "function") { syncEcoModeUI(ws.config || {}); } if (typeof syncLocalApiUI === "function") { syncLocalApiUI(ws.config || {}); }
+  adoptWorkspace(ws); applySubfolders(ws); if (typeof syncTrustPackUI === "function") { syncTrustPackUI(ws); } applyLocalPolicy(); applyScopeWorkspace(); syncRunMode(); syncThemeFromWorkspace(ws.config || {}); if (typeof applyReadingComfort === "function") { applyReadingComfort(ws.config || {}, true); } if (typeof syncEcoModeUI === "function") { syncEcoModeUI(ws.config || {}); } if (typeof syncLocalApiUI === "function") { syncLocalApiUI(ws.config || {}); }
   document.getElementById("daily-cloud-request-limit").value = String(workspaceConfig.daily_cloud_request_limit ?? 50);
   document.getElementById("daily-budget-usd-limit").value = String(workspaceConfig.daily_budget_usd_limit ?? 1);
   const cfg = ws.config || {}, kDir = cfg.knowledge_dir || "", dirs = Array.isArray(ws.available_dirs) ? ws.available_dirs : [];
@@ -77,6 +77,7 @@ function applyWorkspacePayload(ws) {
   const hgc = document.getElementById("home-guide-count"); if (hgc) { hgc.textContent = String(workspaceDocCount); }
   renderLibraryTopics(); if (workspacePrompts.length) { ideaOffset = 0; renderSeedIdeas(); }
   if (typeof loadWorkBoardSummary === "function") { loadWorkBoardSummary(false); }
+  if (typeof syncHarnessSettingsUI === "function") { syncHarnessSettingsUI(); loadHarnessStatus(); }
 }
 async function loadWorkspace() {
   const version = areaVersion;
@@ -112,10 +113,28 @@ function stageUploadFiles(fileList) {
   clearRedactionPreview(); if (stagedFiles.length) { previewUploads(); }
 }
 let uploadToastTimeout;
+function positionToastSafely(toast) {
+  if (!toast) { return; }
+  const pane = document.getElementById("browser-modal"), stage = pane && !pane.hidden ? pane.querySelector(".bp-stage") : null;
+  const nativeVis = Boolean(typeof browserOverview !== "undefined" && browserOverview && browserOverview.native_mode && browserOverview.running && stage);
+  if (!nativeVis) { toast.style.left = ""; toast.style.top = ""; toast.style.maxWidth = ""; return; }
+  const r = stage.getBoundingClientRect();
+  if (r.width < 120 || r.height < 120) { toast.style.left = ""; toast.style.top = ""; toast.style.maxWidth = ""; return; }
+  if (r.left >= 320) {
+    toast.style.left = Math.round(r.left / 2) + "px";
+    toast.style.top = "3.5rem";
+    toast.style.maxWidth = Math.max(220, Math.round(r.left - 28)) + "px";
+  } else {
+    toast.style.left = "50%";
+    toast.style.top = "0.45rem";
+    toast.style.maxWidth = "min(28rem, calc(100vw - 2rem))";
+  }
+}
 function showToast(message, durationMs) {
   const toast = document.getElementById("upload-toast");
   clearTimeout(uploadToastTimeout);
   toast.textContent = message;
+  positionToastSafely(toast);
   toast.classList.remove("hidden");
   const live = document.getElementById("app-live-status");
   if (live) { live.textContent = message; }
@@ -212,8 +231,8 @@ async function openLibraryCatalog(tagFilter) {
   const unloadVaultBtn = curAreaObj && curAreaObj.linked && selectedAreas().length === 1
     ? "<button id='library-unload-vault-btn' type='button' title='Unlink folder from REALM without deleting any files on disk' class='turn-popover-item'>" + escapeHtml(t("lib_unlink")) + "</button>"
     : "";
-  const libToolsMenu = "<details id='library-tools-menu' class='turn-more-menu relative inline-block'><summary class='list-none cursor-pointer px-3 py-1.5 rounded-xl bg-[#0B1020] border border-white/15 hover:border-[#4BB8E8] text-xs font-medium text-[#A0B0C8] hover:text-[#EEF2F8] transition inline-flex items-center gap-1'><span>" + escapeHtml(t("lib_tools_menu")) + "</span><span aria-hidden='true'>⌄</span></summary><div class='header-popover-panel'><button id='library-gap-scan-btn' type='button' class='turn-popover-item'>" + escapeHtml(t("gap_btn")) + "</button><button id='library-briefing-btn' type='button' class='turn-popover-item'>" + escapeHtml(t("br_btn")) + "</button><button id='library-sync-btn' type='button' class='turn-popover-item'>" + escapeHtml(t("sync_folder")) + "</button><button id='library-reveal-btn' type='button' class='turn-popover-item'>" + escapeHtml(revealFolderLabel()) + "</button>" + unloadVaultBtn + "</div></details>";
-  resultsEl.innerHTML = "<section id='library-view' aria-labelledby='catalog-heading'><div class='flex items-center justify-between gap-3 pt-6 mb-4 flex-wrap'><h1 id='catalog-heading' tabindex='-1' class='text-xl font-medium text-[#EEF2F8] outline-none'>" + escapeHtml(heading) + "</h1><div class='flex items-center gap-2 flex-wrap'>" + libToolsMenu + "<button id='library-study-btn' type='button' class='px-3 py-1.5 rounded-xl bg-[#0B1020] border border-white/15 hover:border-[#4BB8E8] text-xs font-medium text-[#A0B0C8] hover:text-[#EEF2F8] transition'>" + escapeHtml(t("study_btn")) + "</button><button id='library-new-note-btn' type='button' class='px-3 py-1.5 rounded-xl bg-[#0B1020] border border-white/15 hover:border-[#4BB8E8] text-xs font-medium text-[#EEF2F8] transition'>" + escapeHtml(t("lib_new_note")) + "</button><button id='library-upload-btn' type='button' class='px-3.5 py-1.5 rounded-xl bg-[#4BB8E8]/10 hover:bg-[#4BB8E8]/20 text-[#4BB8E8] border border-[#4BB8E8]/30 text-xs font-medium transition'>" + escapeHtml(t("lib_upload")) + "</button></div></div>" + subfolderLibraryHeader() + "<nav id='library-topics' aria-label='Library topics' class='library-topics'></nav><div id='library-guides' class='flex flex-col gap-4'>" + (guides.length ? "" : "<div class='library-empty-state'><p class='text-sm text-[#A0B0C8]'>" + escapeHtml(t("lib_empty_t")) + "</p><p class='text-xs text-[#738196] mt-2'>" + escapeHtml(t("lib_empty_d")) + "</p></div>") + guides.map(function (g, idx) {
+  const libToolsMenu = "<details id='library-tools-menu' class='turn-more-menu relative inline-block'><summary class='list-none cursor-pointer px-3 py-1.5 rounded-xl bg-[#0B1020] border border-white/15 hover:border-[#4BB8E8] text-xs font-medium text-[#A0B0C8] hover:text-[#EEF2F8] transition inline-flex items-center gap-1.5'><span>" + escapeHtml(t("lib_tools_menu")) + "</span>" + CHEV_DN_SVG + "</summary><div class='header-popover-panel'><button id='library-gap-scan-btn' type='button' class='turn-popover-item'>" + escapeHtml(t("gap_btn")) + "</button><button id='library-briefing-btn' type='button' data-mod-gate='learning_craft' class='turn-popover-item'>" + escapeHtml(t("br_btn")) + "</button><button id='library-sync-btn' type='button' class='turn-popover-item'>" + escapeHtml(t("sync_folder")) + "</button><button id='library-reveal-btn' type='button' class='turn-popover-item'>" + escapeHtml(revealFolderLabel()) + "</button>" + unloadVaultBtn + "</div></details>";
+  resultsEl.innerHTML = "<section id='library-view' aria-labelledby='catalog-heading'><div class='flex items-center justify-between gap-3 pt-6 mb-4 flex-wrap'><h1 id='catalog-heading' tabindex='-1' class='text-xl font-medium text-[#EEF2F8] outline-none'>" + escapeHtml(heading) + "</h1><div class='flex items-center gap-2 flex-wrap'>" + libToolsMenu + "<button id='library-study-btn' type='button' data-mod-gate='learning_craft' class='px-3 py-1.5 rounded-xl bg-[#0B1020] border border-white/15 hover:border-[#4BB8E8] text-xs font-medium text-[#A0B0C8] hover:text-[#EEF2F8] transition'>" + escapeHtml(t("study_btn")) + "</button><button id='library-new-note-btn' type='button' class='px-3 py-1.5 rounded-xl bg-[#0B1020] border border-white/15 hover:border-[#4BB8E8] text-xs font-medium text-[#EEF2F8] transition'>" + escapeHtml(t("lib_new_note")) + "</button><button id='library-upload-btn' type='button' class='px-3.5 py-1.5 rounded-xl bg-[#4BB8E8]/10 hover:bg-[#4BB8E8]/20 text-[#4BB8E8] border border-[#4BB8E8]/30 text-xs font-medium transition'>" + escapeHtml(t("lib_upload")) + "</button></div></div>" + subfolderLibraryHeader() + "<nav id='library-topics' aria-label='Library topics' class='library-topics'></nav><div id='library-guides' class='flex flex-col gap-4'>" + (guides.length ? "" : "<div class='library-empty-state'><p class='text-sm text-[#A0B0C8]'>" + escapeHtml(t("lib_empty_t")) + "</p><p class='text-xs text-[#738196] mt-2'>" + escapeHtml(t("lib_empty_d")) + "</p></div>") + guides.map(function (g, idx) {
     const tagLine = (g.tags || []).length ? "<div class='text-xs font-mono text-[#4BB8E8]/80 tracking-wide'>// " + (g.tags || []).map(escapeHtml).join(" · ") + "</div>" : "";
     const secs = (g.sections || []).map(function (s, i) { return "<div class='text-sm text-[#A0B0C8]'>" + escapeHtml(/^\d+\./.test(s.section_title) ? s.section_title : (i + 1) + ". " + s.section_title) + "</div>"; }).join("");
     return "<article data-guide-idx='" + idx + "' class='group w-full p-5 rounded-xl bg-[#0B1020] border border-[rgba(238,242,248,0.08)] hover:border-[#4BB8E8]/50 transition-all cursor-pointer flex flex-col gap-2.5'><div class='flex items-baseline justify-between gap-3'><h2 class='text-lg font-medium text-[#EEF2F8] group-hover:text-[#4BB8E8] transition-colors'><button type='button' data-open-guide='" + idx + "' class='text-left hover:underline'>" + escapeHtml(g.title) + "</button></h2><button type='button' data-delete-guide='" + idx + "' aria-label='" + escapeHtml(t("aria_del_doc", { title: g.title })) + "' class='text-[#738196] hover:text-[#EF4444] p-2 shrink-0'><svg aria-hidden='true' class='w-4 h-4' viewBox='0 0 24 24' fill='none' stroke='currentColor'><path d='M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7'/></svg></button></div>" + cardFolderPill(g, idx) + scopedChatButton(g.doc_id) + tagLine + "<div class='flex flex-col gap-1 pt-2 border-t border-[rgba(238,242,248,0.06)]'>" + secs + "</div></article>";
@@ -234,5 +253,6 @@ async function openLibraryCatalog(tagFilter) {
   resultsEl.querySelectorAll("[data-open-guide]").forEach(function (btn) { btn.addEventListener("click", function (e) { e.stopPropagation(); const g = guides[Number(btn.getAttribute("data-open-guide") || 0)]; if (g) { renderGuideReader(g, tagFilter); } }); });
   resultsEl.querySelectorAll("[data-guide-idx]").forEach(function (card) { card.addEventListener("click", function (e) { if (e.target.closest("button, a, details, select, input")) { return; } const g = guides[Number(card.getAttribute("data-guide-idx") || 0)]; if (g) { renderGuideReader(g, tagFilter); } }); });
   if (typeof updateTopbarContext === "function") { updateTopbarContext(t("library")); }
+  if (typeof applyModuleVisibility === "function") { applyModuleVisibility(); }
 }
 """ + FOLDER_SCRIPT + READER_SCRIPT

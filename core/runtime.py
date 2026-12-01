@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlparse
-from urllib.request import ProxyHandler, build_opener
+from urllib.request import ProxyHandler, Request, build_opener
 
 AppMode = Literal["local", "public"]
 APP_DIR_NAME = "REALM Engine"
@@ -102,7 +102,7 @@ def is_loopback_url(url: str) -> bool:
     host = (urlparse(url).hostname or "").lower().strip("[]")
     return host in {"127.0.0.1", "localhost", "::1"}
 
-def urlopen_loopback(url: str, timeout: float = 0.5) -> Any:
+def urlopen_loopback(url: str | Request, timeout: float = 0.5) -> Any:
     """Open a loopback HTTP URL bypassing system/environment HTTP_PROXY variables."""
     return build_opener(ProxyHandler({})).open(url, timeout=timeout)
 
@@ -125,21 +125,23 @@ def _lock_fd(handle: Any, lock_path: Path, unlock: bool = False) -> None:
 
 @contextmanager
 def instance_lock(root: Path) -> Iterator[bool]:
-    """Acquire a non-blocking cross-platform single-instance lock under ``root``."""
+    """Acquire a non-blocking cross-platform single-instance lock (plus Windows Inno AppMutex)."""
+    from core.desktop_win32 import acquire_win_app_mutex, release_win_app_mutex
+
     root.mkdir(parents=True, exist_ok=True)
     lock_path = root / ".realm-desktop.lock"
     if lock_path.is_symlink():
         raise ValueError(f"Lock file cannot be a symbolic link: {lock_path}")
-    handle = lock_path.open("a+b")
-    acquired = False
+    handle, acquired, win_mutex = lock_path.open("a+b"), False, None
     try:
         _lock_fd(handle, lock_path, unlock=False)
-        acquired = True
+        acquired, win_mutex = True, acquire_win_app_mutex()
     except OSError:
         acquired = False
     try:
         yield acquired
     finally:
+        release_win_app_mutex(win_mutex)
         if acquired:
             try:
                 _lock_fd(handle, lock_path, unlock=True)

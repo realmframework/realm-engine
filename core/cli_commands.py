@@ -53,3 +53,11 @@ def dispatch_cli_subcommand(raw_argv: list[str], resolve_root: Callable[[], Path
         os.environ["REALM_DATA_DIR"] = str(ns.data_dir.expanduser().resolve())
     run_mcp_stdio(resolve_root())
     return True
+
+
+if __name__ == "__main__":
+    import sys
+
+    from core.runtime import data_root
+
+    dispatch_cli_subcommand(sys.argv[1:], data_root)

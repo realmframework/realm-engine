@@ -7,8 +7,10 @@ from fastapi.responses import JSONResponse
 from starlette.datastructures import UploadFile
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from core import companion
 from core.http_guard import (
     collect_headers,
+    peer_host_from_scope,
     security_headers_for,
     validate_local_request,
 )
@@ -55,8 +57,12 @@ async def read_upload(request: Request, decode: Callable[..., tuple[list[tuple[s
 
 
 def _path_limit(path: str) -> tuple[int, str]:
+    if path == "/api/social/media/upload":
+        return 125 * 1024 * 1024, "Media clip must be 120 MiB or smaller."
     if path == "/api/backup/import":
         return MAX_BATCH_BYTES + 1024 * 1024, "Backup ZIP must be 64 MiB or smaller (65 MiB including request framing)."
+    if path == "/api/health/import":
+        return 51 * 1024 * 1024, "Health import must be 50 MiB or smaller."
     if path == "/api/audio/transcribe":
         return MAX_AUDIO_BYTES, "Audio upload must be 25 MiB or smaller."
     if path == "/api/upload":
@@ -77,7 +83,9 @@ def _build_guard(app: ASGIApp, *, local_mode: bool) -> ASGIApp:
             return
 
         path = str(scope.get("path", ""))
-        sec_headers = security_headers_for(path, local_mode=local_mode)
+        headers, has_dup = collect_headers(scope)
+        is_https = companion.is_secure_transport(scope, headers, peer_host_from_scope(scope))
+        sec_headers = security_headers_for(path, local_mode=local_mode, is_https=is_https)
 
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
@@ -89,7 +97,6 @@ def _build_guard(app: ASGIApp, *, local_mode: bool) -> ASGIApp:
                 message = {**message, "headers": existing}
             await send(message)
 
-        headers, has_dup = collect_headers(scope)
         if local_mode and (denied := validate_local_request(scope, headers, has_dup)):
             await JSONResponse({"detail": denied[1]}, status_code=denied[0])(scope, receive, send_with_headers)
             return

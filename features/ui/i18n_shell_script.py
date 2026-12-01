@@ -56,7 +56,7 @@ const I18N_SHELL = {
     cp_agent_aria: "Copilot agent",
     cp_model_aria: "Copilot model",
     cp_format_aria: "Copilot output format",
-    cp_fmt_default: "Format: Default",
+    cp_fmt_default: "No format",
     cp_pinned_prefix: "Pinned · ",
     cp_model_pinned_tip: "Model pinned by {agent} in Agent Studio",
     md_copilot_btn: "Copilot",
@@ -102,7 +102,7 @@ const I18N_SHELL = {
     bp_close_aria: "Close panel",
     rs_resize_aria: "Resize right sidebar",
     insp_tokens_short: "Tokens",
-    insp_empty_hint: "Start or open a chat to inspect live token usage, sources, and reasoning."
+    insp_empty_hint: "Start a Main Chat or Copilot turn to inspect live token usage, sources, and reasoning."
   },
   de: {
     sh_toggle_drawer: "Linke Seitenleiste umschalten",
@@ -158,7 +158,7 @@ const I18N_SHELL = {
     cp_agent_aria: "Copilot-Agent",
     cp_model_aria: "Copilot-Modell",
     cp_format_aria: "Copilot-Ausgabeformat",
-    cp_fmt_default: "Format: Standard",
+    cp_fmt_default: "Kein Format",
     cp_pinned_prefix: "Fixiert · ",
     cp_model_pinned_tip: "Modell fest an {agent} im Agenten-Studio gebunden",
     md_copilot_btn: "Copilot",
@@ -204,7 +204,7 @@ const I18N_SHELL = {
     bp_close_aria: "Panel schließen",
     rs_resize_aria: "Größe der rechten Seitenleiste anpassen",
     insp_tokens_short: "Tokens",
-    insp_empty_hint: "Starte oder öffne einen Chat, um Live-Tokens, Quellen und Denkschritte zu prüfen."
+    insp_empty_hint: "Starte einen Haupt-Chat oder Copilot-Lauf, um Live-Tokens, Quellen und Denkschritte zu prüfen."
   },
   es: {
     sh_toggle_drawer: "Alternar barra lateral izquierda",
@@ -260,7 +260,7 @@ const I18N_SHELL = {
     cp_agent_aria: "Agente de Copilot",
     cp_model_aria: "Modelo de Copilot",
     cp_format_aria: "Formato de salida de Copilot",
-    cp_fmt_default: "Formato: Predeterminado",
+    cp_fmt_default: "Sin formato",
     cp_pinned_prefix: "Fijo · ",
     cp_model_pinned_tip: "Modelo fijado por {agent} en Estudio de Agentes",
     md_copilot_btn: "Copilot",
@@ -306,7 +306,7 @@ const I18N_SHELL = {
     bp_close_aria: "Cerrar panel",
     rs_resize_aria: "Ajustar tamaño de la barra derecha",
     insp_tokens_short: "Tokens",
-    insp_empty_hint: "Inicia o abre un chat para inspeccionar tokens, fuentes y razonamiento."
+    insp_empty_hint: "Inicia un chat principal o una consulta de Copilot para inspeccionar tokens, fuentes y razonamiento."
   }
 };
 for (const _lang of ["en", "de", "es"]) { Object.assign(I18N[_lang], I18N_SHELL[_lang]); }

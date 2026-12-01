@@ -8,10 +8,10 @@ from fastapi import APIRouter, Header, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
-from core import ai_stream, json_store
+from core import ai_stream, json_store, policy
 from core.contracts import WorkspaceConfig
 from core.work_contracts import PriorityLevel, WorkBoardState
-from features.work_board import extractor, ics_codec, payloads, service, store
+from features.work_board import extractor, feeds, ics_codec, payloads, service, store
 
 SourceResolver = Callable[[str, int | None, str, str], str]
 SyncVaultFn = Callable[[str, str, str], dict[str, object]]
@@ -26,7 +26,7 @@ def build_router(
     stream_messages: ai_stream.StreamMessagesFn | None = None,
     sync_vault: SyncVaultFn | None = None, root_provider: Callable[[], Path] | None = None,
 ) -> APIRouter:
-    router = APIRouter()
+    router = APIRouter(dependencies=[policy.module_access("work_os", root_provider)])
 
     def _area_and_path(request: Request | None = None) -> tuple[WorkspaceConfig, Path]:
         cfg = get_config()
@@ -146,5 +146,5 @@ def build_router(
                 except ValueError as exc:
                     raise HTTPException(status_code=400, detail=str(exc)) from exc
             return _payload(state, cfg.knowledge_dir, {"imported_count": len(imported)})
-
+    feeds.register_feed_routes(router, _area_and_path, _payload)
     return router

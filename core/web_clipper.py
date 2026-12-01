@@ -8,6 +8,7 @@ from urllib.parse import urljoin, urlparse
 
 import httpx
 
+from core.http_body import identity_headers, read_capped
 from core.net_security import is_public_ip, resolve_pinned_url
 from core.version import APP_VERSION
 
@@ -90,7 +91,7 @@ def clip_url_to_markdown(raw_url: str, timeout: float = 12.0) -> tuple[str, str]
     current = raw_url
     for _ in range(4):
         current, pinned_url, host_hdr, sni_host = _resolve_clip_target(current, resolve_dns=True)
-        with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False, headers=headers) as client:
+        with httpx.Client(timeout=timeout, follow_redirects=False, trust_env=False, headers=identity_headers(headers)) as client:
             req = client.build_request("GET", pinned_url, headers={"Host": host_hdr}, extensions={"sni_hostname": sni_host})
             res = client.send(req, stream=True)
             try:
@@ -102,12 +103,10 @@ def clip_url_to_markdown(raw_url: str, timeout: float = 12.0) -> tuple[str, str]
                 ctype = res.headers.get("content-type", "").split(";", 1)[0].strip().lower()
                 if ctype and ctype not in _ALLOWED_CTYPES:
                     raise ValueError(f"Unsupported content type for clipping: {ctype}")
-                buf = bytearray()
-                for chunk in res.iter_bytes():
-                    buf.extend(chunk)
-                    if len(buf) > MAX_CLIP_BYTES:
-                        raise ValueError("Web page exceeds the 2 MB clipping size limit")
-                text = bytes(buf).decode("utf-8", errors="replace")
+                try:
+                    text = read_capped(res, MAX_CLIP_BYTES).decode("utf-8", errors="replace")
+                except httpx.DecodingError as exc:
+                    raise ValueError("Could not read the page within the 2 MB clipping size limit.") from exc
             finally:
                 res.close()
         if ctype in {"text/plain", "text/markdown"}:

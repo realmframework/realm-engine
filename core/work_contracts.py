@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import Field
 
 from core.contracts import StrictModel
+from core.module_contracts import RealmClass
 
 
 class SlideItem(StrictModel):
@@ -26,6 +27,7 @@ class DeckSpec(StrictModel):
 class AgentDraft(StrictModel):
     name: str = Field(..., min_length=1, max_length=40)
     role: str = Field(default="Specialist", max_length=64)
+    realm_class: RealmClass = ""
     tagline: str = Field(default="", max_length=160)
     palette: str = Field(default="realm", max_length=32)
     default_format: str = Field(default="", max_length=64)
@@ -87,6 +89,15 @@ class WorkTask(StrictModel):
     updated_at: str = Field(default="", max_length=64)
 
 
+class CalendarFeed(StrictModel):
+    id: str = Field(..., min_length=1, max_length=64)
+    name: str = Field(..., min_length=1, max_length=100)
+    url: str = Field(..., min_length=8, max_length=1000)
+    color: str = Field(default="#4BB8E8", pattern=_HEX_RE)
+    last_synced_at: str = Field(default="", max_length=64)
+    enabled: bool = True
+
+
 class CalendarEvent(StrictModel):
     id: str = Field(..., min_length=1, max_length=64)
     title: str = Field(..., min_length=1, max_length=200)
@@ -98,6 +109,8 @@ class CalendarEvent(StrictModel):
     project_id: str = Field(default="", max_length=64)
     task_id: str = Field(default="", max_length=64)
     uid: str = Field(default="", max_length=180)
+    read_only: bool = False
+    feed_id: str = Field(default="", max_length=64)
 
 
 class WorkBoardState(StrictModel):
@@ -105,3 +118,4 @@ class WorkBoardState(StrictModel):
     projects: list[WorkProject] = Field(default_factory=list, max_length=100)
     tasks: list[WorkTask] = Field(default_factory=list, max_length=2000)
     events: list[CalendarEvent] = Field(default_factory=list, max_length=2000)
+    feeds: list[CalendarFeed] = Field(default_factory=list, max_length=24)
