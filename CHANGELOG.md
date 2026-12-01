@@ -6,11 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
-### Fixed
-- Workspace restore recovers social drafts and scheduled routines. It preserves saved studio choices and leaves restored routines and workflows paused.
-- Turning Workflows off stops new manual runs, scheduling, and pending approvals. Blueprint Pack imports keep suggested studios off until you enable them.
+## [0.11.0] - 2026-12-01
 
 ### Added
+- **Unified 10-Provider Wire Architecture & Zero-Regex Streaming Tool Calling (`core/provider_caps.py`, `core/provider_adapters.py`, `core/provider_parsers.py`, `core/tool_stream.py`):** Consolidated all 10 local and cloud providers onto 4 polymorphic wire adapters (`openai_chat`, `responses`, `anthropic`, `ollama`) with declarative model capability rules, live token + thinking streaming alongside native tool calls (`tool_choice: "auto"`), and AST architecture guardrails. Removed all hardcoded browser phrase-matching regexes so Chat and Copilot natively decide when to answer from workspace context vs. open/read/search in the Built-In Browser.
 - Check for desktop updates from the native menu or **Settings → Updates**. Updates link to the published installer when it matches your OS and architecture. Strict Local-Only Lock blocks the in-app check.
 - Open **Manage Private AI** from Modules Hub to see download sizes, manage models, and free memory or disk space.
 - GPT-6.1 Terra uses the OpenAI Responses API for Built-In Browser requests in chat and Copilot.
@@ -67,6 +66,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   - **Developer & Supply-Chain Hygiene:** Added [docs/BUILDING_MODULES.md](docs/BUILDING_MODULES.md), refreshed [SECURITY.md](SECURITY.md), added CI `pip-audit` dependency checks, and added automated CycloneDX SBOM generation (`*-sbom.cdx.json`) on releases.
 
 ### Security
+- **Comprehensive P0–P2 Trust-Boundary Hardening:** Hardened untrusted-input boundaries across vault path containment, XSS sanitization, Copilot runtime taint isolation (stripping `ACTION PROTOCOL:` and discarding `<copilot_action>` proposals whenever any browser tool runs), Git/FFmpeg/backup/XLSX handling, desktop IPC auth, Local-Only Lock, admin policy gates, Companion HTTPS/v2 session cookies, Electron CDP isolated-world autofill, and fail-closed public SQLite quotas.
 - Hardened REALM Agentic Harness Core with external Linked-Folder `AGENTS.md` explicit trust gating (`trusted_rule_areas`), `<untrusted_tool_output>` anti-injection boundaries, built-in `PreToolUse` secret-file deny hooks (`.env*`, `*.pem`, `*.key`, `secrets.json`), `shell=False` command/verification execution, automatic Git worktree cleanup on shutdown, Strict Local-Only Lock (`403`) enforcement, and full `404` unmounting of `/api/harness/*` in `REALM_MODE=public`.
 - Enforced strict **Local-Only Lock (`403`)**, `REALM_MODE=public` full route unmounting (`404`), and `core/net_security.py` SSRF/scheme blocking (`file://`, `chrome://`, `javascript:`, loopback, RFC1918, CGNAT, and cloud IMDS) across Built-In Browser, SEO live fetches, External A2A Peers, Telegram Channels Bridge, and MCP Client Hub HTTP servers.
 - Hardened Messaging Channels Bridge with owner-only `0o600` `.channels_secrets.json`, constant-time `hmac.compare_digest` Bearer validation, fail-closed Telegram Allowed Chat ID filtering, REALM Tier 3 outbound reply gating, symlink/path-containment checks, and Reach untrusted-material boundaries for mobile captures.
@@ -78,6 +78,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Open the Built-In Browser from the globe in the top toolbar while its module is enabled.
 
 ### Fixed
+- Workspace restore recovers social drafts and scheduled routines, preserves saved studio choices and legacy custom colors, and leaves restored routines and workflows paused.
+- Turning Workflows off stops new manual runs, scheduling, and pending approvals. Blueprint Pack imports keep suggested studios off until you enable them.
+- Built-In Browser Electron navigation now waits for the new page load to settle before reading, unwraps DuckDuckGo/Google search redirects cleanly, and avoids Anthropic Claude 4.7+/5.x `temperature` errors.
 - Browser requests work across the configured chat providers. REALM selects the appropriate tool protocol and uses a text fallback when a local model or custom gateway rejects native tools.
 - Workspace summaries stay in chat when a browser tab is open. Browser tool requests report model compatibility and provider errors in the conversation.
 - Everyday chat and voice prompts receive conversational replies. REALM answers questions about the selected model from its model settings.
